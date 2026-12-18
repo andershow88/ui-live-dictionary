@@ -1,0 +1,305 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+@import './styles/tokens.css';
+
+/* `dark:` applies inside .dark unless a nearer .light scope (e.g. a forced-light preview canvas) overrides it. */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
+@custom-variant data-open {
+  &:where([data-state='open']),
+  &:where([data-open]:not([data-open='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state='closed']),
+  &:where([data-closed]:not([data-closed='false'])) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-focus: var(--focus);
+  --color-elevated: var(--surface-elevated);
+  --color-canvas: var(--canvas);
+  --color-canvas-foreground: var(--canvas-foreground);
+  --color-canvas-border: var(--canvas-border);
+  --color-tertiary: var(--text-tertiary);
+  --color-separator: var(--separator);
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-blue-text: var(--accent-blue-text);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-chip-on: var(--chip-on);
+  --color-chip-on-border: var(--chip-on-border);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-popover: var(--shadow-popover);
+  --shadow-dialog: var(--shadow-dialog);
+  --ease-out: var(--ease-out);
+  --ease-in-out: var(--ease-in-out);
+  --ease-standard: var(--ease-standard);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--chart-1) 28%, transparent);
+  }
+  mark {
+    background: var(--highlight);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+  button {
+    cursor: default;
+  }
+  [hidden] {
+    display: none !important;
+  }
+}
+
+/* Scrollbars: thin and quiet, like macOS overlay scrollbars. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+  .ring-card {
+    box-shadow: var(--ring-card);
+  }
+  .transition-shell {
+    transition-duration: var(--duration-small);
+    transition-timing-function: var(--ease-out);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ——— Preview canvas backgrounds (spec §35) ——— */
+.canvas-surface {
+  background-color: var(--canvas);
+  color: var(--canvas-foreground);
+}
+.canvas-bg-dots {
+  background-image: radial-gradient(circle at 1px 1px, var(--canvas-grid) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+.canvas-bg-grid {
+  background-image:
+    linear-gradient(var(--canvas-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--canvas-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+}
+.canvas-bg-checker {
+  background-image:
+    linear-gradient(45deg, var(--canvas-grid) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--canvas-grid) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--canvas-grid) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--canvas-grid) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.canvas-neutral {
+  --canvas: oklch(0.93 0.003 250);
+  --canvas-foreground: oklch(0.2 0 0);
+}
+.dark .canvas-neutral,
+.canvas-neutral.dark {
+  --canvas: oklch(0.3 0.004 250);
+  --canvas-foreground: oklch(0.96 0 0);
+}
+
+/* ——— Keyboard key chips ——— */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklch, var(--muted) 60%, var(--card));
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* ——— View transition between a library card and the inspector (spec §7: spatially connected) ——— */
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+/* ——— Reduced motion: the shell stops animating; demonstrations remain playable on request. ——— */
+:root[data-reduced-motion='true'] *:not([data-demo-root] *):not([data-demo-root]) {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+:root[data-reduced-motion='true'] ::view-transition-group(*),
+:root[data-reduced-motion='true'] ::view-transition-old(*),
+:root[data-reduced-motion='true'] ::view-transition-new(*) {
+  animation: none !important;
+}
+
+/* ——— Shell motion helpers ——— */
+@keyframes uld-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes uld-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes uld-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.animate-fade-in {
+  animation: uld-fade-in var(--duration-small) var(--ease-out) both;
+}
+.animate-rise-in {
+  animation: uld-rise-in var(--duration-panel) var(--ease-out) both;
+}
+.animate-scale-in {
+  animation: uld-scale-in var(--duration-small) var(--ease-out) both;
+}
+
+/* ——— Code highlighting palette (GitHub-like, quiet) ——— */
+.code-theme,
+:root {
+  --code-bg: oklch(0.99 0 0);
+  --code-plain: oklch(0.25 0 0);
+  --code-comment: #6e7781;
+  --code-string: #0a3069;
+  --code-number: #0550ae;
+  --code-keyword: #cf222e;
+  --code-function: #8250df;
+  --code-type: #953800;
+  --code-tag: #116329;
+  --code-attr: #0550ae;
+  --code-property: #0550ae;
+  --code-variable: #953800;
+  --code-punctuation: oklch(0.45 0 0);
+}
+.dark .code-theme,
+.dark {
+  --code-bg: oklch(0.18 0 0);
+  --code-plain: oklch(0.9 0 0);
+  --code-comment: #8b949e;
+  --code-string: #a5d6ff;
+  --code-number: #79c0ff;
+  --code-keyword: #ff7b72;
+  --code-function: #d2a8ff;
+  --code-type: #ffa657;
+  --code-tag: #7ee787;
+  --code-attr: #79c0ff;
+  --code-property: #79c0ff;
+  --code-variable: #ffa657;
+  --code-punctuation: oklch(0.7 0 0);
+}
+
+@keyframes uld-ripple {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}

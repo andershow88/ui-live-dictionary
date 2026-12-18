@@ -1,0 +1,541 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  CopyIcon,
+  CopyPlusIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  FileJsonIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  SaveIcon,
+  SparklesIcon,
+  Trash2Icon,
+  UploadIcon,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import type { AnyPattern, ConfigValue, ParameterDefinition, PatternConfig } from '@/registry/types'
+import { formatValue, isDefaultConfig, precisionOf, sanitizeConfig, validateValue } from '@/engine/configuration/schema'
+import { CSS_EASING_OPTIONS } from '@/engine/animation/easing'
+import { useLibrary } from '@/stores/library'
+import type { SavedPreset } from '@/stores/library'
+import { Button } from '@/components/ui/button'
+import { Input, Select, Slider, Switch } from '@/components/ui/controls'
+import { SegmentedControl } from '@/components/ui/segmented'
+import { SectionLabel } from '@/components/ui/misc'
+import { Tip } from '@/components/ui/tooltip'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/menu'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, ConfirmDialog } from '@/components/ui/dialog'
+import { copyText, downloadJson, readJsonFile } from '@/lib/clipboard'
+import { isRecord } from '@/lib/storage'
+import { cn } from '@/lib/utils'
+
+/** Which preset (built-in or saved) the current configuration equals, if any. */
+export function matchPreset(pattern: AnyPattern, config: PatternConfig, saved: SavedPreset[]): string {
+  const equals = (values: Partial<PatternConfig>) => pattern.parameters.every((p) => (values[p.key] ?? pattern.defaults[p.key]) === config[p.key])
+  for (const preset of pattern.presets) if (equals(preset.values)) return `builtin:${preset.id}`
+  for (const preset of saved) if (equals(preset.values)) return `saved:${preset.id}`
+  return 'custom'
+}
+
+export function ParameterPanel({
+  pattern,
+  config,
+  onChange,
+  getPrompt,
+  className,
+}: {
+  pattern: AnyPattern
+  config: PatternConfig
+  onChange: (config: PatternConfig) => void
+  getPrompt: () => Promise<string>
+  className?: string
+}) {
+  const saved = useLibrary((s) => s.presets[pattern.slug]) ?? EMPTY
+  const current = matchPreset(pattern, config, saved)
+  const isDefault = isDefaultConfig(pattern.parameters, pattern.defaults, config)
+  const groups = groupParameters(pattern.parameters)
+
+  const applyPreset = (value: string) => {
+    if (value.startsWith('builtin:')) {
+      const preset = pattern.presets.find((p) => `builtin:${p.id}` === value)
+      if (preset) onChange(sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, ...preset.values }))
+    } else if (value.startsWith('saved:')) {
+      const preset = saved.find((p) => `saved:${p.id}` === value)
+      if (preset) onChange(sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, ...preset.values }))
+    }
+  }
+
+  if (pattern.parameters.length === 0) {
+    return (
+      <div className={cn('text-sm text-muted-foreground', className)}>
+        This demonstration has no adjustable parameters.
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn('flex flex-col', className)}>
+      <div className="flex items-center justify-between gap-2">
+        <SectionLabel>Configuration</SectionLabel>
+        <Tip label="Reset to defaults">
+          <Button variant="ghost" size="icon-xs" aria-label="Reset to defaults" disabled={isDefault} onClick={() => onChange({ ...pattern.defaults })}>
+            <RotateCcwIcon />
+          </Button>
+        </Tip>
+      </div>
+
+      <div className="mt-3">
+        <label className="mb-1.5 block text-[12.5px] font-medium" htmlFor={`preset-${pattern.slug}`}>
+          Preset
+        </label>
+        <Select
+          id={`preset-${pattern.slug}`}
+          value={current}
+          onValueChange={applyPreset}
+          options={[
+            ...pattern.presets.map((p) => ({ value: `builtin:${p.id}`, label: p.name })),
+            ...saved.map((p) => ({ value: `saved:${p.id}`, label: `${p.name} · Saved` })),
+            ...(current === 'custom' ? [{ value: 'custom', label: 'Custom' }] : []),
+          ]}
+        />
+        {current.startsWith('builtin:') ? (
+          <p className="mt-1.5 text-xs text-muted-foreground">{pattern.presets.find((p) => `builtin:${p.id}` === current)?.description}</p>
+        ) : null}
+      </div>
+
+      <div className="mt-4 flex flex-col gap-4">
+        {groups.map(([group, parameters]) => (
+          <div key={group || 'default'} className="flex flex-col gap-3.5">
+            {group ? <div className="border-t border-separator pt-3 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{group}</div> : null}
+            {parameters.map((parameter) => (
+              <ParameterControl
+                key={parameter.key}
+                parameter={parameter}
+                value={config[parameter.key]}
+                defaultValue={pattern.defaults[parameter.key]}
+                onChange={(value) => onChange({ ...config, [parameter.key]: value })}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <PresetActions pattern={pattern} config={config} saved={saved} current={current} onApply={onChange} getPrompt={getPrompt} />
+    </div>
+  )
+}
+
+const EMPTY: SavedPreset[] = []
+
+function groupParameters(parameters: ParameterDefinition[]) {
+  const map = new Map<string, ParameterDefinition[]>()
+  for (const parameter of parameters) {
+    const key = parameter.group ?? ''
+    map.set(key, [...(map.get(key) ?? []), parameter])
+  }
+  return [...map.entries()]
+}
+
+function ParameterLabel({ parameter, value, isDefault, onReset, htmlFor }: { parameter: ParameterDefinition; value: React.ReactNode; isDefault: boolean; onReset: () => void; htmlFor?: string }) {
+  return (
+    <div className="mb-1.5 flex items-baseline justify-between gap-2">
+      <Tip label={parameter.description ? <span className="max-w-[240px]">{parameter.description} Double-click to reset.</span> : 'Double-click to reset'} side="left">
+        <label htmlFor={htmlFor} className="cursor-default text-[12.5px] font-medium select-none" onDoubleClick={onReset}>
+          {parameter.label}
+          {!isDefault ? (
+            <>
+              <span className="ml-1.5 inline-block size-1.5 -translate-y-px rounded-full bg-accent-blue align-middle" aria-hidden />
+              <span className="sr-only"> (changed)</span>
+            </>
+          ) : null}
+        </label>
+      </Tip>
+      {value}
+    </div>
+  )
+}
+
+export function ParameterControl({
+  parameter,
+  value,
+  defaultValue,
+  onChange,
+}: {
+  parameter: ParameterDefinition
+  value: ConfigValue
+  defaultValue: ConfigValue
+  onChange: (value: ConfigValue) => void
+}) {
+  const id = `param-${parameter.key}`
+  const isDefault = value === defaultValue
+  const reset = () => onChange(defaultValue)
+
+  switch (parameter.type) {
+    case 'number':
+      return <NumberControl parameter={parameter} value={Number(value)} isDefault={isDefault} onReset={reset} onChange={onChange} id={id} />
+    case 'boolean':
+      return (
+        <div className="flex items-center justify-between gap-3">
+          <Tip label={parameter.description ?? parameter.label} side="left">
+            <label htmlFor={id} className="text-[12.5px] font-medium" onDoubleClick={reset}>
+              {parameter.label}
+            </label>
+          </Tip>
+          <Switch id={id} size="sm" checked={Boolean(value)} onCheckedChange={(checked) => onChange(checked)} />
+        </div>
+      )
+    case 'segmented':
+    case 'select': {
+      const useSegmented = parameter.type === 'segmented' || (parameter.options.length <= 3 && parameter.options.every((o) => o.label.length <= 10))
+      return (
+        <div>
+          <ParameterLabel parameter={parameter} value={null} isDefault={isDefault} onReset={reset} htmlFor={useSegmented ? undefined : id} />
+          {useSegmented ? (
+            <SegmentedControl
+              value={String(value)}
+              onValueChange={(next) => onChange(next)}
+              options={parameter.options.map((o) => ({ value: o.value, label: o.label }))}
+              aria-label={parameter.label}
+              size="sm"
+              fullWidth
+            />
+          ) : (
+            <Select id={id} value={String(value)} onValueChange={(next) => onChange(next)} options={parameter.options} size="sm" />
+          )}
+        </div>
+      )
+    }
+    case 'color':
+      return (
+        <div>
+          <ParameterLabel parameter={parameter} value={<span className="font-mono text-xs text-muted-foreground">{String(value)}</span>} isDefault={isDefault} onReset={reset} htmlFor={id} />
+          <div className="flex items-center gap-2">
+            <input id={id} type="color" value={String(value)} onChange={(event) => onChange(event.target.value)} className="h-7 w-10 cursor-pointer rounded-md border bg-transparent p-0.5" />
+            <Input
+              value={String(value)}
+              onChange={(event) => {
+                const next = validateValue(parameter, event.target.value)
+                if (next !== undefined) onChange(next)
+              }}
+              className="h-7 font-mono text-xs"
+              aria-label={`${parameter.label} hex value`}
+            />
+          </div>
+        </div>
+      )
+    case 'easing': {
+      const known = CSS_EASING_OPTIONS.some((o) => o.value === value)
+      return (
+        <div>
+          <ParameterLabel parameter={parameter} value={null} isDefault={isDefault} onReset={reset} htmlFor={id} />
+          <Select
+            id={id}
+            value={known ? String(value) : '__custom'}
+            onValueChange={(next) => next !== '__custom' && onChange(next)}
+            options={[...CSS_EASING_OPTIONS.map((o) => ({ value: o.value, label: o.label })), ...(known ? [] : [{ value: '__custom', label: 'Custom' }])]}
+            size="sm"
+          />
+          <EasingInput value={String(value)} onChange={(next) => onChange(next)} parameter={parameter} />
+        </div>
+      )
+    }
+  }
+}
+
+function EasingInput({ value, onChange, parameter }: { value: string; onChange: (value: string) => void; parameter: ParameterDefinition }) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  const valid = validateValue(parameter, draft) !== undefined
+  return (
+    <Input
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => (valid ? onChange(draft) : setDraft(value))}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && valid) onChange(draft)
+        if (event.key === 'Escape') setDraft(value)
+      }}
+      aria-invalid={!valid}
+      aria-label={`${parameter.label} (CSS easing function)`}
+      className={cn('mt-1.5 h-7 font-mono text-[11.5px]', !valid && 'border-error')}
+      spellCheck={false}
+    />
+  )
+}
+
+function NumberControl({
+  parameter,
+  value,
+  isDefault,
+  onReset,
+  onChange,
+  id,
+}: {
+  parameter: Extract<ParameterDefinition, { type: 'number' }>
+  value: number
+  isDefault: boolean
+  onReset: () => void
+  onChange: (value: number) => void
+  id: string
+}) {
+  const precision = precisionOf(parameter)
+  const [draft, setDraft] = useState(value.toFixed(precision))
+  const editing = useRef(false)
+  useEffect(() => {
+    if (!editing.current) setDraft(value.toFixed(precision))
+  }, [value, precision])
+  const commit = () => {
+    editing.current = false
+    const next = validateValue(parameter, draft)
+    if (next === undefined) setDraft(value.toFixed(precision))
+    else {
+      onChange(Number(next))
+      setDraft(Number(next).toFixed(precision))
+    }
+  }
+  const unit = parameter.unit && parameter.unit !== 'items' ? (parameter.unit === 'deg' ? '°' : parameter.unit) : ''
+  return (
+    <div>
+      <ParameterLabel
+        parameter={parameter}
+        isDefault={isDefault}
+        onReset={onReset}
+        htmlFor={id}
+        value={
+          <span className="flex items-center gap-1">
+            <input
+              id={id}
+              inputMode="decimal"
+              value={draft}
+              onFocus={() => (editing.current = true)}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={commit}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') (event.target as HTMLInputElement).blur()
+                if (event.key === 'Escape') {
+                  editing.current = false
+                  setDraft(value.toFixed(precision))
+                }
+                if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  const delta = (event.key === 'ArrowUp' ? 1 : -1) * parameter.step * (event.shiftKey ? 10 : 1)
+                  const next = validateValue(parameter, value + delta)
+                  if (next !== undefined) onChange(Number(next))
+                }
+              }}
+              className="h-6 w-[58px] rounded-md border border-transparent bg-muted/60 px-1.5 text-right text-xs tabular-nums outline-none hover:border-border focus:border-focus focus:bg-background focus:shadow-[0_0_0_3px_color-mix(in_oklch,var(--focus)_22%,transparent)]"
+              aria-label={`${parameter.label} value`}
+            />
+            {unit ? <span className="w-5 text-xs text-muted-foreground">{unit}</span> : null}
+          </span>
+        }
+      />
+      <Slider
+        value={[value]}
+        min={parameter.min}
+        max={parameter.max}
+        step={parameter.step}
+        onValueChange={([next]) => {
+          const valid = validateValue(parameter, next)
+          if (valid !== undefined) onChange(Number(valid))
+        }}
+        onDoubleClick={onReset}
+        aria-label={parameter.label}
+        aria-valuetext={formatValue(parameter, value)}
+      />
+    </div>
+  )
+}
+
+/* ——— Saved presets (spec §29G): save, rename, duplicate, delete, restore, export, import, copy JSON, copy AI prompt ——— */
+
+function PresetActions({
+  pattern,
+  config,
+  saved,
+  current,
+  onApply,
+  getPrompt,
+}: {
+  pattern: AnyPattern
+  config: PatternConfig
+  saved: SavedPreset[]
+  current: string
+  onApply: (config: PatternConfig) => void
+  getPrompt: () => Promise<string>
+}) {
+  const savePreset = useLibrary((s) => s.savePreset)
+  const renamePreset = useLibrary((s) => s.renamePreset)
+  const duplicatePreset = useLibrary((s) => s.duplicatePreset)
+  const deletePreset = useLibrary((s) => s.deletePreset)
+  const importPresets = useLibrary((s) => s.importPresets)
+  const [dialog, setDialog] = useState<{ kind: 'save' } | { kind: 'rename'; preset: SavedPreset } | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<SavedPreset | null>(null)
+  const [name, setName] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const active = current.startsWith('saved:') ? saved.find((p) => `saved:${p.id}` === current) : undefined
+
+  const exportData = (presets: SavedPreset[]) => ({ kind: 'ui-live-dictionary/presets', version: 1, pattern: pattern.slug, presets: presets.map(({ name: n, values }) => ({ name: n, values })) })
+
+  return (
+    <div className="mt-5 border-t border-separator pt-4">
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          onClick={() => {
+            setName(active ? `${active.name} copy` : '')
+            setDialog({ kind: 'save' })
+          }}
+        >
+          <SaveIcon /> Save Preset
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon-sm" aria-label="Preset actions">
+              <EllipsisIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            {active ? (
+              <>
+                <DropdownMenuLabel>{active.name}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => (setName(active.name), setDialog({ kind: 'rename', preset: active }))}>
+                  <PencilIcon /> Rename…
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    const copy = duplicatePreset(pattern.slug, active.id)
+                    if (copy) toast.success(`Duplicated as “${copy.name}”`)
+                  }}
+                >
+                  <CopyPlusIcon /> Duplicate
+                </DropdownMenuItem>
+                <DropdownMenuItem destructive onSelect={() => setConfirmDelete(active)}>
+                  <Trash2Icon /> Delete…
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
+            <DropdownMenuItem
+              onSelect={async () => {
+                const json = JSON.stringify({ pattern: pattern.slug, values: config }, null, 2)
+                if (await copyText(json)) toast.success('Configuration JSON copied')
+              }}
+            >
+              <FileJsonIcon /> Copy Configuration JSON
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={async () => {
+                if (await copyText(await getPrompt())) toast.success('AI prompt copied', { description: 'It reflects the current configuration.' })
+              }}
+            >
+              <SparklesIcon /> Copy AI Prompt for This Configuration
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!saved.length} onSelect={() => downloadJson(`${pattern.slug}-presets.json`, exportData(saved))}>
+              <DownloadIcon /> Export Saved Presets…
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+              <UploadIcon /> Import Presets…
+            </DropdownMenuItem>
+            {saved.length ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Saved presets</DropdownMenuLabel>
+                {saved.map((preset) => (
+                  <DropdownMenuItem key={preset.id} onSelect={() => onApply(sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, ...preset.values }))}>
+                    <CopyIcon className="opacity-0" /> {preset.name}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={async (event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            try {
+              const data = await readJsonFile(file)
+              const list = isRecord(data) && Array.isArray(data.presets) ? data.presets : Array.isArray(data) ? data : null
+              if (!list) throw new Error('The file does not contain a list of presets.')
+              if (isRecord(data) && typeof data.pattern === 'string' && data.pattern !== pattern.slug) {
+                throw new Error(`These presets belong to “${data.pattern}”, not “${pattern.slug}”.`)
+              }
+              const presets: SavedPreset[] = list
+                .filter(isRecord)
+                .filter((entry) => typeof entry.name === 'string' && isRecord(entry.values))
+                .map((entry) => ({
+                  id: '',
+                  name: String(entry.name).slice(0, 80),
+                  values: sanitizeConfig(pattern.parameters, pattern.defaults, entry.values),
+                  createdAt: Date.now(),
+                  updatedAt: Date.now(),
+                }))
+              if (!presets.length) throw new Error('No valid presets were found in the file.')
+              const count = importPresets(pattern.slug, presets)
+              toast.success(`Imported ${count} preset${count === 1 ? '' : 's'}`)
+            } catch (error) {
+              toast.error('Import failed', { description: error instanceof Error ? error.message : 'The file could not be read.' })
+            }
+          }}
+        />
+      </div>
+
+      <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{dialog?.kind === 'rename' ? 'Rename preset' : 'Save preset'}</DialogTitle>
+            {dialog?.kind === 'save' ? <DialogDescription>Saves the current configuration of {pattern.name} on this device.</DialogDescription> : null}
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              const trimmed = name.trim()
+              if (!trimmed || !dialog) return
+              if (dialog.kind === 'save') {
+                savePreset(pattern.slug, trimmed, config)
+                toast.success(`Saved preset “${trimmed}”`)
+              } else {
+                renamePreset(pattern.slug, dialog.preset.id, trimmed)
+              }
+              setDialog(null)
+            }}
+          >
+            <DialogBody>
+              <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. MyUsage — Usage Counter" aria-label="Preset name" maxLength={80} />
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setDialog(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!name.trim()}>
+                {dialog?.kind === 'rename' ? 'Rename' : 'Save'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        onOpenChange={(open) => !open && setConfirmDelete(null)}
+        title={`Delete “${confirmDelete?.name ?? ''}”?`}
+        description="The saved preset is removed from this device. You can undo this right after."
+        confirmLabel="Delete preset"
+        onConfirm={() => {
+          if (!confirmDelete) return
+          const preset = confirmDelete
+          deletePreset(pattern.slug, preset.id)
+          toast(`Deleted “${preset.name}”`, { action: { label: 'Undo', onClick: () => importPresets(pattern.slug, [preset]) } })
+        }}
+      />
+    </div>
+  )
+}

@@ -1,0 +1,483 @@
+import { POINTER_EASING, cubicBezier } from '../animation/easing'
+import { dispatchKey, focusedElementIn, keyLabel, setNativeValue, simulateFocus, simulatedCaptures } from '../pointer-simulation/simulator'
+import type { KeyModifiers } from '../pointer-simulation/simulator'
+import type { DemoApi, Point, PointerKind, ScriptItem, ScriptRuntime, ScriptStep, Target } from './types'
+
+/**
+ * Builder for automatic demonstrations. Every method returns a step (or a list of steps) with a
+ * nominal duration, so the total length and chapter markers are known before playback starts.
+ *
+ *   export const script: ScriptFactory<Config> = (b, { config }) => [
+ *     b.caption('Move the pointer towards the button'),
+ *     b.pointer('mouse'),
+ *     b.moveTo('[data-demo="button"]', { duration: 900 }),
+ *     b.orbit('[data-demo="button"]', { radius: 36, duration: 1800 }),
+ *     b.notice('The button follows the pointer', { target: '[data-demo="button"]' }),
+ *     b.moveTo({ at: [0.9, 0.85] }),
+ *     b.wait(600),
+ *   ]
+ *
+ * All timing runs on the stage's DemoClock, so Pause, Resume and Playback Speed apply.
+ */
+
+const DEFAULT_START: Target = { at: [0.88, 0.86] }
+const smooth = cubicBezier(0.4, 0, 0.2, 1)
+
+function step(kind: string, duration: number, run: ScriptStep['run'], label?: string): ScriptStep {
+  return { kind, duration, run, label }
+}
+
+function lerp(a: number, b: number, t: number) {
+  return a + (b - a) * t
+}
+
+async function ensurePointer(rt: ScriptRuntime, kind: PointerKind = 'mouse') {
+  if (rt.overlay.pointer.visible && rt.pointer.kind === kind) return
+  const start = rt.resolve(DEFAULT_START) ?? { x: 0, y: 0 }
+  const from = rt.overlay.pointer.visible ? { x: rt.pointer.x, y: rt.pointer.y } : start
+  rt.pointer.show(kind, from.x, from.y)
+}
+
+async function travel(rt: ScriptRuntime, to: Point, duration: number, easing: (t: number) => number, curve: number) {
+  const from = { x: rt.pointer.x, y: rt.pointer.y }
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  // Control point offset perpendicular to the path gives a natural, slightly curved movement.
+  const control = { x: (from.x + to.x) / 2 - dy * curve, y: (from.y + to.y) / 2 + dx * curve }
+  const trail = rt.pointer.pressed ? [{ x: from.x, y: from.y }] : null
+  await rt.animate(
+    duration,
+    (t) => {
+      const u = 1 - t
+      const x = u * u * from.x + 2 * u * t * control.x + t * t * to.x
+      const y = u * u * from.y + 2 * u * t * control.y + t * t * to.y
+      rt.pointer.moveTo(x, y)
+      if (trail) {
+        trail.push({ x, y })
+        rt.overlay.setTrail(trail.slice())
+      }
+    },
+    easing,
+  )
+}
+
+export class ScriptBuilder {
+  /** Shows the simulated pointer (mouse arrow or touch indicator). */
+  pointer(kind: PointerKind = 'mouse', from: Target = DEFAULT_START): ScriptStep {
+    return step('pointer', 0, (rt) => {
+      const point = rt.resolve(from) ?? rt.resolve(DEFAULT_START) ?? { x: 0, y: 0 }
+      rt.pointer.show(kind, point.x, point.y)
+    })
+  }
+
+  hidePointer(): ScriptStep {
+    return step('hide-pointer', 0, (rt) => {
+      rt.pointer.hide()
+      rt.overlay.setTrail(null)
+    })
+  }
+
+  moveTo(target: Target, options: { duration?: number; easing?: (t: number) => number; curve?: number; kind?: PointerKind } = {}): ScriptStep {
+    const duration = options.duration ?? 700
+    return step('move', duration, async (rt) => {
+      await ensurePointer(rt, options.kind ?? rt.pointer.kind)
+      const point = rt.resolve(target)
+      if (!point) {
+        await rt.sleep(duration)
+        return
+      }
+      await travel(rt, point, duration, options.easing ?? POINTER_EASING, options.curve ?? 0.12)
+    })
+  }
+
+  /** Moves through several targets along a smooth Catmull–Rom curve. */
+  path(targets: Target[], options: { duration?: number; easing?: (t: number) => number } = {}): ScriptStep {
+    const duration = options.duration ?? 1400
+    return step('path', duration, async (rt) => {
+      await ensurePointer(rt, rt.pointer.kind)
+      const points = [{ x: rt.pointer.x, y: rt.pointer.y }, ...targets.map((target) => rt.resolve(target)).filter((p): p is Point => !!p)]
+      if (points.length < 2) {
+        await rt.sleep(duration)
+        return
+      }
+      const segments = points.length - 1
+      await rt.animate(
+        duration,
+        (t) => {
+          const scaled = Math.min(segments - 1e-6, t * segments)
+          const index = Math.floor(scaled)
+          const local = scaled - index
+          const p0 = points[Math.max(0, index - 1)]
+          const p1 = points[index]
+          const p2 = points[index + 1]
+          const p3 = points[Math.min(points.length - 1, index + 2)]
+          const catmull = (a: number, b: number, c: number, d: number) =>
+            0.5 * (2 * b + (-a + c) * local + (2 * a - 5 * b + 4 * c - d) * local * local + (-a + 3 * b - 3 * c + d) * local * local * local)
+          rt.pointer.moveTo(catmull(p0.x, p1.x, p2.x, p3.x), catmull(p0.y, p1.y, p2.y, p3.y))
+        },
+        options.easing ?? smooth,
+      )
+    })
+  }
+
+  /** Circles around a target — useful for proximity and position-based effects. */
+  orbit(target: Target, options: { radius?: number; radiusY?: number; turns?: number; duration?: number; startAngle?: number } = {}): ScriptStep {
+    const duration = options.duration ?? 1800
+    return step('orbit', duration, async (rt) => {
+      await ensurePointer(rt, rt.pointer.kind)
+      const center = rt.resolve(target)
+      if (!center) {
+        await rt.sleep(duration)
+        return
+      }
+      const rx = options.radius ?? 40
+      const ry = options.radiusY ?? rx
+      const turns = options.turns ?? 1
+      const start = options.startAngle ?? Math.atan2(rt.pointer.y - center.y, rt.pointer.x - center.x)
+      const from = { x: rt.pointer.x, y: rt.pointer.y }
+      await rt.animate(
+        duration,
+        (t) => {
+          const angle = start + t * turns * Math.PI * 2
+          const ox = center.x + Math.cos(angle) * rx
+          const oy = center.y + Math.sin(angle) * ry
+          // Blend in from the current position during the first 15 % for a seamless start.
+          const blend = Math.min(1, t / 0.15)
+          rt.pointer.moveTo(lerp(from.x, ox, blend), lerp(from.y, oy, blend))
+        },
+        (t) => t,
+      )
+    })
+  }
+
+  hover(target: Target, options: { duration?: number; dwell?: number } = {}): ScriptItem[] {
+    return [this.moveTo(target, { duration: options.duration }), this.wait(options.dwell ?? 600)]
+  }
+
+  /** Clicks at the current position, or moves to `target` first. */
+  click(target?: Target, options: { moveDuration?: number; pressDuration?: number } = {}): ScriptItem[] {
+    const press = options.pressDuration ?? 110
+    return [
+      target ? this.moveTo(target, { duration: options.moveDuration ?? 650 }) : null,
+      step('click', press + 60, async (rt) => {
+        await ensurePointer(rt, rt.pointer.kind)
+        if (rt.settings.showClickIndicators) {
+          const id = rt.overlay.addRipple(rt.pointer.x, rt.pointer.y, rt.pointer.kind)
+          void rt.clock.sleep(700, rt.signal).then(() => rt.overlay.removeRipple(id), () => rt.overlay.removeRipple(id))
+        }
+        rt.pointer.down()
+        await rt.sleep(press)
+        rt.pointer.up()
+        await rt.sleep(60)
+      }),
+    ]
+  }
+
+  /** A touch tap (shows the touch indicator). */
+  tap(target?: Target, options: { moveDuration?: number } = {}): ScriptItem[] {
+    return [
+      step('touch', 0, async (rt) => ensurePointer(rt, 'touch')),
+      target ? this.moveTo(target, { duration: options.moveDuration ?? 600, kind: 'touch' }) : null,
+      ...this.click(undefined, { pressDuration: 90 }),
+    ]
+  }
+
+  press(target?: Target, options: { moveDuration?: number } = {}): ScriptItem[] {
+    return [
+      target ? this.moveTo(target, { duration: options.moveDuration ?? 650 }) : null,
+      step('press', 0, async (rt) => {
+        await ensurePointer(rt, rt.pointer.kind)
+        if (rt.settings.showClickIndicators) {
+          const id = rt.overlay.addRipple(rt.pointer.x, rt.pointer.y, rt.pointer.kind)
+          void rt.clock.sleep(700, rt.signal).then(() => rt.overlay.removeRipple(id), () => rt.overlay.removeRipple(id))
+        }
+        rt.pointer.down()
+      }),
+    ]
+  }
+
+  release(options: { click?: boolean } = {}): ScriptStep {
+    return step('release', 0, (rt) => {
+      rt.pointer.up({ click: options.click })
+      rt.overlay.setTrail(null)
+    })
+  }
+
+  /** Keeps the pointer pressed for `ms`, showing a hold-progress ring. */
+  hold(ms: number, options: { showProgress?: boolean } = {}): ScriptStep {
+    return step('hold', ms, async (rt) => {
+      const show = options.showProgress ?? true
+      await rt.animate(ms, (t) => {
+        if (show) rt.overlay.updatePointer({ holdProgress: t })
+      }, (t) => t)
+      rt.overlay.updatePointer({ holdProgress: null })
+    })
+  }
+
+  /** Moves while pressed (requires a preceding press). Shows the drag path. */
+  drag(to: Target, options: { duration?: number; easing?: (t: number) => number; curve?: number } = {}): ScriptStep {
+    const duration = options.duration ?? 800
+    return step('drag', duration, async (rt) => {
+      const point = rt.resolve(to)
+      if (!point) {
+        await rt.sleep(duration)
+        return
+      }
+      await travel(rt, point, duration, options.easing ?? smooth, options.curve ?? 0.04)
+    })
+  }
+
+  /** Relative drag by pixels from the current position (while pressed). */
+  dragBy(dx: number, dy: number, options: { duration?: number; easing?: (t: number) => number } = {}): ScriptStep {
+    const duration = options.duration ?? 600
+    return step('drag', duration, async (rt) => {
+      const to = { x: rt.pointer.x + dx, y: rt.pointer.y + dy }
+      await travel(rt, to, duration, options.easing ?? smooth, 0)
+    })
+  }
+
+  dragFromTo(from: Target, to: Target, options: { duration?: number; holdBefore?: number; holdAfter?: number; kind?: PointerKind } = {}): ScriptItem[] {
+    return [
+      options.kind === 'touch' ? step('touch', 0, async (rt) => ensurePointer(rt, 'touch')) : null,
+      this.moveTo(from, { duration: 650 }),
+      ...this.press(),
+      this.wait(options.holdBefore ?? 220),
+      this.drag(to, { duration: options.duration ?? 900 }),
+      this.wait(options.holdAfter ?? 150),
+      this.release({ click: false }),
+    ]
+  }
+
+  /** Touch swipe across a target by dx/dy pixels. */
+  swipe(target: Target, options: { dx: number; dy?: number; duration?: number; holdAfter?: number; release?: boolean }): ScriptItem[] {
+    return [
+      step('touch', 0, async (rt) => ensurePointer(rt, 'touch')),
+      this.moveTo(target, { duration: 600, kind: 'touch' }),
+      ...this.press(),
+      this.wait(80),
+      this.dragBy(options.dx, options.dy ?? 0, { duration: options.duration ?? 450, easing: cubicBezier(0.3, 0, 0.3, 1) }),
+      this.wait(options.holdAfter ?? 60),
+      options.release === false ? null : this.release({ click: false }),
+    ]
+  }
+
+  /**
+   * Scrolls a container inside the demo (never the page). `to` may be a pixel offset, 'start',
+   * 'end' or a target element to bring to the top of the container.
+   */
+  scroll(container: Target, options: { to?: number | 'start' | 'end' | Target; by?: number; duration?: number; axis?: 'x' | 'y'; easing?: (t: number) => number; showIndicator?: boolean }): ScriptStep {
+    const duration = options.duration ?? 1200
+    return step('scroll', duration, async (rt) => {
+      const element = rt.resolveElement(container)
+      if (!(element instanceof HTMLElement)) {
+        await rt.sleep(duration)
+        return
+      }
+      const axis = options.axis ?? 'y'
+      const prop = axis === 'y' ? 'scrollTop' : 'scrollLeft'
+      const max = axis === 'y' ? element.scrollHeight - element.clientHeight : element.scrollWidth - element.clientWidth
+      const start = element[prop]
+      let end = start
+      if (typeof options.by === 'number') end = start + options.by
+      else if (options.to === 'start') end = 0
+      else if (options.to === 'end') end = max
+      else if (typeof options.to === 'number') end = options.to
+      else if (options.to) {
+        const child = rt.resolveElement(options.to)
+        if (child) {
+          const childRect = child.getBoundingClientRect()
+          const rect = element.getBoundingClientRect()
+          end = start + (axis === 'y' ? childRect.top - rect.top : childRect.left - rect.left) - 8
+        }
+      }
+      end = Math.max(0, Math.min(max, end))
+      const previousBehavior = element.style.scrollBehavior
+      element.style.scrollBehavior = 'auto'
+      if (options.showIndicator !== false) rt.overlay.updatePointer({ scrolling: true })
+      try {
+        await rt.animate(duration, (t) => {
+          element[prop] = start + (end - start) * t
+        }, options.easing ?? smooth)
+      } finally {
+        element.style.scrollBehavior = previousBehavior
+        rt.overlay.updatePointer({ scrolling: false })
+      }
+    })
+  }
+
+  /** Dispatches wheel events at the pointer (for custom wheel handling such as overscroll). */
+  wheel(deltaY: number, options: { steps?: number; interval?: number; deltaX?: number } = {}): ScriptStep {
+    const steps = options.steps ?? 8
+    const interval = options.interval ?? 40
+    return step('wheel', steps * interval, async (rt) => {
+      rt.overlay.updatePointer({ scrolling: true })
+      try {
+        for (let i = 0; i < steps; i++) {
+          rt.pointer.wheel((options.deltaX ?? 0) / steps, deltaY / steps)
+          await rt.sleep(interval)
+        }
+      } finally {
+        rt.overlay.updatePointer({ scrolling: false })
+      }
+    })
+  }
+
+  /** Presses a key on the focused element inside the demo (or `target`). Shows a key cap. */
+  key(key: string, options: { target?: Target; modifiers?: KeyModifiers; hold?: number } = {}): ScriptStep {
+    const hold = options.hold ?? 90
+    return step('key', hold + 260, async (rt) => {
+      const element = keyTarget(rt, options.target)
+      const id = rt.overlay.addKey(keyLabel(key, options.modifiers))
+      dispatchKey(element, key, 'keydown', options.modifiers)
+      await rt.sleep(hold)
+      dispatchKey(element, key, 'keyup', options.modifiers)
+      void rt.clock.sleep(900, rt.signal).then(() => rt.overlay.removeKey(id), () => rt.overlay.removeKey(id))
+      await rt.sleep(260)
+    })
+  }
+
+  /** Types text into an input or textarea inside the demo, character by character. */
+  type(target: Target, text: string, options: { perChar?: number } = {}): ScriptStep {
+    const perChar = options.perChar ?? 80
+    return step('type', perChar * text.length + 100, async (rt) => {
+      const element = rt.resolveElement(target)
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+        await rt.sleep(perChar * text.length)
+        return
+      }
+      simulateFocus(rt.root, element)
+      for (const char of text) {
+        dispatchKey(element, char, 'keydown')
+        setNativeValue(element, element.value + char, char)
+        dispatchKey(element, char, 'keyup')
+        await rt.sleep(perChar)
+      }
+      await rt.sleep(100)
+    })
+  }
+
+  /** Clears an input (as if the user selected all and deleted). */
+  clear(target: Target): ScriptStep {
+    return step('clear', 120, async (rt) => {
+      const element = rt.resolveElement(target)
+      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) setNativeValue(element, '', null)
+      await rt.sleep(120)
+    })
+  }
+
+  focus(target: Target): ScriptStep {
+    return step('focus', 0, (rt) => {
+      const element = rt.resolveElement(target)
+      if (element instanceof HTMLElement) simulateFocus(rt.root, element)
+    })
+  }
+
+  wait(ms: number): ScriptStep {
+    return step('wait', ms, async (rt) => rt.sleep(ms))
+  }
+
+  /** Instructional caption at the bottom of the canvas (null hides it). */
+  caption(text: string | null): ScriptStep {
+    return step('caption', 0, (rt) => {
+      if (rt.settings.showCaptions) rt.overlay.setCaption(text)
+    })
+  }
+
+  /**
+   * "What to Notice" annotation pointing at a target. Non-blocking: playback continues while the
+   * note is visible for `hold` ms. Only shown when annotations are enabled.
+   */
+  notice(text: string, options: { target?: Target; placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'; hold?: number } = {}): ScriptStep {
+    return step('notice', 0, (rt) => {
+      if (!rt.settings.showNotices) return
+      const element = options.target ? rt.resolveElement(options.target) : null
+      const rect = element?.getBoundingClientRect()
+      const id = rt.overlay.addNotice({
+        text,
+        anchor: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+        placement: options.placement ?? 'auto',
+      })
+      void rt.clock.sleep(options.hold ?? 2200, rt.signal).then(
+        () => rt.overlay.removeNotice(id),
+        () => rt.overlay.removeNotice(id),
+      )
+    })
+  }
+
+  /** Calls the demo's imperative API (registered with useDemoApi) — for data-driven demos. */
+  call(fn: (context: { api: DemoApi; root: HTMLElement }) => void | Promise<void>, options: { duration?: number; label?: string } = {}): ScriptStep {
+    const duration = options.duration ?? 0
+    return step(
+      'call',
+      duration,
+      async (rt) => {
+        await fn({ api: rt.api, root: rt.root })
+        if (duration > 0) await rt.sleep(duration)
+      },
+      options.label,
+    )
+  }
+
+  /** Waits until a condition holds (checked every frame) or the timeout elapses. */
+  waitFor(predicate: (root: HTMLElement, api: DemoApi) => boolean, options: { timeout?: number } = {}): ScriptStep {
+    const timeout = options.timeout ?? 2000
+    return step('wait-for', timeout, async (rt) => {
+      const started = rt.clock.time
+      while (!predicate(rt.root, rt.api) && rt.clock.time - started < timeout) {
+        await rt.sleep(16)
+      }
+    })
+  }
+
+  /** Plays the demo's registered timeline (useDemoTimeline) from `from` to `to`. Seekable. */
+  timeline(options: { duration: number; from?: number; to?: number; easing?: (t: number) => number }): ScriptStep {
+    return step('timeline', options.duration, async (rt) => {
+      const from = options.from ?? 0
+      const to = options.to ?? 1
+      if (!rt.timeline) {
+        await rt.sleep(options.duration)
+        return
+      }
+      const timeline = rt.timeline
+      await rt.animate(options.duration, (t) => timeline.render(from + (to - from) * t), options.easing ?? ((t) => t))
+    })
+  }
+
+  /** Chapter marker on the progress bar. */
+  mark(label: string): ScriptStep {
+    return step('mark', 0, () => {}, label)
+  }
+
+  /** Runs several steps at the same time; duration is the longest of them. */
+  parallel(...items: ScriptItem[]): ScriptStep {
+    const steps = flattenScript(items)
+    const duration = Math.max(0, ...steps.map((s) => s.duration))
+    return step('parallel', duration, async (rt) => {
+      await Promise.all(steps.map((s) => s.run(rt)))
+    })
+  }
+}
+
+function keyTarget(rt: ScriptRuntime, target?: Target): Element {
+  if (target) {
+    const element = rt.resolveElement(target)
+    if (element) return element
+  }
+  return focusedElementIn(rt.root) ?? rt.root
+}
+
+export function flattenScript(items: ScriptItem[]): ScriptStep[] {
+  const out: ScriptStep[] = []
+  const visit = (item: ScriptItem) => {
+    if (!item) return
+    if (Array.isArray(item)) item.forEach(visit)
+    else out.push(item)
+  }
+  items.forEach(visit)
+  return out
+}
+
+/** Releases any simulated capture (used on reset). */
+export function clearSimulatedCaptures() {
+  simulatedCaptures.clear()
+}

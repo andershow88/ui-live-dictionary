@@ -1,0 +1,176 @@
+/*
+ * UI Live Dictionary — design tokens.
+ *
+ * The neutral palette, radius, chart palette, focus colour, card ring and popover shadow are taken
+ * verbatim from the shared ecosystem (MyUsage src/index.css, Agent Dashboard static/styles.css,
+ * News-Site static/styles.css). Tokens below the "app additions" markers extend that set for
+ * needs specific to this application (preview canvas, tertiary text, motion timing, elevation).
+ *
+ * Theme scoping: `:root`/`.light` carry the light values and `.dark` the dark values, so any
+ * subtree (e.g. a preview canvas forced to light or dark) can switch appearance by class alone.
+ */
+
+:root,
+.light {
+  /* — ecosystem (shadcn "Nova" neutral) — */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  /* 0.556 in the reference apps; 0.51 keeps ≥ 4.5:1 also on --muted / --secondary surfaces (WCAG AA). */
+  --muted-foreground: oklch(0.51 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --chart-1: #2a78d6;
+  --chart-2: #008300;
+  --chart-3: #e87ba4;
+  --chart-4: #eda100;
+  --chart-5: #1baf7a;
+  --focus: var(--chart-1);
+  --chip-on: color-mix(in oklab, var(--chart-1) 12%, var(--card));
+  --chip-on-border: color-mix(in oklab, var(--chart-1) 50%, transparent);
+
+  /* — app additions — */
+  --surface-elevated: oklch(1 0 0);
+  --canvas: oklch(0.982 0 0);
+  --canvas-foreground: oklch(0.145 0 0);
+  --canvas-grid: color-mix(in oklch, var(--foreground) 7%, transparent);
+  --canvas-border: oklch(0.915 0 0);
+  --text-tertiary: oklch(0.545 0 0);
+  --separator: oklch(0.94 0 0);
+  --accent-blue: var(--chart-1);
+  --accent-blue-foreground: #ffffff;
+  /* Accent as text: #2a78d6 is 4.4:1 on white; this deeper tone keeps ≥ 4.5:1 on white and --muted. */
+  --accent-blue-text: #1f6ac6;
+  --success: oklch(0.56 0.14 150);
+  --warning: oklch(0.7 0.15 70);
+  --error: var(--destructive);
+  --highlight: color-mix(in oklab, var(--chart-4) 32%, transparent);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.05);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.12);
+  --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.08);
+  --ring-card: 0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --chart-1: #3987e5;
+  --chart-2: #008300;
+  --chart-3: #d55181;
+  --chart-4: #c98500;
+  --chart-5: #199e70;
+  --focus: #6aa8f0;
+  --chip-on: color-mix(in oklab, var(--chart-1) 20%, var(--card));
+  --chip-on-border: color-mix(in oklab, var(--chart-1) 55%, transparent);
+
+  --surface-elevated: oklch(0.235 0 0);
+  --canvas: oklch(0.175 0 0);
+  --canvas-foreground: oklch(0.985 0 0);
+  --canvas-grid: color-mix(in oklch, var(--foreground) 6%, transparent);
+  --canvas-border: oklch(1 0 0 / 9%);
+  --text-tertiary: oklch(0.65 0 0);
+  --separator: oklch(1 0 0 / 7%);
+  --accent-blue-foreground: #ffffff;
+  --accent-blue-text: #6aa6f0;
+  --success: oklch(0.72 0.15 150);
+  --warning: oklch(0.8 0.14 75);
+  --highlight: color-mix(in oklab, var(--chart-4) 40%, transparent);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.25);
+  --shadow-md: 0 4px 14px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.45);
+  --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.35);
+
+  color-scheme: dark;
+}
+
+:root {
+  /* Radius hierarchy — base 0.625rem as in every ecosystem app. */
+  --radius: 0.625rem;
+
+  /* Typography */
+  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --sidebar-collapsed: 64px;
+  --topbar-height: 52px;
+  --inspector-panel-width: 300px;
+
+  /* Motion — application shell (spec §18). Demonstrations use their own, more expressive values. */
+  --duration-hover: 120ms;
+  --duration-press: 100ms;
+  --duration-small: 180ms;
+  --duration-panel: 280ms;
+  --duration-layout: 380ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+
+  /* Density (data-density on <html>): row heights and card paddings scale together. */
+  --row-height: 34px;
+  --card-preview-height: 188px;
+  --page-padding: 24px;
+}
+
+:root[data-density='compact'] {
+  --row-height: 30px;
+  --card-preview-height: 156px;
+  --page-padding: 18px;
+}
+
+:root[data-density='spacious'] {
+  --row-height: 38px;
+  --card-preview-height: 216px;
+  --page-padding: 32px;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --page-padding: 16px;
+  }
+}

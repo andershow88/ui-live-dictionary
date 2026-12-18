@@ -1,0 +1,561 @@
+import { DemoClock, isAbortError } from '../clock'
+import { OverlayStore } from '../pointer-simulation/overlay-store'
+import { PointerSimulator, simulatedCaptures } from '../pointer-simulation/simulator'
+import { ScriptBuilder, flattenScript } from '../script/builder'
+import type {
+  DemoApi,
+  DemoTimeline,
+  Point,
+  ScriptContext,
+  ScriptFactory,
+  ScriptRuntime,
+  ScriptStep,
+  StageSettings,
+  Target,
+} from '../script/types'
+import type { DemoMode, PatternConfig } from '@/registry/types'
+
+export type PlaybackStatus = 'idle' | 'playing' | 'paused' | 'finished'
+
+export interface Marker {
+  /** Position 0–1 on the progress bar. */
+  at: number
+  label: string
+}
+
+export interface ControllerSnapshot {
+  status: PlaybackStatus
+  mode: DemoMode
+  progress: number
+  speed: number
+  loop: boolean
+  /** Step Through index. */
+  step: number
+  stepCount: number
+  /** Step Through "Play All" is running. */
+  stepPlaying: boolean
+  /** Incremented on every reset; the stage remounts the demo with this key. */
+  resetKey: number
+  markers: Marker[]
+  totalDuration: number
+  /** A timeline is registered and the pattern allows scrubbing. */
+  seekable: boolean
+  /** The demo module is mounted and the script can run. */
+  ready: boolean
+  error: string | null
+}
+
+export interface StageBinding<C extends PatternConfig = PatternConfig> {
+  root: HTMLElement
+  script: ScriptFactory<C>
+  context: ScriptContext<C>
+  stepCount: number
+  getSettings: () => StageSettings
+  getApi: () => DemoApi
+  getTimeline: () => DemoTimeline | null
+}
+
+const builder = new ScriptBuilder()
+
+/**
+ * The DemoController (spec §23). One instance per demonstration stage. It owns the stage clock
+ * (speed, pause) and the overlay, runs automatic scripts with cancellation, and exposes a
+ * subscribable snapshot for the playback controls.
+ *
+ * Robustness rules:
+ *  - Every run gets its own AbortController; starting, resetting, switching mode or unmounting
+ *    aborts the previous run before anything else happens.
+ *  - Reset remounts the demonstration (new resetKey), guaranteeing a clean state.
+ *  - A play request issued before the demonstration is mounted is deferred until attach().
+ */
+export class DemoController {
+  readonly clock = new DemoClock()
+  readonly overlay = new OverlayStore()
+  readonly supportsSeek: boolean
+  private snapshot: ControllerSnapshot
+  private listeners = new Set<() => void>()
+  private binding: StageBinding | null = null
+  private pointer: PointerSimulator | null = null
+  private run: AbortController | null = null
+  private pendingPlay = false
+  private seekPosition: number | null = null
+
+  constructor(options: { mode?: DemoMode; speed?: number; loop?: boolean; supportsSeek?: boolean } = {}) {
+    this.supportsSeek = options.supportsSeek ?? false
+    this.clock.setSpeed(options.speed ?? 1)
+    this.snapshot = {
+      status: 'idle',
+      mode: options.mode ?? 'automatic',
+      progress: 0,
+      speed: this.clock.speed,
+      loop: options.loop ?? false,
+      step: 0,
+      stepCount: 0,
+      stepPlaying: false,
+      resetKey: 0,
+      markers: [],
+      totalDuration: 0,
+      seekable: false,
+      ready: false,
+      error: null,
+    }
+  }
+
+  /* ——— external store ——— */
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  getSnapshot = () => this.snapshot
+
+  private set(patch: Partial<ControllerSnapshot>) {
+    let changed = false
+    for (const key of Object.keys(patch) as Array<keyof ControllerSnapshot>) {
+      if (this.snapshot[key] !== patch[key]) {
+        changed = true
+        break
+      }
+    }
+    if (!changed) return
+    this.snapshot = { ...this.snapshot, ...patch }
+    for (const listener of Array.from(this.listeners)) listener()
+  }
+
+  /* ——— stage binding ——— */
+
+  attach(binding: StageBinding) {
+    this.binding = binding
+    this.pointer = new PointerSimulator(binding.root, this.overlay)
+    const markers = this.computeMarkers(binding)
+    this.set({
+      ready: true,
+      stepCount: binding.stepCount,
+      markers: markers.markers,
+      totalDuration: markers.total,
+      seekable: this.supportsSeek && !!binding.getTimeline(),
+      error: null,
+    })
+    if (this.pendingPlay) {
+      this.pendingPlay = false
+      void this.start()
+    }
+  }
+
+  detach(root: HTMLElement) {
+    if (this.binding?.root !== root) return
+    this.abortRun()
+    this.pointer?.cancel()
+    this.overlay.clear()
+    this.binding = null
+    this.pointer = null
+    this.set({ ready: false })
+  }
+
+  /** Re-evaluates markers when the configuration changes (durations may depend on it). */
+  refreshScript(context: ScriptContext) {
+    if (!this.binding) return
+    this.binding = { ...this.binding, context }
+    const markers = this.computeMarkers(this.binding)
+    this.set({ markers: markers.markers, totalDuration: markers.total })
+  }
+
+  /** Called by the stage when a timeline registers after attach. */
+  timelineChanged() {
+    this.set({ seekable: this.supportsSeek && !!this.binding?.getTimeline() })
+  }
+
+  setError(error: string | null) {
+    this.abortRun()
+    this.set({ error, status: 'idle' })
+  }
+
+  /* ——— public controls ——— */
+
+  play() {
+    const { status, mode } = this.snapshot
+    if (mode === 'step') {
+      void this.playSteps()
+      return
+    }
+    if (mode === 'manual') {
+      // Taking back control from the user: start from a clean state.
+      this.replay()
+      return
+    }
+    if (status === 'paused' && this.run) {
+      this.resume()
+      return
+    }
+    if (status === 'paused' && this.seekPosition !== null) {
+      void this.start(this.seekPosition)
+      return
+    }
+    if (status === 'finished' || status === 'playing' || this.snapshot.progress > 0) {
+      this.replay()
+      return
+    }
+    if (!this.binding) {
+      this.pendingPlay = true
+      return
+    }
+    void this.start()
+  }
+
+  pause() {
+    if (this.snapshot.status !== 'playing' && !this.snapshot.stepPlaying) return
+    this.clock.setPaused(true)
+    this.set({ status: 'paused' })
+  }
+
+  resume() {
+    if (this.snapshot.status !== 'paused') return
+    if (this.seekPosition !== null && !this.run) {
+      void this.start(this.seekPosition)
+      return
+    }
+    this.clock.setPaused(false)
+    this.set({ status: this.snapshot.stepPlaying ? 'idle' : 'playing' })
+  }
+
+  togglePlay() {
+    const { status } = this.snapshot
+    if (status === 'playing' || this.snapshot.stepPlaying) this.pause()
+    else if (status === 'paused') this.resume()
+    else this.play()
+  }
+
+  replay() {
+    this.reset()
+    if (this.snapshot.mode === 'manual' || this.snapshot.mode === 'step') this.set({ mode: 'automatic' })
+    this.pendingPlay = true
+  }
+
+  /** Stops playback and restores the demonstration's initial state. */
+  reset() {
+    this.abortRun()
+    this.pendingPlay = false
+    this.seekPosition = null
+    this.pointer?.cancel()
+    this.overlay.clear()
+    simulatedCaptures.clear()
+    this.clock.setPaused(false)
+    this.binding = null
+    this.pointer = null
+    this.set({
+      status: 'idle',
+      progress: 0,
+      stepPlaying: false,
+      error: null,
+      ready: false,
+      resetKey: this.snapshot.resetKey + 1,
+    })
+  }
+
+  /** Stops playback but keeps the current visual state. */
+  stop() {
+    this.abortRun()
+    this.pendingPlay = false
+    this.pointer?.cancel()
+    this.pointer?.hide()
+    this.overlay.clear()
+    this.clock.setPaused(false)
+    this.set({ status: 'idle', stepPlaying: false })
+  }
+
+  setSpeed(speed: number) {
+    this.clock.setSpeed(speed)
+    this.set({ speed: this.clock.speed })
+  }
+
+  setLoop(loop: boolean) {
+    this.set({ loop })
+  }
+
+  setMode(mode: DemoMode) {
+    if (mode === this.snapshot.mode) return
+    this.reset()
+    this.set({ mode, step: 0 })
+  }
+
+  setStep(step: number) {
+    const count = this.snapshot.stepCount
+    if (count === 0) return
+    const next = Math.max(0, Math.min(count - 1, step))
+    if (this.snapshot.mode !== 'step') this.setMode('step')
+    this.set({ step: next })
+  }
+
+  nextStep() {
+    this.abortRun()
+    this.set({ stepPlaying: false, status: 'idle' })
+    this.setStep(this.snapshot.step + 1)
+  }
+
+  previousStep() {
+    this.abortRun()
+    this.set({ stepPlaying: false, status: 'idle' })
+    this.setStep(this.snapshot.step - 1)
+  }
+
+  restartSteps() {
+    this.abortRun()
+    this.clock.setPaused(false)
+    this.set({ stepPlaying: false, status: 'idle', step: 0 })
+  }
+
+  /** Scrubs a time-based demonstration (only when a timeline is registered). */
+  seek(progress: number) {
+    const timeline = this.binding?.getTimeline()
+    if (!this.supportsSeek || !timeline) return
+    const p = Math.max(0, Math.min(1, progress))
+    this.abortRun()
+    this.pointer?.hide()
+    this.overlay.clear()
+    this.clock.setPaused(false)
+    this.seekPosition = p
+    timeline.render(p)
+    this.set({ progress: p, status: p >= 1 ? 'finished' : 'paused', mode: 'automatic' })
+  }
+
+  /**
+   * Stops all activity (owner unmounted). Deliberately reversible: React StrictMode remounts
+   * components, and a re-attached stage must keep working.
+   */
+  dispose() {
+    this.abortRun()
+    this.pendingPlay = false
+    this.pointer?.cancel()
+    this.overlay.clear()
+    this.clock.dispose()
+  }
+
+  /* ——— internals ——— */
+
+  private abortRun() {
+    if (this.run) {
+      this.run.abort()
+      this.run = null
+    }
+  }
+
+  private computeMarkers(binding: StageBinding) {
+    let steps: ScriptStep[] = []
+    try {
+      steps = flattenScript(binding.script(builder, binding.context))
+    } catch {
+      steps = []
+    }
+    const total = steps.reduce((sum, s) => sum + s.duration, 0)
+    const markers: Marker[] = []
+    let elapsed = 0
+    for (const s of steps) {
+      if (s.label && total > 0) markers.push({ at: elapsed / total, label: s.label })
+      elapsed += s.duration
+    }
+    return { total, markers }
+  }
+
+  private createRuntime(binding: StageBinding, signal: AbortSignal): ScriptRuntime {
+    const clock = this.clock
+    const root = binding.root
+    const pointer = this.pointer ?? new PointerSimulator(root, this.overlay)
+    this.pointer = pointer
+    const resolveElement = (target: Target): Element | null => resolveTargetElement(root, target)
+    return {
+      root,
+      clock,
+      signal,
+      pointer,
+      overlay: this.overlay,
+      settings: binding.getSettings(),
+      api: binding.getApi(),
+      timeline: binding.getTimeline(),
+      sleep: (ms) => clock.sleep(ms, signal),
+      animate: (duration, onFrame, easing = (t) => t) =>
+        new Promise<void>((resolve, reject) => {
+          if (signal.aborted) {
+            reject(new DOMException('Cancelled', 'AbortError'))
+            return
+          }
+          const start = clock.time
+          onFrame(easing(0))
+          if (duration <= 0) {
+            onFrame(easing(1))
+            resolve()
+            return
+          }
+          let unsubscribe = () => {}
+          const onAbort = () => {
+            unsubscribe()
+            reject(new DOMException('Cancelled', 'AbortError'))
+          }
+          unsubscribe = clock.subscribe(() => {
+            const t = Math.min(1, (clock.time - start) / duration)
+            onFrame(easing(t))
+            if (t >= 1) {
+              unsubscribe()
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }
+          })
+          signal.addEventListener('abort', onAbort, { once: true })
+        }),
+      resolve: (target) => resolveTargetPoint(root, target),
+      resolveElement,
+      throwIfAborted: () => {
+        if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+      },
+    }
+  }
+
+  private async start(fromSeek?: number) {
+    const binding = this.binding
+    if (!binding) {
+      this.pendingPlay = true
+      return
+    }
+    this.abortRun()
+    const run = new AbortController()
+    this.run = run
+    const signal = run.signal
+    this.clock.setPaused(false)
+    this.seekPosition = null
+    // Scripts may focus inputs inside the demo; give focus back when the run ends so keyboard
+    // shortcuts (Space, R…) keep working afterwards.
+    const focusBefore = typeof document !== 'undefined' ? document.activeElement : null
+    const focusOrigin = focusBefore instanceof HTMLElement && !binding.root.contains(focusBefore) ? focusBefore : null
+
+    let steps: ScriptStep[]
+    const timeline = binding.getTimeline()
+    if (fromSeek !== undefined && timeline) {
+      steps = [builder.timeline({ duration: timeline.duration * (1 - fromSeek), from: fromSeek, to: 1 })]
+    } else {
+      try {
+        steps = flattenScript(binding.script(builder, binding.context))
+      } catch (error) {
+        this.set({ error: error instanceof Error ? error.message : String(error), status: 'idle' })
+        return
+      }
+    }
+    const total = steps.reduce((sum, s) => sum + s.duration, 0) || 1
+    const offset = fromSeek ?? 0
+    const runtime = this.createRuntime(binding, signal)
+    let completed = 0
+    let stepStart = this.clock.time
+    let currentDuration = 0
+    const unsubscribeProgress = this.clock.subscribe(() => {
+      if (signal.aborted) return
+      const within = Math.min(currentDuration, this.clock.time - stepStart)
+      const p = offset + (1 - offset) * ((completed + within) / total)
+      if (Math.abs(p - this.snapshot.progress) > 0.002) this.set({ progress: Math.min(1, p) })
+    })
+    this.set({ status: 'playing', progress: offset, error: null })
+
+    try {
+      for (const s of steps) {
+        if (signal.aborted) return
+        stepStart = this.clock.time
+        currentDuration = s.duration
+        await s.run(runtime)
+        completed += s.duration
+      }
+      if (signal.aborted) return
+      this.set({ progress: 1 })
+      await this.clock.sleep(450, signal)
+      this.pointer?.hide()
+      this.overlay.clear()
+      this.set({ status: 'finished' })
+      if (this.snapshot.loop) {
+        await this.clock.sleep(700, signal)
+        if (signal.aborted) return
+        this.replay()
+      }
+    } catch (error) {
+      if (isAbortError(error)) return
+      console.error('[demo] script failed', error)
+      this.set({ status: 'idle', error: error instanceof Error ? error.message : String(error) })
+    } finally {
+      unsubscribeProgress()
+      if (this.run === run) this.run = null
+      restoreFocus(binding.root, focusOrigin)
+    }
+  }
+
+  private async playSteps() {
+    const count = this.snapshot.stepCount
+    if (count === 0) return
+    this.abortRun()
+    const run = new AbortController()
+    this.run = run
+    this.clock.setPaused(false)
+    const startAt = this.snapshot.step >= count - 1 ? 0 : this.snapshot.step
+    this.set({ stepPlaying: true, status: 'idle', step: startAt })
+    try {
+      for (let i = startAt; i < count; i++) {
+        this.set({ step: i })
+        await this.clock.sleep(1900, run.signal)
+      }
+    } catch (error) {
+      if (!isAbortError(error)) console.error(error)
+    } finally {
+      if (this.run === run) {
+        this.run = null
+        this.set({ stepPlaying: false, status: 'idle' })
+      }
+    }
+  }
+}
+
+/** If focus was left inside the demo by an automatic run, return it to where it was before. */
+function restoreFocus(root: HTMLElement, origin: HTMLElement | null) {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !root.contains(active)) return
+  if (origin?.isConnected && !origin.closest('[inert]')) origin.focus({ preventScroll: true })
+  else active.blur()
+}
+
+/* ——— target resolution ——— */
+
+export function resolveTargetElement(root: HTMLElement, target: Target): Element | null {
+  if (typeof target === 'string') return root.querySelector(target)
+  if (typeof target === 'function') {
+    const result = target(root)
+    return result instanceof Element ? result : null
+  }
+  if ('selector' in target) {
+    if (target.index !== undefined) return root.querySelectorAll(target.selector)[target.index] ?? null
+    return root.querySelector(target.selector)
+  }
+  return null
+}
+
+export function resolveTargetPoint(root: HTMLElement, target: Target): Point | null {
+  const rootRect = root.getBoundingClientRect()
+  if (typeof target === 'string') return centerOf(root.querySelector(target))
+  if (typeof target === 'function') {
+    const result = target(root)
+    if (!result) return null
+    if (result instanceof Element) return centerOf(result)
+    return { x: rootRect.left + result.x, y: rootRect.top + result.y }
+  }
+  if ('point' in target) return { x: rootRect.left + target.point.x, y: rootRect.top + target.point.y }
+  if ('at' in target) {
+    const [fx, fy] = target.at
+    const [ox, oy] = target.offset ?? [0, 0]
+    return { x: rootRect.left + rootRect.width * fx + ox, y: rootRect.top + rootRect.height * fy + oy }
+  }
+  const element = resolveTargetElement(root, target)
+  if (!element) return null
+  const rect = element.getBoundingClientRect()
+  const [ax, ay] = target.anchor ?? [0.5, 0.5]
+  const [ox, oy] = target.offset ?? [0, 0]
+  return { x: rect.left + rect.width * ax + ox, y: rect.top + rect.height * ay + oy }
+}
+
+function centerOf(element: Element | null): Point | null {
+  if (!element) return null
+  const rect = element.getBoundingClientRect()
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}

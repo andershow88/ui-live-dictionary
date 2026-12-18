@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#fafafa" />
+    <meta name="description" content="UI Live Dictionary — an interactive reference library for UI patterns, microinteractions, motion and UX principles." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>UI Live Dictionary</title>
+    <script>
+      // Apply the stored theme before first paint (same approach as theme-init.js in Agent Dashboard / News-Site).
+      (function () {
+        try {
+          var raw = localStorage.getItem('ui-live-dictionary:settings');
+          var s = raw ? JSON.parse(raw).state || {} : {};
+          var theme = s.theme || 'system';
+          var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+          if (s.density) document.documentElement.dataset.density = s.density;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,118 @@
+import type { ConfigValue, ParameterDefinition, PatternConfig } from '@/registry/types'
+
+/**
+ * Configuration schema utilities: validation (clamping, option membership), formatting and the
+ * shareable-URL encoding (spec §29H). Only keys declared in the parameter schema are accepted, so
+ * a URL can never inject unrelated data.
+ */
+
+const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+const EASING = /^(?:linear|ease|ease-in|ease-out|ease-in-out|cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)|steps\(\s*\d+\s*(?:,\s*[a-z-]+\s*)?\))$/
+
+export function validateValue(parameter: ParameterDefinition, value: unknown): ConfigValue | undefined {
+  switch (parameter.type) {
+    case 'number': {
+      const n = typeof value === 'number' ? value : typeof value === 'string' ? Number.parseFloat(value) : Number.NaN
+      if (!Number.isFinite(n)) return undefined
+      const clamped = Math.min(parameter.max, Math.max(parameter.min, n))
+      const decimals = precisionOf(parameter)
+      return Number(clamped.toFixed(decimals))
+    }
+    case 'select':
+    case 'segmented': {
+      const s = String(value)
+      return parameter.options.some((option) => option.value === s) ? s : undefined
+    }
+    case 'boolean': {
+      if (typeof value === 'boolean') return value
+      if (value === 'true' || value === '1') return true
+      if (value === 'false' || value === '0') return false
+      return undefined
+    }
+    case 'color': {
+      const s = String(value)
+      return COLOR.test(s) ? s.toLowerCase() : undefined
+    }
+    case 'easing': {
+      const s = String(value).trim()
+      return EASING.test(s) ? s : undefined
+    }
+  }
+}
+
+export function precisionOf(parameter: { step: number; precision?: number }) {
+  if (parameter.precision !== undefined) return parameter.precision
+  const text = String(parameter.step)
+  const dot = text.indexOf('.')
+  return dot === -1 ? 0 : text.length - dot - 1
+}
+
+/** Returns a complete, valid configuration: defaults overlaid with every valid value from `input`. */
+export function sanitizeConfig<C extends PatternConfig>(schema: ParameterDefinition[], defaults: C, input: unknown): C {
+  const out = { ...defaults } as Record<string, ConfigValue>
+  if (!input || typeof input !== 'object') return out as C
+  for (const parameter of schema) {
+    const raw = (input as Record<string, unknown>)[parameter.key]
+    if (raw === undefined) continue
+    const value = validateValue(parameter, raw)
+    if (value !== undefined) out[parameter.key] = value
+  }
+  return out as C
+}
+
+export function isDefaultConfig(schema: ParameterDefinition[], defaults: PatternConfig, config: PatternConfig) {
+  return schema.every((parameter) => config[parameter.key] === defaults[parameter.key])
+}
+
+/** Changed values only, keyed by their URL key. */
+export function encodeConfigToSearch(schema: ParameterDefinition[], defaults: PatternConfig, config: PatternConfig): URLSearchParams {
+  const params = new URLSearchParams()
+  for (const parameter of schema) {
+    const value = config[parameter.key]
+    if (value === undefined || value === defaults[parameter.key]) continue
+    params.set(parameter.urlKey ?? parameter.key, String(value))
+  }
+  return params
+}
+
+/** Reads schema keys from a query string; unknown keys and invalid values are ignored. */
+export function decodeConfigFromSearch<C extends PatternConfig>(schema: ParameterDefinition[], defaults: C, search: URLSearchParams): { config: C; hasValues: boolean } {
+  const raw: Record<string, string> = {}
+  let hasValues = false
+  for (const parameter of schema) {
+    const value = search.get(parameter.urlKey ?? parameter.key) ?? search.get(parameter.key)
+    if (value !== null) {
+      raw[parameter.key] = value
+      hasValues = true
+    }
+  }
+  return { config: sanitizeConfig(schema, defaults, raw), hasValues }
+}
+
+export function formatValue(parameter: ParameterDefinition, value: ConfigValue | undefined): string {
+  if (value === undefined) return '—'
+  switch (parameter.type) {
+    case 'number': {
+      const n = Number(value)
+      const text = n.toFixed(precisionOf(parameter))
+      const unit = parameter.unit ?? ''
+      if (unit === '' || unit === '×') return unit === '×' ? `${text}×` : text
+      if (unit === '%') return `${text}%`
+      if (unit === 'deg') return `${text}°`
+      if (unit === 'items') return text
+      return `${text} ${unit}`
+    }
+    case 'select':
+    case 'segmented':
+      return parameter.options.find((option) => option.value === value)?.label ?? String(value)
+    case 'boolean':
+      return value ? 'On' : 'Off'
+    default:
+      return String(value)
+  }
+}
+
+/** Readable "Label: value" list, used in prompts and "Copy Current Configuration". */
+export function describeConfig(schema: ParameterDefinition[], config: PatternConfig): string[] {
+  return schema.map((parameter) => `${parameter.label}: ${formatValue(parameter, config[parameter.key])}`)
+}
