@@ -99,6 +99,8 @@ export default definePattern<StickyNavigationConfig>({
     { slug: 'smooth-scrolling', reason: 'Sticky headers cover content that anchor navigation scrolls to; both need a matching offset.' },
     { slug: 'sliding-indicator', reason: 'A common companion inside the bar: an indicator that glides between navigation items.' },
     { slug: 'scroll-reveal', reason: 'Another pattern driven by scroll position within the same container.' },
+    { slug: 'scroll-shadows', reason: 'Shadows that appear only when content scrolls under an edge, such as a sticky header.' },
+    { slug: 'scroll-progress', reason: 'A bar along the top edge that shows how far the reader has scrolled.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

@@ -1,5 +1,5 @@
 import { POINTER_EASING, cubicBezier } from '../animation/easing'
-import { dispatchKey, focusedElementIn, keyLabel, setNativeValue, simulateFocus, simulatedCaptures } from '../pointer-simulation/simulator'
+import { dispatchKey, focusedElementIn, keyLabel, nextTabbable, setNativeValue, simulateFocus } from '../pointer-simulation/simulator'
 import type { KeyModifiers } from '../pointer-simulation/simulator'
 import type { DemoApi, Point, PointerKind, ScriptItem, ScriptRuntime, ScriptStep, Target } from './types'
 
@@ -25,6 +25,63 @@ const smooth = cubicBezier(0.4, 0, 0.2, 1)
 
 function step(kind: string, duration: number, run: ScriptStep['run'], label?: string): ScriptStep {
   return { kind, duration, run, label }
+}
+
+/**
+ * A scripted press has to reach the element it names. When that element is covered, hidden from the simulator
+ * (`data-sim-ignore`), missing, not rendered or has moved away, the events go to something else and the step
+ * silently demonstrates nothing. A miss marks the demo root with `data-script-miss` (the end-to-end suite fails
+ * on it) and is logged during development. Positions, offsets and anchors outside the element name a place,
+ * not an element, and are not checked; neither is anything while the demo itself is not rendered (jsdom).
+ *
+ * Returns false when the named element does not exist at all. The press is then skipped: the pointer never
+ * travelled anywhere, so pressing would act on whatever happens to be under it (often the previous target).
+ */
+function verifyLanding(rt: ScriptRuntime, target: Target | undefined, action: string): boolean {
+  if (target === undefined || !rt.root.getClientRects().length) return true
+  if (typeof target === 'object' && !('selector' in target)) return true
+  const element = rt.resolveElement(target)
+  if (!element && typeof target === 'function') return true
+  if (typeof target === 'object' && element && (target.offset || target.anchor?.some((value) => value < 0 || value > 1))) return true
+  const hit = rt.pointer.hitTest()
+  if (element && hit && element.contains(hit)) return true
+  const name = typeof target === 'string' ? target : typeof target === 'function' ? 'a function target' : target.selector
+  rt.root.setAttribute('data-script-miss', `${action} ${name}`)
+  if (import.meta.env.DEV) {
+    const reached = hit ? `<${hit.tagName.toLowerCase()}${hit.getAttribute('data-demo') ? ` data-demo="${hit.getAttribute('data-demo')}"` : ''}>` : 'nothing'
+    console.warn(`[demo script] The ${action} on ${name} ${element ? `reached ${reached} instead of its target` : 'was skipped: no such element'}.`)
+  }
+  return !!element
+}
+
+function clickStep(press: number, target: Target | undefined, action: string): ScriptStep {
+  return step('click', press + 60, async (rt) => {
+    await ensurePointer(rt, rt.pointer.kind)
+    if (!verifyLanding(rt, target, action)) {
+      await rt.sleep(press + 60)
+      return
+    }
+    if (rt.settings.showClickIndicators) {
+      const id = rt.overlay.addRipple(rt.pointer.x, rt.pointer.y, rt.pointer.kind)
+      void rt.clock.sleep(700, rt.signal).then(() => rt.overlay.removeRipple(id), () => rt.overlay.removeRipple(id))
+    }
+    rt.pointer.down()
+    await rt.sleep(press)
+    rt.pointer.up()
+    await rt.sleep(60)
+  })
+}
+
+function pressStep(target: Target | undefined): ScriptStep {
+  return step('press', 0, async (rt) => {
+    await ensurePointer(rt, rt.pointer.kind)
+    if (!verifyLanding(rt, target, 'press')) return
+    if (rt.settings.showClickIndicators) {
+      const id = rt.overlay.addRipple(rt.pointer.x, rt.pointer.y, rt.pointer.kind)
+      void rt.clock.sleep(700, rt.signal).then(() => rt.overlay.removeRipple(id), () => rt.overlay.removeRipple(id))
+    }
+    rt.pointer.down()
+  })
 }
 
 function lerp(a: number, b: number, t: number) {
@@ -156,18 +213,27 @@ export class ScriptBuilder {
 
   /** Clicks at the current position, or moves to `target` first. */
   click(target?: Target, options: { moveDuration?: number; pressDuration?: number } = {}): ScriptItem[] {
-    const press = options.pressDuration ?? 110
+    return [target ? this.moveTo(target, { duration: options.moveDuration ?? 650 }) : null, clickStep(options.pressDuration ?? 110, target, 'click')]
+  }
+
+  /** A right click (secondary button) — fires `contextmenu`, no `click`. Moves to `target` first if given. */
+  rightClick(target?: Target, options: { moveDuration?: number } = {}): ScriptItem[] {
     return [
       target ? this.moveTo(target, { duration: options.moveDuration ?? 650 }) : null,
-      step('click', press + 60, async (rt) => {
+      step('right-click', 170, async (rt) => {
         await ensurePointer(rt, rt.pointer.kind)
+        if (!verifyLanding(rt, target, 'right click')) {
+          await rt.sleep(170)
+          return
+        }
         if (rt.settings.showClickIndicators) {
           const id = rt.overlay.addRipple(rt.pointer.x, rt.pointer.y, rt.pointer.kind)
           void rt.clock.sleep(700, rt.signal).then(() => rt.overlay.removeRipple(id), () => rt.overlay.removeRipple(id))
         }
-        rt.pointer.down()
-        await rt.sleep(press)
-        rt.pointer.up()
+        rt.overlay.updatePointer({ pressed: true })
+        rt.pointer.contextMenu()
+        await rt.sleep(110)
+        rt.overlay.updatePointer({ pressed: false })
         await rt.sleep(60)
       }),
     ]
@@ -178,22 +244,12 @@ export class ScriptBuilder {
     return [
       step('touch', 0, async (rt) => ensurePointer(rt, 'touch')),
       target ? this.moveTo(target, { duration: options.moveDuration ?? 600, kind: 'touch' }) : null,
-      ...this.click(undefined, { pressDuration: 90 }),
+      clickStep(90, target, 'tap'),
     ]
   }
 
   press(target?: Target, options: { moveDuration?: number } = {}): ScriptItem[] {
-    return [
-      target ? this.moveTo(target, { duration: options.moveDuration ?? 650 }) : null,
-      step('press', 0, async (rt) => {
-        await ensurePointer(rt, rt.pointer.kind)
-        if (rt.settings.showClickIndicators) {
-          const id = rt.overlay.addRipple(rt.pointer.x, rt.pointer.y, rt.pointer.kind)
-          void rt.clock.sleep(700, rt.signal).then(() => rt.overlay.removeRipple(id), () => rt.overlay.removeRipple(id))
-        }
-        rt.pointer.down()
-      }),
-    ]
+    return [target ? this.moveTo(target, { duration: options.moveDuration ?? 650 }) : null, pressStep(target)]
   }
 
   release(options: { click?: boolean } = {}): ScriptStep {
@@ -240,7 +296,7 @@ export class ScriptBuilder {
     return [
       options.kind === 'touch' ? step('touch', 0, async (rt) => ensurePointer(rt, 'touch')) : null,
       this.moveTo(from, { duration: 650 }),
-      ...this.press(),
+      pressStep(from),
       this.wait(options.holdBefore ?? 220),
       this.drag(to, { duration: options.duration ?? 900 }),
       this.wait(options.holdAfter ?? 150),
@@ -253,7 +309,7 @@ export class ScriptBuilder {
     return [
       step('touch', 0, async (rt) => ensurePointer(rt, 'touch')),
       this.moveTo(target, { duration: 600, kind: 'touch' }),
-      ...this.press(),
+      pressStep(target),
       this.wait(80),
       this.dragBy(options.dx, options.dy ?? 0, { duration: options.duration ?? 450, easing: cubicBezier(0.3, 0, 0.3, 1) }),
       this.wait(options.holdAfter ?? 60),
@@ -336,6 +392,29 @@ export class ScriptBuilder {
     })
   }
 
+  /**
+   * Presses Tab (Shift+Tab with `shift`) like a keyboard user. Synthetic key events have no default
+   * action, so the step performs the sequential focus navigation itself: unless the demo handles the key
+   * (a focus trap calls preventDefault), focus moves to `to`, or else to the next (previous) tabbable
+   * element inside the demo in tab order, wrapping at the ends. The keyup goes to the new focus.
+   */
+  tab(options: { shift?: boolean; to?: Target; hold?: number } = {}): ScriptStep {
+    const hold = options.hold ?? 90
+    const modifiers: KeyModifiers = options.shift ? { shiftKey: true } : {}
+    return step('key', hold + 260, async (rt) => {
+      const current = focusedElementIn(rt.root)
+      const id = rt.overlay.addKey(keyLabel('Tab', modifiers))
+      if (dispatchKey(current ?? rt.root, 'Tab', 'keydown', modifiers)) {
+        const next = options.to ? rt.resolveElement(options.to) : nextTabbable(rt.root, current, Boolean(options.shift))
+        if (next instanceof HTMLElement) simulateFocus(rt.root, next)
+      }
+      await rt.sleep(hold)
+      dispatchKey(focusedElementIn(rt.root) ?? rt.root, 'Tab', 'keyup', modifiers)
+      void rt.clock.sleep(900, rt.signal).then(() => rt.overlay.removeKey(id), () => rt.overlay.removeKey(id))
+      await rt.sleep(260)
+    })
+  }
+
   /** Types text into an input or textarea inside the demo, character by character. */
   type(target: Target, text: string, options: { perChar?: number } = {}): ScriptStep {
     const perChar = options.perChar ?? 80
@@ -385,16 +464,21 @@ export class ScriptBuilder {
 
   /**
    * "What to Notice" annotation pointing at a target. Non-blocking: playback continues while the
-   * note is visible for `hold` ms. Only shown when annotations are enabled.
+   * note is visible for `hold` ms. Only shown when annotations are enabled. Without a visible target (none given,
+   * missing, hidden at this stage size or outside the demo) it is a general note at the top of the stage.
    */
   notice(text: string, options: { target?: Target; placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'; hold?: number } = {}): ScriptStep {
     return step('notice', 0, (rt) => {
       if (!rt.settings.showNotices) return
       const element = options.target ? rt.resolveElement(options.target) : null
       const rect = element?.getBoundingClientRect()
+      // A target that is hidden at this stage size (no box) or lies outside the demo gets a general note, like a
+      // missing one: an anchored label would point at nothing.
+      const root = rt.root.getBoundingClientRect()
+      const visible = !!rect && (rect.width > 0 || rect.height > 0) && rect.right > root.left && rect.left < root.right && rect.bottom > root.top && rect.top < root.bottom
       const id = rt.overlay.addNotice({
         text,
-        anchor: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+        anchor: rect && visible ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
         placement: options.placement ?? 'auto',
       })
       void rt.clock.sleep(options.hold ?? 2200, rt.signal).then(
@@ -477,7 +561,3 @@ export function flattenScript(items: ScriptItem[]): ScriptStep[] {
   return out
 }
 
-/** Releases any simulated capture (used on reset). */
-export function clearSimulatedCaptures() {
-  simulatedCaptures.clear()
-}

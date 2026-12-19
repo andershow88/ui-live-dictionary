@@ -6,7 +6,7 @@ const documentation: PatternDocumentation = {
     whatItIs:
       'Hover feedback is a brief visual change on an interactive element while the pointer is over it. It confirms that the element is a target and that clicking will do something.',
     howItWorks:
-      'The element has a rest style and a hover style. A CSS transition interpolates between them over roughly 100–200 ms. The treatments compared here change one property group each: background tint, elevation (shadow and a small lift), scale, border colour, or text/icon colour — or combine a few of them.',
+      'The element has a rest style and a hover style. A CSS transition interpolates between them over roughly 100–200 ms. The treatments compared here change one property group each: background tint, elevation (shadow and a small lift), scale, border colour, or text/icon colour — or combine a few of them. Text links get their own treatment, the underline sweep: an underline scales in from the left edge on hover and keyboard focus and, when the pointer leaves, out towards the right edge.',
     trigger: 'The pointer entering (and leaving) an interactive element.',
     whyUseful:
       'Pointer users cannot tell a button from a label by looking alone. A quick response to hover gives immediate confirmation, reduces mis-clicks and makes an interface feel responsive.',
@@ -15,12 +15,14 @@ const documentation: PatternDocumentation = {
     commonlyUsed: ['List rows and table rows', 'Cards that open a detail view', 'Icon buttons in toolbars', 'Primary and secondary buttons', 'Navigation links'],
   },
   technical: {
-    animationProperties: ['background-color', 'border-color', 'color', 'box-shadow', 'transform: translateY() scale()'],
+    animationProperties: ['background-color', 'border-color', 'color', 'box-shadow', 'transform: translateY() scale()', 'transform: scaleX() with transform-origin (underline sweep)'],
     implementationTechniques: [
       'A CSS transition listing only the properties that change',
       'Tinting with color-mix() against the foreground colour so the same rule works in light and dark themes',
       'Elevation as a larger, softer box-shadow together with a 1–2 px lift',
       'A shorter or scaled-down state for :active to give press feedback',
+      'Underline sweep: a ::after pseudo-element under the link scales from scaleX(0) to scaleX(1); its transform-origin is right at rest and left on hover, so the line enters from the left and leaves to the right',
+      'The pseudo-element needs a one-line link (display: inline-block). For links that can wrap, animate background-size of a linear-gradient background on the inline link instead, which follows every line',
     ],
     suggestedTiming: '100–160 ms for backgrounds and colours; 150–250 ms for elevation and scale. Leaving can be as fast as or slightly faster than entering.',
     suggestedEasing: 'A decelerating curve such as ease-out or cubic-bezier(0.2, 0, 0, 1). Avoid overshoot for dense lists; reserve it for playful controls.',
@@ -34,6 +36,8 @@ const documentation: PatternDocumentation = {
       'Give :focus-visible a style at least as visible as the hover style; do not rely on hover alone to show interactivity.',
       'Hover and focus styling should not rely on colour change alone for meaning (WCAG 1.4.1 Use of Color).',
       'Respect prefers-reduced-motion by keeping colour/background changes and dropping lift and scale.',
+      'An underline that appears only on hover suits navigation and footer links, whose position marks them as links. Links in running text should stay underlined at rest so they are not identified by colour alone (WCAG 1.4.1, failure F73).',
+      'Show the underline sweep on :focus-visible as well, and keep a focus outline: keyboard users get the same confirmation as pointer users.',
     ],
   },
   bestPractices: {
@@ -44,33 +48,40 @@ const documentation: PatternDocumentation = {
       'Keep the change subtle: a 4–8 % tint, a 2 px lift or a 2–3 % scale is usually enough',
       'Use a faster transition for small controls and a slightly slower one for cards',
       'Add a distinct pressed state',
+      'Reserve the underline sweep for navigation, footer and other standalone links; links in body text keep their underline and only make it stronger',
     ],
     commonMistakes: [
       'Scale changes on rows or text that reflow or blur neighbouring content',
       'Transitions on “all” that animate unintended properties',
       'Different treatments for similar components, which makes the interface feel inconsistent',
       'Hover styles that are never reset on touch devices, leaving a “sticky” hover after tapping',
+      'Removing the underline from links in running text and showing it only on hover',
     ],
     mobile: ['Wrap hover styles in @media (hover: hover) so touch devices do not get a sticky hover state; provide a pressed state instead.'],
-    reducedMotion: 'Keep colour, background and border changes; remove translation and scale.',
+    reducedMotion: 'Keep colour, background and border changes; remove translation and scale. The underline sweep becomes a short fade (at most 150 ms) of a full-width underline.',
   },
   useCases: [
     { context: 'File browser', example: 'Rows tint on hover and show the row actions.' },
     { context: 'Dashboard', example: 'Metric cards lift slightly to signal that they open a detail view.' },
     { context: 'Toolbar', example: 'Icon buttons gain a rounded background so the target area is visible.' },
+    { context: 'Site navigation', example: 'Header links draw an underline in from the left on hover and keyboard focus.' },
   ],
   interpretationNote:
-    '“Hover feedback” is a descriptive name rather than an established term. It is interpreted here as the full set of subtle state changes on hover (background, elevation, scale, border, colour) that can be compared and tuned.',
+    '“Hover feedback” is a descriptive name rather than an established term. It is interpreted here as the full set of subtle state changes on hover (background, elevation, scale, border, colour, and an underline sweep for text links) that can be compared and tuned.',
   references: [
     { title: ':hover', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/:hover', source: 'MDN' },
     { title: 'Using CSS transitions', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_transitions/Using_CSS_transitions', source: 'MDN' },
     { title: 'hover media feature', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/@media/hover', source: 'MDN' },
     { title: 'color-mix()', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/color-mix', source: 'MDN' },
     { title: 'Understanding Success Criterion 1.4.1: Use of Color', url: 'https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html', source: 'W3C' },
+    { title: 'F73: Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without color vision', url: 'https://www.w3.org/WAI/WCAG22/Techniques/failures/F73', source: 'W3C' },
+    { title: 'G183: Using a contrast ratio of at least 3:1 to distinguish inline text links from surrounding text', url: 'https://www.w3.org/WAI/WCAG22/Techniques/general/G183', source: 'W3C' },
+    { title: 'transform-origin', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/transform-origin', source: 'MDN' },
+    { title: '::after', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/::after', source: 'MDN' },
   ],
 }
 
-const LABELS: Record<string, string> = { background: 'background tint', elevation: 'elevation', scale: 'scale', border: 'border', color: 'colour', combined: 'combined' }
+const LABELS: Record<string, string> = { background: 'background tint', elevation: 'elevation', scale: 'scale', border: 'border', color: 'colour', underline: 'underline sweep', combined: 'combined' }
 
 function hoverRules(config: HoverFeedbackConfig) {
   const i = config.intensity
@@ -90,7 +101,156 @@ function hoverRules(config: HoverFeedbackConfig) {
   return rules.join('\n')
 }
 
+/** Underline thickness: 2 px at intensity 1×, in half-pixel steps from 1 to 4 px (the demo uses the same rule). */
+const thickness = (intensity: number) => Math.min(4, Math.max(1, Math.round(4 * intensity) / 2))
+
+function underlineCss(config: HoverFeedbackConfig) {
+  const t = thickness(config.intensity)
+  return `/* Navigation links: the underline sweeps in from the left and leaves to the right. */
+.nav-link {
+  position: relative;
+  display: inline-block; /* one line: a pseudo-element cannot follow a link that wraps */
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: ${t}px;
+  border-radius: ${t}px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform ${config.duration}ms ${config.easing};
+}
+
+/* Hover only on devices that can hover; keyboard focus everywhere. */
+@media (hover: hover) {
+  .nav-link:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+
+.nav-link:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* Links in running text keep their underline at rest; hover only makes it stronger. */
+.prose a {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .prose a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link::after {
+    transform: scaleX(1);
+    opacity: 0;
+    transition: opacity ${Math.min(config.duration, 150)}ms ease-out;
+  }
+
+  .nav-link:hover::after,
+  .nav-link:focus-visible::after {
+    opacity: 1;
+  }
+}`
+}
+
+function underlineImplementation(config: HoverFeedbackConfig): ImplementationExample[] {
+  const t = thickness(config.intensity)
+  return [
+    {
+      id: 'css',
+      label: 'CSS',
+      language: 'css',
+      explanation: `An underline sweep for navigation links: a ${t} px line under the link that enters from the left over ${config.duration} ms and leaves to the right. Links in running text keep a resting underline.`,
+      code: underlineCss(config),
+      notes: [
+        'transform-origin changes at once (it is not in the transition), so a hidden line always grows from the left and shrinks to the right.',
+        'For links that can wrap onto several lines, animate background-size of a linear-gradient background on the inline link instead of a pseudo-element.',
+      ],
+    },
+    {
+      id: 'react',
+      label: 'React + TypeScript',
+      language: 'tsx',
+      explanation: 'The same sweep with hover and keyboard focus kept in state, for components that already style through props or when hover has to drive other behaviour.',
+      code: `import { useState } from 'react'
+import type { ComponentProps } from 'react'
+
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+export function SweepLink({ children, style, ...props }: ComponentProps<'a'>) {
+  const [hovered, setHovered] = useState(false)
+  const [focusVisible, setFocusVisible] = useState(false)
+  const shown = hovered || focusVisible
+  const reduce = reduceMotion()
+
+  return (
+    <a
+      {...props}
+      // Touch has no hover: only mouse and pen pointers show it, so a tap leaves no sticky underline.
+      onPointerEnter={(event) => setHovered(event.pointerType !== 'touch')}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={(event) => setFocusVisible(event.currentTarget.matches(':focus-visible'))}
+      onBlur={() => setFocusVisible(false)}
+      style={{ ...style, position: 'relative', display: 'inline-block' }}
+    >
+      {children}
+      <span
+        aria-hidden
+        style={{
+          position: 'absolute', left: 0, right: 0, bottom: -2,
+          height: ${t}, borderRadius: ${t}, background: 'currentColor',
+          ...(reduce
+            ? { opacity: shown ? 1 : 0, transition: 'opacity ${Math.min(config.duration, 150)}ms ease-out' }
+            : {
+                transform: shown ? 'scaleX(1)' : 'scaleX(0)',
+                transformOrigin: shown ? 'left' : 'right',
+                transition: 'transform ${config.duration}ms ${config.easing}',
+              }),
+        }}
+      />
+    </a>
+  )
+}`,
+      notes: ['Keep a visible focus outline on the link as well (for example with :focus-visible in CSS); the underline adds to it.'],
+    },
+  ]
+}
+
+function underlinePrompt(config: HoverFeedbackConfig) {
+  const t = thickness(config.intensity)
+  return `Implement an underline sweep as the hover feedback for navigation links.
+
+Visual behaviour: each navigation link has a ${t} px underline in its text colour, drawn by a ::after pseudo-element just below the text (position: absolute; left: 0; right: 0; bottom: -2px; the link is display: inline-block). At rest the line is transform: scaleX(0) with transform-origin: right. On hover (inside @media (hover: hover)) and on :focus-visible it becomes scaleX(1) with transform-origin: left, so it sweeps in from the left and, when the pointer leaves, out to the right. Transition: transform ${config.duration} ms with easing ${config.easing}; transform-origin is not transitioned.
+
+Links in running text are different: they keep a visible underline at rest (1 px, offset 3 px) and only make it stronger on hover, so they are never identified by colour alone (WCAG 1.4.1).
+
+Requirements:
+- Links stay real <a href> elements and keep a visible :focus-visible outline in addition to the underline.
+- Animate only transform; never width, which would trigger layout on every frame.
+- Under prefers-reduced-motion: reduce, show the full-width underline with an opacity fade of at most 150 ms instead of the sweep.
+- For links that can wrap onto several lines, animate background-size of a linear-gradient background on the inline link instead of a pseudo-element.`
+}
+
 function css(config: HoverFeedbackConfig) {
+  if (config.treatment === 'underline') return underlineCss(config)
   return `.interactive {
   border: 1px solid transparent;
   transition-property: background-color, border-color, box-shadow, color, transform;
@@ -124,6 +284,7 @@ ${config.pressFeedback ? `
 }
 
 function implementation(config: HoverFeedbackConfig): ImplementationExample[] {
+  if (config.treatment === 'underline') return underlineImplementation(config)
   return [
     {
       id: 'css',
@@ -175,6 +336,7 @@ export function HoverRow({ children, ...props }: ComponentProps<'button'>) {
 }
 
 function prompt(config: HoverFeedbackConfig) {
+  if (config.treatment === 'underline') return underlinePrompt(config)
   return `Implement consistent hover feedback for interactive elements (list rows, cards, icon buttons and buttons).
 
 Treatment: ${LABELS[config.treatment] ?? config.treatment}, at an intensity of ${config.intensity}× the default strength. Transition duration ${config.duration} ms with easing ${config.easing}. Press feedback: ${config.pressFeedback ? 'scale to 0.97 while pressed' : 'none'}.

@@ -135,9 +135,9 @@
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
   /* Layout */
-  --sidebar-width: 240px;
+  --sidebar-width: 256px;
   --sidebar-collapsed: 64px;
-  --topbar-height: 52px;
+  --topbar-height: 48px;
   --inspector-panel-width: 300px;
 
   /* Motion — application shell (spec §18). Demonstrations use their own, more expressive values. */
@@ -150,6 +150,9 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  /* Theme change: the circle of the Circular Theme Reveal (src/lib/theme-transition.ts). */
+  --duration-theme-wave: 600ms;
+  --ease-theme-wave: cubic-bezier(0.45, 0.05, 0.55, 0.95);
 
   /* Density (data-density on <html>): row heights and card paddings scale together. */
   --row-height: 34px;

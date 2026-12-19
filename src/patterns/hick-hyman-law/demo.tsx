@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, SyntheticEvent } from 'react'
 import { CheckIcon, ChevronRightIcon, RotateCcwIcon, SearchIcon, XIcon } from 'lucide-react'
-import { useDemoApi, useDemoClock, useDemoTimers } from '@/engine'
+import { useDemoApi, useDemoClock, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory, ScriptItem } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -158,6 +158,7 @@ function RtPlot({ runs, simulated }: { runs: Summary[]; simulated: boolean }) {
 /* ———————————————————— Demo ———————————————————— */
 
 export default function HickDemo({ config, mode, variant, size }: DemoProps<HickConfig>) {
+  const reduced = useReducedMotionAlternative()
   const clock = useDemoClock()
   const timers = useDemoTimers()
   const compact = size === 'card'
@@ -320,8 +321,9 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
         disabled={!active}
         onClick={(event) => select(item.id, event)}
         className={cn(
-          'min-w-0 truncate rounded-md px-2 text-left outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-focus',
-          compact ? 'h-[22px] text-[11px]' : 'h-8 text-[13px]',
+          'min-w-0 truncate rounded-md px-2 @max-[559px]/demo:px-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus',
+          !reduced && 'transition-colors duration-100',
+          compact ? 'h-[22px] text-[11px]' : 'h-8 text-[13px] @max-[699px]/demo:h-7 @max-[699px]/demo:text-[12px] @max-[559px]/demo:text-[11px]',
           'bg-secondary/70 text-foreground ring-1 ring-border',
           active ? 'cursor-pointer hover:bg-accent' : 'cursor-default text-foreground/80',
           picked && lastResult?.ok && 'bg-success/20 ring-success/60',
@@ -341,7 +343,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
     if (layout === 'grouped') {
       const gs = groupsOf(items)
       return (
-        <div className={cn('grid', compact ? 'gap-2' : 'gap-3')} style={{ gridTemplateColumns: `repeat(${gs.length}, minmax(0, 1fr))` }}>
+        <div className={cn('grid', compact ? 'gap-2' : 'gap-3 @max-[559px]/demo:gap-1.5')} style={{ gridTemplateColumns: `repeat(${gs.length}, minmax(0, 1fr))` }}>
           {gs.map((g) => (
             <div key={g} data-demo={`group-${g}`} className={cn('flex flex-col', compact ? 'gap-[3px]' : 'gap-1.5')}>
               {heading(g)}
@@ -370,7 +372,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
                 )}
               >
                 <span className="truncate">{g}</span>
-                <ChevronRightIcon className={cn('size-3.5 shrink-0 transition-transform', openGroup === g && 'rotate-90')} />
+                <ChevronRightIcon className={cn('size-3.5 shrink-0', !reduced && 'transition-transform', openGroup === g && 'rotate-90')} />
               </button>
             ))}
           </div>
@@ -424,7 +426,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
 
   const cueText =
     current.phase === 'ready' ? (
-      <span className="text-muted-foreground">{compact ? 'Find the named command' : 'You will be asked to find a named command'}</span>
+      <span className="text-muted-foreground">{compact ? 'Find the named command' : <><span className="@max-[559px]/demo:hidden">You will be asked to find a named command</span><span className="hidden @max-[559px]/demo:inline">Find the named command</span></>}</span>
     ) : current.phase === 'iti' ? (
       <span className="text-muted-foreground">Get ready…</span>
     ) : current.phase === 'done' ? (
@@ -445,7 +447,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
     )
 
   return (
-    <div className={cn('relative flex size-full gap-4 overflow-hidden', compact ? 'flex-col justify-center p-3' : 'flex-col p-5 @min-[700px]/demo:flex-row')}>
+    <div className={cn('relative flex size-full gap-4 overflow-hidden', compact ? 'flex-col justify-center p-3' : 'flex-row p-5 @max-[699px]/demo:gap-3 @max-[699px]/demo:p-3 @max-[699px]/demo:pb-11')}>
       <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-1.5' : 'gap-3')}>
         {compact ? null : (
           <div className="flex items-center justify-between gap-2">
@@ -463,8 +465,8 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
           </div>
         )}
 
-        <div data-demo="interface" className={cn('flex flex-col rounded-xl bg-card ring-1 ring-border', compact ? 'gap-1.5 p-2' : 'gap-3 p-3')}>
-          <div data-demo="cue" data-target={current.phase === 'cue' ? targetId : undefined} className={cn('flex items-center justify-between gap-2 rounded-lg bg-muted/70 px-2.5', compact ? 'h-7 text-[12px]' : 'h-10 text-[14px]')}>
+        <div data-demo="interface" className={cn('flex flex-col rounded-xl bg-card ring-1 ring-border', compact ? 'gap-1.5 p-2' : 'gap-3 p-3 @max-[699px]/demo:gap-2 @max-[699px]/demo:p-2 @max-[559px]/demo:p-1.5')}>
+          <div data-demo="cue" data-target={current.phase === 'cue' ? targetId : undefined} className={cn('flex items-center justify-between gap-2 rounded-lg bg-muted/70 px-2.5', compact ? 'h-7 text-[12px]' : 'h-10 @max-[699px]/demo:h-8 text-[14px]')}>
             <div className="min-w-0 truncate tabular-nums">{cueText}</div>
             {current.phase === 'ready' || current.phase === 'done' ? (
               <button
@@ -506,7 +508,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
       </div>
 
       {compact ? null : (
-        <div data-demo="results" className="flex min-h-0 w-full shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 ring-1 ring-border @min-[700px]/demo:w-[300px]">
+        <div data-demo="results" className="flex min-h-0 shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 @max-[699px]/demo:p-2.5 ring-1 ring-border @max-[559px]/demo:w-[170px] @max-[559px]/demo:text-[10.5px] @min-[560px]/demo:w-[240px] @min-[700px]/demo:w-[300px]">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{simulatedView ? 'Simulated results' : 'Your results'}</div>
             {shownRuns.length ? (
@@ -520,7 +522,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
               Simulated trials — run it yourself in Manual mode. The pointer’s delay is scripted with a log₂(n + 1) term, so this trend is built in and is not evidence.
             </div>
           ) : null}
-          <table className="w-full border-collapse text-[11.5px] tabular-nums">
+          <table className="w-full border-collapse text-[11.5px] tabular-nums @max-[559px]/demo:text-[10.5px]">
             <thead>
               <tr className="text-left text-muted-foreground">
                 <th className="py-1 pr-1 font-medium">n</th>

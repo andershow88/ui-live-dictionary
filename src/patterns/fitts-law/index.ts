@@ -88,7 +88,7 @@ export default definePattern<FittsConfig>({
     stepThrough: false,
     seek: false,
     responsivePreview: true,
-    reducedMotionAlternative: false,
+    reducedMotionAlternative: true,
   },
   comparison: {
     baselineLabel: 'Small, distant target',

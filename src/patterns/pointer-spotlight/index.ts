@@ -90,7 +90,7 @@ export default definePattern<PointerSpotlightConfig>({
     stepThrough: false,
     seek: false,
     responsivePreview: false,
-    reducedMotionAlternative: false,
+    reducedMotionAlternative: true,
   },
   comparison: {
     baselineLabel: 'Static cards',

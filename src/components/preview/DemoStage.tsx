@@ -66,6 +66,13 @@ interface DemoStageProps {
   showNotices?: boolean
   /** Called when the user clicks the canvas during automatic playback to take over. */
   onTakeOver?: () => void
+  /**
+   * For the second of two stages that play at the same time (Compare). A page has one focused element, so two
+   * scripts that focus fields would take focus from each other (and fire blur handlers). During automatic
+   * playback this stage's demo is inert like a card preview: scripted focus is emulated and the demo's own
+   * focus() calls cannot move the page's focus. At rest and in manual mode it is an ordinary stage.
+   */
+  isolateFocus?: boolean
   className?: string
   viewTransitionName?: string
   /** Rendered above the canvas content (e.g. a card's play badge). */
@@ -86,6 +93,7 @@ export function DemoStage({
   showCursor,
   showNotices,
   onTakeOver,
+  isolateFocus = false,
   className,
   viewTransitionName,
   children,
@@ -199,7 +207,8 @@ export function DemoStage({
       aria-label={label}
       role={label ? 'region' : undefined}
     >
-      <div className="absolute inset-0 flex items-center justify-center" style={{ transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: 'center' }}>
+      {/* Its own stacking context: z-indices inside a demo stay below the shield and the overlay (cursor, captions, notices). */}
+      <div className="absolute inset-0 isolate flex items-center justify-center" style={{ transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: 'center' }}>
         {error ? (
           <DemoFailure message={error.message} onRetry={retry} compact={isThumbnail} />
         ) : !Demo ? (
@@ -216,7 +225,7 @@ export function DemoStage({
             data-demo-driven={automatic ? '' : undefined}
             className={cn('relative shrink-0 [container-name:demo] [container-type:size]', viewport ? 'overflow-hidden rounded-xl bg-[var(--canvas)] ring-1 ring-canvas-border' : 'size-full')}
             style={viewport ? { width: viewport.width, height: viewport.height } : undefined}
-            inert={isThumbnail ? true : undefined}
+            inert={isThumbnail || (isolateFocus && automatic) ? true : undefined}
           >
             <DemoRuntimeContext.Provider value={runtime}>
               <DemoErrorBoundary resetKey={snapshot.resetKey} onError={(message) => controller.setError(message)} onRetry={() => controller.reset()} compact={isThumbnail}>
@@ -263,7 +272,8 @@ export function DemoStage({
 /**
  * Keeps CSS transitions, CSS animations and Web Animations inside the demo — and in the overlay that
  * visualises the demonstration (pointer, ripples, keys, captions) — in sync with the stage clock:
- * playbackRate follows Playback Speed and Pause freezes them. Other stage UI (the take-over hint,
+ * playbackRate follows Playback Speed and Pause freezes them (scroll-driven animations excepted: they follow
+ * the scroll position). Other stage UI (the take-over hint,
  * the loading indicator) keeps real time.
  *
  * Nothing runs while the stage is idle. New CSS transitions and animations are caught by their
@@ -290,6 +300,9 @@ function useAnimationSync(stageRef: React.RefObject<HTMLDivElement | null>, root
         return
       }
       for (const animation of animations) {
+        // Scroll-driven animations follow a scroll position, not time (scripted scrolls are already timed by
+        // the clock): playback speed and pause do not apply to them.
+        if (animation.timeline !== document.timeline) continue
         if (clock.paused) {
           if (animation.playState === 'running') {
             animation.pause()

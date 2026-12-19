@@ -20,11 +20,14 @@ test.describe('search (spec §12, §41C)', () => {
   for (const [query, expected] of cases) {
     test(`“${query}” finds ${expected}`, async ({ page }) => {
       await page.goto(`/patterns?q=${encodeURIComponent(query)}`)
-      const titles = page.locator('article h3, article [data-card-title]')
-      await expect(page.locator('article').first()).toBeVisible()
-      const top = (await page.locator('article').evaluateAll((cards) => cards.slice(0, 3).map((card) => card.textContent ?? ''))).join(' | ')
+      // Card titles only: previews can contain demo text (and demo articles) of their own.
+      await expect(page.locator('[data-pattern-card]').first()).toBeVisible()
+      const top = (
+        await page
+          .locator('[data-pattern-card]')
+          .evaluateAll((cards) => cards.slice(0, 3).map((card) => card.querySelector('a[href^="/patterns/"]')?.textContent ?? ''))
+      ).join(' | ')
       expect(top).toContain(expected)
-      void titles
     })
   }
 
@@ -37,7 +40,7 @@ test.describe('search (spec §12, §41C)', () => {
 test('library keyboard shortcuts, views and categories', async ({ page }) => {
   const errors = trackErrors(page)
   await page.goto('/patterns')
-  await expect(page.locator('article').first()).toBeVisible()
+  await expect(page.locator('[data-pattern-card]').first()).toBeVisible()
 
   // L / G switch views — but never while typing.
   await page.keyboard.press('l')
@@ -48,22 +51,31 @@ test('library keyboard shortcuts, views and categories', async ({ page }) => {
   await expect(page.getByRole('table')).toHaveCount(0)
   await page.locator(searchField).fill('')
 
-  // Category navigation from the sidebar.
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: /Scrolling/ }).click()
+  // Category navigation from the sidebar: categories sit in collapsed main categories.
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  const motion = nav.getByRole('button', { name: /^Motion & Effects/ })
+  await expect(motion).toHaveAttribute('aria-expanded', 'false')
+  await motion.click()
+  await expect(motion).toHaveAttribute('aria-expanded', 'true')
+  const scrolling = nav.getByRole('link', { name: /Scrolling/ })
+  const listed = Number((await scrolling.textContent())?.match(/\d+/)?.[0])
+  expect(listed).toBeGreaterThan(0)
+  await scrolling.click()
   await expect(page).toHaveURL(/\/categories\/scrolling/)
-  await expect(page.locator('article')).toHaveCount(5)
+  // The sidebar's count is the number of patterns the category shows.
+  await expect(page.locator('[data-pattern-card]')).toHaveCount(listed)
 
   // Favorites.
-  await page.locator('article').first().getByRole('button', { name: /^Add .* to favorites$/ }).click()
+  await page.locator('[data-pattern-card]').first().getByRole('button', { name: /^Add .* to favorites$/ }).click()
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: /Favorites/ }).click()
   await expect(page).toHaveURL(/\/favorites/)
-  await expect(page.locator('article')).toHaveCount(1)
+  await expect(page.locator('[data-pattern-card]')).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
 test('Quick Look opens from a focused card, navigates with arrows and restores focus', async ({ page }) => {
   await page.goto('/patterns')
-  const firstLink = page.locator('article').first().getByRole('link').first()
+  const firstLink = page.locator('[data-pattern-card]').first().getByRole('link').first()
   await firstLink.focus()
   await page.keyboard.press('q')
   const dialog = page.getByRole('dialog')
@@ -73,7 +85,7 @@ test('Quick Look opens from a focused card, navigates with arrows and restores f
   await expect(dialog.getByRole('heading').first()).not.toHaveText(firstName ?? '')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
-  await expect(page.locator('article').first().getByRole('link').first()).toBeFocused()
+  await expect(page.locator('[data-pattern-card]').first().getByRole('link').first()).toBeFocused()
 })
 
 test('command palette: search, open, commands, focus containment and restoration', async ({ page }) => {
@@ -103,7 +115,7 @@ test('command palette: search, open, commands, focus containment and restoration
 
 test('inspector shortcuts: Space, R, F, arrows, Escape (ignored while typing)', async ({ page }) => {
   await page.goto('/patterns')
-  await page.locator('article').first().getByRole('link').first().click()
+  await page.locator('[data-pattern-card]').first().getByRole('link').first().click()
   await expect(page).toHaveURL(/\/patterns\/magnetic-button/)
   const canvas = stage(page)
   await page.locator('body').click({ position: { x: 5, y: 5 } })

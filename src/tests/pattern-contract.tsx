@@ -66,7 +66,7 @@ async function mount(pattern: AnyPattern, size: 'stage' | 'card', variant: DemoV
  * Renders a pattern's demo inside a real DemoStage (manual mode) for behaviour tests. jsdom has no
  * layout, so assert on state and DOM, not on geometry.
  */
-export async function renderDemo(slug: string, options: { size?: 'stage' | 'card'; variant?: DemoVariant; config?: Partial<PatternConfig> } = {}) {
+export async function renderDemo(slug: string, options: { size?: 'stage' | 'card'; variant?: DemoVariant; config?: Partial<PatternConfig>; reducedMotion?: boolean } = {}) {
   const pattern = getPattern(slug)
   if (!pattern) throw new Error(`Unknown pattern ${slug}`)
   const size = options.size ?? 'stage'
@@ -74,7 +74,7 @@ export async function renderDemo(slug: string, options: { size?: 'stage' | 'card
   const config = sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, ...options.config })
   const view = render(
     <div style={{ width: size === 'card' ? 320 : 880, height: size === 'card' ? 190 : 520 }}>
-      <DemoStage pattern={pattern} controller={controller} config={config} variant={options.variant ?? 'enhanced'} size={size} />
+      <DemoStage pattern={pattern} controller={controller} config={config} variant={options.variant ?? 'enhanced'} size={size} reducedMotion={options.reducedMotion} />
     </div>,
   )
   await act(async () => {

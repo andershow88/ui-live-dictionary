@@ -57,6 +57,8 @@ export interface SettingsState {
   showAnnotations: boolean
   reducedMotion: ReducedMotionPreference
   inspectorPanelWidth: number
+  /** Sidebar sections and category groups the user expanded (true) or collapsed (false); missing = default. */
+  sidebarOpen: Record<string, boolean>
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -80,11 +82,22 @@ export const DEFAULT_SETTINGS: SettingsState = {
   showAnnotations: true,
   reducedMotion: 'system',
   inspectorPanelWidth: 300,
+  sidebarOpen: {},
 }
 
 interface SettingsActions {
   update: (patch: Partial<SettingsState>) => void
   reset: () => void
+}
+
+/** Only short lowercase ids with boolean values survive (at most 40 entries). */
+function asOpenState(value: unknown): Record<string, boolean> {
+  const result: Record<string, boolean> = {}
+  if (!isRecord(value)) return result
+  for (const [key, open] of Object.entries(value).slice(0, 40)) {
+    if (/^[a-z][a-z-]{0,39}$/.test(key) && typeof open === 'boolean') result[key] = open
+  }
+  return result
 }
 
 export function sanitizeSettings(raw: unknown): SettingsState {
@@ -112,6 +125,7 @@ export function sanitizeSettings(raw: unknown): SettingsState {
     showAnnotations: asBoolean(s.showAnnotations, d.showAnnotations),
     reducedMotion: asEnum(s.reducedMotion, ['system', 'reduce', 'allow'], d.reducedMotion),
     inspectorPanelWidth: Math.min(420, Math.max(260, asNumber(s.inspectorPanelWidth, d.inspectorPanelWidth))),
+    sidebarOpen: asOpenState(s.sidebarOpen),
   }
 }
 

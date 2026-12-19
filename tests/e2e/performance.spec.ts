@@ -23,13 +23,14 @@ async function framesDuring(page: Page, ms: number) {
   return after - before
 }
 
+/** Time-based animations that are running. Scroll-driven ones only advance when something scrolls. */
 const runningAnimations = (page: Page) =>
-  page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length)
+  page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running' && animation.timeline === document.timeline).length)
 
 test('the idle library runs no frame loop and no animations', async ({ page }) => {
   await seedSettings(page, { previewAutoplay: 'hover' })
   await page.goto('/patterns')
-  await expect(page.locator('article').first()).toBeVisible()
+  await expect(page.locator('[data-pattern-card]').first()).toBeVisible()
   await page.waitForTimeout(1500)
   expect(await framesDuring(page, 2000)).toBe(0)
   expect(await runningAnimations(page)).toBe(0)
@@ -60,7 +61,7 @@ test('leaving a playing demonstration cancels its playback', async ({ page }) =>
   await page.getByTestId('primary-play').click()
   await expect(stage(page)).toHaveAttribute('data-status', 'playing')
   await page.getByRole('link', { name: 'All Patterns' }).first().click()
-  await expect(page.locator('article').first()).toBeVisible()
+  await expect(page.locator('[data-pattern-card]').first()).toBeVisible()
   await page.waitForTimeout(1200)
   expect(await framesDuring(page, 1500)).toBe(0)
 })

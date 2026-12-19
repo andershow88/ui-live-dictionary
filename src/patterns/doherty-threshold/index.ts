@@ -99,7 +99,7 @@ export default definePattern<DohertyConfig>({
     stepThrough: false,
     seek: false,
     responsivePreview: true,
-    reducedMotionAlternative: false,
+    reducedMotionAlternative: true,
   },
   comparison: {
     baselineLabel: 'No feedback',
@@ -113,6 +113,8 @@ export default definePattern<DohertyConfig>({
     { slug: 'confirmation-pulse', reason: 'Immediate acknowledgement of an action before its result is known.' },
     { slug: 'toast-stack', reason: 'Confirmations after an asynchronous action completes.' },
     { slug: 'fitts-law', reason: 'A companion law on how long people take to reach a target; Doherty concerns how fast the system answers.' },
+    { slug: 'optimistic-ui', reason: 'Responding instantly by showing the expected result before the server confirms it.' },
+    { slug: 'delayed-spinner', reason: 'Deciding when a wait is long enough to deserve a loading indicator.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

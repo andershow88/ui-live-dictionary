@@ -207,12 +207,15 @@ export interface PatternDefinition<C extends PatternConfig = PatternConfig> {
   /** Stable identifier, equal to the slug. */
   id: string
   slug: string
-  /** Position in the initial collection (1–38). New patterns continue the sequence. */
+  /** Position in the collection: 1–38 for the original set; later patterns continue the sequence. */
   number: number
   name: string
   nameStatus: NameStatus
-  /** The name from the original source collection, kept as a searchable alias. */
-  originalName: string
+  /**
+   * The exact name from the original source collection (patterns 1–38), kept as a searchable alias.
+   * Patterns added later have no source name and omit it.
+   */
+  originalName?: string
   aliases: string[]
   shortDescription: string
   description: string

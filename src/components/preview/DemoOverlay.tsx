@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { MouseIcon } from 'lucide-react'
 import type { OverlayNotice, OverlayStore } from '@/engine/pointer-simulation/overlay-store'
 import { cn } from '@/lib/utils'
+import { NOTICE_INSET, placeNotice } from './notice-placement'
+import type { NoticeLayout, NoticeRect } from './notice-placement'
 
 /**
  * Presentation layer above a demonstration: simulated pointer, click/press/hold indicators, drag
@@ -28,6 +30,7 @@ export function DemoOverlay({
   const pointerRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<SVGCircleElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const captionRef = useRef<HTMLDivElement>(null)
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
 
   useEffect(() => {
@@ -130,13 +133,13 @@ export function DemoOverlay({
 
       {snapshot.caption && !compact ? (
         <div className="absolute inset-x-0 bottom-3 flex justify-center px-4">
-          <div key={snapshot.caption} className="animate-rise-in max-w-[90%] rounded-full bg-[color-mix(in_oklch,var(--foreground)_82%,transparent)] px-3 py-1.5 text-center text-xs font-medium text-background shadow-md backdrop-blur-sm">
+          <div key={snapshot.caption} ref={captionRef} className="animate-rise-in max-w-[90%] rounded-full bg-[color-mix(in_oklch,var(--foreground)_82%,transparent)] px-3 py-1.5 text-center text-xs font-medium text-background shadow-md backdrop-blur-sm">
             {snapshot.caption}
           </div>
         </div>
       ) : null}
 
-      {!compact ? snapshot.notices.map((notice) => <NoticeCallout key={notice.id} notice={notice} toLocal={toLocal} overlay={overlayRef} />) : null}
+      {!compact ? snapshot.notices.map((notice) => <NoticeCallout key={notice.id} notice={notice} toLocal={toLocal} overlay={overlayRef} caption={captionRef} />) : null}
     </div>
   )
 }
@@ -145,14 +148,30 @@ function NoticeCallout({
   notice,
   toLocal,
   overlay,
+  caption,
 }: {
   notice: OverlayNotice
   toLocal: (x: number, y: number) => { x: number; y: number }
   overlay: React.RefObject<HTMLDivElement | null>
+  caption: React.RefObject<HTMLDivElement | null>
 }) {
-  const bounds = overlay.current?.getBoundingClientRect()
-  const width = bounds?.width ?? 600
-  const height = bounds?.height ?? 400
+  const labelRef = useRef<HTMLDivElement>(null)
+  const [layout, setLayout] = useState<(NoticeLayout & { target: NoticeRect }) | null>(null)
+
+  // Placed once, before the first paint, from the label's measured size: the anchor is a snapshot taken when the
+  // notice was added, and the label must not jump when the caption changes underneath it.
+  useLayoutEffect(() => {
+    const label = labelRef.current
+    const bounds = overlay.current?.getBoundingClientRect()
+    if (!notice.anchor || !label || !bounds) return
+    const corner = toLocal(notice.anchor.left, notice.anchor.top)
+    const target = { x: corner.x, y: corner.y, w: notice.anchor.width, h: notice.anchor.height }
+    const captionTop = caption.current ? caption.current.getBoundingClientRect().top - bounds.top : null
+    const bottomInset = captionTop === null ? NOTICE_INSET : bounds.height - captionTop + 6
+    setLayout({ target, ...placeNotice(target, { w: label.offsetWidth, h: label.offsetHeight }, { w: bounds.width, h: bounds.height, bottomInset }, notice.placement) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   if (!notice.anchor) {
     return (
       <div className="animate-rise-in absolute top-3 left-1/2 max-w-[80%] -translate-x-1/2">
@@ -160,28 +179,17 @@ function NoticeCallout({
       </div>
     )
   }
-  const topLeft = toLocal(notice.anchor.left, notice.anchor.top)
-  const box = { x: topLeft.x, y: topLeft.y, w: notice.anchor.width, h: notice.anchor.height }
-  let placement = notice.placement
-  if (placement === 'auto') placement = box.y > height * 0.45 ? 'top' : 'bottom'
-  const gap = 34
-  const cx = box.x + box.w / 2
-  const cy = box.y + box.h / 2
-  const anchorPoint =
-    placement === 'top' ? { x: cx, y: box.y - 4 } : placement === 'bottom' ? { x: cx, y: box.y + box.h + 4 } : placement === 'left' ? { x: box.x - 4, y: cy } : { x: box.x + box.w + 4, y: cy }
-  const labelPoint =
-    placement === 'top' ? { x: cx, y: box.y - gap } : placement === 'bottom' ? { x: cx, y: box.y + box.h + gap } : placement === 'left' ? { x: box.x - gap, y: cy } : { x: box.x + box.w + gap, y: cy }
-  const clampedX = Math.min(width - 16, Math.max(16, labelPoint.x))
-  const transform =
-    placement === 'top' ? 'translate(-50%, -100%)' : placement === 'bottom' ? 'translate(-50%, 0)' : placement === 'left' ? 'translate(-100%, -50%)' : 'translate(0, -50%)'
   return (
     <>
-      <svg className="animate-fade-in absolute inset-0 size-full overflow-visible">
-        <rect x={box.x - 4} y={box.y - 4} width={box.w + 8} height={box.h + 8} rx="10" fill="none" stroke="var(--chart-4)" strokeWidth="1.5" strokeDasharray="4 3" />
-        <line x1={anchorPoint.x} y1={anchorPoint.y} x2={labelPoint.x} y2={labelPoint.y} stroke="var(--chart-4)" strokeWidth="1.25" />
-        <circle cx={anchorPoint.x} cy={anchorPoint.y} r="2.5" fill="var(--chart-4)" />
-      </svg>
-      <div className="animate-rise-in absolute max-w-[min(260px,70%)]" style={{ left: clampedX, top: labelPoint.y, transform }}>
+      {layout ? (
+        <svg className="animate-fade-in absolute inset-0 size-full overflow-visible">
+          <rect x={layout.target.x - 4} y={layout.target.y - 4} width={layout.target.w + 8} height={layout.target.h + 8} rx="10" fill="none" stroke="var(--chart-4)" strokeWidth="1.5" strokeDasharray="4 3" />
+          <line x1={layout.line.x1} y1={layout.line.y1} x2={layout.line.x2} y2={layout.line.y2} stroke="var(--chart-4)" strokeWidth="1.25" />
+          <circle cx={layout.line.x1} cy={layout.line.y1} r="2.5" fill="var(--chart-4)" />
+        </svg>
+      ) : null}
+      {/* Measured first (hidden at the corner, at its natural width), then placed. */}
+      <div ref={labelRef} className="animate-rise-in absolute w-max max-w-[min(260px,70%)]" style={layout ? { left: layout.left, top: layout.top } : { left: 0, top: 0, visibility: 'hidden' }}>
         <NoticeLabel text={notice.text} />
       </div>
     </>

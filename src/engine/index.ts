@@ -18,7 +18,7 @@ export {
   isSimulatedPointer,
 } from './react/hooks'
 export type { SpringControls, DemoTimers } from './react/hooks'
-export { captureLayout } from './animation/flip'
+export { captureLayout, screenScale } from './animation/flip'
 export type { FlipOptions } from './animation/flip'
 export { stepSpring, solveSpring, settlingTime, overshoot, dampingRatio, scaleSpring, DEFAULT_SPRING } from './animation/spring'
 export type { SpringConfig, SpringState } from './animation/spring'

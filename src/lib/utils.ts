@@ -10,6 +10,15 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.
 /** Platform-aware modifier label: ⌘ on macOS, Ctrl elsewhere. */
 export const MOD = isMac ? '⌘' : 'Ctrl'
 
+/** Decodes one URL path segment; a malformed escape (`%zz`) is kept as typed instead of throwing a URIError. */
+export function decodeSegment(segment: string) {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
 export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }

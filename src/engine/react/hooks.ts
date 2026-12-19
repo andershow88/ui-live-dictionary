@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { stepSpring } from '../animation/spring'
 import type { SpringConfig, SpringState } from '../animation/spring'
-import { simulatedCaptures, SIMULATED_POINTER_IDS } from '../pointer-simulation/simulator'
+import { releaseSimulatedCapture, setSimulatedCapture, SIMULATED_POINTER_IDS } from '../pointer-simulation/simulator'
 import type { DemoApi, DemoTimeline } from '../script/types'
 import { useDemoRuntime } from './context'
 
@@ -300,7 +300,7 @@ export function capturePointer(event: ReactPointerEvent<Element> | PointerEvent)
   const element = event.currentTarget as Element | null
   if (!element) return
   if (isSimulatedPointer(event)) {
-    simulatedCaptures.set(event.pointerId, element)
+    setSimulatedCapture(element, event.pointerId)
     return
   }
   try {
@@ -313,7 +313,7 @@ export function capturePointer(event: ReactPointerEvent<Element> | PointerEvent)
 export function releasePointer(event: ReactPointerEvent<Element> | PointerEvent) {
   const element = event.currentTarget as Element | null
   if (isSimulatedPointer(event)) {
-    simulatedCaptures.delete(event.pointerId)
+    if (element) releaseSimulatedCapture(element, event.pointerId)
     return
   }
   try {

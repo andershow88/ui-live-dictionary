@@ -89,6 +89,7 @@ export default definePattern<CheckmarkDrawConfig>({
     { slug: 'press-and-hold', reason: 'Ends in a success state that can use a drawn checkmark.' },
     { slug: 'icon-crossfade', reason: 'An alternative way to change an icon into a check.' },
     { slug: 'liquid-heart', reason: 'Another SVG-based success confirmation, with a fill instead of a stroke.' },
+    { slug: 'onboarding-checklist', reason: 'Checking off setup tasks one by one, each with a completion mark.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

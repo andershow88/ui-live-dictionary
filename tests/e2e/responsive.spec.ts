@@ -17,7 +17,7 @@ for (const [width, height] of VIEWPORTS) {
   test(`${width}×${height}: library and inspector stay usable`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/patterns')
-    await expect(page.locator('article').first()).toBeVisible()
+    await expect(page.locator('[data-pattern-card]').first()).toBeVisible()
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
     if (width < 768) {
       await page.getByRole('button', { name: 'Open navigation' }).click()

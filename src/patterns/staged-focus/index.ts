@@ -104,6 +104,8 @@ export default definePattern<StagedFocusConfig>({
     { slug: 'dropdown-menu', reason: 'The lighter, non-modal sibling of a focused surface.' },
     { slug: 'mask-reveal', reason: 'An alternative way to reveal content during the sequence.' },
     { slug: 'hick-hyman-law', reason: 'Removing competing choices behind the modal reduces decision effort.' },
+    { slug: 'modal-dialog', reason: 'The dialog the stages lead into: focus moves inside, stays there and returns to the trigger when it closes.' },
+    { slug: 'product-tour', reason: 'Guiding attention to one element at a time across a sequence of steps.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

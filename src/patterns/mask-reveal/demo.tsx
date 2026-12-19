@@ -69,15 +69,15 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
   const hidden = type !== 'text' && Number.isFinite(time) && time <= 0
 
   return (
-    <div className="relative flex size-full items-center justify-center overflow-hidden p-4">
-      <div className={cn('flex w-full flex-col items-center', compact ? 'max-w-[280px] gap-0' : 'max-w-[640px] gap-5')}>
+    <div className="relative flex size-full items-center justify-center overflow-hidden p-4 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3">
+      <div className={cn('flex w-full flex-col items-center', compact ? 'max-w-[280px] gap-0' : 'max-w-[640px] gap-5 @max-[559px]/demo:gap-3 [@container_demo_(max-height:440px)]:gap-3')}>
         <div data-demo="banner" className="w-full will-change-[clip-path]" style={{ ...bannerStyle, visibility: hidden ? 'hidden' : undefined }}>
-          <div className={cn('flex w-full overflow-hidden rounded-2xl border border-border bg-card shadow-md', compact ? 'gap-3 p-3.5' : 'gap-7 p-7')}>
+          <div className={cn('flex w-full overflow-hidden rounded-2xl border border-border bg-card shadow-md', compact ? 'gap-3 p-3.5' : 'gap-7 p-7 @max-[559px]/demo:gap-4 [@container_demo_(max-height:440px)]:gap-4 @max-[559px]/demo:p-4 [@container_demo_(max-height:440px)]:p-4')}>
             <div className="flex min-w-0 flex-1 flex-col justify-center">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">
                 <SparklesIcon className="size-3" /> Release 4.2
               </div>
-              <h3 data-demo="headline" className={cn('mt-2 font-semibold tracking-tight text-balance', compact ? 'text-[17px] leading-[1.2]' : 'text-[32px] leading-[1.12]')}>
+              <h3 data-demo="headline" className={cn('mt-2 font-semibold tracking-tight text-balance', compact ? 'text-[17px] leading-[1.2]' : 'text-[32px] leading-[1.12] @max-[559px]/demo:text-[24px] [@container_demo_(max-height:440px)]:text-[24px]')}>
                 {HEADLINE.map((line, i) => {
                   const p = type === 'text' ? ease(local(i * config.lineStagger)) : 1
                   return (
@@ -94,8 +94,8 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
               </h3>
               {!compact ? (
                 <>
-                  <p className="mt-3 max-w-[300px] text-[13.5px] leading-relaxed text-muted-foreground">Incremental compilation and smarter caching cut the median build from 94 to 31 seconds.</p>
-                  <div className="mt-4">
+                  <p className="mt-3 max-w-[300px] text-[13.5px] leading-relaxed text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">Incremental compilation and smarter caching cut the median build from 94 to 31 seconds.</p>
+                  <div className="mt-4 @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">
                     <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[12.5px] font-medium text-background">
                       Read the changelog <ArrowRightIcon className="size-3.5" />
                     </span>
@@ -103,7 +103,7 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
                 </>
               ) : null}
             </div>
-            <div className={cn('flex shrink-0 flex-col justify-center gap-2 rounded-xl border border-border bg-background p-2.5', compact ? 'w-[96px]' : 'w-[200px] gap-3 p-4')}>
+            <div className={cn('flex shrink-0 flex-col justify-center gap-2 rounded-xl border border-border bg-background p-2.5', compact ? 'w-[96px]' : 'w-[200px] gap-3 p-4 @max-[559px]/demo:w-[150px] [@container_demo_(max-height:440px)]:w-[150px] @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3')}>
               {!compact ? <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Build summary</div> : null}
               {[
                 ['Build time', 31, 'bg-accent-blue'],
@@ -125,8 +125,8 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
         </div>
 
         {!compact ? (
-          <div className="flex w-full items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5 shadow-xs">
+          <div className="flex w-full items-center gap-2 @max-[559px]/demo:gap-1.5 [@container_demo_(max-height:440px)]:gap-1.5">
+            <div className="flex items-center gap-1 rounded-lg border @max-[559px]/demo:gap-0 [@container_demo_(max-height:440px)]:gap-0 border-border bg-card p-0.5 shadow-xs">
               {TYPES.map((t) => (
                 <button
                   key={t.id}
@@ -135,7 +135,7 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
                   aria-pressed={type === t.id}
                   onClick={() => play(t.id)}
                   className={cn(
-                    'h-7 rounded-md px-2.5 text-[12px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus',
+                    'h-7 rounded-md px-2.5 @max-[559px]/demo:px-1.5 [@container_demo_(max-height:440px)]:px-1.5 @max-[559px]/demo:text-[11.5px] [@container_demo_(max-height:440px)]:text-[11.5px] text-[12px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus',
                     type === t.id ? 'bg-secondary text-foreground' : 'text-muted-foreground',
                   )}
                 >

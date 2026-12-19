@@ -4,6 +4,8 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { MenuIcon, SearchIcon } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { Sidebar } from './Sidebar'
+import { TopBar } from './TopBar'
+import { ThemeToggle } from './ThemeToggle'
 import { CommandPalette } from '@/features/command-palette/CommandPalette'
 import { QuickLook } from '@/features/quick-look/QuickLook'
 import { ShortcutsDialog } from '@/features/shortcuts/ShortcutsDialog'
@@ -15,6 +17,7 @@ import { useShortcuts } from '@/lib/shortcuts'
 import { Button } from '@/components/ui/button'
 import { RouteFallback } from './RouteFallback'
 import { cn } from '@/lib/utils'
+import { applyThemeToDocument } from '@/lib/theme-transition'
 
 /** Keeps <html> in sync with theme, density and motion preferences (spec §19, §25, §27). */
 function AppearanceSync() {
@@ -23,11 +26,9 @@ function AppearanceSync() {
   const reducedMotion = useReducedMotion()
   useLayoutEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('dark', theme === 'dark')
-    root.style.colorScheme = theme
+    applyThemeToDocument(theme)
     root.dataset.density = density
     root.dataset.reducedMotion = String(reducedMotion)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1c1c1c' : '#fafafa')
   }, [theme, density, reducedMotion])
   return null
 }
@@ -115,7 +116,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {!isDesktop ? (
-          <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-(--topbar-height) shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur-md">
             <Button variant="ghost" size="icon-sm" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}>
               <MenuIcon />
             </Button>
@@ -123,8 +124,11 @@ export function AppShell() {
             <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={() => setPaletteOpen(true)}>
               <SearchIcon />
             </Button>
+            <ThemeToggle />
           </header>
-        ) : null}
+        ) : (
+          <TopBar />
+        )}
         <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto outline-none" data-scroll-root>
           <Suspense fallback={<RouteFallback />}>
             <Outlet />

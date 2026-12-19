@@ -94,6 +94,8 @@ export default definePattern<DragLiftConfig>({
     { slug: 'rubber-band-overscroll', reason: 'Shares drag handling and spring-based release behaviour.' },
     { slug: 'tilt-card', reason: 'Also uses rotation and depth to make a card feel physical.' },
     { slug: 'shared-element-transition', reason: 'Related layout-aware motion that preserves identity between states.' },
+    { slug: 'file-dropzone', reason: 'A drop target for files dragged in from outside the page, with feedback for valid and invalid files.' },
+    { slug: 'resizable-panels', reason: 'Another drag interaction: moving a separator to resize the panes on either side.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

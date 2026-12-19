@@ -113,7 +113,7 @@ export default definePattern<HickConfig>({
     stepThrough: false,
     seek: false,
     responsivePreview: true,
-    reducedMotionAlternative: false,
+    reducedMotionAlternative: true,
   },
   comparison: {
     baselineLabel: 'Cluttered',
@@ -128,6 +128,7 @@ export default definePattern<HickConfig>({
     { slug: 'expandable-search', reason: 'Searching replaces scanning a long list of choices.' },
     { slug: 'origin-aware-menu', reason: 'Progressive disclosure: reveal options only when their parent is opened.' },
     { slug: 'doherty-threshold', reason: 'Another timing law: how quickly the system should respond to the choice.' },
+    { slug: 'chunking', reason: 'Grouping options into a few labelled sets: a common way to keep a long list of choices manageable.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

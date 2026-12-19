@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { BarChart3Icon, HistoryIcon, KeyRoundIcon, ScrollTextIcon, ShieldCheckIcon, ZapIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -48,12 +49,19 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
   const gridRef = useRef<HTMLDivElement>(null)
   const readoutRef = useRef<HTMLSpanElement>(null)
   const [active, setActive] = useState(false)
+  const [hot, setHot] = useState<number | null>(null)
+  const reduced = useReducedMotionAlternative()
   const enabled = variant === 'enhanced'
   const compact = size === 'card'
 
   const update = (clientX: number, clientY: number, target: EventTarget | null) => {
     const grid = gridRef.current
     if (!grid) return
+    if (reduced) {
+      const card = target instanceof Element ? target.closest<HTMLElement>('[data-spot]') : null
+      setHot(card ? Array.from(grid.querySelectorAll('[data-spot]')).indexOf(card) : null)
+      return
+    }
     for (const card of Array.from(grid.querySelectorAll<HTMLElement>('[data-spot]'))) {
       const rect = card.getBoundingClientRect()
       card.style.setProperty('--x', `${Math.round(clientX - rect.left)}px`)
@@ -69,9 +77,9 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
   const glowGradient = spotlightGradient({ ...config, radius: config.radius * 1.15 }, Math.min(1, config.intensity * 3.2 + 0.25))
 
   return (
-    <div className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'gap-0 p-3' : 'gap-4 p-6')}>
+    <div className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'gap-0 p-3' : 'gap-4 p-6 @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3')}>
       {!compact ? (
-        <div className="text-center">
+        <div className="text-center @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">
           <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Platform</div>
           <div className="mt-0.5 text-lg font-semibold tracking-tight">Everything your team needs</div>
         </div>
@@ -82,16 +90,23 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
         className={cn('grid w-full', compact ? 'max-w-[290px] grid-cols-3 gap-1.5' : 'max-w-[760px] grid-cols-3 gap-3')}
         onPointerEnter={() => setActive(true)}
         onPointerMove={(event) => update(event.clientX, event.clientY, event.target)}
-        onPointerLeave={() => setActive(false)}
+        onPointerLeave={() => {
+          setActive(false)
+          setHot(null)
+        }}
       >
         {FEATURES.map((feature, index) => (
           <div
             key={feature.title}
             data-spot
             data-demo={`card-${index + 1}`}
-            className={cn('relative overflow-hidden border border-border bg-card text-card-foreground', compact ? 'rounded-lg p-2' : 'rounded-2xl p-5')}
+            className={cn(
+              'relative overflow-hidden border bg-card text-card-foreground',
+              enabled && reduced && hot === index ? 'border-accent-blue bg-muted' : 'border-border',
+              compact ? 'rounded-lg p-2' : 'rounded-2xl p-5 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3',
+            )}
           >
-            {enabled ? (
+            {enabled && !reduced ? (
               <>
                 <div
                   aria-hidden
@@ -110,18 +125,18 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
               </>
             ) : null}
             <div className="relative">
-              <div className={cn('grid place-items-center rounded-lg bg-muted text-accent-blue-text', compact ? 'mb-1.5 size-5' : 'mb-4 size-9')}>
+              <div className={cn('grid place-items-center rounded-lg bg-muted text-accent-blue-text', compact ? 'mb-1.5 size-5' : 'mb-4 size-9 @max-[559px]/demo:mb-2 [@container_demo_(max-height:440px)]:mb-2 @max-[559px]/demo:size-7 [@container_demo_(max-height:440px)]:size-7')}>
                 <feature.icon className={compact ? 'size-3' : 'size-[18px]'} />
               </div>
-              <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm')}>{feature.title}</div>
-              {!compact ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{feature.text}</p> : null}
+              <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm @max-[559px]/demo:text-[13px] [@container_demo_(max-height:440px)]:text-[13px]')}>{feature.title}</div>
+              {!compact ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground @max-[559px]/demo:text-[12px] [@container_demo_(max-height:440px)]:text-[12px]">{feature.text}</p> : null}
             </div>
           </div>
         ))}
       </div>
       {!compact ? (
         <div className="rounded-full bg-muted px-3 py-1 font-mono text-[11px] text-muted-foreground">
-          {enabled ? <span ref={readoutRef}>--x / --y relative to the nearest card</span> : 'No pointer-reactive light — cards stay static'}
+          {enabled && reduced ? 'Reduced motion: the card under the pointer is highlighted, no moving light' : enabled ? <span ref={readoutRef}>--x / --y relative to the nearest card</span> : 'No pointer-reactive light — cards stay static'}
         </div>
       ) : null}
     </div>

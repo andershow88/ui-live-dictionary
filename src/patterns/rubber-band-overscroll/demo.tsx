@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { MusicIcon, PauseIcon } from 'lucide-react'
-import { capturePointer, releasePointer, stepSpring, useDemoClock, useDemoFrame, useDemoTimers, useTween } from '@/engine'
+import { capturePointer, releasePointer, stepSpring, useDemoClock, useDemoFrame, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -44,7 +44,9 @@ const CURVE = { w: 236, h: 150 }
 
 export default function RubberBandDemo({ config, variant, size }: DemoProps<RubberBandConfig>) {
   const compact = size === 'card'
-  const elastic = variant === 'enhanced'
+  const reduced = useReducedMotionAlternative()
+  const elastic = variant === 'enhanced' && !reduced
+  const hardStopEnhanced = variant === 'enhanced' && reduced
   const timers = useDemoTimers()
   const tween = useTween()
   const clock = useDemoClock()
@@ -53,6 +55,13 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
   const thumbRef = useRef<HTMLDivElement>(null)
   const dotRef = useRef<SVGCircleElement>(null)
   const readRef = useRef<HTMLDivElement>(null)
+  const edgeTopRef = useRef<HTMLDivElement>(null)
+  const edgeBottomRef = useRef<HTMLDivElement>(null)
+  const hitRef = useRef<'top' | 'bottom' | null>(null)
+  /** Ends the current edge highlight early; a new hit restarts the 450 ms instead of inheriting the old timer. */
+  const cancelHit = useRef<(() => void) | null>(null)
+  const hardRef = useRef(hardStopEnhanced)
+  hardRef.current = hardStopEnhanced
   const cfg = useRef(config)
   cfg.current = config
   const elasticRef = useRef(elastic)
@@ -117,6 +126,13 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
       thumb.style.transform = `translateY(${y}px)`
       thumb.dataset.active = String(s.mode !== 'idle')
     }
+    if (hardRef.current) {
+      // Reduced motion: a hard stop with a non-moving edge indicator that only changes opacity.
+      const pushing = s.mode === 'drag' || s.mode === 'wheel' ? (s.raw < 0 ? 'top' : s.raw > max ? 'bottom' : null) : null
+      const edge = pushing ?? hitRef.current
+      if (edgeTopRef.current) edgeTopRef.current.style.opacity = edge === 'top' ? '1' : '0'
+      if (edgeBottomRef.current) edgeBottomRef.current.style.opacity = edge === 'bottom' ? '1' : '0'
+    }
     const over = s.pos < 0 ? -s.pos : s.pos > max ? s.pos - max : 0
     const dot = dotRef.current
     if (dot) {
@@ -125,7 +141,9 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
       dot.setAttribute('cx', String(Math.min(CURVE.w - 6, (pull / (d * 4)) * (CURVE.w - 12) + 6)))
       dot.setAttribute('cy', String(CURVE.h - 6 - (Math.min(over, d) / d) * (CURVE.h - 14)))
       const read = readRef.current
-      if (read) read.textContent = over > 0.5 ? `Finger ${Math.round(pull)} px → content ${Math.round(over)} px (${Math.round((over / Math.max(1, pull)) * 100)}%)` : 'Within bounds: content follows 1 : 1'
+      const edgeNow = hardRef.current && (hitRef.current || ((s.mode === 'drag' || s.mode === 'wheel') && (s.raw < 0 || s.raw > max)))
+      if (read && hardRef.current) read.textContent = edgeNow ? 'Edge reached: content stops, the edge is highlighted' : 'Within bounds: content follows 1 : 1'
+      else if (read) read.textContent = over > 0.5 ? `Finger ${Math.round(pull)} px → content ${Math.round(over)} px (${Math.round((over / Math.max(1, pull)) * 100)}%)` : 'Within bounds: content follows 1 : 1'
     }
   }
 
@@ -177,6 +195,15 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
           s.spring = { x: s.pos - s.bound, v: Math.max(-cap, Math.min(cap, s.v * 0.85)) }
           s.mode = 'spring'
         } else {
+          if (hardRef.current) {
+            hitRef.current = s.pos < 0 ? 'top' : 'bottom'
+            cancelHit.current?.()
+            cancelHit.current = timers.after(450, () => {
+              cancelHit.current = null
+              hitRef.current = null
+              render()
+            })
+          }
           s.pos = s.pos < 0 ? 0 : max
           s.mode = 'idle'
           setMoving(false)
@@ -316,8 +343,8 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
   })()
 
   return (
-    <div className="relative flex size-full items-center justify-center gap-10 overflow-hidden">
-      <div className={cn('flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-md)]', compact ? 'w-[250px]' : 'w-[340px]')}>
+    <div className="relative flex size-full items-center justify-center gap-10 overflow-hidden @max-[559px]/demo:gap-4">
+      <div className={cn('flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-md)]', compact ? 'w-[250px]' : 'w-[340px] shrink-0 @max-[559px]/demo:w-[224px]')}>
         <div className={cn('flex items-center justify-between border-b border-separator bg-card px-4', compact ? 'h-8' : 'h-12')}>
           <div className={cn('font-semibold text-foreground', compact ? 'text-[12px]' : 'text-[14px]')}>Songs</div>
           <div className="text-[11px] text-muted-foreground tabular-nums">{TRACKS.length} tracks</div>
@@ -353,24 +380,30 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
               </div>
             ))}
           </div>
+          {hardStopEnhanced ? (
+            <>
+              <div ref={edgeTopRef} aria-hidden data-demo="edge-top" style={{ opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-accent-blue transition-opacity duration-150" />
+              <div ref={edgeBottomRef} aria-hidden data-demo="edge-bottom" style={{ opacity: 0 }} className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-accent-blue transition-opacity duration-150" />
+            </>
+          ) : null}
           <div
             ref={thumbRef}
             aria-hidden
             data-active="false"
-            className="pointer-events-none absolute top-0 right-1 w-[3px] rounded-full bg-foreground/35 opacity-0 transition-opacity duration-300 data-[active=true]:opacity-100"
+            className="pointer-events-none absolute top-0 right-1 w-[3px] rounded-full bg-foreground/35 opacity-0 transition-opacity duration-300 data-[active=true]:opacity-100 motion-reduce:transition-none"
           />
         </div>
       </div>
       {!compact ? (
-        <div className="hidden w-[260px] flex-col gap-3 min-[900px]:flex" data-sim-ignore>
+        <div className="flex w-[260px] flex-col gap-3 @max-[559px]/demo:w-[224px] @max-[459px]/demo:hidden" data-sim-ignore>
           <div>
             <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Resistance curve</div>
             <div className="mt-1 text-[12.5px] leading-snug text-muted-foreground">
-              {elastic ? 'offset = (1 − 1 / (x·c / d + 1)) · d' : 'Hard stop: offset = 0 beyond the edge'}
+              {elastic ? 'offset = (1 − 1 / (x·c / d + 1)) · d' : hardStopEnhanced ? 'Reduced motion: hard stop, offset = 0 beyond the edge' : 'Hard stop: offset = 0 beyond the edge'}
             </div>
           </div>
           <div className="rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-xs)]">
-            <svg width={CURVE.w} height={CURVE.h} viewBox={`0 0 ${CURVE.w} ${CURVE.h}`} className="block overflow-visible" aria-hidden>
+            <svg viewBox={`0 0 ${CURVE.w} ${CURVE.h}`} className="block h-auto w-full overflow-visible" aria-hidden>
               <line x1="6" y1={CURVE.h - 6} x2={CURVE.w - 6} y2={CURVE.h - 6} stroke="var(--separator)" />
               <line x1="6" y1="8" x2="6" y2={CURVE.h - 6} stroke="var(--separator)" />
               <line x1="6" y1="8" x2={CURVE.w - 6} y2="8" stroke="var(--muted-foreground)" strokeDasharray="3 3" opacity="0.5" />

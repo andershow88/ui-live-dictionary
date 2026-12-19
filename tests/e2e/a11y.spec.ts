@@ -13,6 +13,8 @@ const PAGES = [
   '/compare?a=hover-feedback&b=magnetic-button',
   '/playground',
   '/glossary',
+  '/contrast',
+  '/contrast?fg=%23777777&bg=%231c1c1c',
   '/learn',
   '/learn/motion-fundamentals',
   '/settings',
@@ -20,16 +22,24 @@ const PAGES = [
 ]
 
 async function audit(page: import('@playwright/test').Page) {
-  // Contrast is only meaningful once enter animations (fades, scales) have finished.
+  // Contrast is only meaningful once enter animations (fades, scales) have finished. Scroll-driven
+  // animations follow a scroll position and never finish on their own, so they are not awaited.
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity)
+        .filter(
+          (animation) =>
+            animation.playState === 'running' && animation.timeline === document.timeline && animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   )
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  // The Contrast Checker's preview shows the reader's own colour pair, which may fail on purpose.
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .exclude('[data-contrast-preview]')
+    .analyze()
   return results.violations.map((v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`)
 }
 
@@ -83,7 +93,7 @@ test('axe: command palette and Quick Look dialogs', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible()
   expect(await audit(page)).toEqual([])
   await page.keyboard.press('Escape')
-  await page.locator('article').first().getByRole('link').first().focus()
+  await page.locator('[data-pattern-card]').first().getByRole('link').first().focus()
   await page.keyboard.press('q')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.waitForTimeout(400)

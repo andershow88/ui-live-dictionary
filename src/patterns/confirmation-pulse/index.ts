@@ -90,6 +90,7 @@ export default definePattern<ConfirmationPulseConfig>({
     { slug: 'liquid-heart', reason: 'Another microinteraction that confirms a like with expressive motion.' },
     { slug: 'press-and-hold', reason: 'Can be followed by a pulse once the hold completes.' },
     { slug: 'toast-stack', reason: 'The heavier alternative when the confirmation needs text.' },
+    { slug: 'error-shake', reason: 'The failure counterpart: a brief shake when an action is rejected.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

@@ -61,3 +61,16 @@ src/
    responsive 320–2560 px, performance (idle loops, cleanup). Accessibility, responsive and bundle passes.
 6. ✅ Delivery — README, `docs/ARCHITECTURE.md`, pattern template + `npm run pattern:create`, inventory,
    acceptance review, push to GitHub.
+7. ✅ Expansion (second session) — 67 further patterns (39–105) from a survey of current product interfaces,
+   beginner to expert: forms, overlays, navigation, data display, layout, feedback and loading, AI interfaces,
+   collaboration, onboarding, accessibility and UX principles; written by parallel agents from
+   `docs/PATTERN_AUTHORING.md` with only verified references, then integrated (cross-batch relations, links from
+   the original 38) and covered by the same contract, e2e and axe suites. Seven categories added (19 in five
+   main categories). Reduced-motion alternatives for the seven patterns that had none. Shell: collapsible main
+   categories in the sidebar, a top bar with breadcrumbs, a single theme toggle (Light → Dark → System) with a
+   Circular Theme Reveal, and a Contrast Checker tool. Engine: scripted Tab (`b.tab()`), right click, and
+   scroll-driven animations exempt from playback-speed sync. Search scoring made ~14× faster with identical
+   results.
+8. ✅ Additions (2026-12-19) — a list of ten interaction names checked against the library: pattern 106
+   Floating Label (the one that was missing), an Underline sweep treatment in Hover Feedback, and an exit fade
+   plus search keywords for Faceted Filters. FLIP offsets now account for the stage zoom (`screenScale`).

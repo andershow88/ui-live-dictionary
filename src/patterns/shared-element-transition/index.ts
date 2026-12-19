@@ -100,6 +100,7 @@ export default definePattern<SharedElementConfig>({
     { slug: 'staged-focus', reason: 'Often combined: the expanded view dims and focuses the rest of the interface.' },
     { slug: 'skeleton-to-content', reason: 'Detail content frequently loads after the shared element has arrived.' },
     { slug: 'mask-reveal', reason: 'An alternative way to reveal the expanded content during the transition.' },
+    { slug: 'master-detail', reason: 'Opening a detail view from a list, where continuity between the two views matters.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

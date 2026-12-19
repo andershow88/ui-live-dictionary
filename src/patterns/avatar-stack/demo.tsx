@@ -238,10 +238,39 @@ export default function AvatarStackDemo({ config, mode, variant, step, size }: D
   )
 }
 
-export const script: ScriptFactory<AvatarStackConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<AvatarStackConfig> = (b, { config, variant, size }) => {
   const hover = config.trigger === 'hover'
   const settle = config.duration + config.stagger * 6 + 150
   const avatar = (index: number) => ({ selector: AVATAR, index })
+  if (variant === 'baseline' && size !== 'card') {
+    // The static stack has no buttons: the same gestures land on the stack and nothing responds.
+    const spot = (x: number) => ({ selector: '[data-demo="stack"]', anchor: [x, 0.5] as [number, number] })
+    return [
+      b.mark('Collapsed'),
+      b.caption('Many people, little space: the avatars overlap'),
+      b.pointer('mouse', { at: [0.9, 0.9] }),
+      b.wait(600),
+      b.mark(hover ? 'Hover' : 'Click'),
+      b.caption(hover ? 'Hovering the stack changes nothing' : 'Clicking the stack changes nothing'),
+      ...(hover ? [b.moveTo(spot(0.2), { duration: 1000 })] : b.click(spot(0.2), { moveDuration: 1000 })),
+      b.wait(settle),
+      b.notice('The avatars stay overlapped: small, partly hidden faces', { target: '[data-demo="stack"]', placement: 'bottom', hold: 2600 }),
+      b.mark('Individual targets'),
+      b.caption('No one can be picked out or named'),
+      b.moveTo(spot(0.3), { duration: 700 }),
+      b.wait(1200),
+      ...b.click(spot(0.4), { moveDuration: 600 }),
+      b.wait(1100),
+      b.mark('Keyboard'),
+      b.caption('The keyboard cannot reach anyone in the stack'),
+      b.wait(2400),
+      b.mark('Collapse'),
+      b.caption('Nothing to collapse: the stack never changed'),
+      b.wait(settle + 600),
+      b.hidePointer(),
+      b.caption(null),
+    ]
+  }
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.85, 0.85] }),

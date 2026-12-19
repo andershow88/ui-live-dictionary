@@ -1,7 +1,7 @@
 import { cloneElement, useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import { CheckIcon, ClockIcon, Loader2Icon, PlusIcon } from 'lucide-react'
-import { useDemoApi, useDemoClock, useDemoTimers } from '@/engine'
+import { CheckIcon, ClockIcon, HourglassIcon, Loader2Icon, PlusIcon } from 'lucide-react'
+import { useDemoApi, useDemoClock, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory, ScriptItem } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -50,11 +50,13 @@ type Log = { key: number; rt: number; fb: Feedback; repeats: number; speed: numb
 
 function RowShell({ children, className, compact, ...rest }: { children: React.ReactNode; className?: string; compact: boolean } & React.HTMLAttributes<HTMLDivElement>) {
   const ref = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotionAlternative()
   useEffect(() => {
+    if (reduced) return
     ref.current?.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
-  }, [])
+  }, [reduced])
   return (
-    <div ref={ref} className={cn('flex items-center gap-2.5 rounded-lg bg-secondary/60 px-2.5 ring-1 ring-border', compact ? 'h-[28px] text-[11.5px]' : 'h-11 text-[13.5px]', className)} {...rest}>
+    <div ref={ref} className={cn('flex items-center gap-2.5 rounded-lg bg-secondary/60 px-2.5 ring-1 ring-border', compact ? 'h-[28px] text-[11.5px]' : 'h-11 text-[13.5px] @max-[559px]/demo:h-9 [@container_demo_(max-height:440px)]:h-9', className)} {...rest}>
       {children}
     </div>
   )
@@ -70,9 +72,11 @@ function Check({ ok, compact }: { ok: boolean; compact: boolean }) {
 
 function ProgressBar({ rt }: { rt: number }) {
   const ref = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotionAlternative()
   useEffect(() => {
-    ref.current?.animate([{ width: '0%' }, { width: '100%' }], { duration: rt, easing: 'linear', fill: 'forwards' })
-  }, [rt])
+    // Reduced motion: the bar advances in five discrete steps instead of sweeping continuously.
+    ref.current?.animate([{ width: '0%' }, { width: '100%' }], { duration: rt, easing: reduced ? 'steps(5, jump-end)' : 'linear', fill: 'forwards' })
+  }, [rt, reduced])
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
       <div ref={ref} className="h-full w-0 rounded-full bg-accent-blue" />
@@ -82,20 +86,24 @@ function ProgressBar({ rt }: { rt: number }) {
 
 function TimelineFill({ rt, running, done }: { rt: number; running: boolean; done: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotionAlternative()
   useEffect(() => {
     const node = ref.current
-    if (!node || !running) return
+    if (!node || !running || reduced) return
     const frames = Array.from({ length: 13 }, (_, i) => ({ width: `${pos((rt * i) / 12) * 100}%`, offset: i / 12 }))
     const animation = node.animate(frames, { duration: rt, easing: 'linear', fill: 'forwards' })
     return () => animation.cancel()
-  }, [rt, running])
-  return <div ref={ref} className="absolute inset-y-0 left-0 rounded-full bg-accent-blue/80" style={{ width: running ? undefined : done ? `${pos(rt) * 100}%` : 0 }} />
+  }, [rt, running, reduced])
+  // Reduced motion: no sweeping fill; the span up to the response time appears at once (lighter while waiting, solid when done).
+  const width = reduced ? (running || done ? `${pos(rt) * 100}%` : 0) : running ? undefined : done ? `${pos(rt) * 100}%` : 0
+  return <div ref={ref} className={cn('absolute inset-y-0 left-0 rounded-full', reduced && running ? 'bg-accent-blue/40' : 'bg-accent-blue/80')} style={{ width }} />
 }
 
 /* ———————————————————— Demo ———————————————————— */
 
 export default function DohertyDemo({ config, mode, variant, size }: DemoProps<DohertyConfig>) {
   const clock = useDemoClock()
+  const reduced = useReducedMotionAlternative()
   const timers = useDemoTimers()
   const compact = size === 'card'
   const cfgKey = `${config.responseTime}|${config.feedback}`
@@ -158,13 +166,17 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
       case 'spinner':
         return (
           <RowShell key={`p${pending.id}`} compact={compact} data-demo="pending-row" data-kind="spinner">
-            <Loader2Icon className={cn('shrink-0 animate-spin text-accent-blue-text', compact ? 'size-3.5' : 'size-4')} />
+            {reduced ? (
+              <HourglassIcon className={cn('shrink-0 text-accent-blue-text', compact ? 'size-3.5' : 'size-4')} />
+            ) : (
+              <Loader2Icon className={cn('shrink-0 animate-spin text-accent-blue-text', compact ? 'size-3.5' : 'size-4')} />
+            )}
             <span className="truncate text-muted-foreground">Adding “{title}”…</span>
           </RowShell>
         )
       case 'skeleton':
         return (
-          <RowShell key={`p${pending.id}`} compact={compact} data-demo="pending-row" data-kind="skeleton" className="animate-pulse">
+          <RowShell key={`p${pending.id}`} compact={compact} data-demo="pending-row" data-kind="skeleton" className={reduced ? undefined : 'animate-pulse'}>
             <span className={cn('shrink-0 rounded-full bg-muted-foreground/25', compact ? 'size-3.5' : 'size-4.5')} />
             <span className={cn('rounded bg-muted-foreground/25', compact ? 'h-2 w-24' : 'h-2.5 w-36')} />
             <span className={cn('ml-auto rounded bg-muted-foreground/15', compact ? 'h-2 w-8' : 'h-2.5 w-12')} />
@@ -182,7 +194,7 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
         return (
           <RowShell key={`p${pending.id}`} compact={compact} data-demo="pending-row" data-kind="progress" className="flex-col items-stretch justify-center gap-1 py-1.5">
             <div className="flex items-center justify-between gap-2 text-muted-foreground">
-              <span className="truncate">Adding “{title}”</span>
+              <span className="truncate">Adding “{title}”{reduced ? '…' : ''}</span>
             </div>
             <ProgressBar rt={pending.rt} />
           </RowShell>
@@ -222,8 +234,8 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
   )
 
   return (
-    <div className={cn('relative flex size-full gap-4 overflow-hidden', compact ? 'flex-col justify-center p-3' : 'flex-col p-5 @min-[700px]/demo:flex-row')}>
-      <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-2' : 'gap-3')}>
+    <div className={cn('relative flex size-full gap-4 overflow-hidden', compact ? 'flex-col justify-center p-3' : 'flex-col p-5 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3 @max-[559px]/demo:pb-10 [@container_demo_(max-height:440px)]:pb-10 @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @min-[700px]/demo:flex-row')}>
+      <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-2' : 'gap-3 @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2')}>
         {compact ? null : (
           <div className="hidden flex-col gap-2 @min-[700px]/demo:flex" data-demo="controls">
             <div className="flex items-center gap-1.5">
@@ -244,7 +256,7 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
         )}
 
         {/* The application */}
-        <div className={cn('flex flex-col rounded-xl bg-card ring-1 ring-border', compact ? 'gap-1.5 p-2.5' : 'gap-3 p-3.5')}>
+        <div className={cn('flex flex-col rounded-xl bg-card ring-1 ring-border', compact ? 'gap-1.5 p-2.5' : 'gap-3 p-3.5 @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @max-[559px]/demo:p-2.5 [@container_demo_(max-height:440px)]:p-2.5')}>
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[15px]')}>Project tasks</div>
@@ -256,9 +268,10 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
               onClick={add}
               data-state={busy ? 'pending' : 'idle'}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-neutral-900 font-medium text-white shadow-sm outline-none transition-[background-color,scale,opacity] duration-100 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] dark:bg-white dark:text-neutral-900',
+                'inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-neutral-900 font-medium text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)] dark:bg-white dark:text-neutral-900',
+                reduced ? 'transition-none' : 'transition-[background-color,scale,opacity] duration-100',
                 compact ? 'h-7 px-2.5 text-[11.5px]' : 'h-9 px-3.5 text-[13px]',
-                immediate && 'scale-[0.97] bg-neutral-700 opacity-80 dark:bg-neutral-300',
+                immediate && (reduced ? 'bg-neutral-700 opacity-80 dark:bg-neutral-300' : 'scale-[0.97] bg-neutral-700 opacity-80 dark:bg-neutral-300'),
               )}
             >
               <PlusIcon className="size-3.5" />
@@ -272,14 +285,14 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
       </div>
 
       {compact ? null : (
-        <div data-demo="results" className="flex min-h-0 w-full shrink-0 flex-col gap-2.5 rounded-xl bg-card p-3.5 ring-1 ring-border @min-[700px]/demo:w-[300px]">
+        <div data-demo="results" className="flex min-h-0 w-full shrink-0 flex-col gap-2.5 @max-[559px]/demo:gap-1.5 [@container_demo_(max-height:440px)]:gap-1.5 rounded-xl bg-card p-3.5 @max-[559px]/demo:p-2.5 [@container_demo_(max-height:440px)]:p-2.5 ring-1 ring-border @min-[700px]/demo:w-[300px]">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Response timeline</div>
             {simulated ? <span className="hidden shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium ring-1 ring-warning/40 @min-[700px]/demo:inline">Simulated pointer</span> : null}
           </div>
 
           <div data-demo="timeline">
-            <div className="relative mt-3 mb-5 h-2.5 rounded-full bg-muted">
+            <div className="relative mt-3 mb-5 @max-[559px]/demo:mt-2 [@container_demo_(max-height:440px)]:mt-2 h-2.5 rounded-full bg-muted">
               <TimelineFill rt={pending?.rt ?? lastDone?.rt ?? rt} running={busy} done={!!lastDone} />
               {[100, 400].map((m) => (
                 <div key={m} className="absolute -top-1.5 -bottom-1.5 w-px bg-foreground/40" style={{ left: `${pos(m) * 100}%` }}>
@@ -350,7 +363,7 @@ export const script: ScriptFactory<DohertyConfig> = (b, { config, variant, size 
   const sweep = [50, 400, 1500]
   sweep.forEach((ms, i) => {
     items.push(b.mark(`${label(ms)}`), setRt(ms), b.wait(200), ...b.click(ACTION, { moveDuration: i === 0 ? 800 : 450 }))
-    if (ms === 400) items.push(b.notice('The ≈400 ms marker is a historical reference point, not a hard boundary', { target: '[data-demo="timeline"]', placement: 'left', hold: 2600 }))
+    if (ms === 400) items.push(b.notice('The ≈400 ms marker is a historical reference point, not a hard boundary', { target: '[data-demo="timeline"]', placement: 'top', hold: 2600 }))
     if (ms === 1500) items.push(b.notice(variant === 'baseline' ? 'Same delay, but nothing on screen shows that the action was received' : 'Same delay, but the feedback shows that the interface has understood the action', { target: '[data-demo="list"]', placement: 'bottom', hold: 2400 }))
     items.push(b.wait(ms + 450))
   })

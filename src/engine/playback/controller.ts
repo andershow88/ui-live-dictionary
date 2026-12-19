@@ -1,6 +1,6 @@
 import { DemoClock, isAbortError } from '../clock'
 import { OverlayStore } from '../pointer-simulation/overlay-store'
-import { PointerSimulator, simulatedCaptures } from '../pointer-simulation/simulator'
+import { PointerSimulator, releaseSimulatedCapture } from '../pointer-simulation/simulator'
 import { ScriptBuilder, flattenScript } from '../script/builder'
 import type {
   DemoApi,
@@ -239,7 +239,8 @@ export class DemoController {
     this.seekPosition = null
     this.pointer?.cancel()
     this.overlay.clear()
-    simulatedCaptures.clear()
+    // Only this demo's captures: another stage may be playing at the same time.
+    if (this.binding) releaseSimulatedCapture(this.binding.root)
     this.clock.setPaused(false)
     this.binding = null
     this.pointer = null

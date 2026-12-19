@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PATTERNS, getPattern, categoryCounts, visibleCategories } from './patterns'
-import { CATEGORY_IDS } from './categories'
+import { CATEGORY_GROUPS, CATEGORY_IDS, groupOfCategory } from './categories'
 import { DIFFICULTIES, ENVIRONMENTS, MOTION_TYPES, NAME_STATUSES, PATTERN_TYPES, PERFORMANCE_CLASSES, PLATFORMS, TRIGGERS } from './taxonomy'
 import { sanitizeConfig, validateValue } from '@/engine/configuration/schema'
 import { describePatternContract } from '@/tests/pattern-contract'
@@ -105,6 +105,19 @@ describe('pattern registry', () => {
     for (const category of visibleCategories()) expect(counts[category.id]).toBeGreaterThan(0)
     const total = PATTERNS.reduce((n, p) => n + p.categories.length, 0)
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(total)
+  })
+
+  it('files every category under exactly one main category of the sidebar', () => {
+    const filed = CATEGORY_GROUPS.flatMap((group) => group.categories)
+    expect([...filed].sort()).toEqual([...CATEGORY_IDS].sort())
+    for (const id of CATEGORY_IDS) expect(groupOfCategory(id)?.categories, id).toContain(id)
+    expect(new Set(CATEGORY_GROUPS.map((group) => group.id)).size).toBe(CATEGORY_GROUPS.length)
+  })
+
+  it('reaches every pattern from the sidebar, and every main category holds patterns', () => {
+    const visible = new Set(visibleCategories().map((category) => category.id))
+    for (const pattern of PATTERNS) expect(pattern.categories.some((id) => visible.has(id)), pattern.slug).toBe(true)
+    for (const group of CATEGORY_GROUPS) expect(group.categories.some((id) => visible.has(id)), group.id).toBe(true)
   })
 })
 

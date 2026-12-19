@@ -163,30 +163,49 @@ export function stem(word: string): string {
   return word.replace(/e$/, '')
 }
 
+/* Three reusable rows for editDistance: it runs for many word pairs per keystroke. */
+let rowA = new Int32Array(64)
+let rowB = new Int32Array(64)
+let rowC = new Int32Array(64)
+
 /** Optimal string alignment distance with an early exit above `max`. */
 export function editDistance(a: string, b: string, max = 2): number {
   if (a === b) return 0
   if (Math.abs(a.length - b.length) > max) return max + 1
   const rows = a.length + 1
   const cols = b.length + 1
-  let prevPrev = new Array<number>(cols).fill(0)
-  let prev = Array.from({ length: cols }, (_, j) => j)
+  if (rowA.length < cols) {
+    rowA = new Int32Array(cols * 2)
+    rowB = new Int32Array(cols * 2)
+    rowC = new Int32Array(cols * 2)
+  }
+  let prevPrev = rowA
+  let prev = rowB
+  let current = rowC
+  for (let j = 0; j < cols; j++) {
+    prevPrev[j] = 0
+    prev[j] = j
+  }
   for (let i = 1; i < rows; i++) {
-    const current = new Array<number>(cols)
     current[0] = i
-    let rowMin = current[0]
+    let rowMin = i
+    const ai = a.charCodeAt(i - 1)
+    const aPrevious = i > 1 ? a.charCodeAt(i - 2) : -1
     for (let j = 1; j < cols; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      let value = Math.min(prev[j] + 1, current[j - 1] + 1, prev[j - 1] + cost)
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) value = Math.min(value, prevPrev[j - 2] + 1)
+      const bj = b.charCodeAt(j - 1)
+      const cost = ai === bj ? 0 : 1
+      let value = Math.min(prev[j]! + 1, current[j - 1]! + 1, prev[j - 1]! + cost)
+      if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && aPrevious === bj) value = Math.min(value, prevPrev[j - 2]! + 1)
       current[j] = value
       if (value < rowMin) rowMin = value
     }
     if (rowMin > max) return max + 1
+    const recycled = prevPrev
     prevPrev = prev
     prev = current
+    current = recycled
   }
-  return prev[cols - 1]
+  return prev[cols - 1]!
 }
 
 function typoBudget(length: number) {
@@ -197,10 +216,15 @@ function typoBudget(length: number) {
 
 /** How well a query token matches a single text token (0–1). */
 export function matchToken(query: string, token: string): number {
+  return matchStemmed(query, undefined, token, undefined)
+}
+
+/** matchToken with the stems computed beforehand where they are known. */
+function matchStemmed(query: string, queryStem: string | undefined, token: string, tokenStem: string | undefined): number {
   if (token === query) return 1
   if (token.startsWith(query)) return query.length >= 2 ? 0.86 - Math.min(0.2, (token.length - query.length) * 0.015) : 0.5
-  const qs = stem(query)
-  const ts = stem(token)
+  const qs = queryStem ?? stem(query)
+  const ts = tokenStem ?? stem(token)
   if (qs === ts && qs.length >= 3) return 0.9
   if (query.length >= 4 && token.includes(query)) return 0.62
   const budget = typoBudget(query.length)
@@ -220,7 +244,35 @@ interface IndexedField {
   field: SearchField
   text: string
   normalized: string
+  /** `normalized` without spaces, for whole-phrase matches such as "clip path" → "clippath". */
+  compact: string
   tokens: string[]
+  /** The distinct tokens as vocabulary ids (scoring takes the best word of a field, so repeats add nothing). */
+  ids: Int32Array
+}
+
+/*
+ * Every distinct indexed word once, with its stem. A query scores each word at most once per query
+ * variant, however many fields and documents contain it.
+ */
+const vocabularyIds = new Map<string, number>()
+const vocabularyWords: string[] = []
+const vocabularyStems: string[] = []
+
+function wordId(word: string): number {
+  let id = vocabularyIds.get(word)
+  if (id === undefined) {
+    id = vocabularyWords.length
+    vocabularyIds.set(word, id)
+    vocabularyWords.push(word)
+    vocabularyStems.push(stem(word))
+  }
+  return id
+}
+
+function indexedField(field: SearchField, text: string, normalized: string): IndexedField {
+  const tokens = normalized.split(/\s+/).filter(Boolean)
+  return { field, text, normalized, compact: normalized.replace(/\s+/g, ''), tokens, ids: Int32Array.from(new Set(tokens), wordId) }
 }
 
 export interface IndexedDocument<T> {
@@ -244,11 +296,11 @@ export function indexDocument<T>(item: T, id: string, entries: Array<[SearchFiel
     for (const text of Array.isArray(value) ? value : [value]) {
       if (!text) continue
       const normalized = normalize(text)
-      fields.push({ field, text, normalized, tokens: normalized.split(/\s+/).filter(Boolean) })
+      fields.push(indexedField(field, text, normalized))
       // "clip-path" should also be found as "clippath".
       if (/[-/.]/.test(text) && field !== 'description') {
         const compact = normalize(text.replace(/[-/.]/g, ''))
-        if (compact !== normalized) fields.push({ field, text, normalized: compact, tokens: compact.split(/\s+/) })
+        if (compact !== normalized) fields.push(indexedField(field, text, compact))
       }
     }
   }
@@ -260,7 +312,7 @@ export function indexPattern(pattern: AnyPattern): IndexedDocument<AnyPattern> {
   return indexDocument(pattern, pattern.slug, [
     ['name', pattern.name],
     ['alias', pattern.aliases],
-    ['originalName', pattern.originalName],
+    ['originalName', pattern.originalName ?? []],
     ['keyword', pattern.searchKeywords],
     ['tag', pattern.tags],
     ['technique', pattern.techniques],
@@ -285,23 +337,37 @@ export function indexPattern(pattern: AnyPattern): IndexedDocument<AnyPattern> {
 
 interface QueryToken {
   text: string
-  variants: Array<{ text: string; factor: number }>
+  variants: Array<{ text: string; stem: string; factor: number }>
 }
 
-function prepareQuery(query: string): { tokens: QueryToken[]; normalized: string; compact: string } {
+interface PreparedQuery {
+  tokens: QueryToken[]
+  normalized: string
+  compact: string
+  /** matchToken results of this query per variant, indexed by vocabulary id (NaN = not computed yet). */
+  memo: Map<string, Float64Array>
+}
+
+function prepareQuery(query: string): PreparedQuery {
   const normalized = normalize(query)
   const raw = normalized.split(/\s+/).filter(Boolean)
   const meaningful = raw.filter((token) => !STOPWORDS.has(token))
   const tokens = (meaningful.length ? meaningful : raw).map((text) => {
-    const variants = [{ text, factor: 1 }]
+    const variants = [{ text, stem: stem(text), factor: 1 }]
     const synonyms = SYNONYMS.get(text) ?? SYNONYMS.get(stem(text))
-    if (synonyms) for (const synonym of synonyms) variants.push({ text: synonym, factor: 0.72 })
+    if (synonyms) for (const synonym of synonyms) variants.push({ text: synonym, stem: stem(synonym), factor: 0.72 })
     return { text, variants }
   })
-  return { tokens, normalized, compact: normalized.replace(/\s+/g, '') }
+  return { tokens, normalized, compact: normalized.replace(/\s+/g, ''), memo: new Map() }
 }
 
-function scoreDocument<T>(doc: IndexedDocument<T>, prepared: ReturnType<typeof prepareQuery>) {
+function memoFor(prepared: PreparedQuery, variant: string) {
+  let memo = prepared.memo.get(variant)
+  if (!memo || memo.length < vocabularyWords.length) prepared.memo.set(variant, (memo = new Float64Array(vocabularyWords.length).fill(Number.NaN)))
+  return memo
+}
+
+function scoreDocument<T>(doc: IndexedDocument<T>, prepared: PreparedQuery) {
   const { tokens, normalized } = prepared
   let total = 0
   let matchedTokens = 0
@@ -314,8 +380,11 @@ function scoreDocument<T>(doc: IndexedDocument<T>, prepared: ReturnType<typeof p
       const weight = FIELD_WEIGHTS[field.field]
       for (const variant of token.variants) {
         if (variant.factor < 1 && variant.text.length < 3) continue
-        for (const word of field.tokens) {
-          const quality = matchToken(variant.text, word) * variant.factor
+        const memo = memoFor(prepared, variant.text)
+        for (const id of field.ids) {
+          let match = memo[id]!
+          if (match !== match) memo[id] = match = matchStemmed(variant.text, variant.stem, vocabularyWords[id]!, vocabularyStems[id])
+          const quality = match * variant.factor
           if (quality <= 0) continue
           const value = quality * weight
           if (value > tokenBest) {
@@ -346,7 +415,7 @@ function scoreDocument<T>(doc: IndexedDocument<T>, prepared: ReturnType<typeof p
         continue
       }
       const weight = FIELD_WEIGHTS[field.field]
-      if (field.normalized === normalized || field.normalized.replace(/\s+/g, '') === prepared.compact) {
+      if (field.normalized === normalized || field.compact === prepared.compact) {
         phraseBonus = Math.max(phraseBonus, weight * 2.2)
         if (!best || weight * 3 > best.score) best = { field: field.field, text: field.text, score: weight * 3 }
       } else if (field.normalized.includes(normalized)) {

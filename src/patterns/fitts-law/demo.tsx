@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { RotateCcwIcon } from 'lucide-react'
-import { isSimulatedPointer, useDemoApi, useDemoClock, useLatest } from '@/engine'
+import { isSimulatedPointer, useDemoApi, useDemoClock, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory, ScriptItem } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -92,6 +92,7 @@ function ScatterPlot({ runs, simulated }: { runs: Run[]; simulated: boolean }) {
 
 export default function FittsDemo({ config, mode, variant, size }: DemoProps<FittsConfig>) {
   const clock = useDemoClock()
+  const reduced = useReducedMotionAlternative()
   const compact = size === 'card'
   const arenaRef = useRef<HTMLDivElement>(null)
   const [arenaW, setArenaW] = useState(0)
@@ -211,7 +212,8 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
         data-demo={`target-${side}`}
         data-active={active || start ? 'true' : 'false'}
         className={cn(
-          'absolute top-0 h-full transition-[background-color,box-shadow] duration-100',
+          reduced ? 'transition-none' : 'transition-[background-color,box-shadow] duration-100',
+          'absolute top-0 h-full',
           active || start ? 'bg-accent-blue shadow-[0_0_0_4px_color-mix(in_oklch,var(--accent-blue)_18%,transparent)]' : 'bg-muted-foreground/25',
         )}
         style={{ left: x - cond.w / 2, width: cond.w }}
@@ -220,12 +222,12 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
   }
 
   return (
-    <div className={cn('relative flex size-full gap-4 overflow-hidden', compact ? 'flex-col justify-center p-3' : 'flex-col p-5 @min-[700px]/demo:flex-row')}>
+    <div className={cn('relative flex size-full gap-4 overflow-hidden', compact ? 'flex-col justify-center p-3' : 'flex-col p-5 @max-[699px]/demo:gap-2 @max-[699px]/demo:p-3 @min-[700px]/demo:flex-row')}>
       {/* Task column */}
-      <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-1.5' : 'gap-3')}>
+      <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-1.5' : 'gap-3 @max-[699px]/demo:gap-1.5')}>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            {compact ? null : <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Reciprocal tapping task</div>}
+            {compact ? null : <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase @max-[699px]/demo:hidden">Reciprocal tapping task</div>}
             <div data-demo="status" className={cn('truncate text-muted-foreground tabular-nums', compact ? 'text-[11px]' : 'mt-0.5 text-[13px]')}>
               {compact && current.phase === 'done' ? `Mean ${fmt(lastMean)} ms · ${current.trials.filter((t) => !t.hit).length} miss` : status}
             </div>
@@ -237,7 +239,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
           ref={arenaRef}
           data-demo="arena"
           onPointerDown={onArenaPointerDown}
-          className={cn('relative w-full cursor-crosshair touch-none overflow-hidden rounded-xl bg-card ring-1 ring-border select-none', compact ? 'h-[78px]' : 'h-[96px] @min-[700px]/demo:h-[150px]')}
+          className={cn('relative w-full cursor-crosshair touch-none overflow-hidden rounded-xl bg-card ring-1 ring-border select-none', compact ? 'h-[78px]' : 'h-[96px] @max-[699px]/demo:h-[64px] @min-[700px]/demo:h-[150px]')}
         >
           {arenaW > 0 ? (
             <>
@@ -283,10 +285,10 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
           </div>
         ) : (
           <div className="flex items-stretch gap-3">
-            <div data-demo="id" className="flex min-w-[200px] flex-1 items-baseline justify-between rounded-xl bg-card px-3.5 py-2 ring-1 ring-border @min-[700px]/demo:block @min-[700px]/demo:py-2.5">
+            <div data-demo="id" className="flex min-w-[200px] flex-1 items-baseline justify-between rounded-xl bg-card px-3.5 py-2 @max-[699px]/demo:py-1 ring-1 ring-border @min-[700px]/demo:block @min-[700px]/demo:py-2.5">
               <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Index of difficulty</div>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold tracking-tight tabular-nums">{fmt(idBits, 2)}</span>
+              <div className="mt-0.5 flex items-baseline gap-1.5 @max-[699px]/demo:mt-0">
+                <span className="text-2xl @max-[699px]/demo:text-xl font-semibold tracking-tight tabular-nums">{fmt(idBits, 2)}</span>
                 <span className="text-sm text-muted-foreground">bits</span>
               </div>
               <div className="mt-0.5 hidden text-[12px] text-muted-foreground tabular-nums @min-[700px]/demo:block">
@@ -308,7 +310,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
 
       {/* Results column */}
       {compact ? null : (
-        <div data-demo="results" className="flex min-h-0 w-full shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 ring-1 ring-border @min-[700px]/demo:w-[300px]">
+        <div data-demo="results" className="flex min-h-0 w-full shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 @max-[699px]/demo:gap-1.5 @max-[699px]/demo:p-2.5 ring-1 ring-border @min-[700px]/demo:w-[300px]">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{simulatedView ? 'Simulated results' : 'Your results'}</div>
             {shownRuns.length ? (
@@ -318,7 +320,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
             ) : null}
           </div>
           {simulatedView ? (
-            <div className="rounded-md bg-warning/12 px-2 py-1 text-[11px] leading-snug text-foreground ring-1 ring-warning/30">
+            <div className="rounded-md bg-warning/12 px-2 py-1 @max-[699px]/demo:hidden text-[11px] leading-snug text-foreground ring-1 ring-warning/30">
               Simulated trials — run it yourself in Manual mode.<span className="hidden @min-[700px]/demo:inline"> Times are scripted from an illustrative model, not measured.</span>
             </div>
           ) : null}
@@ -358,7 +360,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
           <div className="hidden @min-[700px]/demo:block">
             <ScatterPlot runs={shownRuns} simulated={simulatedView} />
           </div>
-          <div className="text-[11.5px] leading-snug text-muted-foreground tabular-nums">
+          <div className="text-[11.5px] leading-snug text-muted-foreground tabular-nums @max-[699px]/demo:hidden">
             {fit ? (
               <>
                 Fit over {shownRuns.length} runs: <i>a</i> ≈ {fmt(fit.a)} ms, <i>b</i> ≈ {fmt(fit.b)} ms/bit. Not a validated estimate.

@@ -44,7 +44,7 @@ const documentation: PatternDocumentation = {
     recommendedBehavior: ['Keep intensity low — the light should be felt, not seen as a spotlight beam', 'Use a soft, multi-stop falloff', 'Fade out when the pointer leaves', 'Light the border slightly stronger than the surface'],
     commonMistakes: ['Computing coordinates against the grid instead of each card, which makes the gradient jump between cards', 'High-saturation colours that reduce text contrast', 'Re-rendering a framework component on every pointer move'],
     mobile: ['Touch devices have no hover position. Hide the layer with @media (hover: hover) and (pointer: fine) or leave the cards static.'],
-    reducedMotion: 'The light follows the pointer, which is user-driven; keep it but avoid additional autonomous movement.',
+    reducedMotion: 'The moving light is replaced by a static highlight: the card under the pointer gets an accent border and a muted background that change instantly, with no gradient, no smoothing and no fade. Leaving the grid removes the highlight.',
   },
   useCases: [
     { context: 'Landing page', example: 'A six-card feature grid where the light flows between cards.' },

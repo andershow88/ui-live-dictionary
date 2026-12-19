@@ -101,6 +101,8 @@ export default definePattern<DropdownMenuConfig>({
     { slug: 'sliding-indicator', reason: 'Another keyboard-navigable control with roving focus.' },
     { slug: 'expandable-search', reason: 'Also manages focus and dismissal for a transient control in a toolbar.' },
     { slug: 'sticky-navigation', reason: 'Toolbars with menu buttons are often part of sticky navigation.' },
+    { slug: 'context-menu', reason: 'The same menu semantics, opened at the pointer by a right-click or a long-press instead of a button.' },
+    { slug: 'combobox', reason: 'When the list is long, a text field that filters the options replaces scrolling through a menu.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

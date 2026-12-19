@@ -59,7 +59,7 @@ const documentation: PatternDocumentation = {
       'Reading a log-linear fit from a few trials as a precise law for your interface',
     ],
     mobile: ['On small screens a long list scrolls; grouping with sticky headings and a search field keep the effective number of visible choices small.'],
-    reducedMotion: 'The experiment contains no meaningful motion, so no reduced-motion alternative is required.',
+    reducedMotion: 'The only motion is the 100 ms colour fade on choice buttons and the turning of the group chevron. With reduced motion, choices change colour instantly and the chevron switches between its closed and open orientation without turning. Correct, wrong and target states keep their colours and rings, so feedback never depends on motion, and trials, timing and results are unchanged.',
   },
   useCases: [
     { context: 'Application menus', example: 'File, Edit and View groups instead of one alphabetical list of thirty items.' },

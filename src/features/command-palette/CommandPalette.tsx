@@ -6,6 +6,7 @@ import {
   BookAIcon,
   ClipboardCopyIcon,
   Columns2Icon,
+  ContrastIcon,
   CornerDownLeftIcon,
   FlaskConicalIcon,
   FolderIcon,
@@ -34,7 +35,8 @@ import { PATTERNS, getPattern, visibleCategories } from '@/registry/patterns'
 import { getCategory } from '@/registry/categories'
 import { useGlossary } from '@/content/glossary/lazy'
 import { useLibrary } from '@/stores/library'
-import { useSettings } from '@/stores/settings'
+import { useSettings, type ThemePreference } from '@/stores/settings'
+import { changeTheme } from '@/lib/theme-transition'
 import { useUi } from '@/stores/ui'
 import { indexDocument, searchIndex, searchPatterns, FIELD_LABELS } from '@/features/search/search'
 import { Highlight } from '@/features/search/Highlight'
@@ -83,6 +85,14 @@ export function CommandPalette() {
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   )
+}
+
+/**
+ * Theme commands run once the palette has faded out (100 ms), so the old rendering captured for the circular
+ * reveal does not include the closing palette. The circle starts at the theme toggle.
+ */
+function themeAfterClose(theme: ThemePreference) {
+  window.setTimeout(() => changeTheme(theme, document.querySelector('[data-theme-toggle]')), 140)
 }
 
 function PaletteBody({ onClose }: { onClose: () => void }) {
@@ -175,6 +185,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       { id: 'nav-compare', group: 'Tools', label: 'Compare Patterns', icon: Columns2Icon, run: () => go('/compare') },
       { id: 'nav-learn', group: 'Tools', label: 'Learning Paths', icon: GraduationCapIcon, keywords: ['learn', 'course'], run: () => go('/learn') },
       { id: 'nav-glossary', group: 'Tools', label: 'Glossary', icon: BookAIcon, keywords: ['terms', 'definitions', 'dictionary'], run: () => go('/glossary') },
+      { id: 'nav-contrast', group: 'Tools', label: 'Contrast Checker', icon: ContrastIcon, keywords: ['wcag', 'color', 'colour', 'accessibility', 'ratio'], run: () => go('/contrast') },
       {
         id: 'act-surprise',
         group: 'Tools',
@@ -189,9 +200,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           openPattern(pick.slug)
         },
       },
-      { id: 'pref-light', group: 'Preferences', label: 'Switch to Light Theme', icon: SunIcon, keywords: ['theme', 'appearance', 'mode'], run: () => (onClose(), update({ theme: 'light' })) },
-      { id: 'pref-dark', group: 'Preferences', label: 'Switch to Dark Theme', icon: MoonIcon, keywords: ['theme', 'appearance', 'mode', 'night'], run: () => (onClose(), update({ theme: 'dark' })) },
-      { id: 'pref-system', group: 'Preferences', label: 'Use System Theme', icon: MonitorIcon, hint: theme === 'system' ? 'Current' : undefined, keywords: ['theme', 'appearance', 'auto'], run: () => (onClose(), update({ theme: 'system' })) },
+      { id: 'pref-light', group: 'Preferences', label: 'Switch to Light Theme', icon: SunIcon, keywords: ['theme', 'appearance', 'mode'], run: () => (onClose(), themeAfterClose('light')) },
+      { id: 'pref-dark', group: 'Preferences', label: 'Switch to Dark Theme', icon: MoonIcon, keywords: ['theme', 'appearance', 'mode', 'night'], run: () => (onClose(), themeAfterClose('dark')) },
+      { id: 'pref-system', group: 'Preferences', label: 'Use System Theme', icon: MonitorIcon, hint: theme === 'system' ? 'Current' : undefined, keywords: ['theme', 'appearance', 'auto'], run: () => (onClose(), themeAfterClose('system')) },
       { id: 'pref-grid', group: 'Preferences', label: 'Grid Layout', icon: LayoutGridIcon, shortcut: 'G', keywords: ['layout', 'view', 'cards'], run: () => (onClose(), update({ viewMode: 'grid' })) },
       { id: 'pref-list', group: 'Preferences', label: 'List Layout', icon: ListIcon, shortcut: 'L', keywords: ['layout', 'view', 'table'], run: () => (onClose(), update({ viewMode: 'list' })) },
       { id: 'pref-sidebar', group: 'Preferences', label: 'Toggle Sidebar', icon: PanelLeftIcon, shortcut: `${MOD} B`, run: () => (onClose(), update({ sidebarCollapsed: !useSettings.getState().sidebarCollapsed })) },

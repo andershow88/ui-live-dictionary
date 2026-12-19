@@ -77,7 +77,7 @@ export default definePattern<SwipeActionsConfig>({
     stepThrough: false,
     seek: false,
     responsivePreview: false,
-    reducedMotionAlternative: false,
+    reducedMotionAlternative: true,
   },
   instruction: 'Drag a row left or right, or focus a row and press the arrow keys.',
   relatedPatterns: [
@@ -85,6 +85,8 @@ export default definePattern<SwipeActionsConfig>({
     { slug: 'drag-lift', reason: 'Another direct-manipulation gesture on list rows.' },
     { slug: 'rubber-band-overscroll', reason: 'The same elastic resistance applied to a scroll boundary.' },
     { slug: 'toast-stack', reason: 'Often used to confirm an action and offer Undo.' },
+    { slug: 'bulk-selection', reason: 'Acting on many rows at once, instead of one row at a time by swiping.' },
+    { slug: 'pull-to-refresh', reason: 'Another touch gesture on a list: pulling down past the top to load newer items.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { dampingRatio, overshoot, settlingTime, solveSpring, stepSpring } from './animation/spring'
 import { cubicBezier, parseCssEasing, PENNER, steps, toLinearCss } from './animation/easing'
 import { decodeConfigFromSearch, encodeConfigToSearch, formatValue, sanitizeConfig, validateValue } from './configuration/schema'
+import { captureLayout, screenScale } from './animation/flip'
 import { DemoClock } from './clock'
+import { nextTabbable, tabbablesIn } from './pointer-simulation/simulator'
+import { flattenScript, ScriptBuilder } from './script/builder'
+import type { ScriptRuntime } from './script/types'
 import type { ParameterDefinition } from '@/registry/types'
 
 describe('spring physics', () => {
@@ -170,5 +174,214 @@ describe('DemoClock', () => {
     controller.abort()
     await expect(promise).rejects.toThrow()
     clock.dispose()
+  })
+})
+
+describe('sequential focus navigation (ScriptBuilder.tab)', () => {
+  function fixture(html: string) {
+    const root = document.createElement('div')
+    root.innerHTML = html
+    document.body.append(root)
+    // jsdom has no layout: treat everything outside [data-hidden] as rendered.
+    vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
+      return (this.closest('[data-hidden]') ? [] : [{}]) as unknown as DOMRectList
+    })
+    return root
+  }
+  const ids = (elements: Element[]) => elements.map((element) => element.id)
+
+  it('orders positive tabindex first, then document order, and skips what is not tabbable', () => {
+    const root = fixture(`
+      <button id="a">A</button>
+      <a id="no-href">x</a>
+      <a id="link" href="#x">Link</a>
+      <input id="b" />
+      <button id="disabled" disabled>D</button>
+      <fieldset disabled><input id="in-disabled-fieldset" /></fieldset>
+      <div id="minus" tabindex="-1">-1</div>
+      <div id="zero" tabindex="0">0</div>
+      <div id="two" tabindex="2">2</div>
+      <div id="one" tabindex="1">1</div>
+      <div inert><button id="inert">I</button></div>
+      <div data-hidden><button id="hidden">H</button></div>
+      <input id="r1" type="radio" name="g" /><input id="r2" type="radio" name="g" checked /><input id="r3" type="radio" name="g" />`)
+    expect(ids(tabbablesIn(root))).toEqual(['one', 'two', 'a', 'link', 'b', 'zero', 'r2'])
+    root.remove()
+    vi.restoreAllMocks()
+  })
+
+  it('moves forwards and backwards, wraps, and continues from a non-tabbable focus', () => {
+    const root = fixture('<button id="a">A</button><p id="text" tabindex="-1">T</p><button id="b">B</button><button id="c">C</button>')
+    const byId = (id: string) => root.querySelector(`#${id}`)
+    expect(nextTabbable(root, null)?.id).toBe('a')
+    expect(nextTabbable(root, null, true)?.id).toBe('c')
+    expect(nextTabbable(root, byId('a'))?.id).toBe('b')
+    expect(nextTabbable(root, byId('c'))?.id).toBe('a')
+    expect(nextTabbable(root, byId('a'), true)?.id).toBe('c')
+    expect(nextTabbable(root, byId('text'))?.id).toBe('b')
+    expect(nextTabbable(root, byId('text'), true)?.id).toBe('a')
+    root.remove()
+    vi.restoreAllMocks()
+  })
+
+  it('continues from a non-tabbable focus in document order, even past a positive tabindex', () => {
+    const root = fixture('<p id="intro" tabindex="-1">I</p><button id="a">A</button><button id="b">B</button><p id="note" tabindex="-1">N</p><button id="late" tabindex="1">L</button>')
+    const byId = (id: string) => root.querySelector(`#${id}`)
+    expect(ids(tabbablesIn(root))).toEqual(['late', 'a', 'b'])
+    expect(nextTabbable(root, byId('intro'))?.id).toBe('a')
+    expect(nextTabbable(root, byId('intro'), true)?.id).toBe('b')
+    expect(nextTabbable(root, byId('note'))?.id).toBe('late')
+    expect(nextTabbable(root, byId('note'), true)?.id).toBe('b')
+    root.remove()
+    vi.restoreAllMocks()
+  })
+})
+
+describe('scripted presses', () => {
+  /** A rendered root and a pointer that reports `#target` under it; only the pressing steps run (no travel). */
+  function setup() {
+    const root = document.createElement('div')
+    root.innerHTML = '<button id="target">Save</button><button id="other">Other</button>'
+    document.body.append(root)
+    vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(() => [{}] as unknown as DOMRectList)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const pointer = { kind: 'mouse', x: 10, y: 10, hitTest: () => root.querySelector('#target'), down: vi.fn(), up: vi.fn(), contextMenu: vi.fn() }
+    const rt = {
+      root,
+      pointer,
+      overlay: { pointer: { visible: true }, updatePointer: vi.fn(), addRipple: vi.fn(), removeRipple: vi.fn(), setTrail: vi.fn() },
+      settings: { showClickIndicators: false, showCaptions: false, showNotices: false },
+      sleep: () => Promise.resolve(),
+      resolveElement: (target: unknown) => (typeof target === 'string' ? root.querySelector(target) : null),
+    } as unknown as ScriptRuntime
+    const run = async (items: ReturnType<ScriptBuilder['click']>) => {
+      for (const step of flattenScript(items).filter((s) => ['click', 'press', 'right-click', 'release'].includes(s.kind))) await step.run(rt)
+    }
+    return { root, pointer, run, warn }
+  }
+
+  it('press the element they name and record nothing', async () => {
+    const { root, pointer, run } = setup()
+    const b = new ScriptBuilder()
+    await run(b.click('#target'))
+    await run(b.press('#target'))
+    expect(pointer.down).toHaveBeenCalledTimes(2)
+    expect(pointer.up).toHaveBeenCalledTimes(1)
+    expect(root.hasAttribute('data-script-miss')).toBe(false)
+    vi.restoreAllMocks()
+  })
+
+  it('record a press that reaches another element, and still press', async () => {
+    const { root, pointer, run } = setup()
+    await run(new ScriptBuilder().click('#other'))
+    expect(pointer.down).toHaveBeenCalledTimes(1)
+    expect(root.getAttribute('data-script-miss')).toBe('click #other')
+    vi.restoreAllMocks()
+  })
+
+  it('skip a press whose element does not exist instead of acting on whatever is under the pointer', async () => {
+    const { root, pointer, run, warn } = setup()
+    const b = new ScriptBuilder()
+    await run(b.click('#missing'))
+    expect(root.getAttribute('data-script-miss')).toBe('click #missing')
+    await run(b.rightClick({ selector: '#missing', offset: [4, 0] }))
+    await run(b.press('#missing'))
+    await run(b.dragFromTo('#missing', '#target'))
+    // The drag's release still runs; PointerSimulator.up() ignores a pointer that was never pressed.
+    expect(pointer.down).not.toHaveBeenCalled()
+    expect(pointer.contextMenu).not.toHaveBeenCalled()
+    expect(root.getAttribute('data-script-miss')).toBe('press #missing')
+    expect(warn).toHaveBeenCalledWith('[demo script] The click on #missing was skipped: no such element.')
+    vi.restoreAllMocks()
+  })
+})
+
+describe('notices', () => {
+  const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+
+  it('point at a visible target and become general notes when the target is hidden, outside the demo or missing', async () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<span id="shown"></span><span id="hidden"></span><span id="away"></span>'
+    document.body.append(root)
+    // The demo root is 480 × 400 at the origin; `hidden` has no box (display: none), `away` lies to its right.
+    const boxes: Record<string, DOMRect> = { shown: box(20, 30, 100, 20), hidden: box(0, 0, 0, 0), away: box(700, 30, 100, 20) }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return boxes[this.id] ?? box(0, 0, 480, 400)
+    })
+    const added: Array<{ text: string; anchor: unknown }> = []
+    const rt = {
+      root,
+      settings: { showNotices: true },
+      overlay: { addNotice: (notice: { text: string; anchor: unknown }) => added.push(notice), removeNotice: vi.fn() },
+      resolveElement: (target: unknown) => (typeof target === 'string' ? root.querySelector(target) : null),
+      clock: { sleep: () => new Promise(() => {}) },
+    } as unknown as ScriptRuntime
+    const b = new ScriptBuilder()
+    for (const target of ['#shown', '#hidden', '#away', '#missing']) await b.notice(target, { target }).run(rt)
+    expect(added.map((notice) => [notice.text, notice.anchor])).toEqual([
+      ['#shown', { left: 20, top: 30, width: 100, height: 20 }],
+      ['#hidden', null],
+      ['#away', null],
+      ['#missing', null],
+    ])
+    root.remove()
+    vi.restoreAllMocks()
+  })
+})
+
+describe('FLIP layout animation', () => {
+  const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+
+  /** A container with one moving item, the screen boxes it reports, and the keyframes play() wrote. */
+  function setup(zoom: number) {
+    const root = document.createElement('div')
+    root.innerHTML = '<div data-flip-id="a"></div><div data-flip-id="b"></div>'
+    document.body.append(root)
+    const [a, b] = [...root.children] as HTMLElement[]
+    // Layout size 400 px; on screen the stage zoom multiplies every box.
+    Object.defineProperty(root, 'offsetWidth', { configurable: true, value: 400 })
+    const boxes = new Map<Element, DOMRect>([
+      [root, box(0, 0, 400 * zoom, 300 * zoom)],
+      [a, box(100 * zoom, 50 * zoom, 120 * zoom, 40 * zoom)],
+      [b, box(10 * zoom, 10 * zoom, 120 * zoom, 40 * zoom)],
+    ])
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return boxes.get(this) ?? box(0, 0, 0, 0)
+    })
+    const keyframes = new Map<string, Keyframe[]>()
+    for (const element of [a, b])
+      element.animate = vi.fn((frames: Keyframe[]) => {
+        keyframes.set(element.dataset.flipId!, frames)
+        return {} as Animation
+      }) as unknown as HTMLElement['animate']
+    return { root, a, b, boxes, keyframes, zoom }
+  }
+
+  it('moves an item from its old place in layout pixels, at any stage zoom', () => {
+    for (const zoom of [1, 0.5, 1.5]) {
+      const { root, a, b, boxes, keyframes } = setup(zoom)
+      const snapshot = captureLayout(root)
+      // The item moves 80 px left and 30 px up in layout pixels; the other one stays put.
+      boxes.set(a, box(20 * zoom, 20 * zoom, 120 * zoom, 40 * zoom))
+      const animations = snapshot.play(root, { duration: 300 })
+      expect(animations, `zoom ${zoom}`).toHaveLength(1)
+      expect(keyframes.get('a')?.[0].transform, `zoom ${zoom}`).toBe('translate(80px, 30px) scale(1, 1)')
+      expect(b.animate).not.toHaveBeenCalled()
+      root.remove()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('reads the zoom from the container and ignores the rounding of an unscaled one', () => {
+    const element = document.createElement('div')
+    Object.defineProperty(element, 'offsetWidth', { configurable: true, value: 400 })
+    const spy = vi.spyOn(element, 'getBoundingClientRect')
+    spy.mockReturnValue(box(0, 0, 400.4, 10))
+    expect(screenScale(element)).toBe(1)
+    spy.mockReturnValue(box(0, 0, 300, 10))
+    expect(screenScale(element)).toBe(0.75)
+    expect(screenScale(document)).toBe(1)
+    expect(screenScale(null)).toBe(1)
+    vi.restoreAllMocks()
   })
 })

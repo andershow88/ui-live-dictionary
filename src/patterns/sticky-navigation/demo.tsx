@@ -105,7 +105,7 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
               data-demo="bar"
               className={cn(
                 'pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-between transition-[height,background-color,box-shadow,backdrop-filter] ease-out',
-                compact ? 'px-3' : 'px-6',
+                compact ? 'px-3' : 'px-6 @max-[559px]/demo:px-3',
                 solid && 'bg-card',
                 translucent && (scrolled && condensed ? 'bg-card/65 backdrop-blur-xl backdrop-saturate-150' : scrolled ? 'bg-card/30 backdrop-blur-md' : 'bg-transparent'),
                 sticky && scrolled && (translucent ? (condensed ? 'shadow-[0_1px_0_var(--separator)]' : '') : 'shadow-[0_1px_0_var(--separator),0_6px_16px_rgb(0_0_0/0.05)]'),
@@ -117,7 +117,7 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
                 <span className={cn('flex items-center justify-center rounded-lg transition-[width,height] ease-out', translucent && !scrolled ? 'bg-white/20 text-white' : 'bg-foreground text-background', condenses && condensed ? 'size-6' : compact ? 'size-6' : 'size-8')} style={{ transitionDuration: `${reduced ? 0 : duration}ms` }}>
                   <HexagonIcon className={condenses && condensed ? 'size-3.5' : 'size-4'} />
                 </span>
-                {compact ? null : <span className={cn('font-semibold tracking-tight transition-colors', translucent && !scrolled ? 'text-white' : 'text-foreground', condenses && condensed ? 'text-[13px]' : 'text-sm')}>Northwind</span>}
+                {compact ? null : <span className={cn('@max-[559px]/demo:hidden font-semibold tracking-tight transition-colors', translucent && !scrolled ? 'text-white' : 'text-foreground', condenses && condensed ? 'text-[13px]' : 'text-sm')}>Northwind</span>}
               </div>
               <nav aria-label="Primary" className="flex items-center gap-0.5">
                 {(compact ? LINKS.slice(0, 3) : LINKS).map((link) => (
@@ -139,7 +139,7 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
                 ))}
               </nav>
               <div className="flex items-center gap-2">
-                {compact ? null : <SearchIcon className={cn('size-4', translucent && !scrolled ? 'text-white/80' : 'text-muted-foreground')} />}
+                {compact ? null : <SearchIcon className={cn('size-4 @max-[559px]/demo:hidden', translucent && !scrolled ? 'text-white/80' : 'text-muted-foreground')} />}
                 <span className={cn('flex items-center justify-center rounded-full bg-accent-blue font-semibold text-white', compact ? 'size-5 text-[9px]' : 'size-7 text-[11px]')}>AK</span>
               </div>
             </div>

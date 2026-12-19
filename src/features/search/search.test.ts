@@ -21,6 +21,18 @@ describe('search primitives', () => {
     expect(editDistance('collapse', 'collapase')).toBe(1)
     expect(editDistance('abc', 'xyz', 1)).toBeGreaterThan(1)
   })
+
+  it('keeps edit distances exact when its reused rows grow and shrink', () => {
+    const long = 'a'.repeat(90)
+    expect(editDistance(long, `${long}b`)).toBe(1)
+    expect(editDistance(`${long}bc`, `${long}cb`)).toBe(1)
+    // Shorter words after a long pair must not see stale values from the larger rows.
+    expect(editDistance('magnetic', 'magentic')).toBe(1)
+    expect(editDistance('ab', 'ba')).toBe(1)
+    expect(editDistance('kitten', 'sitting', 3)).toBe(3)
+    expect(editDistance('', 'ab')).toBe(2)
+    expect(editDistance('same', 'same')).toBe(0)
+  })
   it('highlights matching words', () => {
     const segments = highlightSegments('Magnetic Button', 'magnet')
     expect(segments.some((s) => s.match && s.text.toLowerCase() === 'magnet')).toBe(true)
@@ -75,7 +87,7 @@ describe('spec §12 / §41C search queries', () => {
 
   it('finds every pattern by its original supplied name and by every alias', () => {
     for (const pattern of PATTERNS) {
-      expect(top(pattern.originalName, 5), `original name “${pattern.originalName}”`).toContain(pattern.slug)
+      if (pattern.originalName) expect(top(pattern.originalName, 5), `original name “${pattern.originalName}”`).toContain(pattern.slug)
       for (const alias of pattern.aliases) expect(top(alias, 6), `alias “${alias}” of ${pattern.slug}`).toContain(pattern.slug)
     }
   })

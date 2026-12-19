@@ -20,6 +20,7 @@ const CollectionsPage = lazy(() => import('@/features/collections/CollectionsPag
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const AboutPage = lazy(() => import('@/features/about/AboutPage').then((m) => ({ default: m.AboutPage })))
 const LearnPage = lazy(() => import('@/features/learn/LearnPage').then((m) => ({ default: m.LearnPage })))
+const ContrastPage = lazy(() => import('@/features/contrast/ContrastPage').then((m) => ({ default: m.ContrastPage })))
 
 function NotFound() {
   return (
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
           { path: 'compare', element: <ComparePage /> },
           { path: 'learn', element: <LearnPage /> },
           { path: 'learn/:pathId', element: <LearnPage /> },
+          { path: 'contrast', element: <ContrastPage /> },
           { path: 'glossary', element: <GlossaryPage /> },
           { path: 'glossary/:termId', element: <GlossaryPage /> },
           { path: 'settings', element: <SettingsPage /> },

@@ -57,7 +57,7 @@ const documentation: PatternDocumentation = {
       'Treating 400 ms as a hard pass/fail threshold',
     ],
     mobile: ['Network latency varies widely on mobile; prefer optimistic or skeleton patterns and show explicit offline or retry states instead of waiting silently.'],
-    reducedMotion: 'Replace the spinning and pulsing indicators with a static icon or a text status such as “Adding…”, and keep progress as a non-animated or stepped bar.',
+    reducedMotion: 'Everything that only decorates the wait is removed while the experiment stays identical (same response times, same feedback strategies, same log). The spinner becomes a static hourglass next to the text “Adding …”, the skeleton row stops pulsing, new rows appear without sliding in, the button press loses its scale and colour transition (it still dims and reads “Adding…”), and the timeline fill shows the response time as a static span instead of sweeping. The progress strategy advances in five discrete steps rather than continuously.',
   },
   useCases: [
     { context: 'Task and issue trackers', example: 'A new task appears instantly (optimistic) and is confirmed when the server responds.' },

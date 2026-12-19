@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoClock, useSprings } from '@/engine'
+import { capturePointer, releasePointer, useDemoClock, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -36,7 +36,9 @@ const band = (x: number, d = 70) => (1 - 1 / ((x * 0.55) / d + 1)) * d
 
 export default function CoverFlowDemo({ config, variant, size }: DemoProps<CoverFlowConfig>) {
   const compact = size === 'card'
-  const flat = variant === 'baseline'
+  const reduced = useReducedMotionAlternative()
+  const baseline = variant === 'baseline'
+  const flat = baseline || reduced
   const clock = useDemoClock()
   const W = compact ? 92 : 212
   const k = W / 212
@@ -49,6 +51,8 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
   cfg.current = config
   const flatRef = useRef(flat)
   flatRef.current = flat
+  const reducedRef = useRef(reduced)
+  reducedRef.current = reduced
   const drag = useRef<{ x: number; startP: number; item: number | null; moved: boolean; samples: Array<{ t: number; p: number }> } | null>(null)
 
   const layout = (p: number) => {
@@ -68,7 +72,7 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
       const z = isFlat ? 0 : -near * c.depth * k - Math.max(ad - 1, 0) * c.depth * k * 0.12
       const rot = isFlat ? 0 : -sign * near * c.rotation
       const scale = isFlat ? 1 : 1 - 0.08 * near
-      const opacity = isFlat ? clamp(1.4 - ad * 0.45, 0, 1) : clamp(1 - Math.max(ad - 1.2, 0) * 0.3, 0, 1)
+      const opacity = reducedRef.current ? clamp(1 - ad * 0.45, 0, 1) : isFlat ? clamp(1.4 - ad * 0.45, 0, 1) : clamp(1 - Math.max(ad - 1.2, 0) * 0.3, 0, 1)
       el.style.transform = `translate3d(${x}px, 0, ${z}px) rotateY(${rot}deg) scale(${scale})`
       el.style.opacity = String(opacity)
       el.style.zIndex = String(100 - Math.round(ad * 10))
@@ -92,7 +96,8 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
 
   const goTo = (index: number, velocity = 0) => {
     const target = clamp(index, 0, N - 1)
-    spring.set({ p: target * UNIT }, { p: velocity })
+    if (reducedRef.current) spring.jump({ p: target * UNIT })
+    else spring.set({ p: target * UNIT }, { p: velocity })
   }
 
   const gap = () => (flat ? W + 14 : (W * 0.5 + 36) * (compact ? 0.78 : 1))
@@ -114,7 +119,8 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
     d.moved = true
     let p = d.startP - (dx * UNIT) / gap()
     const max = (N - 1) * UNIT
-    if (p < 0) p = -band(-p)
+    if (reducedRef.current) p = clamp(p, 0, max)
+    else if (p < 0) p = -band(-p)
     else if (p > max) p = max + band(p - max)
     spring.jump({ p })
     d.samples.push({ t: clock.time, p })
@@ -133,7 +139,7 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
     const a = d.samples[0]
     const b = d.samples[d.samples.length - 1]
     const v = clock.time - b.t > 90 ? 0 : ((b.p - a.p) / Math.max(16, b.t - a.t)) * 1000
-    const projected = spring.get().p + v * 0.18
+    const projected = spring.get().p + (reducedRef.current ? 0 : v * 0.18)
     goTo(Math.round(projected / UNIT), v)
   }
 
@@ -174,7 +180,7 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
               data-demo={`cover-${i}`}
               role="button"
               aria-current={i === active}
-              className="absolute top-1/2 left-1/2 overflow-hidden rounded-[6px] will-change-transform"
+              className={cn('absolute top-1/2 left-1/2 overflow-hidden rounded-[6px] will-change-transform', reduced && 'transition-opacity duration-150 ease-linear', reduced && i === active && 'ring-2 ring-accent-blue ring-offset-2 ring-offset-[var(--canvas)]')}
               style={{ width: W, height: W, marginLeft: -W / 2, marginTop: -W / 2 - W * 0.12, boxShadow: `0 ${18 * k}px ${40 * k}px rgb(0 0 0 / 0.3), 0 2px 6px rgb(0 0 0 / 0.2)` }}
             >
               <div className="absolute inset-0" style={{ background: `${ART[a.art]}, linear-gradient(145deg, ${a.from}, ${a.to})` }} />

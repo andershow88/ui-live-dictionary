@@ -80,7 +80,7 @@ export default definePattern<CoverFlowConfig>({
     stepThrough: false,
     seek: false,
     responsivePreview: false,
-    reducedMotionAlternative: false,
+    reducedMotionAlternative: true,
   },
   comparison: {
     baselineLabel: 'Flat carousel',
@@ -93,6 +93,7 @@ export default definePattern<CoverFlowConfig>({
     { slug: 'rubber-band-overscroll', reason: 'The same elastic resistance applies when the carousel is dragged past its ends.' },
     { slug: 'drag-lift', reason: 'Another drag interaction with velocity-aware release and spring settling.' },
     { slug: 'sliding-indicator', reason: 'Shares the idea of an element moving between discrete positions with a spring.' },
+    { slug: 'snap-carousel', reason: 'A flat carousel built on native scrolling and CSS scroll snap.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

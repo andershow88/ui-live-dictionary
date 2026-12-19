@@ -78,6 +78,8 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
 
   const bounds = () => {
     const s = sim.current
+    const root = rootRef.current
+    if (root && root.clientWidth > 0) s.board = { w: root.clientWidth, h: root.clientHeight }
     return { maxX: Math.max(4, s.board.w - cardW - 4), maxY: Math.max(4, s.board.h - cardH - 4) }
   }
 
@@ -90,7 +92,7 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
     const s = sim.current
     s.board = { w: rect.width, h: rect.height }
     const home = lane
-      ? { x: lane.left - rect.left + lane.width / 2 - cardW / 2, y: lane.top - rect.top + (compact ? 26 : 44) }
+      ? { x: Math.max(4, lane.left - rect.left + lane.width / 2 - cardW / 2), y: lane.top - rect.top + (compact ? 26 : 44) }
       : { x: rect.width * 0.15, y: rect.height * 0.25 }
     s.home = home
     s.pos = { ...home }

@@ -85,6 +85,7 @@ export default definePattern<PressAndHoldConfig>({
     { slug: 'confirmation-pulse', reason: 'A subtle way to acknowledge the completed action afterwards.' },
     { slug: 'checkmark-draw', reason: 'A natural success state for the moment the hold completes.' },
     { slug: 'magnetic-button', reason: 'Another microinteraction that makes a button respond physically to the pointer.' },
+    { slug: 'context-menu', reason: 'On touch screens, holding a finger down is also how a context menu opens.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

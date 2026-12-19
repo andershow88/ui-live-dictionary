@@ -20,7 +20,7 @@ test('end-to-end journey from a fresh session', async ({ page, context, browserN
   await expect(page).toHaveURL(/q=numbers/)
 
   // 3. Discover its correct technical name.
-  const first = page.locator('article').first()
+  const first = page.locator('[data-pattern-card]').first()
   await expect(first).toContainText('Odometer Number Animation')
 
   // 4. Open its interactive inspector.

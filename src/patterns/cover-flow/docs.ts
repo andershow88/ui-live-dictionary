@@ -57,7 +57,7 @@ const documentation: PatternDocumentation = {
       'Click handlers that fire after a drag and select the wrong item',
     ],
     mobile: ['Use touch-action: pan-y so vertical scrolling still works, reduce depth and rotation on small screens, and make swipe thresholds forgiving.'],
-    reducedMotion: 'Switch to the flat carousel (no rotation or depth) and keep short, non-bouncy transitions.',
+    reducedMotion: 'The 3D scene is replaced by a flat row of covers with no rotation, perspective, depth or spring. Dragging still moves the row one-to-one and stops hard at both ends. On release, a click, the arrow buttons or the keyboard, the row snaps instantly to the chosen cover (no momentum projection or overshoot) and the selection is shown by a 150 ms opacity crossfade, with the selected cover at full opacity and an accent ring while its neighbours are dimmed, plus the title and counter below.',
   },
   useCases: [
     { context: 'Music app', example: 'Browsing album covers by flicking through the collection.' },

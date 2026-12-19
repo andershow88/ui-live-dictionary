@@ -77,7 +77,7 @@ export default definePattern<RubberBandConfig>({
     stepThrough: false,
     seek: false,
     responsivePreview: false,
-    reducedMotionAlternative: false,
+    reducedMotionAlternative: true,
   },
   comparison: {
     baselineLabel: 'Hard stop',
@@ -90,6 +90,8 @@ export default definePattern<RubberBandConfig>({
     { slug: 'swipe-actions', reason: 'Uses the same resistance idea when a row is pulled past its reveal width.' },
     { slug: 'drag-lift', reason: 'Shares pointer capture and spring-based release behaviour.' },
     { slug: 'cover-flow', reason: 'A drag-driven carousel that also snaps with velocity.' },
+    { slug: 'pull-to-refresh', reason: 'Overscroll put to work: pulling past the top edge triggers a refresh.' },
+    { slug: 'bottom-sheet', reason: 'A sheet that stretches with resistance when dragged past its tallest detent.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

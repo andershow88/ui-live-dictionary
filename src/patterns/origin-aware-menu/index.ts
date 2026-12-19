@@ -99,6 +99,7 @@ export default definePattern<OriginAwareMenuConfig>({
     { slug: 'shared-element-transition', reason: 'Also ties a surface visually to the element it came from.' },
     { slug: 'staged-focus', reason: 'Also directs attention to a surface using staged motion.' },
     { slug: 'toast-stack', reason: 'Another transient surface whose entrance direction communicates its source.' },
+    { slug: 'popover', reason: 'Content anchored to its trigger that flips or shifts to stay inside the visible area.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

@@ -86,6 +86,7 @@ export default definePattern<SmoothScrollingConfig>({
     { slug: 'back-to-top', reason: 'A single-target version of the same idea: a smooth return to the top.' },
     { slug: 'rubber-band-overscroll', reason: 'Another pattern that shapes how scrolling feels, through physics at the edges.' },
     { slug: 'sliding-indicator', reason: 'A sliding indicator can mark the active section in the table of contents.' },
+    { slug: 'scrollspy', reason: 'Navigation that highlights the section in view and scrolls smoothly to the one chosen.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

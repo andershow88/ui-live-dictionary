@@ -360,19 +360,19 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
             className={cn('absolute inset-0', example === 'list' ? 'border-l border-border bg-card shadow-popover' : 'bg-background')}
           />
           {example === 'card' ? (
-            <div className={cn('relative flex size-full flex-col', compact ? 'p-3' : 'p-6')}>
+            <div className={cn('relative flex size-full flex-col', compact ? 'p-3' : 'p-6 [@container_demo_(max-height:440px)]:p-4')}>
               <div data-reveal className="flex items-center justify-between">
                 {closeButton('back')}
                 {!compact ? <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-success">Active</span> : null}
               </div>
-              <div data-dst="media" className={cn('mt-3 w-full rounded-2xl', compact ? 'min-h-0 flex-1' : 'h-[44%] shrink-0')} style={{ background: art(selected.hue) }} />
-              <div data-dst="title" className={cn('w-fit font-semibold tracking-tight', compact ? 'mt-2 text-sm' : 'mt-5 text-[22px] leading-7')}>
+              <div data-dst="media" className={cn('mt-3 w-full rounded-2xl', compact ? 'min-h-0 flex-1' : 'h-[44%] shrink-0 [@container_demo_(max-height:440px)]:h-auto [@container_demo_(max-height:440px)]:min-h-0 [@container_demo_(max-height:440px)]:flex-1')} style={{ background: art(selected.hue) }} />
+              <div data-dst="title" className={cn('w-fit font-semibold tracking-tight', compact ? 'mt-2 text-sm' : 'mt-5 text-[22px] leading-7 [@container_demo_(max-height:440px)]:mt-3 [@container_demo_(max-height:440px)]:text-lg [@container_demo_(max-height:440px)]:leading-6')}>
                 {selected.title}
               </div>
               {!compact ? (
                 <>
-                  <p data-reveal className="mt-1.5 max-w-[34rem] text-[13px] leading-5 text-muted-foreground">{selected.desc}</p>
-                  <div className="mt-4 grid grid-cols-3 gap-2.5">
+                  <p data-reveal className="mt-1.5 max-w-[34rem] [@container_demo_(max-height:440px)]:hidden text-[13px] leading-5 text-muted-foreground">{selected.desc}</p>
+                  <div className="mt-4 grid grid-cols-3 gap-2.5 [@container_demo_(max-height:440px)]:mt-3">
                     {stats.map(([label, value, Icon]) => (
                       <div key={label} data-reveal className="rounded-xl border border-border bg-card px-3 py-2.5">
                         <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Icon className="size-3.5" />{label}</div>

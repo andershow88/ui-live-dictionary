@@ -112,6 +112,8 @@ export default definePattern<ListItemRemovalConfig>({
     { slug: 'toast-stack', reason: 'The Undo message is a small notification pattern.' },
     { slug: 'shared-element-transition', reason: 'Another layout-aware transition that keeps spatial continuity.' },
     { slug: 'skeleton-to-content', reason: 'Related technique for avoiding abrupt layout changes.' },
+    { slug: 'bulk-selection', reason: 'Selecting several rows and removing them in one action.' },
+    { slug: 'optimistic-ui', reason: 'Removing an item at once, before the server confirms it, with a way back if that fails.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

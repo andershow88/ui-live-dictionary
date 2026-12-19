@@ -102,6 +102,7 @@ export default definePattern<ButtonToProgressConfig>({
     { slug: 'press-and-hold', reason: 'Also turns a press into progress, but progress is driven by holding.' },
     { slug: 'doherty-threshold', reason: 'Immediate feedback after a click supports the perception of a responsive system.' },
     { slug: 'toast-stack', reason: 'Results can also be confirmed with a toast when the button is not visible any more.' },
+    { slug: 'optimistic-ui', reason: 'Skipping the visible wait: showing the result immediately and reconciling with the server later.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

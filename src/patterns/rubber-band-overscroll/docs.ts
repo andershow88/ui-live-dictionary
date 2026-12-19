@@ -54,7 +54,7 @@ const documentation: PatternDocumentation = {
       'Letting the page scroll behind a custom scroller',
     ],
     mobile: ['On touch devices rely on native scrolling and its overscroll behaviour whenever possible; set touch-action carefully on custom scrollers.'],
-    reducedMotion: 'Disable the bounce: stop content at the boundary (the baseline behaviour) and keep scrolling itself functional.',
+    reducedMotion: 'The elastic stretch and spring-back are removed: content stops hard at the boundary, exactly like the baseline, while dragging, wheel scrolling and keyboard scrolling keep working. A thin accent bar at the top or bottom edge fades in (150 ms, opacity only, no movement) while the user pushes against the edge or a flick reaches it, and fades out shortly after, so the limit is still signalled. The readout says that the edge was reached.',
   },
   useCases: [
     { context: 'Mobile lists', example: 'A song list that stretches when pulled past the first or last track.' },

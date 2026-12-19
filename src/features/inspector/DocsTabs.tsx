@@ -231,10 +231,12 @@ function OverviewTab({ pattern, docs }: { pattern: AnyPattern; docs: NonNullable
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{NAME_STATUSES[pattern.nameStatus].description}</p>
             <dl className="mt-3 space-y-2">
-              <div>
-                <dt className="text-xs text-muted-foreground">Original supplied name</dt>
-                <dd className="font-medium">“{pattern.originalName}”</dd>
-              </div>
+              {pattern.originalName ? (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Original supplied name</dt>
+                  <dd className="font-medium">“{pattern.originalName}”</dd>
+                </div>
+              ) : null}
               {pattern.aliases.length ? (
                 <div>
                   <dt className="text-xs text-muted-foreground">Also known as</dt>

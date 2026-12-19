@@ -5,19 +5,28 @@ demonstration**: a simulated pointer performs the interaction with real browser 
 over at any moment and try it yourself, tune its parameters, compare it with a version without the
 pattern, and copy implementation code or a ready-to-paste prompt for an AI coding assistant.
 
-The collection contains 38 patterns in 12 categories, from microinteractions (magnetic button,
-liquid like button) and layout transitions (shared element transition, FLIP reordering) to UX
-principles (Fitts's law, Hick–Hyman law, the Doherty threshold) as interactive experiments.
+The collection contains 106 patterns in 19 categories under five main categories, from beginner to expert
+level: microinteractions (magnetic button, liquid like button), layout transitions (shared element
+transition, FLIP reordering), forms (combobox, one-time code input, inline validation, floating label, date range picker),
+overlays (modal dialog, bottom sheet, popover, tooltip), navigation (command palette, context menu,
+breadcrumbs), data display (sortable table, virtualized list, tree view, faceted filters), feedback and
+loading (optimistic UI, delayed spinner, connection status), AI interfaces (streaming response, ghost text,
+diff review, inline citations), collaboration (live cursors), onboarding, accessibility (skip link, roving
+tabindex, live regions, focus visibility) and UX principles (Fitts's law, Hick–Hyman law, the Doherty
+threshold, chunking) as interactive experiments.
 
 - **Library**: card grid or list, fuzzy natural-language search ("button follows mouse", "numbers
   rolling"), filters, sorting, favourites, collections, personal statuses, Quick Look.
 - **Inspector**: automatic demo with play/pause/seek/speed/loop, manual interaction, Step Through,
   side-by-side comparison, live configuration with presets, documentation, implementation examples
   and an AI prompt that follow the current configuration.
-- **Learning tools**: Motion Lab (duration, easing, spring, transform, stagger), a glossary of 90+
-  terms with small visual demos, and curated learning paths.
-- **Command palette** (⌘K / Ctrl+K), keyboard shortcuts (press `?`), light/dark themes, reduced-motion
-  support, data export/import. No account, no backend, no tracking.
+- **Learning tools**: Motion Lab (duration, easing, spring, transform, stagger), a Contrast Checker (WCAG 2.2
+  ratios, AA/AAA, the closest passing colour in the same hue), a glossary of 90+ terms with small visual
+  demos, and curated learning paths.
+- **Shell**: a sidebar with collapsible main categories, breadcrumbs, and one theme toggle (Light → Dark →
+  System) that reveals the new theme as a circle growing from the button. Command palette (⌘K / Ctrl+K),
+  keyboard shortcuts (press `?`), reduced-motion support, data export/import. No account, no backend, no
+  tracking.
 
 ## Technology stack
 
@@ -133,9 +142,13 @@ npx playwright test tests/e2e/journey.spec.ts --project=chromium   # one suite, 
 - **Unit / integration (Vitest):** search ranking and typo tolerance, registry integrity, a contract test
   for every pattern (metadata, configuration, documentation, generated code and prompt, scripts, and
   that the demo mounts in stage, card and comparison form), glossary integrity, the spring/easing
-  maths and the demo clock, configuration validation and URL round-trips, store sanitising and import.
-- **End-to-end (Playwright):** every pattern's automatic demo (play, pause, resume, finish, reset) and
-  manual mode; card previews on hover; library search, filters, shortcuts, palette and Quick Look;
+  maths and the demo clock, configuration validation and URL round-trips, store sanitising and import,
+  sequential focus navigation for scripted Tab presses, the theme transition state machine and the
+  WCAG contrast and OKLCH colour maths.
+- **End-to-end (Playwright):** every pattern's automatic demo (play, pause, resume, finish, reset, every
+  scripted press reaching its target) and manual mode; both sides of every comparison at the narrowest
+  side-by-side size; card previews on hover; library search, filters, shortcuts, palette and Quick Look; the
+  theme toggle and its circular reveal, sidebar groups, breadcrumbs and the contrast checker;
   persistence across reloads and recovery from corrupt storage; the full user journey from the
   specification; axe accessibility audits of every page and every demo in light and dark themes;
   layouts from 320 px to 2560 px wide; performance (idle pages run no frame loop, finished or abandoned

@@ -93,6 +93,7 @@ export default definePattern<CustomCursorConfig>({
     { slug: 'pointer-spotlight', reason: 'Another pointer-following visual that lights the surface instead of replacing the cursor.' },
     { slug: 'tilt-card', reason: 'Also maps pointer position to a visual response.' },
     { slug: 'velocity-tilt', reason: 'Responds to pointer speed rather than position.' },
+    { slug: 'live-cursors', reason: 'Other people’s cursors drawn on a shared canvas, labelled with their names.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

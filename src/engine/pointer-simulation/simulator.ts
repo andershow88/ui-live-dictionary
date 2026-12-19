@@ -47,6 +47,74 @@ export function simulateFocus(root: HTMLElement, element: HTMLElement) {
   element.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: previous ?? null }))
 }
 
+const TABBABLE = [
+  'a[href]', 'area[href]', 'button', 'input:not([type="hidden"])', 'select', 'textarea', 'summary',
+  'iframe', '[contenteditable=""]', '[contenteditable="true"]', '[tabindex]',
+].join(',')
+
+function isTabbable(element: HTMLElement, root: HTMLElement) {
+  if (element.tabIndex < 0) return false
+  if (element.matches(':disabled')) return false
+  for (let node: HTMLElement | null = element; node && node !== root; node = node.parentElement) {
+    if (node.hasAttribute('inert') || node.hidden) return false
+  }
+  if (!element.getClientRects().length) return false
+  const style = getComputedStyle(element)
+  return style.visibility !== 'hidden' && style.display !== 'none'
+}
+
+/**
+ * The tabbable elements inside a demo root in sequential focus order: positive tabindex first, then
+ * document order. Of each named radio group only the checked radio (or the first) is a stop.
+ */
+/** The tab stops inside `root` in document order (one per radio group). */
+function tabStopsIn(root: HTMLElement): HTMLElement[] {
+  const candidates = [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((element) => isTabbable(element, root))
+  const radioStops = new Map<string, HTMLInputElement>()
+  for (const element of candidates) {
+    if (!(element instanceof HTMLInputElement) || element.type !== 'radio' || !element.name) continue
+    const stop = radioStops.get(element.name)
+    if (!stop || (!stop.checked && element.checked)) radioStops.set(element.name, element)
+  }
+  return candidates.filter((element) =>
+    !(element instanceof HTMLInputElement && element.type === 'radio' && element.name) || radioStops.get(element.name) === element)
+}
+
+export function tabbablesIn(root: HTMLElement): HTMLElement[] {
+  return tabStopsIn(root)
+    .map((element, index) => ({ element, index }))
+    .sort((a, b) => {
+      const ta = a.element.tabIndex, tb = b.element.tabIndex
+      if (ta > 0 || tb > 0) {
+        if (ta > 0 && tb > 0 && ta !== tb) return ta - tb
+        if (ta > 0 !== tb > 0) return ta > 0 ? -1 : 1
+      }
+      return a.index - b.index
+    })
+    .map(({ element }) => element)
+}
+
+/** The element that Tab (or Shift+Tab) moves to from `current`, wrapping within the demo root. */
+export function nextTabbable(root: HTMLElement, current: Element | null, backwards = false): HTMLElement | null {
+  const order = tabbablesIn(root)
+  if (!order.length) return null
+  const index = current ? order.indexOf(current as HTMLElement) : -1
+  if (index === -1) {
+    // Focus sits on a non-tabbable element (or nowhere): continue from its position in the document, whatever the
+    // tabindex of the neighbouring stops (as browsers do), and wrap when there is none in that direction.
+    if (current) {
+      const stops = tabStopsIn(root)
+      if (backwards) {
+        const before = stops.findLast((element) => current.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING)
+        return before ?? order[order.length - 1]
+      }
+      return stops.find((element) => current.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) ?? order[0]
+    }
+    return backwards ? order[order.length - 1] : order[0]
+  }
+  return order[(index + (backwards ? -1 : 1) + order.length) % order.length]
+}
+
 /** The element that has real focus inside the demo root, or the emulated focus of an inert preview. */
 export function focusedElementIn(root: HTMLElement): Element | null {
   const active = document.activeElement
@@ -55,8 +123,35 @@ export function focusedElementIn(root: HTMLElement): Element | null {
   return virtual && virtual.isConnected && root.contains(virtual) ? virtual : null
 }
 
-/** Emulated pointer capture for simulated pointers (see capturePointer in engine/hooks). */
-export const simulatedCaptures = new Map<number, Element>()
+/*
+ * Emulated pointer capture for simulated pointers (see capturePointer in engine/hooks). Every simulator uses the
+ * same pointer ids, and two stages can play at the same time (Compare), so a capture belongs to the demo it was
+ * made in: one stage capturing or releasing must not take over or drop the other's.
+ */
+const simulatedCaptures = new WeakMap<Node, Map<number, Element>>()
+
+/** The demo an element belongs to (the document outside any demo, e.g. in unit tests). */
+function captureScope(element: Element): Node {
+  return element.closest('[data-demo-root]') ?? element.ownerDocument
+}
+
+export function setSimulatedCapture(element: Element, pointerId: number) {
+  const scope = captureScope(element)
+  let captures = simulatedCaptures.get(scope)
+  if (!captures) simulatedCaptures.set(scope, (captures = new Map()))
+  captures.set(pointerId, element)
+}
+
+/** The element holding the simulated capture of `pointerId` in the demo that contains `within`. */
+export function simulatedCapture(within: Element, pointerId: number): Element | null {
+  return simulatedCaptures.get(captureScope(within))?.get(pointerId) ?? null
+}
+
+export function releaseSimulatedCapture(within: Element, pointerId?: number) {
+  const scope = captureScope(within)
+  if (pointerId === undefined) simulatedCaptures.delete(scope)
+  else simulatedCaptures.get(scope)?.delete(pointerId)
+}
 
 const FOCUSABLE_INPUT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [contenteditable="true"]'
 
@@ -137,9 +232,9 @@ export class PointerSimulator {
       this.firePointer(target, 'pointerup')
       if (this.kind === 'mouse') this.fireMouse(target, 'mouseup')
     }
-    const captured = simulatedCaptures.get(this.pointerId)
+    const captured = simulatedCapture(this.root, this.pointerId)
     if (captured) {
-      simulatedCaptures.delete(this.pointerId)
+      releaseSimulatedCapture(this.root, this.pointerId)
       this.firePointer(captured, 'lostpointercapture')
     }
     if (options.click !== false && hit && this.downTarget) {
@@ -150,6 +245,23 @@ export class PointerSimulator {
     if (this.kind === 'touch') this.setHover(null)
   }
 
+  /**
+   * A secondary-button click (right click): pointerdown/mousedown and `contextmenu` on press (the macOS
+   * order), then pointerup/mouseup. Like a real right click it fires no `click`.
+   */
+  contextMenu() {
+    if (this.pressed) return
+    const hit = this.hitTest()
+    if (!hit) return
+    const down = { button: 2, buttons: 2 }
+    this.firePointer(hit, 'pointerdown', down)
+    if (this.kind === 'mouse') this.fireMouse(hit, 'mousedown', down)
+    this.fireMouse(hit, 'contextmenu', down)
+    const up = { button: 2, buttons: 0 }
+    this.firePointer(hit, 'pointerup', up)
+    if (this.kind === 'mouse') this.fireMouse(hit, 'mouseup', up)
+  }
+
   /** Aborts an active press (pointercancel), e.g. when a demonstration is stopped mid-drag. */
   cancel() {
     if (!this.pressed) return
@@ -157,7 +269,7 @@ export class PointerSimulator {
     this.pressed = false
     this.overlay.updatePointer({ pressed: false, holdProgress: null })
     if (target && target.isConnected) this.firePointer(target, 'pointercancel')
-    simulatedCaptures.delete(this.pointerId)
+    releaseSimulatedCapture(this.root, this.pointerId)
     this.downTarget = null
   }
 
@@ -197,7 +309,7 @@ export class PointerSimulator {
   }
 
   private captureTarget(): Element | null {
-    const captured = simulatedCaptures.get(this.pointerId)
+    const captured = simulatedCapture(this.root, this.pointerId)
     return captured && captured.isConnected ? captured : null
   }
 
@@ -209,25 +321,38 @@ export class PointerSimulator {
     const previous = this.hover
     if (previous === next) return
     this.hover = next
-    if (previous && previous.isConnected) {
-      this.firePointer(previous, 'pointerout', { relatedTarget: next })
-      if (this.kind === 'mouse') this.fireMouse(previous, 'mouseout', { relatedTarget: next })
-      for (const element of leaveChain(previous, next, this.root)) {
-        this.firePointer(element, 'pointerleave', { relatedTarget: next, bubbles: false })
-        if (this.kind === 'mouse') this.fireMouse(element, 'mouseleave', { relatedTarget: next, bubbles: false })
+    // The simulated pointer never leaves the stage: over nothing, it is over the element that holds the demo. React
+    // derives enter/leave handlers from out/over events, and a null relatedTarget means "left the window" to it, so
+    // the application around the demo would see the real pointer leave or enter (a library card would stop its
+    // looping preview). With the stage element as the other side, enter/leave stop at the demo root.
+    const outside = this.root.parentElement
+    const from = previous && previous.isConnected ? previous : null
+    if (from) {
+      const to = next ?? outside
+      this.firePointer(from, 'pointerout', { relatedTarget: to })
+      if (this.kind === 'mouse') this.fireMouse(from, 'mouseout', { relatedTarget: to })
+      for (const element of leaveChain(from, next, this.root)) {
+        this.firePointer(element, 'pointerleave', { relatedTarget: to, bubbles: false })
+        if (this.kind === 'mouse') this.fireMouse(element, 'mouseleave', { relatedTarget: to, bubbles: false })
       }
+    } else if (next && outside) {
+      // Entering from outside the demo: React computes the enter handlers from this out event, and ignores the over
+      // event below because its relatedTarget belongs to React.
+      this.firePointer(outside, 'pointerout', { relatedTarget: next })
+      if (this.kind === 'mouse') this.fireMouse(outside, 'mouseout', { relatedTarget: next })
     }
     if (next) {
-      this.firePointer(next, 'pointerover', { relatedTarget: previous })
-      if (this.kind === 'mouse') this.fireMouse(next, 'mouseover', { relatedTarget: previous })
-      for (const element of leaveChain(next, previous, this.root).reverse()) {
-        this.firePointer(element, 'pointerenter', { relatedTarget: previous, bubbles: false })
-        if (this.kind === 'mouse') this.fireMouse(element, 'mouseenter', { relatedTarget: previous, bubbles: false })
+      const source = from ?? outside
+      this.firePointer(next, 'pointerover', { relatedTarget: source })
+      if (this.kind === 'mouse') this.fireMouse(next, 'mouseover', { relatedTarget: source })
+      for (const element of leaveChain(next, from, this.root).reverse()) {
+        this.firePointer(element, 'pointerenter', { relatedTarget: source, bubbles: false })
+        if (this.kind === 'mouse') this.fireMouse(element, 'mouseenter', { relatedTarget: source, bubbles: false })
       }
     }
   }
 
-  private baseInit(extra: { relatedTarget?: Element | null; bubbles?: boolean } = {}): MouseEventInit {
+  private baseInit(extra: EventExtras = {}): MouseEventInit {
     return {
       bubbles: extra.bubbles ?? true,
       cancelable: true,
@@ -236,14 +361,14 @@ export class PointerSimulator {
       clientY: this.y,
       screenX: this.x,
       screenY: this.y,
-      button: 0,
-      buttons: this.pressed ? 1 : 0,
+      button: extra.button ?? 0,
+      buttons: extra.buttons ?? (this.pressed ? 1 : 0),
       relatedTarget: extra.relatedTarget ?? null,
       view: window,
     }
   }
 
-  private firePointer(target: Element, type: string, extra: { relatedTarget?: Element | null; bubbles?: boolean } = {}) {
+  private firePointer(target: Element, type: string, extra: EventExtras = {}) {
     const init = {
       ...this.baseInit(extra),
       pointerId: this.pointerId,
@@ -251,7 +376,7 @@ export class PointerSimulator {
       isPrimary: true,
       width: this.kind === 'touch' ? 24 : 1,
       height: this.kind === 'touch' ? 24 : 1,
-      pressure: this.pressed ? 0.5 : 0,
+      pressure: (extra.buttons ?? (this.pressed ? 1 : 0)) ? 0.5 : 0,
     }
     const event =
       typeof PointerEvent === 'function' ? new PointerEvent(type, init) : new MouseEvent(type, init as MouseEventInit)
@@ -264,10 +389,18 @@ export class PointerSimulator {
   }
 
   /** Returns false when the event was cancelled. */
-  private fireMouse(target: Element, type: string, extra: { relatedTarget?: Element | null; bubbles?: boolean } = {}) {
+  private fireMouse(target: Element, type: string, extra: EventExtras = {}) {
     const init = { ...this.baseInit(extra), detail: type === 'click' ? 1 : 0 }
     return target.dispatchEvent(new MouseEvent(type, init))
   }
+}
+
+interface EventExtras {
+  relatedTarget?: Element | null
+  bubbles?: boolean
+  /** Overrides for a non-primary button (right click). */
+  button?: number
+  buttons?: number
 }
 
 /** Elements from `from` up to (and including) the root that do not contain `to`. */

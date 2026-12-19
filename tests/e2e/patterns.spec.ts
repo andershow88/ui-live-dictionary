@@ -7,7 +7,7 @@ import { PATTERN_SLUGS, QUIET, openPattern, progressOf, seedSettings, stage, tra
  */
 test.describe('every demonstration', () => {
   test.describe.configure({ timeout: 90_000 })
-  expect(PATTERN_SLUGS).toHaveLength(38)
+  expect(PATTERN_SLUGS).toHaveLength(106)
 
   for (const slug of PATTERN_SLUGS) {
     test(slug, async ({ page }) => {
@@ -42,6 +42,9 @@ test.describe('every demonstration', () => {
       }
       await expect(canvas).toHaveAttribute('data-status', 'finished')
       expect(changed, 'the demonstration changes visibly during automatic playback').toBe(true)
+      // Every scripted click, tap and press reached the element it names (see verifyLanding in the builder).
+      const missed = await canvas.locator('[data-script-miss]').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-script-miss')))
+      expect(missed, 'scripted presses reach their targets').toEqual([])
       expect(await progressOf(canvas)).toBe(100)
 
       // Reset restores the initial state.
@@ -187,6 +190,29 @@ test('changing the speed during playback retimes running animations, including b
   await expect(stage(page)).toHaveAttribute('data-status', 'playing')
 })
 
+test('scroll-driven animations follow the scroll position at any playback speed', async ({ page }) => {
+  await seedSettings(page, { ...QUIET, defaultSpeed: 2 })
+  await openPattern(page, 'scroll-progress')
+  const canvas = stage(page)
+  await page.getByRole('radio', { name: 'Manual Interaction' }).click()
+  await expect(canvas).toHaveAttribute('data-mode', 'manual')
+  await canvas.locator('[data-demo="scroller"]').evaluate((element) => {
+    element.scrollTop = (element.scrollHeight - element.clientHeight) * 0.4
+  })
+  // The bar (CSS animation-timeline where supported, a script otherwise) shows the scrolled fraction:
+  // the 2× speed applies to time-based animations, not to one that follows a scroll position.
+  await expect
+    .poll(() =>
+      canvas.evaluate((root) => {
+        const scroller = root.querySelector('[data-demo="scroller"]')!
+        const fill = root.querySelector('[data-demo="bar"] > div')!
+        const fraction = scroller.scrollTop / (scroller.scrollHeight - scroller.clientHeight)
+        return Math.abs(new DOMMatrix(getComputedStyle(fill).transform).a - fraction)
+      }),
+    )
+    .toBeLessThan(0.02)
+})
+
 test('loop restarts the demonstration automatically', async ({ page }) => {
   await seedSettings(page, { ...QUIET, defaultSpeed: 2 })
   await openPattern(page, 'confirmation-pulse')
@@ -247,7 +273,7 @@ test('reduced motion: previews do not autoplay and the inspector offers the alte
   const context = await browser.newContext({ reducedMotion: 'reduce' })
   const page = await context.newPage()
   await page.goto('/patterns')
-  const firstCard = page.locator('article').first()
+  const firstCard = page.locator('[data-pattern-card]').first()
   await firstCard.hover()
   await page.waitForTimeout(1200)
   await expect(firstCard.locator('[data-stage-size="card"]')).toHaveAttribute('data-status', 'idle')

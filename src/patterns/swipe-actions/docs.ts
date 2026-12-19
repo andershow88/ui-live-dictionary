@@ -53,7 +53,7 @@ const documentation: PatternDocumentation = {
       'Leaving hidden action buttons focusable',
     ],
     mobile: ['Use touch-action: pan-y on the row and avoid conflicts with the browser or OS back-swipe at the screen edge; keep the commit threshold large enough to prevent accidents.'],
-    reducedMotion: 'The row still follows the pointer because it is direct manipulation. Replace springs and the collapse animation with instant state changes when reduced motion is requested.',
+    reducedMotion: 'The row still follows the pointer one-to-one because dragging is direct manipulation. On release it snaps instantly to open or closed (decided by position only, with no velocity projection, spring, momentum or overshoot), the drag stops hard at its limit instead of stretching, removed and restored rows fade in 120 ms instead of collapsing in height, and the undo bar appears without sliding. Actions stay reachable without a gesture: focus a row and press the left or right arrow key to reveal them, then use the buttons.',
   },
   useCases: [
     { context: 'Email client', example: 'Swipe right to Mark as Read or Pin; swipe left to Archive or Delete.' },
@@ -268,7 +268,7 @@ Requirements:
 - Close an open row when another row is opened or when the open row is tapped.
 - Announce results in a live region; give rows accessible names that include read and pinned state.
 - Animate only transform, width of the clipped layers and the exit height; no layout thrashing during the drag.
-- Respect prefers-reduced-motion by replacing springs and the collapse with instant changes.`
+- Respect prefers-reduced-motion by snapping instantly instead of springing and replacing the collapse with a short fade.`
 }
 
 export { documentation, implementation, prompt }

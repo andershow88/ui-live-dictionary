@@ -91,6 +91,8 @@ export default definePattern<SkeletonConfig>({
     { slug: 'doherty-threshold', reason: 'Why perceived waiting time matters: feedback should come quickly.' },
     { slug: 'scroll-reveal', reason: 'Uses a similar staggered entrance for content that is already available.' },
     { slug: 'odometer', reason: 'Numbers can count up into place once the data has arrived.' },
+    { slug: 'delayed-spinner', reason: 'Waiting briefly before showing any indicator, so fast responses never flash a loader.' },
+    { slug: 'progressive-image', reason: 'Placeholders for images: a blurred preview that sharpens into the full image without layout shift.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

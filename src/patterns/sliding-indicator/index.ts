@@ -102,6 +102,8 @@ export default definePattern<SlidingIndicatorConfig>({
     { slug: 'shared-element-transition', reason: 'The indicator is a small shared element that moves between two layout positions.' },
     { slug: 'sticky-navigation', reason: 'Tab bars are often placed in sticky navigation; the indicator shows the current section.' },
     { slug: 'toggle-squash', reason: 'Both give a two-state control a physical, spring-based response.' },
+    { slug: 'bottom-tab-bar', reason: 'The sliding active indicator applied to a phone’s bottom navigation.' },
+    { slug: 'scrollspy', reason: 'An indicator that moves to the table-of-contents entry of the section in view.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

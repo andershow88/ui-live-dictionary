@@ -104,6 +104,7 @@ export default definePattern<AvatarStackConfig>({
     { slug: 'dropdown-menu', reason: 'An alternative for reaching the full list of people.' },
     { slug: 'tilt-card', reason: 'Also lifts an item toward the user on pointer interaction.' },
     { slug: 'fitts-law', reason: 'Expanding raises the target size and spacing of each avatar.' },
+    { slug: 'live-cursors', reason: 'Presence in real time: each collaborator’s cursor and name on the shared canvas.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

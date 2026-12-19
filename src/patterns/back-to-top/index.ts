@@ -101,6 +101,7 @@ export default definePattern<BackToTopConfig>({
     { slug: 'sticky-navigation', reason: 'The alternative way to keep navigation reachable in long content.' },
     { slug: 'scroll-reveal', reason: 'Another response to scroll position, applied to content instead of controls.' },
     { slug: 'hover-feedback', reason: 'The button should provide clear hover, focus and pressed feedback.' },
+    { slug: 'scroll-progress', reason: 'Another way to orient the reader of a long page: how much is read and how much remains.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

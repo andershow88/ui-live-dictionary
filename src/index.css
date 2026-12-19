@@ -231,6 +231,55 @@
   animation: none !important;
 }
 
+/* ——— Theme change: Circular Theme Reveal from the control that was used (src/lib/theme-transition.ts) ———
+   The new theme is the live ::view-transition-new(root); it is clipped to a circle that grows from the origin to
+   the farthest corner while the old rendering stays still underneath. Only the root takes part: named elements
+   would otherwise morph on their own above the circle. */
+:root.theme-wave * {
+  view-transition-name: none !important;
+}
+:root.theme-wave::view-transition-old(root),
+:root.theme-wave::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root.theme-wave::view-transition-new(root) {
+  animation: uld-theme-wave var(--duration-theme-wave) var(--ease-theme-wave) both;
+}
+@keyframes uld-theme-wave {
+  from {
+    clip-path: circle(0 at var(--theme-wave-x) var(--theme-wave-y));
+  }
+  to {
+    clip-path: circle(var(--theme-wave-r) at var(--theme-wave-x) var(--theme-wave-y));
+  }
+}
+/* While the theme changes, the shell's own transitions are muted so the new colours appear at once instead of
+   fading inside the circle. Demonstrations and the theme icon keep their timing. */
+:root:is(.theme-wave, .theme-instant) *:not([data-demo-root], [data-demo-root] *, [data-theme-icon]),
+:root:is(.theme-wave, .theme-instant) *:not([data-demo-root], [data-demo-root] *)::before,
+:root:is(.theme-wave, .theme-instant) *:not([data-demo-root], [data-demo-root] *)::after {
+  transition-duration: 0s !important;
+}
+
+/* ——— Theme toggle: three icons on a wheel; every change turns clockwise (src/app/layout/ThemeToggle.tsx) ——— */
+[data-theme-icon] {
+  transition:
+    transform 460ms var(--ease-spring),
+    opacity 200ms var(--ease-out),
+    filter 200ms var(--ease-out);
+}
+[data-theme-icon][data-pose='next'] {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+  filter: blur(2px);
+}
+[data-theme-icon][data-pose='previous'] {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.5);
+  filter: blur(2px);
+}
+
 /* ——— Shell motion helpers ——— */
 @keyframes uld-fade-in {
   from {

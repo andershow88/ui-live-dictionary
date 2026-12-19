@@ -84,7 +84,7 @@ test('malformed storage is recovered without losing the application', async ({ p
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/patterns')
   await expect(page.getByRole('heading', { name: 'All Patterns' })).toBeVisible()
-  await expect(page.locator('article').first()).toBeVisible()
+  await expect(page.locator('[data-pattern-card]').first()).toBeVisible()
   const keys = await page.evaluate(() => Object.keys(localStorage))
   expect(keys.some((key) => key.startsWith(`${'ui-live-dictionary:library'}:backup-`))).toBe(true)
   await page.goto('/patterns/magnetic-button')

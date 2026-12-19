@@ -92,6 +92,7 @@ export default definePattern<ExpandableSearchConfig>({
     { slug: 'staged-focus', reason: 'Also uses motion to direct attention to the part of the interface that just became relevant.' },
     { slug: 'sticky-navigation', reason: 'Search fields are often placed in sticky headers where space is limited.' },
     { slug: 'sliding-indicator', reason: 'A related toolbar-level navigation control with spring-animated selection.' },
+    { slug: 'command-palette', reason: 'A search field that opens from anywhere by shortcut and runs commands as well as finding content.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

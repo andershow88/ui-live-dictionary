@@ -102,7 +102,6 @@ export default definePattern<${Config}>({
   number: ${number},
   name: ${q(name)},
   nameStatus: 'descriptive',
-  originalName: ${q(name)},
   aliases: [],
   shortDescription: 'A button that compresses under the pointer and springs back when released.',
   description:

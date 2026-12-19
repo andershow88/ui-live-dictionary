@@ -13,7 +13,7 @@ All three were inspected (read-only) on 2026-12-18. They share one token set, re
 | Chart palette | `#2a78d6 #008300 #e87ba4 #eda100 #1baf7a` (validated CVD palette) | `--chart-1…5` |
 | Radius | `--radius: 0.625rem`; sm ×0.6, md ×0.8, card ×1.4 | Same scale (`rounded-lg` 10 px, `rounded-xl` 14 px) |
 | Typography | Geist Variable (MyUsage via `@fontsource-variable/geist`, Agent Dashboard self-hosted), system UI fallback; body 14 px / 1.5; mono `ui-monospace, SFMono-Regular, Menlo` | Same; Geist is OFL-licensed |
-| Sidebar | 224 px expanded / 64 px collapsed (here 240 px: the 12 category names such as “Animations & Transitions” plus counts do not fit in 224 px), `--sidebar` surface, 1 px right border, title 18 px semibold `-0.025em` + 12 px muted subtitle, nav items 32–34 px, `--radius`, hover `--muted`, selected `--secondary` + weight 500–600, counts 12 px tabular muted, uppercase 11 px section headings `0.06em`, collapse state persisted in localStorage | Same |
+| Sidebar | 224 px expanded / 64 px collapsed (here 256 px: category names such as “Animations & Transitions” plus counts, nested under main categories, do not fit in 224 px), `--sidebar` surface, 1 px right border, title 18 px semibold `-0.025em` + 12 px muted subtitle, nav items 32–34 px, `--radius`, hover `--muted`, selected `--secondary` + weight 500–600, counts 12 px tabular muted, uppercase 11 px section headings `0.06em`, collapse state persisted in localStorage | Same |
 | Topbar | sticky, `color-mix(background 92%)` + `backdrop-filter: blur(6px)`, 1 px bottom border (News-Site) | Same |
 | Cards | `--card` + `--ring-card: 0 0 0 1px color-mix(foreground 10%)`, radius ×1.4 | Same |
 | Popovers | `--shadow-popover: 0 8px 24px rgb(0 0 0 / 0.12)`, 1 px border | Same (+ darker dark-mode shadow) |
@@ -22,7 +22,7 @@ All three were inspected (read-only) on 2026-12-18. They share one token set, re
 | Segmented | 1 px border, 2 px padding, selected `--secondary` (News-Site `.segmented`, `.btn-group`) | `SegmentedControl` with sliding indicator |
 | Icons | Lucide (MyUsage `lucide-react`; Agent Dashboard inline Lucide paths, 16 px, stroke 2) | `lucide-react`, 16 px default |
 | Toasts | `sonner` (MyUsage), bottom-right `.toast` (News-Site) | `sonner`, bottom-right |
-| Theme | `.dark` class on `<html>`, set before first paint by an inline init script; light/dark/system cycle | Same, plus scoped `.light`/`.dark` for preview canvases |
+| Theme | `.dark` class on `<html>`, set before first paint by an inline init script; light/dark/system cycle | Same, plus scoped `.light`/`.dark` for preview canvases; a single top-bar toggle cycles Light → Dark → System with a circular reveal (below) |
 | Storage | `appname:key` localStorage keys (`myusage:sidebar-collapsed`, `news-site:layout`) | `ui-live-dictionary:settings`, `…:library` |
 | Page header | `h1` 24 px semibold tracking-tight + 14 px muted description (MyUsage) | 20 px (denser reference tool) |
 
@@ -63,7 +63,8 @@ rings need 3 : 1, which it meets. Focus indicators are 2 px outlines or rings in
   `.dark` class with a pre-paint init script, `appname:key` storage keys.
 - **Unavailable references:** none of the three named applications.
 - **Fallback decisions:** listed above (canvas, motion, elevation, density, code palette, simulated pointer),
-  plus the 240 px sidebar, the 20 px page title for a denser reference tool, and the contrast adjustments.
+  plus the 256 px sidebar with five collapsible main categories, the 48 px top bar with breadcrumbs and the theme
+  toggle, the 20 px page title for a denser reference tool, and the contrast adjustments.
 
 ## Tokens (`src/styles/tokens.css`)
 
@@ -105,6 +106,26 @@ Small controls 6–8 px (`rounded-md`, `rounded-[7px]`) · inputs/buttons 8–10
 `--duration-layout 380ms`; easings `--ease-out cubic-bezier(0.22,1,0.36,1)`, `--ease-standard`, `--ease-in-out`,
 `--ease-spring`. The shell stays quiet; demonstrations may be expressive. With reduced motion
 (`data-reduced-motion="true"` on `<html>`) every shell transition is disabled; demonstrations remain playable on request.
+
+**Theme change.** `--duration-theme-wave 600ms`, `--ease-theme-wave cubic-bezier(0.45, 0.05, 0.55, 0.95)`: the new
+theme is revealed by a circle that grows from the control that was used (the top-bar toggle, a Settings option, or
+the top-right corner for the command palette) to the farthest corner of the window — the library's own Circular
+Theme Reveal pattern as a same-document View Transition (`src/lib/theme-transition.ts`, "Theme change" in
+`src/index.css`). Duration and easing follow the reference implementation supplied for this feature. While the
+circle grows, shell transitions are muted so the new theme appears crisp inside it. The change is instant with
+reduced motion, without the View Transition API, in a hidden tab and in very large documents.
+
+**Theme toggle.** One ghost icon button (32 px) at the right of the top bar, also in the mobile header. Sun = Light,
+moon = Dark, monitor = System; the three icons sit on a wheel (current upright, next waiting at −90°, previous
+leaving at +90°), so every press turns the same way, with `--ease-spring`. The accessible name states the current
+and the next theme; a polite status region announces the change.
+
+## Layout
+`--sidebar-width 256px` (64 px rail) · `--topbar-height 48px`. The top bar shows breadcrumbs (section › main
+category › category › page) and the theme toggle. The sidebar groups the 19 categories under five main categories
+(Interaction, Motion & Effects, Components, Product Patterns, Foundations); main categories and the Library,
+Categories and Tools sections expand and collapse, and their state persists. In the rail, a main category is an
+icon that opens a menu of its categories.
 
 ## Density
 `data-density` = `compact | comfortable | spacious` on `<html>` scales `--row-height`, `--card-preview-height`,

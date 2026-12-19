@@ -12,6 +12,7 @@ import { Select, Switch } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { downloadJson, readJsonFile } from '@/lib/clipboard'
+import { changeTheme } from '@/lib/theme-transition'
 import { isRecord } from '@/lib/storage'
 import { plural } from '@/lib/utils'
 
@@ -19,23 +20,27 @@ import { plural } from '@/lib/utils'
 export function SettingsPage() {
   const s = useSettings()
   const update = s.update
+  const themeControl = useRef<HTMLDivElement>(null)
   return (
     <Page>
       <PageHeader title="Settings" icon={<SettingsIcon />} description="Preferences are saved on this device automatically." />
       <div className="mt-6 space-y-8 pb-10">
         <Group title="Appearance">
           <Row label="Theme" description="System follows your operating system’s appearance.">
-            <SegmentedControl<ThemePreference>
-              value={s.theme}
-              onValueChange={(theme) => update({ theme })}
-              aria-label="Theme"
-              size="sm"
-              options={[
-                { value: 'light', label: <Labelled icon={<SunIcon />} text="Light" /> },
-                { value: 'dark', label: <Labelled icon={<MoonIcon />} text="Dark" /> },
-                { value: 'system', label: <Labelled icon={<MonitorIcon />} text="System" /> },
-              ]}
-            />
+            {/* The new theme is revealed from the option that was chosen (Circular Theme Reveal). */}
+            <div ref={themeControl} className="contents">
+              <SegmentedControl<ThemePreference>
+                value={s.theme}
+                onValueChange={(theme) => changeTheme(theme, themeControl.current?.querySelector(`[data-value="${theme}"]`))}
+                aria-label="Theme"
+                size="sm"
+                options={[
+                  { value: 'light', label: <Labelled icon={<SunIcon />} text="Light" /> },
+                  { value: 'dark', label: <Labelled icon={<MoonIcon />} text="Dark" /> },
+                  { value: 'system', label: <Labelled icon={<MonitorIcon />} text="System" /> },
+                ]}
+              />
+            </div>
           </Row>
           <Row label="Interface density" description="Spacing of rows, cards and previews.">
             <SegmentedControl<Density>

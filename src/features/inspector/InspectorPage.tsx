@@ -85,6 +85,9 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
   const [config, setConfigState] = useState<PatternConfig>(() => decodeConfigFromSearch(pattern.parameters, pattern.defaults, searchParams).config)
   const modeParam = searchParams.get('mode') as InspectorMode | null
   const mode: InspectorMode = modeParam && MODE_VALUES.includes(modeParam) && isModeSupported(pattern, modeParam) ? modeParam : 'automatic'
+  // Configuration sits beside the preview on wide screens, except in Compare: two demonstrations side by side need
+  // the full width (each needs ≥ 480 px), so there it opens from the Configure button as on narrow screens.
+  const sidePanel = isWide && mode !== 'compare'
   const tabParam = searchParams.get('tab') as DocsTab | null
   const tab: DocsTab = tabParam && TAB_VALUES.includes(tabParam) ? tabParam : 'overview'
 
@@ -251,7 +254,7 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
           </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {pattern.aliases.length ? <>Also known as {pattern.aliases.slice(0, 4).join(', ')}</> : null}
-            {pattern.originalName.toLowerCase() !== pattern.name.toLowerCase() ? (
+            {pattern.originalName && pattern.originalName.toLowerCase() !== pattern.name.toLowerCase() ? (
               <>
                 {pattern.aliases.length ? ' · ' : ''}Original name: <span className="text-foreground/80">“{pattern.originalName}”</span>
               </>
@@ -336,9 +339,9 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
       </header>
 
       {/* Preview + configuration */}
-      <div className={cn('mt-5 grid gap-5', isWide ? 'grid-cols-[minmax(0,1fr)_var(--inspector-panel-width)]' : 'grid-cols-1')} style={{ ['--inspector-panel-width' as string]: `${settings.inspectorPanelWidth}px` }}>
+      <div className={cn('mt-5 grid gap-5', sidePanel ? 'grid-cols-[minmax(0,1fr)_var(--inspector-panel-width)]' : 'grid-cols-1')} style={{ ['--inspector-panel-width' as string]: `${settings.inspectorPanelWidth}px` }}>
         <PreviewArea pattern={pattern} controller={controller} config={config} mode={mode} onModeChange={setMode} fullscreen={fullscreen} />
-        {isWide ? (
+        {sidePanel ? (
           <aside aria-label="Configuration" className="no-scrollbar max-h-[calc(100svh-120px)] self-start overflow-y-auto rounded-xl bg-card p-4 ring-card lg:sticky lg:top-4">
             {panel}
           </aside>
@@ -360,7 +363,7 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
         )}
       </div>
 
-      {!isWide ? (
+      {!sidePanel ? (
         <DialogPrimitive.Root open={configOpen} onOpenChange={setConfigOpen}>
           <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/20 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />

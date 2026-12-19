@@ -111,6 +111,7 @@ export function ComparePage() {
             options={options.filter((o) => o.value !== (side === 'a' ? b.slug : a.slug))}
             onPatternChange={(slug) => (side === 'a' ? setPair(slug, b.slug) : setPair(a.slug, slug))}
             synced={synced}
+            isolateFocus={side === 'b'}
           />
         ))}
       </div>
@@ -163,6 +164,7 @@ function CompareColumn({
   options,
   onPatternChange,
   synced,
+  isolateFocus,
 }: {
   pattern: AnyPattern
   controller: ReturnType<typeof useController>
@@ -171,6 +173,8 @@ function CompareColumn({
   options: Array<{ value: string; label: string }>
   onPatternChange: (slug: string) => void
   synced: boolean
+  /** See DemoStage: the second column plays without taking the page's focus. */
+  isolateFocus: boolean
 }) {
   const snapshot = useControllerSnapshot(controller)
   return (
@@ -201,6 +205,7 @@ function CompareColumn({
           className="size-full"
           label={`${pattern.name} preview`}
           onTakeOver={pattern.supports.manual ? () => controller.setMode('manual') : undefined}
+          isolateFocus={isolateFocus}
         />
         {!synced ? (
           <div className="absolute bottom-2.5 left-2.5 z-30">

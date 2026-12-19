@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ArchiveIcon, MailOpenIcon, MailIcon, PinIcon, PinOffIcon, Trash2Icon, UndoIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoClock, useDemoTimers, useSprings } from '@/engine'
+import { capturePointer, releasePointer, useDemoClock, useDemoTimers, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -30,6 +30,7 @@ type Undo = { message: string; undo?: () => void }
 export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeActionsConfig>) {
   const compact = size === 'card'
   const timers = useDemoTimers()
+  const reduced = useReducedMotionAlternative()
   const [rows, setRows] = useState<Mail[]>(() => (compact ? MAILS.slice(0, 3) : MAILS))
   const [openId, setOpenId] = useState<number | null>(null)
   const [notice, setNotice] = useState<Undo | null>(null)
@@ -61,7 +62,9 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
       const wrap = wraps.current.get(id)
       const finish = () => setRows((list) => list.filter((r) => r.id !== id))
       if (wrap) {
-        const animation = wrap.animate([{ height: `${wrap.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }], { ...EXIT, fill: 'forwards' })
+        const animation = reduced
+          ? wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'linear', fill: 'forwards' })
+          : wrap.animate([{ height: `${wrap.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }], { ...EXIT, fill: 'forwards' })
         animation.onfinish = finish
       } else finish()
       announce({
@@ -102,6 +105,7 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
           {rows.map((row) => (
             <SwipeRow
               key={row.id}
+              reduced={reduced}
               row={row}
               config={config}
               compact={compact}
@@ -120,7 +124,7 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
         </ul>
         <div className={cn('mt-2 flex items-center justify-between px-1 text-xs', compact ? 'h-5' : 'h-7')}>
           {notice ? (
-            <div data-demo="notice" className="flex w-full items-center justify-between rounded-lg bg-foreground px-3 py-1.5 text-background animate-in fade-in slide-in-from-bottom-1" role="status">
+            <div data-demo="notice" className="flex w-full items-center justify-between rounded-lg bg-foreground px-3 py-1.5 text-background animate-in fade-in slide-in-from-bottom-1 motion-reduce:slide-in-from-bottom-0" role="status">
               <span className="truncate text-[12px]">{notice.message}</span>
               {notice.undo ? (
                 <button type="button" data-demo="undo" onClick={notice.undo} className="ml-3 flex shrink-0 items-center gap-1 text-[12px] font-semibold outline-none focus-visible:underline">
@@ -138,6 +142,7 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
 }
 
 type RowProps = {
+  reduced: boolean
   row: Mail
   config: SwipeActionsConfig
   compact: boolean
@@ -151,7 +156,7 @@ type RowProps = {
 
 type Session = { startX: number; startY: number; startOffset: number; phase: 'pending' | 'drag' | 'ignored'; samples: Array<{ t: number; x: number }>; moved: boolean }
 
-function SwipeRow({ row, config, compact, open, entering, onEntered, onOpen, onAction, register }: RowProps) {
+function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, onOpen, onAction, register }: RowProps) {
   const clock = useDemoClock()
   const wrapRef = useRef<HTMLLIElement>(null)
   const fgRef = useRef<HTMLDivElement>(null)
@@ -198,19 +203,22 @@ function SwipeRow({ row, config, compact, open, entering, onEntered, onOpen, onA
   useLayoutEffect(() => {
     if (!entering) return
     const wrap = wrapRef.current
-    if (wrap) wrap.animate([{ height: '0px', opacity: 0 }, { height: `${wrap.offsetHeight}px`, opacity: 1 }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+    if (wrap) wrap.animate(reduced ? [{ opacity: 0 }, { opacity: 1 }] : [{ height: '0px', opacity: 0 }, { height: `${wrap.offsetHeight}px`, opacity: 1 }], reduced ? { duration: 120, easing: 'linear' } : { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
     onEntered()
-  }, [entering, onEntered])
+  }, [entering, onEntered, reduced])
 
   // Another row was opened: close this one.
   useEffect(() => {
     if (!open && side.current) {
       side.current = null
       setRestSide(null)
-      spring.set({ x: 0 })
+      if (reduced) spring.jump({ x: 0 })
+      else spring.set({ x: 0 })
     }
-  }, [open, spring])
+  }, [open, spring, reduced])
 
+  /** Reduced motion: snap to the target instead of springing (no momentum, no overshoot). */
+  const go = (target: { x: number }, velocity?: { x: number }) => (reduced ? spring.jump(target) : spring.set(target, velocity))
   const reveal = aw * 2
   const rowWidth = () => wrapRef.current?.offsetWidth ?? 400
 
@@ -219,7 +227,7 @@ function SwipeRow({ row, config, compact, open, entering, onEntered, onOpen, onA
     side.current = target === 0 ? null : target
     setRestSide(side.current)
     onOpen(target !== 0)
-    spring.set({ x }, { x: velocity })
+    go({ x }, { x: velocity })
   }
 
   const commit = (which: 'leading' | 'trailing', velocity: number) => {
@@ -229,16 +237,16 @@ function SwipeRow({ row, config, compact, open, entering, onEntered, onOpen, onA
     setRestSide(null)
     onOpen(false)
     if (first === 'read') {
-      spring.set({ x: 0 }, { x: velocity })
+      go({ x: 0 }, { x: velocity })
     } else {
-      spring.set({ x: -(w + 24) }, { x: velocity })
+      go({ x: -(w + 24) }, { x: velocity })
     }
     onAction(first)
   }
 
   const run = (action: ActionId) => {
     if (action === 'archive' || action === 'delete') {
-      spring.set({ x: -(rowWidth() + 24) })
+      go({ x: -(rowWidth() + 24) })
       side.current = null
       onOpen(false)
     } else {
@@ -278,7 +286,7 @@ function SwipeRow({ row, config, compact, open, entering, onEntered, onOpen, onA
     // Linear up to the revealed width, then dampened by the resistance factor.
     if (a > reveal) a = reveal + (a - reveal) * cfgRef.current.resistance
     const cap = Math.max(threshold + 24, reveal + 40)
-    if (a > cap) a = cap + band(a - cap, 60)
+    if (a > cap) a = reduced ? cap : cap + band(a - cap, 60)
     spring.jump({ x: sign * a })
   }
 
@@ -295,7 +303,7 @@ function SwipeRow({ row, config, compact, open, entering, onEntered, onOpen, onA
     const x = spring.get().x
     if (cancelled) return settle(side.current ?? 0)
     if (armed.current) return commit(armed.current, velocity)
-    const projected = x + velocity * 0.12
+    const projected = x + (reduced ? 0 : velocity * 0.12)
     if (projected > reveal * 0.5) settle('leading', velocity)
     else if (projected < -reveal * 0.5) settle('trailing', velocity)
     else settle(0, velocity)
@@ -403,6 +411,12 @@ export const script: ScriptFactory<SwipeActionsConfig> = (b, { config, size }) =
       b.wait(700),
     ]
   }
+  // The first trailing action commits once the row has travelled past the threshold; beyond the revealed width the drag is damped.
+  const rowWidth = 458
+  const reveal = aw * 2
+  const needed = reveal + (Math.max(config.commitThreshold / 100 * rowWidth, reveal) - reveal) / config.resistance + 20
+  const dx = Math.min(needed, 420)
+  const reachable = needed <= 420
   return [
     b.mark('Reveal'),
     b.caption('Swipe a row left to reveal its trailing actions'),
@@ -419,11 +433,20 @@ export const script: ScriptFactory<SwipeActionsConfig> = (b, { config, size }) =
     b.notice('Pin is a toggle: the row stays in place and shows a pin icon', { target: ROW(3), placement: 'bottom', hold: 2200 }),
     b.wait(1200),
     b.mark('Full swipe'),
-    b.caption('A long swipe past the threshold commits the first action'),
-    ...b.swipe(ROW(1), { dx: -330, duration: 900, holdAfter: 100, release: false }),
-    b.notice('Past the threshold the first action expands; releasing commits it', { target: ROW(1), placement: 'bottom', hold: 2000 }),
-    b.wait(1100),
-    b.release({ click: false }),
+    ...(reachable
+      ? [
+          b.caption('A long swipe past the threshold commits the first action'),
+          ...b.swipe({ selector: ROW(1), anchor: [0.94, 0.5] }, { dx: -dx, duration: 900, holdAfter: 100, release: false }),
+          b.notice('Past the threshold the first action expands; releasing commits it', { target: ROW(1), placement: 'bottom', hold: 2000 }),
+          b.wait(1100),
+          b.release({ click: false }),
+        ]
+      : [
+          // With this configuration a full swipe cannot be completed inside the row, so reveal and tap the action instead.
+          b.caption('Reveal the trailing actions and tap Archive'),
+          ...b.swipe(ROW(1), { dx: -aw * 2 - 10, duration: 650, holdAfter: 200 }),
+          ...b.tap('[data-demo="archive-1"]', { moveDuration: 500 }),
+        ]),
     b.wait(800),
     b.mark('Undo'),
     b.caption('Every destructive action can be undone'),

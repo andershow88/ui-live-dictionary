@@ -446,37 +446,40 @@ function ComparisonView({
   const setMode = (next: DemoMode) => both.forEach((c) => c.setMode(next))
 
   return (
-    <div className={cn('flex min-h-0 flex-col', fullscreen && 'flex-1')}>
-      <div className={cn('grid gap-3 md:grid-cols-2', fullscreen ? 'min-h-0 flex-1' : 'h-[clamp(320px,52vh,520px)]')}>
+    <div className={cn('@container/compare flex min-h-0 flex-col', fullscreen && 'flex-1')}>
+      {/* Side by side only while each demonstration gets ≥ 480 px; below that they stack at full width. */}
+      <div className={cn('grid gap-3 @min-[972px]/compare:grid-cols-2', fullscreen && 'min-h-0 flex-1 auto-rows-fr')}>
         {[
           { controller: left, snapshot: leftSnap, variant: 'baseline' as const, label: pattern.comparison?.baselineLabel ?? 'Without' },
           { controller: right, snapshot: rightSnap, variant: 'enhanced' as const, label: pattern.comparison?.enhancedLabel ?? 'With' },
         ].map((side) => (
-          <div key={side.variant} className="relative min-h-[240px] overflow-hidden rounded-xl ring-1 ring-canvas-border">
-            <DemoStage
-              pattern={pattern}
-              controller={side.controller}
-              config={config}
-              variant={side.variant}
-              size="stage"
-              background={background}
-              showCursor={cursor}
-              showNotices={notices}
-              onTakeOver={pattern.supports.manual ? () => (setManual(true), setMode('manual')) : undefined}
-              className="size-full"
-              label={`${side.label} — ${pattern.name}`}
-            />
-            <div className="pointer-events-none absolute top-2.5 left-2.5 z-30 flex items-center gap-1.5 rounded-full border bg-card/90 px-2.5 py-1 text-[11.5px] font-semibold shadow-sm backdrop-blur-md">
-              <span className={cn('size-1.5 rounded-full', side.variant === 'baseline' ? 'bg-muted-foreground' : 'bg-accent-blue')} />
-              {side.label}
-            </div>
-            {!synced ? (
-              <div className="absolute bottom-2.5 left-2.5 z-30">
-                <Button variant="outline" size="xs" className="bg-card/90 backdrop-blur-md" onClick={() => side.controller.togglePlay()}>
+          // The label sits above the canvas, never on top of the demonstration.
+          <div key={side.variant} className={cn('flex min-w-0 flex-col gap-1.5', fullscreen && 'min-h-0')}>
+            <div className="flex h-6 items-center gap-1.5 px-1 text-[12px] font-semibold">
+              <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', side.variant === 'baseline' ? 'bg-muted-foreground' : 'bg-accent-blue')} />
+              <span className="truncate">{side.label}</span>
+              {!synced ? (
+                <Button variant="outline" size="xs" className="ml-auto" aria-label={`${side.snapshot.status === 'playing' ? 'Pause' : 'Play'} ${side.label}`} onClick={() => side.controller.togglePlay()}>
                   {side.snapshot.status === 'playing' ? 'Pause' : 'Play'}
                 </Button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
+            <div className={cn('relative min-h-[240px] overflow-hidden rounded-xl ring-1 ring-canvas-border', fullscreen ? 'min-h-0 flex-1' : 'h-[clamp(320px,52vh,520px)]')}>
+              <DemoStage
+                pattern={pattern}
+                controller={side.controller}
+                config={config}
+                variant={side.variant}
+                size="stage"
+                background={background}
+                showCursor={cursor}
+                showNotices={notices}
+                onTakeOver={pattern.supports.manual ? () => (setManual(true), setMode('manual')) : undefined}
+                isolateFocus={side.variant === 'baseline'}
+                className="size-full"
+                label={`${side.label} — ${pattern.name}`}
+              />
+            </div>
           </div>
         ))}
       </div>

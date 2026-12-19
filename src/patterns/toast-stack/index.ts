@@ -91,6 +91,7 @@ export default definePattern<ToastStackConfig>({
     { slug: 'list-item-removal', reason: 'Dismissed items leave and the remaining ones reflow.' },
     { slug: 'confirmation-pulse', reason: 'A lighter way to confirm an action without a message.' },
     { slug: 'doherty-threshold', reason: 'Feedback should arrive quickly after an action; toasts provide it.' },
+    { slug: 'notification-center', reason: 'A persistent inbox for messages that should outlast a transient toast.' },
   ],
   addedAt: '2026-12-18',
   updatedAt: '2026-12-18',

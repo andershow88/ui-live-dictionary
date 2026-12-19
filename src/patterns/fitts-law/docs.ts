@@ -56,7 +56,7 @@ const documentation: PatternDocumentation = {
       'Over-interpreting a few trials from one person as evidence',
     ],
     mobile: ['Touch targets need to be large enough for a fingertip and well separated; follow the minimum sizes in the platform guidelines and WCAG. Thumb reach on large phones makes position as important as size.'],
-    reducedMotion: 'The experiment contains no motion beyond the pointer itself, so no reduced-motion alternative is needed.',
+    reducedMotion: 'The only animation in the task is the short fade and glow that moves the active highlight from one bar to the other. With reduced motion the highlight switches instantly, so the next target is shown by its blue fill and ring rather than by a transition. Trial logic, timing, results and the plot are unchanged.',
   },
   useCases: [
     { context: 'Toolbars', example: 'Icon buttons with 44 px hit areas around 20 px glyphs.' },
