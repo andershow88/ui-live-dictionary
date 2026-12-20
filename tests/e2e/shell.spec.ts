@@ -244,6 +244,8 @@ test('contrast checker: WCAG ratios, a passing suggestion and colours kept in th
   await foreground.fill('#1f6ac6')
   await page.getByRole('button', { name: 'Swap colours' }).click()
   await expect(foreground).toHaveValue('#ffffff')
+  // The URL follows once the changes pause (a colour picker changes them many times per second).
+  await expect(page).toHaveURL(/fg=%23ffffff&bg=%231f6ac6$/)
   await page.reload()
   await expect(foreground).toHaveValue('#ffffff')
   await expect(page.getByLabel('Background colour', { exact: true })).toHaveValue('#1f6ac6')

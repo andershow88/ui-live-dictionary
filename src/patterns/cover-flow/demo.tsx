@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoClock, useReducedMotionAlternative, useSprings } from '@/engine'
+import { capturePointer, releasePointer, screenScale, useDemoClock, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { CoverFlowConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Art = 'sun' | 'rings' | 'stripes' | 'grid' | 'wave'
 type Album = { title: string; artist: string; from: string; to: string; art: Art }
@@ -53,7 +57,7 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
   flatRef.current = flat
   const reducedRef = useRef(reduced)
   reducedRef.current = reduced
-  const drag = useRef<{ x: number; startP: number; item: number | null; moved: boolean; samples: Array<{ t: number; p: number }> } | null>(null)
+  const drag = useRef<{ x: number; scale: number; startP: number; item: number | null; moved: boolean; samples: Array<{ t: number; p: number }> } | null>(null)
 
   const layout = (p: number) => {
     const c = cfg.current
@@ -108,13 +112,14 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
     const hit = (event.target as Element).closest('[data-cover]')
     const p = spring.get().p
     spring.jump({ p })
-    drag.current = { x: event.clientX, startP: p, item: hit ? Number((hit as HTMLElement).dataset.cover) : null, moved: false, samples: [{ t: clock.time, p }] }
+    drag.current = { x: event.clientX, scale: screenScale(event.currentTarget), startP: p, item: hit ? Number((hit as HTMLElement).dataset.cover) : null, moved: false, samples: [{ t: clock.time, p }] }
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d) return
-    const dx = event.clientX - d.x
+    // clientX is in screen pixels; the cover spacing is in layout pixels (the stage may be shown scaled).
+    const dx = (event.clientX - d.x) / d.scale
     if (!d.moved && Math.abs(dx) < 5) return
     d.moved = true
     let p = d.startP - (dx * UNIT) / gap()
@@ -158,8 +163,8 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
       <div
         data-demo="carousel"
         role="group"
-        aria-roledescription="carousel"
-        aria-label="Albums"
+        aria-roledescription={t('carousel')}
+        aria-label={t('Albums')}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -186,7 +191,7 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
               <div className="absolute inset-0" style={{ background: `${ART[a.art]}, linear-gradient(145deg, ${a.from}, ${a.to})` }} />
               <div className="absolute inset-0 flex flex-col-reverse justify-between text-white" style={{ padding: W * 0.07 }}>
                 <span className="leading-[1.02] font-bold tracking-tight" style={{ fontSize: W * 0.13, textShadow: '0 1px 8px rgb(0 0 0 / 0.25)' }}>{a.title}</span>
-                <span className="sr-only"> by </span>
+                <span className="sr-only">{' '}{t('by')}{' '}</span>
                 <span className="font-semibold tracking-[0.12em] uppercase opacity-80" style={{ fontSize: Math.max(6, W * 0.045) }}>{a.artist}</span>
               </div>
               <div
@@ -201,14 +206,14 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
       </div>
       {!compact ? (
         <div className="mt-2 flex items-center gap-4">
-          <button type="button" aria-label="Previous album" data-demo="prev" onClick={() => goTo(active - 1)} disabled={active === 0} className="flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[var(--shadow-xs)] outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40">
+          <button type="button" aria-label={t('Previous album')} data-demo="prev" onClick={() => goTo(active - 1)} disabled={active === 0} className="flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[var(--shadow-xs)] outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40">
             <ChevronLeftIcon className="size-4" />
           </button>
           <div className="w-[220px] text-center" aria-live="polite">
             <div className="text-[15px] font-semibold text-foreground" data-demo="title">{album.title}</div>
             <div className="text-[12.5px] text-muted-foreground">{album.artist} · {active + 1} / {N}</div>
           </div>
-          <button type="button" aria-label="Next album" data-demo="next" onClick={() => goTo(active + 1)} disabled={active === N - 1} className="flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[var(--shadow-xs)] outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40">
+          <button type="button" aria-label={t('Next album')} data-demo="next" onClick={() => goTo(active + 1)} disabled={active === N - 1} className="flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[var(--shadow-xs)] outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40">
             <ChevronRightIcon className="size-4" />
           </button>
         </div>

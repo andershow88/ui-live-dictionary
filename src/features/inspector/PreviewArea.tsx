@@ -34,26 +34,29 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { PlaybackBar } from './PlaybackBar'
 import { previewTransitionName } from '@/lib/view-transition'
 import { cn } from '@/lib/utils'
+import { formatNumber, formatPercent, msg, useT } from '@/i18n'
 
 export type InspectorMode = 'automatic' | 'manual' | 'step' | 'compare'
 
 const BACKGROUNDS: Array<{ value: CanvasBackground; label: string }> = [
-  { value: 'match', label: 'Match App' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'neutral', label: 'Neutral' },
-  { value: 'dots', label: 'Dotted Grid' },
-  { value: 'grid', label: 'Square Grid' },
-  { value: 'checker', label: 'Checkerboard' },
+  { value: 'match', label: msg('Match App') },
+  { value: 'light', label: msg('Light') },
+  { value: 'dark', label: msg('Dark') },
+  { value: 'neutral', label: msg('Neutral') },
+  { value: 'dots', label: msg('Dotted Grid') },
+  { value: 'grid', label: msg('Square Grid') },
+  { value: 'checker', label: msg('Checkerboard') },
 ]
-const ZOOMS: Array<{ value: number | 'fit'; label: string }> = [
-  { value: 'fit', label: 'Fit' },
-  { value: 0.5, label: '50%' },
-  { value: 0.75, label: '75%' },
-  { value: 1, label: '100%' },
-  { value: 1.25, label: '125%' },
-  { value: 1.5, label: '150%' },
-]
+/** Zoom factors; 'fit' fits a fixed viewport into the canvas. Shown as percentages of the application language. */
+const ZOOMS: Array<number | 'fit'> = ['fit', 0.5, 0.75, 1, 1.25, 1.5]
+
+/**
+ * Height of a canvas outside of full screen. Never below 400 px, the height every stage layout is written for
+ * (docs/PATTERN_AUTHORING.md): in a short window the page scrolls, instead of a demonstration losing its lower
+ * controls and the script pressing where nothing is.
+ */
+const STAGE_HEIGHT = 'h-[clamp(400px,56vh,560px)]'
+const COMPARE_STAGE_HEIGHT = 'h-[clamp(400px,52vh,520px)]'
 
 export function useFullscreen() {
   const ref = useRef<HTMLDivElement>(null)
@@ -116,15 +119,18 @@ export function PreviewArea({
   const [cursorVisible, setCursorVisible] = useState(settings.showCursor)
   const [reducedAlt, setReducedAlt] = useState(false)
   const notices = noticeOverride ?? settings.showAnnotations
+  const t = useT()
 
   useEffect(() => setBackground(settings.previewBackground), [settings.previewBackground])
 
   const modes: Array<{ value: InspectorMode; label: React.ReactNode; title?: string }> = [
-    { value: 'automatic', label: <ModeLabel icon={<PlayIcon />} text="Automatic Demo" short="Auto" /> },
-    ...(pattern.supports.manual ? [{ value: 'manual' as const, label: <ModeLabel icon={<HandIcon />} text="Manual Interaction" short="Manual" /> }] : []),
-    ...(pattern.supports.stepThrough ? [{ value: 'step' as const, label: <ModeLabel icon={<ListOrderedIcon />} text="Step Through" short="Steps" /> }] : []),
-    ...(pattern.supports.comparison ? [{ value: 'compare' as const, label: <ModeLabel icon={<SplitIcon />} text="Compare" short="Compare" /> }] : []),
+    { value: 'automatic', label: <ModeLabel icon={<PlayIcon />} text={t('Automatic Demo')} short={t('Auto')} /> },
+    ...(pattern.supports.manual ? [{ value: 'manual' as const, label: <ModeLabel icon={<HandIcon />} text={t('Manual Interaction')} short={t('Manual')} /> }] : []),
+    ...(pattern.supports.stepThrough ? [{ value: 'step' as const, label: <ModeLabel icon={<ListOrderedIcon />} text={t('Step Through')} short={t('Steps')} /> }] : []),
+    ...(pattern.supports.comparison ? [{ value: 'compare' as const, label: <ModeLabel icon={<SplitIcon />} text={t('Compare')} short={t('Compare')} /> }] : []),
   ]
+  // English continues the sentence in lower case; German puts a whole sentence after a colon.
+  const instruction = t.language === 'en' ? pattern.instruction.replace(/^\w/, (c) => c.toLowerCase()) : pattern.instruction
 
   const toolbar = (
     <CanvasToolbar
@@ -158,7 +164,7 @@ export function PreviewArea({
         <ComparisonView pattern={pattern} config={config} background={background} notices={notices} cursor={cursorVisible} fullscreen={fullscreen.active} />
       ) : (
         <>
-          <div className={cn('relative overflow-hidden rounded-xl ring-1 ring-canvas-border', fullscreen.active ? 'min-h-0 flex-1' : 'h-[clamp(340px,56vh,560px)]')}>
+          <div className={cn('relative overflow-hidden rounded-xl ring-1 ring-canvas-border', fullscreen.active ? 'min-h-0 flex-1' : STAGE_HEIGHT)}>
             <DemoStage
               pattern={pattern}
               controller={controller}
@@ -173,7 +179,7 @@ export function PreviewArea({
               onTakeOver={pattern.supports.manual ? () => onModeChange('manual') : undefined}
               className="size-full"
               viewTransitionName={previewTransitionName(pattern.slug)}
-              label={`${pattern.name} live preview`}
+              label={t('{name} live preview', { name: pattern.name })}
             />
             {mode === 'manual' ? <ManualHint instruction={pattern.instruction} /> : null}
           </div>
@@ -183,13 +189,13 @@ export function PreviewArea({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
                 <HandIcon className="size-4 shrink-0 text-accent-blue-text" />
-                <span className="truncate">You are in control — {pattern.instruction.replace(/^\w/, (c) => c.toLowerCase())}</span>
+                <span className="truncate">{t('You are in control — {instruction}', { instruction })}</span>
               </span>
               <Button variant="ghost" size="sm" onClick={() => controller.reset()}>
-                <RotateCcwIcon /> Reset
+                <RotateCcwIcon /> {t('Reset')}
               </Button>
               <Button variant="outline" size="sm" onClick={() => onModeChange('automatic')}>
-                <PlayIcon /> Play Automatic Demo
+                <PlayIcon /> {t('Play Automatic Demo')}
               </Button>
             </div>
           ) : (
@@ -199,7 +205,7 @@ export function PreviewArea({
       )}
       {/* The canvas options live below the canvas, never on top of it: an overlay would cover the demo's own controls. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <SegmentedControl value={mode} onValueChange={onModeChange} options={modes} aria-label="Demonstration mode" size="sm" />
+        <SegmentedControl value={mode} onValueChange={onModeChange} options={modes} aria-label={t('Demonstration mode')} size="sm" />
         {mode === 'compare' && pattern.comparison ? <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground xl:inline">{pattern.comparison.description}</span> : null}
         <div className="ml-auto">{toolbar}</div>
       </div>
@@ -273,36 +279,37 @@ function CanvasToolbar(props: {
   onReset: () => void
 }) {
   const { pattern } = props
+  const t = useT()
   return (
-    <div className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5" role="toolbar" aria-label="Canvas options">
+    <div className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5" role="toolbar" aria-label={t('Canvas options')}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <ToolbarButton label="Canvas background">
+          <ToolbarButton label={t('Canvas background')}>
             <PaletteIcon />
           </ToolbarButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuLabel>Background</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('Background')}</DropdownMenuLabel>
           {BACKGROUNDS.map((option) => (
             <DropdownMenuItem key={option.value} onSelect={() => props.onBackground(option.value)}>
               <CheckIcon className={cn(option.value === props.background ? 'opacity-100' : 'opacity-0')} />
-              {option.label}
+              {t(option.label)}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <ToolbarButton label="Zoom">
+          <ToolbarButton label={t('Zoom')}>
             <ZoomInIcon />
           </ToolbarButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-36">
-          <DropdownMenuLabel>Zoom</DropdownMenuLabel>
-          {ZOOMS.map((option) => (
-            <DropdownMenuItem key={String(option.value)} onSelect={() => props.onZoom(option.value)}>
-              <CheckIcon className={cn(option.value === props.zoom ? 'opacity-100' : 'opacity-0')} />
-              {option.label}
+          <DropdownMenuLabel>{t('Zoom')}</DropdownMenuLabel>
+          {ZOOMS.map((value) => (
+            <DropdownMenuItem key={String(value)} onSelect={() => props.onZoom(value)}>
+              <CheckIcon className={cn(value === props.zoom ? 'opacity-100' : 'opacity-0')} />
+              {value === 'fit' ? t('Fit') : formatPercent(value)}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -310,20 +317,20 @@ function CanvasToolbar(props: {
       {pattern.supports.responsivePreview ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <ToolbarButton label="Preview size" active={!!props.viewport}>
+            <ToolbarButton label={t('Preview size')} active={!!props.viewport}>
               <MonitorSmartphoneIcon />
             </ToolbarButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuLabel>Responsive preview</DropdownMenuLabel>
+            <DropdownMenuLabel>{t('Responsive preview')}</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => props.onViewport(null)}>
-              <CheckIcon className={cn(!props.viewport ? 'opacity-100' : 'opacity-0')} /> Fill canvas
+              <CheckIcon className={cn(!props.viewport ? 'opacity-100' : 'opacity-0')} /> {t('Fill canvas')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {VIEWPORT_PRESETS.map((preset) => (
               <DropdownMenuItem key={preset.id} onSelect={() => props.onViewport(preset)}>
                 <CheckIcon className={cn(props.viewport?.id === preset.id ? 'opacity-100' : 'opacity-0')} />
-                <span className="flex-1">{preset.label}</span>
+                <span className="flex-1">{t(preset.label)}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {preset.width}×{preset.height}
                 </span>
@@ -333,22 +340,22 @@ function CanvasToolbar(props: {
         </DropdownMenu>
       ) : null}
       <span className="mx-0.5 h-4 w-px bg-border" aria-hidden />
-      <ToolbarButton label={props.notices ? 'Hide “What to Notice” annotations' : 'Show “What to Notice” annotations'} active={props.notices} onClick={() => props.onNotices(!props.notices)}>
+      <ToolbarButton label={props.notices ? t('Hide “What to Notice” annotations') : t('Show “What to Notice” annotations')} active={props.notices} onClick={() => props.onNotices(!props.notices)}>
         {props.notices ? <EyeIcon /> : <EyeOffIcon />}
       </ToolbarButton>
-      <ToolbarButton label={props.cursor ? 'Hide simulated pointer' : 'Show simulated pointer'} active={props.cursor} onClick={() => props.onCursor(!props.cursor)}>
+      <ToolbarButton label={props.cursor ? t('Hide simulated pointer') : t('Show simulated pointer')} active={props.cursor} onClick={() => props.onCursor(!props.cursor)}>
         <MousePointer2Icon className={cn(!props.cursor && 'opacity-50')} />
       </ToolbarButton>
       {pattern.supports.reducedMotionAlternative ? (
         <ToolbarButton
-          label={props.reducedAlt ? 'Showing reduced-motion alternative' : 'Preview reduced-motion alternative'}
+          label={props.reducedAlt ? t('Showing reduced-motion alternative') : t('Preview reduced-motion alternative')}
           active={props.reducedAlt}
           onClick={() => props.onReducedAlt(!props.reducedAlt)}
         >
           <FootprintsIcon className={cn(props.reducedAlt && 'text-accent-blue-text')} />
         </ToolbarButton>
       ) : null}
-      <ToolbarButton label="Reset demonstration (⇧R)" onClick={props.onReset}>
+      <ToolbarButton label={t('Reset demonstration (⇧R)')} onClick={props.onReset}>
         <RotateCcwIcon />
       </ToolbarButton>
     </div>
@@ -362,6 +369,9 @@ function StepPanel({ pattern, controller }: { pattern: AnyPattern; controller: D
   const snapshot = useControllerSnapshot(controller)
   const steps = module?.steps ?? []
   const step = steps[snapshot.step]
+  const t = useT()
+  // Step Through texts are English in the demo; its own catalogue translates them.
+  const shown = (text: string) => module?.t?.(text) ?? text
   if (!steps.length) return null
   return (
     <div className="mt-3 rounded-xl bg-card p-3 ring-card">
@@ -369,44 +379,44 @@ function StepPanel({ pattern, controller }: { pattern: AnyPattern; controller: D
         <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background tabular-nums">{snapshot.step + 1}</div>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <h3 className="text-[13.5px] font-semibold">{step?.title}</h3>
+            <h3 className="text-[13.5px] font-semibold">{step ? shown(step.title) : null}</h3>
             <span className="text-xs text-muted-foreground tabular-nums">
-              Step {snapshot.step + 1} of {steps.length}
+              {t('Step {current} of {total}', { current: snapshot.step + 1, total: steps.length })}
             </span>
           </div>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">{step?.description}</p>
-          {step?.property ? <code className="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11.5px]">{step.property}</code> : null}
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{step ? shown(step.description) : null}</p>
+          {step?.property ? <code className="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11.5px]">{shown(step.property)}</code> : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Tip label="Previous step" shortcut="←">
-            <Button variant="outline" size="icon-sm" aria-label="Previous step" disabled={snapshot.step === 0} onClick={() => controller.previousStep()}>
+          <Tip label={t('Previous step')} shortcut="←">
+            <Button variant="outline" size="icon-sm" aria-label={t('Previous step')} disabled={snapshot.step === 0} onClick={() => controller.previousStep()}>
               <ChevronLeftIcon />
             </Button>
           </Tip>
-          <Tip label="Next step" shortcut="→">
-            <Button variant="outline" size="icon-sm" aria-label="Next step" disabled={snapshot.step >= steps.length - 1} onClick={() => controller.nextStep()}>
+          <Tip label={t('Next step')} shortcut="→">
+            <Button variant="outline" size="icon-sm" aria-label={t('Next step')} disabled={snapshot.step >= steps.length - 1} onClick={() => controller.nextStep()}>
               <ChevronRightIcon />
             </Button>
           </Tip>
           <Button variant="ghost" size="sm" onClick={() => (snapshot.stepPlaying ? controller.pause() : controller.play())}>
-            {snapshot.stepPlaying ? 'Pause' : 'Play All'}
+            {snapshot.stepPlaying ? t('Pause') : t('Play All')}
           </Button>
-          <Tip label="Restart from step 1">
-            <Button variant="ghost" size="icon-sm" aria-label="Restart steps" onClick={() => controller.restartSteps()}>
+          <Tip label={t('Restart from step 1')}>
+            <Button variant="ghost" size="icon-sm" aria-label={t('Restart steps')} onClick={() => controller.restartSteps()}>
               <RotateCcwIcon />
             </Button>
           </Tip>
         </div>
       </div>
-      <div className="mt-3 flex gap-1" role="tablist" aria-label="Steps">
+      <div className="mt-3 flex gap-1" role="tablist" aria-label={t('Steps')}>
         {steps.map((entry, index) => (
           <button
             key={entry.title}
             type="button"
             role="tab"
             aria-selected={index === snapshot.step}
-            aria-label={`Step ${index + 1}: ${entry.title}`}
-            title={entry.title}
+            aria-label={t('Step {number}: {title}', { number: index + 1, title: shown(entry.title) })}
+            title={shown(entry.title)}
             onClick={() => controller.setStep(index)}
             className={cn('h-1.5 flex-1 rounded-full transition-colors duration-(--duration-small)', index <= snapshot.step ? 'bg-foreground/75' : 'bg-muted hover:bg-muted-foreground/30')}
           />
@@ -442,6 +452,7 @@ function ComparisonView({
   const [manual, setManual] = useState(false)
   const both = [left, right]
   const playing = leftSnap.status === 'playing' || rightSnap.status === 'playing'
+  const t = useT()
 
   const setMode = (next: DemoMode) => both.forEach((c) => c.setMode(next))
 
@@ -450,8 +461,8 @@ function ComparisonView({
       {/* Side by side only while each demonstration gets ≥ 480 px; below that they stack at full width. */}
       <div className={cn('grid gap-3 @min-[972px]/compare:grid-cols-2', fullscreen && 'min-h-0 flex-1 auto-rows-fr')}>
         {[
-          { controller: left, snapshot: leftSnap, variant: 'baseline' as const, label: pattern.comparison?.baselineLabel ?? 'Without' },
-          { controller: right, snapshot: rightSnap, variant: 'enhanced' as const, label: pattern.comparison?.enhancedLabel ?? 'With' },
+          { controller: left, snapshot: leftSnap, variant: 'baseline' as const, label: pattern.comparison?.baselineLabel ?? t('Without') },
+          { controller: right, snapshot: rightSnap, variant: 'enhanced' as const, label: pattern.comparison?.enhancedLabel ?? t('With') },
         ].map((side) => (
           // The label sits above the canvas, never on top of the demonstration.
           <div key={side.variant} className={cn('flex min-w-0 flex-col gap-1.5', fullscreen && 'min-h-0')}>
@@ -459,12 +470,18 @@ function ComparisonView({
               <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', side.variant === 'baseline' ? 'bg-muted-foreground' : 'bg-accent-blue')} />
               <span className="truncate">{side.label}</span>
               {!synced ? (
-                <Button variant="outline" size="xs" className="ml-auto" aria-label={`${side.snapshot.status === 'playing' ? 'Pause' : 'Play'} ${side.label}`} onClick={() => side.controller.togglePlay()}>
-                  {side.snapshot.status === 'playing' ? 'Pause' : 'Play'}
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="ml-auto"
+                  aria-label={side.snapshot.status === 'playing' ? t('Pause {name}', { name: side.label }) : t('Play {name}', { name: side.label })}
+                  onClick={() => side.controller.togglePlay()}
+                >
+                  {side.snapshot.status === 'playing' ? t('Pause') : t('Play')}
                 </Button>
               ) : null}
             </div>
-            <div className={cn('relative min-h-[240px] overflow-hidden rounded-xl ring-1 ring-canvas-border', fullscreen ? 'min-h-0 flex-1' : 'h-[clamp(320px,52vh,520px)]')}>
+            <div className={cn('relative min-h-[240px] overflow-hidden rounded-xl ring-1 ring-canvas-border', fullscreen ? 'min-h-0 flex-1' : COMPARE_STAGE_HEIGHT)}>
               <DemoStage
                 pattern={pattern}
                 controller={side.controller}
@@ -494,31 +511,31 @@ function ComparisonView({
             else both.forEach((c) => c.replay())
           }}
         >
-          <PlayIcon className="fill-current" /> {playing ? 'Pause Both' : leftSnap.status === 'paused' ? 'Resume Both' : 'Play Both'}
+          <PlayIcon className="fill-current" /> {playing ? t('Pause Both') : leftSnap.status === 'paused' ? t('Resume Both') : t('Play Both')}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => both.forEach((c) => c.replay())}>
-          <RotateCcwIcon /> Replay
+          <RotateCcwIcon /> {t('Replay')}
         </Button>
-        <Tip label={synced ? 'Playback is synchronized' : 'Each side plays independently'}>
+        <Tip label={synced ? t('Playback is synchronized') : t('Each side plays independently')}>
           <Button variant="ghost" size="sm" aria-pressed={synced} onClick={() => setSynced(!synced)}>
-            {synced ? <LinkIcon /> : <UnlinkIcon />} {synced ? 'Synchronized' : 'Independent'}
+            {synced ? <LinkIcon /> : <UnlinkIcon />} {synced ? t('Synchronized') : t('Independent')}
           </Button>
         </Tip>
         {pattern.supports.manual ? (
           <Button variant="ghost" size="sm" aria-pressed={manual} onClick={() => (setManual(!manual), setMode(manual ? 'automatic' : 'manual'))}>
-            <HandIcon /> {manual ? 'Manual (both)' : 'Try both manually'}
+            <HandIcon /> {manual ? t('Manual (both)') : t('Try both manually')}
           </Button>
         ) : null}
         <div className="flex-1" />
         <SegmentedControl
           value={String(leftSnap.speed)}
           onValueChange={(value) => both.forEach((c) => c.setSpeed(Number(value)))}
-          options={['0.25', '0.5', '1', '2'].map((s) => ({ value: s, label: `${s}×` }))}
-          aria-label="Shared playback speed"
+          options={['0.25', '0.5', '1', '2'].map((s) => ({ value: s, label: `${formatNumber(Number(s))}×` }))}
+          aria-label={t('Shared playback speed')}
           size="sm"
         />
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <ActivityIcon className="size-3.5" /> Shared speed
+          <ActivityIcon className="size-3.5" /> {t('Shared speed')}
         </span>
       </div>
     </div>

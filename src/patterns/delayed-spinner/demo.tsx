@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { DelayedSpinnerConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Key = 'fast' | 'medium' | 'slow'
 const REQUESTS: Array<{ key: Key; label: string; short: string; ms: number; title: string; detail: string }> = [
@@ -83,7 +87,7 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
   const M = enhanced ? config.minDisplay : 0
 
   const buttons = (
-    <div className={cn('flex', compact ? 'gap-1' : 'gap-2')} role="group" aria-label="Simulated requests">
+    <div className={cn('flex', compact ? 'gap-1' : 'gap-2')} role="group" aria-label={t('Simulated requests')}>
       {REQUESTS.map((r) => (
         <button
           key={r.key}
@@ -94,11 +98,11 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
           className={cn('flex-1 rounded-lg border border-border bg-background text-center font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60', compact ? 'h-6 text-[9px]' : 'h-10 text-[12px] leading-4')}
         >
           {compact ? (
-            r.short
+            t(r.short)
           ) : (
             <>
-              <span className="block">{r.label}</span>
-              <span className="block text-[11px] font-normal text-muted-foreground">{r.short}</span>
+              <span className="block">{t(r.label)}</span>
+              <span className="block text-[11px] font-normal text-muted-foreground">{t(r.short)}</span>
             </>
           )}
         </button>
@@ -111,31 +115,31 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
       {spinner ? (
         <div role="status" data-demo="spinner" className={cn('flex items-center gap-2 text-muted-foreground', compact ? 'text-[9px]' : 'text-[13px]')}>
           <LoaderCircleIcon className={cn('animate-spin', compact ? 'size-3.5' : 'size-5')} />
-          Loading…
+          {t('Loading…')}
         </div>
       ) : shownResult ? (
         <div role="status" className="flex items-center gap-2.5 px-3" data-demo="content">
           <CircleCheckIcon className={cn('shrink-0 text-success', compact ? 'size-4' : 'size-6')} />
           <div className="min-w-0">
-            <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[10px] leading-3' : 'text-[14px] leading-5')}>{shownResult.title}</div>
-            <div className={cn('truncate text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[12px] leading-4')}>{shownResult.detail}</div>
+            <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[10px] leading-3' : 'text-[14px] leading-5')}>{t(shownResult.title)}</div>
+            <div className={cn('truncate text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[12px] leading-4')}>{t(shownResult.detail)}</div>
           </div>
         </div>
       ) : (
-        <span className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-[12.5px]')} data-demo="placeholder">{loading ? '' : 'Choose a request'}</span>
+        <span className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-[12.5px]')} data-demo="placeholder">{loading ? '' : t('Choose a request')}</span>
       )}
     </div>
   )
 
   const pct = (ms: number) => (ms / SCALE) * 100
   const timeline = (
-    <div data-demo="timeline" role="img" aria-label={enhanced ? `Timeline: the indicator appears after ${config.delay} ms and stays at least ${config.minDisplay} ms` : 'Timeline: the indicator appears immediately'} className={cn('rounded-xl border border-border bg-card', compact ? 'p-1.5' : 'px-3 pt-6 pb-3')}>
+    <div data-demo="timeline" role="img" aria-label={enhanced ? t('Timeline: the indicator appears after {delay} ms and stays at least {min} ms', { delay: config.delay, min: config.minDisplay }) : t('Timeline: the indicator appears immediately')} className={cn('rounded-xl border border-border bg-card', compact ? 'p-1.5' : 'px-3 pt-6 pb-3')}>
       <div className={cn('relative', compact ? 'ml-7' : 'ml-[74px]')}>
         {/* threshold marker */}
         {enhanced ? (
           <>
             <span className="absolute top-0 bottom-0 w-px border-l border-dashed border-accent-blue" style={{ left: `${pct(T)}%` }} data-demo="threshold" />
-            {!compact ? <span className="absolute -top-0.5 -translate-x-1/2 -translate-y-full text-[10px] whitespace-nowrap text-accent-blue-text" style={{ left: `${pct(T)}%` }}>delay {T} ms</span> : null}
+            {!compact ? <span className="absolute -top-0.5 -translate-x-1/2 -translate-y-full text-[10px] whitespace-nowrap text-accent-blue-text" style={{ left: `${pct(T)}%` }}>{t('delay {ms} ms', { ms: T })}</span> : null}
           </>
         ) : null}
         <div className={cn('flex flex-col', compact ? 'gap-0.5' : 'gap-1.5')}>
@@ -145,7 +149,7 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
             const shown = run?.shownAt ?? null
             return (
               <div key={r.key} className={cn('relative', compact ? 'h-3.5' : 'h-[22px]')} data-run={r.key}>
-                <span className={cn('absolute right-full mr-2 text-right whitespace-nowrap text-muted-foreground', compact ? 'top-0 -mr-0 w-6 pr-1 text-[8px] leading-3.5' : 'top-0 text-[11px] leading-[22px]')}>{compact ? r.short.replace(' ', '') : `${r.label} · ${r.short}`}</span>
+                <span className={cn('absolute right-full mr-2 text-right whitespace-nowrap text-muted-foreground', compact ? 'top-0 -mr-0 w-6 pr-1 text-[8px] leading-3.5' : 'top-0 text-[11px] leading-[22px]')}>{compact ? t(r.short).replace(' ', '') : t('{label} · {duration}', { label: t(r.label), duration: t(r.short) })}</span>
                 <span className={cn('absolute inset-x-0 rounded-full bg-muted/70', compact ? 'top-[5px] h-[3px]' : 'top-[9px] h-[3px]')} />
                 {run ? <RequestBar run={run} left={0} width={pct(run.duration)} reduced={reduced} /> : null}
                 {shown !== null && run ? (
@@ -156,7 +160,7 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
                   />
                 ) : null}
                 {run && enhanced && shown === null && hidden === null && run.duration <= T ? (
-                  <span className={cn('absolute text-muted-foreground', compact ? 'top-0 text-[7px] leading-3.5' : 'top-0 text-[10px] leading-[22px]')} style={{ left: `${pct(run.duration) + 1.5}%` }}>no indicator</span>
+                  <span className={cn('absolute text-muted-foreground', compact ? 'top-0 text-[7px] leading-3.5' : 'top-0 text-[10px] leading-[22px]')} style={{ left: `${pct(run.duration) + 1.5}%` }}>{t('no indicator')}</span>
                 ) : null}
               </div>
             )
@@ -170,8 +174,8 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
       </div>
       {!compact ? (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-muted-foreground/45" />Request in flight</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-accent-blue" />Indicator visible{enhanced && M > 0 ? ` (min ${M} ms)` : ''}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-muted-foreground/45" />{t('Request in flight')}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-accent-blue" />{enhanced && M > 0 ? t('Indicator visible (min {ms} ms)', { ms: M }) : t('Indicator visible')}</span>
         </div>
       ) : null}
     </div>
@@ -181,7 +185,7 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
     <div data-demo="root" className={cn('@container relative flex size-full items-center justify-center overflow-hidden', compact ? 'p-2.5' : 'p-6')}>
       <div className={cn('flex w-full flex-col', compact ? 'max-w-[300px] gap-1.5' : 'max-w-[560px] gap-3.5')}>
         <div className="flex flex-col gap-2">
-          {!compact ? <h2 className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Simulated requests</h2> : null}
+          {!compact ? <h2 className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Simulated requests')}</h2> : null}
           {buttons}
         </div>
         {resultArea}

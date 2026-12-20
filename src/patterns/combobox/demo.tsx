@@ -1,11 +1,15 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent } from 'react'
 import { CheckIcon, ChevronDownIcon, GlobeIcon } from 'lucide-react'
-import { useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ComboboxConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 export type ZoneOption = { id: string; label: string; offset: string; group: string; keywords: string }
 
@@ -47,12 +51,12 @@ export function matchRange(label: string, query: string, mode: MatchMode): [numb
   return [index, index + q.length]
 }
 
-/** Options that match `query`. An empty query returns the full list. */
+/** Options that match `query` (matched against the label as shown). An empty query returns the full list. */
 export function filterOptions(options: ZoneOption[], query: string, mode: MatchMode): ZoneOption[] {
   const q = query.trim().toLowerCase()
   if (!q) return options
   return options.filter((option) => {
-    if (matchRange(option.label, q, mode)) return true
+    if (matchRange(t(option.label), q, mode)) return true
     return mode === 'contains' && option.keywords.includes(q)
   })
 }
@@ -118,15 +122,15 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
 
   const commit = (option: ZoneOption) => {
     setValue(option.id)
-    setText(option.label)
+    setText(t(option.label))
     setDirty(false)
     setOpen(false)
     setActiveId(null)
-    setAnnounce(`${option.label}, ${option.offset}, selected`)
+    setAnnounce(t('{zone}, {offset}, selected', { zone: t(option.label), offset: option.offset }))
   }
 
   const announceResults = (list: ZoneOption[]) =>
-    setAnnounce(list.length === 0 ? 'No matches' : `${list.length} ${list.length === 1 ? 'time zone' : 'time zones'} available`)
+    setAnnounce(list.length === 0 ? t('No matches') : t.n(list.length, '{count} time zone available', '{count} time zones available'))
 
   const onChange = (event: ChangeEvent<HTMLInputElement>) => {
     const next = event.target.value
@@ -178,7 +182,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
           setText('')
           setDirty(false)
           setValue(null)
-          setAnnounce('Selection cleared')
+          setAnnounce(t('Selection cleared'))
         }
         break
       default:
@@ -189,7 +193,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
     setOpen(false)
     setActiveId(null)
     setDirty(false)
-    setText(selected?.label ?? '')
+    setText(selected ? t(selected.label) : '')
   }
 
   useDemoApi({
@@ -209,7 +213,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
     if (mode !== 'step') return
     const state = STEP_STATE[Math.min(Math.max(step, 0), STEP_STATE.length - 1)]
     setOpen(state.open)
-    setText(state.text)
+    setText(t(state.text))
     setDirty(state.dirty)
     setActiveId(state.active)
     setValue(state.value)
@@ -231,7 +235,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
     if (!open && !focused) return
     if (fieldRef.current?.contains(event.target as Node)) return
     revert()
-    if (fieldRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+    focusWithin(fieldRef.current)?.blur()
     setFocused(false)
   }
 
@@ -245,12 +249,12 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
         <div className={cn('mx-auto flex flex-col', compact ? 'w-full px-4 pt-3' : 'w-[420px] max-w-full px-6 pt-9')}>
           {!compact ? (
             <div className="mb-5">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">New meeting</div>
-              <div className="mt-0.5 text-[17px] font-semibold tracking-tight text-foreground">Weekly Sync</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">{t('New meeting')}</div>
+              <div className="mt-0.5 text-[17px] font-semibold tracking-tight text-foreground">{t('Weekly Sync')}</div>
             </div>
           ) : null}
           <label htmlFor={`${uid}-input`} className={cn('font-medium text-foreground', compact ? 'mb-1 text-[11.5px]' : 'mb-1.5 text-[12.5px]')}>
-            Time zone
+            {t('Time zone')}
           </label>
           <div className="relative">
             <div
@@ -276,7 +280,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
                 aria-activedescendant={open && activeId ? optionDomId(activeId) : undefined}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Search time zones"
+                placeholder={t('Search time zones')}
                 value={text}
                 onChange={onChange}
                 onKeyDown={onKeyDown}
@@ -305,7 +309,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
               <button
                 type="button"
                 tabIndex={-1}
-                aria-label="Show all time zones"
+                aria-label={t('Show all time zones')}
                 aria-expanded={open}
                 aria-controls={listboxId}
                 data-demo="toggle"
@@ -337,7 +341,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
                 ref={listRef}
                 id={listboxId}
                 role="listbox"
-                aria-label="Time zones"
+                aria-label={t('Time zones')}
                 data-demo="listbox"
                 hidden={results.length === 0}
                 className="relative overflow-y-auto overscroll-contain"
@@ -347,7 +351,7 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
                   <Fragment key={group}>
                     <div role="group" aria-labelledby={`${uid}-group-${group}`}>
                       <div id={`${uid}-group-${group}`} role="presentation" className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">
-                        {group}
+                        {t(group)}
                       </div>
                       {items.map((option) => {
                         const isActive = option.id === activeId
@@ -372,8 +376,8 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
                             )}
                           >
                             <span className="min-w-0 flex-1 truncate">
-                              <Highlight label={option.label} query={query} mode={matchMode} enabled={config.highlightMatches} />
-                              {isSelected ? <span className="sr-only"> (current selection)</span> : null}
+                              <Highlight label={t(option.label)} query={query} mode={matchMode} enabled={config.highlightMatches} />
+                              {isSelected ? <span className="sr-only"> {t('(current selection)')}</span> : null}
                             </span>
                             <span className="text-[11.5px] text-muted-foreground tabular-nums">{option.offset}</span>
                             <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
@@ -388,8 +392,8 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
               </div>
               {results.length === 0 ? (
                 <div data-demo="empty" className={cn('flex flex-col items-center text-center', compact ? 'px-3 py-3' : 'px-4 py-5')}>
-                  <div className={cn('font-medium text-foreground', compact ? 'text-[12px]' : 'text-[13px]')}>No matches</div>
-                  <div className="text-[11.5px] text-muted-foreground">Nothing is named “{text.trim()}”. Check the spelling or try a city.</div>
+                  <div className={cn('font-medium text-foreground', compact ? 'text-[12px]' : 'text-[13px]')}>{t('No matches')}</div>
+                  <div className="text-[11.5px] text-muted-foreground">{t('Nothing is named “{query}”. Check the spelling or try a city.', { query: text.trim() })}</div>
                 </div>
               ) : null}
             </div>
@@ -413,13 +417,13 @@ function MeetingRows({ selected }: { selected: ZoneOption | null }) {
         ['Attendees', '6 people'],
       ].map(([name, text]) => (
         <div key={name} className="flex h-9 items-center justify-between rounded-lg border border-separator px-3 text-[12.5px] [@container_demo_(max-height:440px)]:h-8">
-          <span className="text-muted-foreground">{name}</span>
-          <span className="text-foreground">{text}</span>
+          <span className="text-muted-foreground">{t(name)}</span>
+          <span className="text-foreground">{t(text)}</span>
         </div>
       ))}
       <div data-demo="summary" className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5 text-[12.5px] [@container_demo_(max-height:440px)]:py-2">
-        <span className="text-muted-foreground">Mondays at 10:00</span>
-        <span className={cn('font-medium', selected ? 'text-foreground' : 'text-tertiary')}>{selected ? `${selected.label} · ${selected.offset}` : 'No time zone selected'}</span>
+        <span className="text-muted-foreground">{t('Mondays at 10:00')}</span>
+        <span className={cn('font-medium', selected ? 'text-foreground' : 'text-tertiary')}>{selected ? `${t(selected.label)} · ${selected.offset}` : t('No time zone selected')}</span>
       </div>
     </div>
   )
@@ -443,12 +447,12 @@ function BaselineSelect({ compact }: { compact: boolean }) {
       <div className={cn('mx-auto flex flex-col', compact ? 'w-full px-4 pt-3' : 'w-[420px] max-w-full px-6 pt-9')}>
         {!compact ? (
           <div className="mb-5">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">New meeting</div>
-            <div className="mt-0.5 text-[17px] font-semibold tracking-tight text-foreground">Weekly Sync</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">{t('New meeting')}</div>
+            <div className="mt-0.5 text-[17px] font-semibold tracking-tight text-foreground">{t('Weekly Sync')}</div>
           </div>
         ) : null}
         <label htmlFor={`${uid}-select`} className={cn('font-medium text-foreground', compact ? 'mb-1 text-[11.5px]' : 'mb-1.5 text-[12.5px]')}>
-          Time zone
+          {t('Time zone')}
         </label>
         <select
           ref={selectRef}
@@ -460,10 +464,10 @@ function BaselineSelect({ compact }: { compact: boolean }) {
           className={cn('w-full rounded-lg border border-border bg-card p-1 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'text-[12px]' : 'text-[13px] [@container_demo_(max-height:440px)]:h-[104px]')}
         >
           {GROUPS.map((group) => (
-            <optgroup key={group} label={group}>
+            <optgroup key={group} label={t(group)}>
               {OPTIONS.filter((option) => option.group === group).map((option) => (
                 <option key={option.id} value={option.id} data-demo={`option-${option.id}`}>
-                  {option.label} ({option.offset})
+                  {t(option.label)} ({option.offset})
                 </option>
               ))}
             </optgroup>

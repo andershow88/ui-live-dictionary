@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { CheckmarkDrawConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Timeline layout in ms (1× speed): processing, circle, check (overlapping the circle), details, settle. */
 export function timings(drawDuration: number) {
@@ -47,12 +51,12 @@ export default function CheckmarkDrawDemo({ config, variant, size }: DemoProps<C
     progress.current = p
     const { config: c, instant: skip, ease: fn } = state.current
     const T = timings(c.drawDuration)
-    const t = p * T.total
-    const phase = p <= 0 ? 'idle' : t < T.proc ? 'processing' : 'success'
+    const elapsed = p * T.total
+    const phase = p <= 0 ? 'idle' : elapsed < T.proc ? 'processing' : 'success'
     const root = rootRef.current
     if (!root) return
     root.dataset.phase = phase
-    const ts = t - T.proc
+    const ts = elapsed - T.proc
     const success = phase === 'success'
     const fade = skip ? 1 : clamp01(ts / 160)
     if (orderRef.current) orderRef.current.style.opacity = String(success ? 1 - fade : 1)
@@ -78,7 +82,7 @@ export default function CheckmarkDrawDemo({ config, variant, size }: DemoProps<C
       detailsRef.current.style.opacity = String(details)
       detailsRef.current.style.transform = `translateY(${(1 - details) * 6}px)`
     }
-    if (statusRef.current) statusRef.current.textContent = success && details >= 1 ? 'Payment complete. $48.00 paid to Northwind Studio.' : ''
+    if (statusRef.current) statusRef.current.textContent = success && details >= 1 ? t('Payment complete. $48.00 paid to Northwind Studio.') : ''
   }
 
   // Registered timeline: the whole sequence is a pure function of progress, so the stage can scrub it.
@@ -107,21 +111,21 @@ export default function CheckmarkDrawDemo({ config, variant, size }: DemoProps<C
               <CreditCardIcon className={compact ? 'size-4' : 'size-5'} />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <div className={cn('font-semibold', compact ? 'text-[13px]' : 'text-[15px]')}>Northwind Studio</div>
-              <div className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>Pro plan · billed annually</div>
+              <div className={cn('font-semibold', compact ? 'text-[13px]' : 'text-[15px]')}>{'Northwind Studio'}</div>
+              <div className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>{t('Pro plan · billed annually')}</div>
             </div>
-            <div className={cn('font-semibold tabular-nums', compact ? 'text-[13px]' : 'text-[15px]')}>$48.00</div>
+            <div className={cn('font-semibold tabular-nums', compact ? 'text-[13px]' : 'text-[15px]')}>{t('$48.00')}</div>
           </div>
           {!compact ? (
             <dl className="mt-4 space-y-1.5 border-t border-separator pt-3 text-[13px]">
-              <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="tabular-nums">$48.00</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Tax</dt><dd className="tabular-nums">$0.00</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t('Subtotal')}</dt><dd className="tabular-nums">{t('$48.00')}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">{t('Tax')}</dt><dd className="tabular-nums">{t('$0.00')}</dd></div>
             </dl>
           ) : null}
           <button
             type="button"
             data-demo="pay"
-            aria-label="Pay $48.00"
+            aria-label={t('Pay $48.00')}
             className={cn(
               'flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-900 font-medium text-white outline-none transition-[transform,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card dark:bg-white dark:text-neutral-900 group-data-[phase=processing]:pointer-events-none group-data-[phase=processing]:opacity-80 group-data-[phase=success]:pointer-events-none',
               compact ? 'mt-3 h-9 text-[13px]' : 'mt-4 h-11 text-sm',
@@ -132,9 +136,9 @@ export default function CheckmarkDrawDemo({ config, variant, size }: DemoProps<C
             onPointerLeave={() => setPressed(false)}
             onClick={play}
           >
-            <span className="flex items-center gap-2 group-data-[phase=processing]:hidden">Pay $48.00</span>
+            <span className="flex items-center gap-2 group-data-[phase=processing]:hidden">{t('Pay $48.00')}</span>
             <span className="hidden items-center gap-2 group-data-[phase=processing]:flex">
-              <Loader2Icon className="size-4 animate-spin" /> Processing…
+              <Loader2Icon className="size-4 animate-spin" /> {t('Processing…')}
             </span>
           </button>
         </div>
@@ -162,12 +166,12 @@ export default function CheckmarkDrawDemo({ config, variant, size }: DemoProps<C
             </svg>
           </div>
           <div ref={detailsRef} data-demo="details" className="opacity-0">
-            <div className={cn('font-semibold', compact ? 'text-[13px]' : 'text-[17px]')}>Payment complete</div>
-            {!compact ? <div className="mt-1 text-[13px] text-muted-foreground">$48.00 paid · Receipt #20418</div> : null}
+            <div className={cn('font-semibold', compact ? 'text-[13px]' : 'text-[17px]')}>{t('Payment complete')}</div>
+            {!compact ? <div className="mt-1 text-[13px] text-muted-foreground">{t('$48.00 paid · Receipt #20418')}</div> : null}
           </div>
           {!compact ? (
             <button type="button" data-demo="done" className="rounded-lg px-3 py-1.5 text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus" onClick={reset}>
-              Done
+              {t('Done')}
             </button>
           ) : null}
         </div>

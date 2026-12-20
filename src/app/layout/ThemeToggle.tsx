@@ -5,6 +5,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { useSettings, type ThemePreference } from '@/stores/settings'
 import { cycleTheme, nextThemePreference, THEME_CYCLE, THEME_LABELS } from '@/lib/theme-transition'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 const ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as const
 
@@ -23,22 +24,24 @@ function poseOf(icon: ThemePreference, current: ThemePreference) {
  * circle that grows from the button (Circular Theme Reveal, src/lib/theme-transition.ts).
  */
 export function ThemeToggle({ className }: { className?: string }) {
+  const t = useT()
   const theme = useSettings((s) => s.theme)
   const [announcement, setAnnouncement] = useState('')
   const next = nextThemePreference(theme)
+  const names = { current: t(THEME_LABELS[theme]), next: t(THEME_LABELS[next]) }
   return (
     <>
-      <Tip label={`Theme: ${THEME_LABELS[theme]} · Switch to ${THEME_LABELS[next]}`}>
+      <Tip label={t('Theme: {current} · Switch to {next}', names)}>
         <Button
           variant="ghost"
           size="icon-sm"
           data-theme-toggle=""
           data-testid="theme-toggle"
-          aria-label={`Theme: ${THEME_LABELS[theme]}. Switch to ${THEME_LABELS[next]}`}
+          aria-label={t('Theme: {current}. Switch to {next}', names)}
           className={cn('grid place-items-center', className)}
           onClick={(event) => {
             const chosen = cycleTheme(event.currentTarget)
-            setAnnouncement(`${THEME_LABELS[chosen]} theme`)
+            setAnnouncement(t('{theme} theme', { theme: t(THEME_LABELS[chosen]) }))
           }}
         >
           {THEME_CYCLE.map((value) => {

@@ -1,11 +1,15 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { FileTextIcon, MessageSquarePlusIcon, Share2Icon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { layoutBox, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { PopoverConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Side = 'top' | 'bottom' | 'left' | 'right'
 type Box = { left: number; top: number; width: number; height: number }
@@ -93,9 +97,9 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
     const pop = popRef.current
     const trigger = triggerOf(openId)
     if (!root || !pop || !trigger) return
-    const r = root.getBoundingClientRect()
-    const t = trigger.getBoundingClientRect()
-    const box = { left: t.left - r.left, top: t.top - r.top, width: t.width, height: t.height }
+    // Layout pixels throughout, like offsetWidth and the left/top it is written to (the stage may be shown scaled).
+    const r = layoutBox(root, root)
+    const box = layoutBox(trigger, root)
     const popSize = { width: pop.offsetWidth, height: pop.offsetHeight }
     if (baseline) {
       // Baseline: always below the trigger, left-aligned, no collision handling.
@@ -144,7 +148,7 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
   const postComment = () => {
     if (draft.trim()) {
       setComments((n) => n + 1)
-      setAnnounce('Comment posted')
+      setAnnounce(t('Comment posted'))
       setDraft('')
     }
     close(true)
@@ -168,13 +172,13 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
   const shareContent = (
     <>
       <h3 id={`${uid}-share-title`} className={cn('font-semibold tracking-tight', compact ? 'text-[11.5px]' : 'text-[14px]')}>
-        Share document
+        {t('Share document')}
       </h3>
       <p className={cn('text-muted-foreground', compact ? 'mt-0.5 text-[10px]' : 'mt-0.5 text-[12.5px]')}>
-        {access === 'link' ? 'Anyone with the link can view.' : 'Only invited people can open it.'}
+        {access === 'link' ? t('Anyone with the link can view.') : t('Only invited people can open it.')}
       </p>
       <fieldset className={cn('border-0 p-0', compact ? 'mt-2' : 'mt-3')}>
-        <legend className="sr-only">Link access</legend>
+        <legend className="sr-only">{t('Link access')}</legend>
         {(
           [
             ['restricted', 'Restricted'],
@@ -190,12 +194,12 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
               checked={access === value}
               onChange={() => {
                 setAccess(value)
-                setAnnounce(value === 'link' ? 'Anyone with the link can view' : 'Access restricted to invited people')
+                setAnnounce(value === 'link' ? t('Anyone with the link can view') : t('Access restricted to invited people'))
               }}
               {...track(`access-${value}`)}
               className={cn('size-4 accent-[var(--accent-blue)]', ring(`access-${value}`), FOCUS_RING)}
             />
-            {label}
+            {t(label)}
           </label>
         ))}
       </fieldset>
@@ -207,7 +211,7 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
           {...track('done')}
           className={cn(buttonBase, 'bg-primary text-primary-foreground', compact ? 'h-6 px-2.5 text-[10.5px]' : 'h-8 px-3.5 text-[12.5px]', ring('done'))}
         >
-          Done
+          {t('Done')}
         </button>
       </div>
     </>
@@ -216,10 +220,10 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
   const commentContent = (
     <>
       <h3 id={`${uid}-comment-title`} className="text-[14px] font-semibold tracking-tight">
-        Add a comment
+        {t('Add a comment')}
       </h3>
       <label htmlFor={`${uid}-comment`} className="sr-only">
-        Comment
+        {t('Comment')}
       </label>
       <textarea
         ref={firstRef as React.RefObject<HTMLTextAreaElement>}
@@ -228,7 +232,7 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
         rows={compact ? 2 : 3}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder="Write a comment…"
+        placeholder={t('Write a comment…')}
         {...track('comment-text')}
         className={cn('mt-2 w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-[13px] outline-none placeholder:text-muted-foreground', ring('comment-text'), FOCUS_RING)}
       />
@@ -240,7 +244,7 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
           {...track('post')}
           className={cn(buttonBase, 'h-8 bg-primary px-3.5 text-[12.5px] text-primary-foreground', ring('post'))}
         >
-          Post comment
+          {t('Post comment')}
         </button>
       </div>
     </>
@@ -260,8 +264,8 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
         <div className={cn('flex shrink-0 items-center justify-between gap-3 border-b border-separator', compact ? 'h-10 px-3' : 'h-14 px-6')}>
           <div className="flex min-w-0 items-center gap-2">
             <FileTextIcon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
-            <span className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11.5px]' : 'text-[14px]')}>Q4 Planning</span>
-            {!compact ? <span className="hidden text-[12.5px] text-muted-foreground @md:inline">Edited 2 min ago</span> : null}
+            <span className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11.5px]' : 'text-[14px]')}>{t('Q4 Planning')}</span>
+            {!compact ? <span className="hidden text-[12.5px] text-muted-foreground @md:inline">{t('Edited 2 min ago')}</span> : null}
           </div>
           <button
             ref={shareRef}
@@ -274,16 +278,16 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
             className={cn(buttonBase, 'shrink-0 border border-border bg-card', compact ? 'h-6 px-2 text-[10.5px]' : 'h-9 px-3.5 text-[13px]', openId === 'share' && 'bg-muted', ring('share'))}
           >
             <Share2Icon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-            Share
+            {t('Share')}
           </button>
         </div>
 
         <div className={cn('min-h-0 flex-1', compact ? 'px-4 pt-3' : 'px-10 pt-7')}>
-          <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[20px]')}>Goals for the quarter</h2>
+          <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[20px]')}>{t('Goals for the quarter')}</h2>
           <ul className={cn('list-disc text-muted-foreground', compact ? 'mt-1.5 space-y-1 pl-4 text-[10.5px] leading-snug' : 'mt-3 max-w-[460px] space-y-2 pl-5 text-[14px] leading-relaxed')}>
-            <li>Ship the redesigned onboarding flow by November 14.</li>
-            <li>Cut median support response time below four hours.</li>
-            {!compact ? <li>Move billing to usage-based plans for new customers.</li> : null}
+            <li>{t('Ship the redesigned onboarding flow by November 14.')}</li>
+            <li>{t('Cut median support response time below four hours.')}</li>
+            {!compact ? <li>{t('Move billing to usage-based plans for new customers.')}</li> : null}
           </ul>
         </div>
 
@@ -298,7 +302,7 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
             className={cn(buttonBase, 'absolute bg-primary text-primary-foreground shadow-md', compact ? 'right-3 bottom-3 h-6 gap-1 px-2.5 text-[10px]' : 'right-5 bottom-4 h-10 gap-2 px-4 text-[13px]', ring('comment'))}
           >
             <MessageSquarePlusIcon className={compact ? 'size-3' : 'size-4'} aria-hidden />
-            Comment
+            {t('Comment')}
             <span className={cn('rounded-full bg-primary-foreground/20 px-1.5 tabular-nums', compact ? 'text-[9px]' : 'text-[11px]')}>{comments}</span>
           </button>
       </div>
@@ -341,7 +345,8 @@ const SHARE = '[data-demo="share"]'
 const COMMENT = '[data-demo="comment"]'
 const POPOVER = '[data-demo="popover"]'
 const WHERE: Record<Side, string> = { top: 'above', bottom: 'below', left: 'to the left', right: 'to the right' }
-const BESIDE: Record<Side, string> = { top: 'above', bottom: 'below', left: 'to the left of', right: 'to the right of' }
+const BESIDE: Record<Side, string> = { top: 'above the trigger', bottom: 'below the trigger', left: 'to the left of the trigger', right: 'to the right of the trigger' }
+const EDGE: Record<Side, string> = { top: 'the top edge', bottom: 'the bottom edge', left: 'the left edge', right: 'the right edge' }
 
 /*
  * Where each popover fits does not depend on the stage size: Share sits in the top right corner and Comment in the
@@ -397,12 +402,21 @@ export const script: ScriptFactory<PopoverConfig> = (b, { size, variant, config 
   }
   const share = outcome('share', config)
   const comment = outcome('comment', config)
-  const preferred = WHERE[config.placement]
+  const preferred = t(WHERE[config.placement])
+  const opens = t(WHERE[share.side])
   const shareNotice = share.outOfView
-    ? `There is no room ${preferred} and Flip is off, so the popover opens past the window edge`
+    ? t('There is no room {preferred} and Flip is off, so the popover opens past the window edge', { preferred })
     : config.shift
-      ? `${share.flipped ? `There is no room ${preferred}, so it opens ${WHERE[share.side]} instead and` : 'It'} shifts inward to stay inside the window${config.arrow ? '; the arrow still points at the button' : ''}`
-      : `${share.flipped ? `There is no room ${preferred}, so it opens ${WHERE[share.side]} instead, but with` : 'With'} Shift off it stays centred on the button and runs past the window edge`
+      ? share.flipped
+        ? config.arrow
+          ? t('There is no room {preferred}, so it opens {opens} instead and shifts inward to stay inside the window; the arrow still points at the button', { preferred, opens })
+          : t('There is no room {preferred}, so it opens {opens} instead and shifts inward to stay inside the window', { preferred, opens })
+        : config.arrow
+          ? t('It shifts inward to stay inside the window; the arrow still points at the button')
+          : t('It shifts inward to stay inside the window')
+      : share.flipped
+        ? t('There is no room {preferred}, so it opens {opens} instead, but with Shift off it stays centred on the button and runs past the window edge', { preferred, opens })
+        : t('With Shift off it stays centred on the button and runs past the window edge')
   return [
     b.mark('Anchor'),
     b.caption(config.arrow ? 'The popover opens next to its trigger with an arrow' : 'The popover opens next to its trigger'),
@@ -419,18 +433,18 @@ export const script: ScriptFactory<PopoverConfig> = (b, { size, variant, config 
     b.mark(comment.flipped ? 'Flip' : 'Corner'),
     b.caption(
       comment.outOfView
-        ? `Flip is off: near the ${config.placement} edge it still opens ${BESIDE[config.placement]} the trigger`
+        ? t('Flip is off: near {edge} it still opens {position}', { edge: t(EDGE[config.placement]), position: t(BESIDE[config.placement]) })
         : comment.flipped
-          ? `Near the ${config.placement} edge it flips ${BESIDE[comment.side]} the trigger`
-          : `In the corner it opens ${BESIDE[config.placement]} the trigger, its preferred side`,
+          ? t('Near {edge} it flips {position}', { edge: t(EDGE[config.placement]), position: t(BESIDE[comment.side]) })
+          : t('In the corner it opens {position}, its preferred side', { position: t(BESIDE[config.placement]) }),
     ),
     ...b.click(COMMENT, { moveDuration: 900 }),
     b.wait(450),
     ...(comment.outOfView
-      ? [b.notice(`There is no room ${preferred}, so the comment box is out of view`, { hold: 2400 }), b.wait(1200)]
+      ? [b.notice(t('There is no room {preferred}, so the comment box is out of view', { preferred }), { hold: 2400 }), b.wait(1200)]
       : [
-          ...(comment.flipped ? [b.notice(`There is no room ${preferred}, so the popover flips ${BESIDE[comment.side]} the trigger`, { hold: 2200 })] : []),
-          b.type('[data-demo="comment-text"]', 'Looks good, shipping Friday.', { perChar: 45 }),
+          ...(comment.flipped ? [b.notice(t('There is no room {preferred}, so the popover flips {position}', { preferred, position: t(BESIDE[comment.side]) }), { hold: 2200 })] : []),
+          b.type('[data-demo="comment-text"]', t('Looks good, shipping Friday.'), { perChar: 45 }),
         ]),
     b.mark('Escape'),
     b.caption('Escape closes it and returns focus to the trigger'),

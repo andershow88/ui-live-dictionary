@@ -33,6 +33,43 @@ export function screenScale(element: ParentNode | null | undefined): number {
   return Math.abs(scale - 1) < 0.02 ? 1 : scale
 }
 
+/** A box inside a demo in layout pixels: the unit that left, top, width, height and transforms are written in. */
+export interface LayoutBox {
+  left: number
+  top: number
+  width: number
+  height: number
+  right: number
+  bottom: number
+}
+
+/**
+ * The box of `element` measured from the top-left corner of `origin` (the demo root, or the ancestor a floating
+ * part is positioned in), in layout pixels. A stage is shown scaled when it is zoomed, in a small window and in
+ * small card previews; getBoundingClientRect() measures what is on screen, so a demo that places something from a
+ * measurement takes it from here instead of subtracting two screen rectangles.
+ */
+export function layoutBox(element: Element, origin: Element): LayoutBox {
+  const scale = screenScale(origin)
+  const from = origin.getBoundingClientRect()
+  const rect = element.getBoundingClientRect()
+  const left = (rect.left - from.left) / scale
+  const top = (rect.top - from.top) / scale
+  const width = rect.width / scale
+  const height = rect.height / scale
+  return { left, top, width, height, right: left + width, bottom: top + height }
+}
+
+/**
+ * Where a pointer event (or any client position) lies, measured from the top-left corner of `origin` in layout
+ * pixels: clientX/clientY are screen pixels, like the rectangles above.
+ */
+export function layoutPoint(position: { clientX: number; clientY: number }, origin: Element): { x: number; y: number } {
+  const scale = screenScale(origin)
+  const from = origin.getBoundingClientRect()
+  return { x: (position.clientX - from.left) / scale, y: (position.clientY - from.top) / scale }
+}
+
 export function captureLayout(root: ParentNode): FlipSnapshot {
   const first = new Map<string, DOMRect>()
   root.querySelectorAll<HTMLElement>('[data-flip-id]').forEach((element) => {

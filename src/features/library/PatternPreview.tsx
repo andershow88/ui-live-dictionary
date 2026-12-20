@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { PlayIcon, RotateCcwIcon } from 'lucide-react'
 import type { AnyPattern } from '@/registry/types'
 import { DemoStage, useController, useControllerSnapshot, canvasClasses } from '@/components/preview/DemoStage'
@@ -6,14 +6,16 @@ import { useSettings } from '@/stores/settings'
 import { useReducedMotion } from '@/hooks/use-appearance'
 import { previewTransitionName } from '@/lib/view-transition'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 /**
  * A card-sized live preview (spec §6, §24): the real demo component, mounted only when the card
  * approaches the viewport, idle (but informative) until hovered or played, reset when the pointer
  * leaves or the card scrolls away. Only one thumbnail plays per pointer, so the library never
- * animates everything at once.
+ * animates everything at once. Memoised: the highlighted words around it change with every letter of a
+ * search, the demonstration does not.
  */
-export function PatternPreview({
+export const PatternPreview = memo(function PatternPreview({
   pattern,
   hovered,
   className,
@@ -34,6 +36,7 @@ export function PatternPreview({
   const autoplay = useSettings((s) => s.previewAutoplay)
   const background = useSettings((s) => s.previewBackground)
   const reducedMotion = useReducedMotion()
+  const t = useT()
 
   useEffect(() => {
     const element = ref.current
@@ -103,11 +106,11 @@ export function PatternPreview({
             'transition-[opacity,transform] duration-(--duration-small) ease-(--ease-out) hover:scale-105 active:scale-95',
             hovered || playing ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100',
           )}
-          title={playing ? 'Replay' : 'Play'}
+          title={playing ? t('Replay') : t('Play')}
         >
           {playing ? <RotateCcwIcon className="size-3.5" /> : <PlayIcon className="size-3.5 translate-x-px fill-current" />}
         </button>
       ) : null}
     </div>
   )
-}
+})

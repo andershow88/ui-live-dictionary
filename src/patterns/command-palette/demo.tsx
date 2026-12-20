@@ -20,6 +20,10 @@ import type { DemoProps } from '@/registry/types'
 import { cn, isMac, MOD } from '@/lib/utils'
 import type { CommandPaletteConfig } from './index'
 import { fuzzyMatch, highlightSegments } from './utils'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type View = 'overview' | 'projects' | 'inbox' | 'settings'
 type Status = 'Draft' | 'In review' | 'Approved' | 'Shipped'
@@ -54,7 +58,7 @@ function StatusPill({ status }: { status: Status }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground" data-demo="status-pill">
       <span className={cn('size-1.5 rounded-full', STATUS_DOT[status])} aria-hidden />
-      {status}
+      {t(status)}
     </span>
   )
 }
@@ -78,7 +82,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
   const [status, setStatus] = useState<Status>('Draft')
   const [theme, setTheme] = useState<'light' | 'dark' | null>(null)
   const [extraProjects, setExtraProjects] = useState(0)
-  const [note, setNote] = useState('Meridian · 12 active projects')
+  const [note, setNote] = useState(() => t('Meridian · 12 active projects'))
   const [open, setOpen] = useState(false)
   const [page, setPage] = useState<Page>('root')
   const [query, setQuery] = useState('')
@@ -94,31 +98,31 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
   /* ——— commands ——— */
   const go = (next: View) => {
     setView(next)
-    setNote(`Showing ${VIEWS.find((entry) => entry.id === next)?.label}`)
+    setNote(t('Showing {view}', { view: t(VIEWS.find((entry) => entry.id === next)!.label) }))
   }
   const toggleTheme = () => {
     const next = effectiveDark() ? 'light' : 'dark'
     setTheme(next)
-    setNote(`Theme: ${next}`)
+    setNote(next === 'dark' ? t('Theme: dark') : t('Theme: light'))
   }
   const newProject = () => {
     setExtraProjects((count) => Math.min(3, count + 1))
     setView('projects')
-    setNote('New project created')
+    setNote(t('New project created'))
   }
   const chooseStatus = (next: Status) => {
     setStatus(next)
-    setNote(`Q4 Launch status set to ${next}`)
+    setNote(t('Q4 Launch status set to {status}', { status: t(next) }))
   }
 
   const commands: Command[] = [
-    { id: 'new', group: 'Actions', title: 'New project', icon: PlusIcon, keywords: 'create add', hint: [ALT, 'N'], run: newProject },
-    { id: 'status', group: 'Actions', title: 'Change status…', icon: CircleDotIcon, keywords: 'set state', hint: [ALT, 'S'], next: 'status' },
-    { id: 'theme', group: 'Actions', title: 'Toggle theme', icon: SunMoonIcon, keywords: 'dark light appearance mode', hint: [ALT, 'T'], run: toggleTheme },
-    { id: 'link', group: 'Actions', title: 'Copy project link', icon: LinkIcon, keywords: 'share url', run: () => setNote('Link to Q4 Launch copied') },
-    ...VIEWS.map<Command>((entry) => ({ id: `go-${entry.id}`, group: 'Navigation', title: `Go to ${entry.label}`, icon: entry.icon, hint: [ALT, entry.key], run: () => go(entry.id) })),
+    { id: 'new', group: 'Actions', title: t('New project'), icon: PlusIcon, keywords: t('create add'), hint: [ALT, 'N'], run: newProject },
+    { id: 'status', group: 'Actions', title: t('Change status…'), icon: CircleDotIcon, keywords: t('set state'), hint: [ALT, 'S'], next: 'status' },
+    { id: 'theme', group: 'Actions', title: t('Toggle theme'), icon: SunMoonIcon, keywords: t('dark light appearance mode'), hint: [ALT, 'T'], run: toggleTheme },
+    { id: 'link', group: 'Actions', title: t('Copy project link'), icon: LinkIcon, keywords: t('share url'), run: () => setNote(t('Link to Q4 Launch copied')) },
+    ...VIEWS.map<Command>((entry) => ({ id: `go-${entry.id}`, group: 'Navigation', title: t('Go to {view}', { view: t(entry.label) }), icon: entry.icon, hint: [ALT, entry.key], run: () => go(entry.id) })),
   ]
-  const statusCommands: Command[] = STATUSES.map((entry) => ({ id: `set-${entry}`, group: 'Status', title: entry, icon: CircleDotIcon, run: () => chooseStatus(entry) }))
+  const statusCommands: Command[] = STATUSES.map((entry) => ({ id: `set-${entry}`, group: 'Status', title: t(entry), icon: CircleDotIcon, run: () => chooseStatus(entry) }))
 
   const rows = useMemo<Row[]>(() => {
     const pool = page === 'status' ? statusCommands : commands
@@ -292,10 +296,10 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
     { name: 'Q4 Launch', owner: 'Maya Chen', status },
     { name: 'Brand Refresh', owner: 'Leo Hartmann', status: 'In review' },
     { name: 'Mobile App 2.0', owner: 'Priya Nair', status: 'Draft' },
-    ...Array.from({ length: extraProjects }, (_, index) => ({ name: `Untitled project ${index + 1}`, owner: 'You', status: 'Draft' as Status })),
+    ...Array.from({ length: extraProjects }, (_, index) => ({ name: t('Untitled project {n}', { n: index + 1 }), owner: t('You'), status: 'Draft' as Status })),
   ]
   const shown = compact ? projects.slice(0, 3) : projects.slice(0, 5)
-  const viewLabel = VIEWS.find((entry) => entry.id === view)!.label
+  const viewLabel = t(VIEWS.find((entry) => entry.id === view)!.label)
 
   const content = (
     <div key={view} className={cn(reducedMotion ? '' : 'animate-fade-in', 'flex flex-col', compact ? 'gap-2' : 'gap-3')} data-demo="content" data-view={view}>
@@ -304,7 +308,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
           <div className={cn('grid gap-2', compact ? 'grid-cols-3' : 'grid-cols-2 @min-[520px]/demo:grid-cols-3 @min-[520px]/demo:gap-3')}>
             {[['Active projects', '12'], ['Open tasks', '48'], ['Due this week', '7']].map(([label, value], index) => (
               <div key={label} className={cn('rounded-xl bg-muted/60', compact ? 'px-2 py-1.5' : 'px-3 py-2.5', !compact && index === 2 && 'hidden @min-[520px]/demo:block')}>
-                <div className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'text-[11.5px]')}>{label}</div>
+                <div className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'text-[11.5px]')}>{t(label)}</div>
                 <div className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-[14px]' : 'text-[20px]')}>{value}</div>
               </div>
             ))}
@@ -312,8 +316,8 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
           <div className={cn('rounded-xl border border-border', compact ? 'p-2' : 'p-3.5')}>
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[14px]')}>Q4 Launch</div>
-                {compact ? null : <div className="text-[12px] text-muted-foreground">Owner Maya Chen · Due Dec 20</div>}
+                <div className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[14px]')}>{'Q4 Launch'}</div>
+                {compact ? null : <div className="text-[12px] text-muted-foreground">{t('Owner Maya Chen · Due Dec 20')}</div>}
               </div>
               <StatusPill status={status} />
             </div>
@@ -343,9 +347,9 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
               </span>
               <span className="min-w-0 flex-1">
                 <span className={cn('block truncate font-medium', compact ? 'text-[12px]' : 'text-[13px]')}>{from}</span>
-                <span className={cn('block truncate text-muted-foreground', compact ? 'text-[11px]' : 'text-[12px]')}>{subject}</span>
+                <span className={cn('block truncate text-muted-foreground', compact ? 'text-[11px]' : 'text-[12px]')}>{t(subject)}</span>
               </span>
-              <span className="text-[11px] text-tertiary">{time}</span>
+              <span className="text-[11px] text-tertiary">{t(time)}</span>
             </li>
           ))}
         </ul>
@@ -354,8 +358,8 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
         <ul className="divide-y divide-separator">
           {[['Workspace name', 'Meridian'], ['Plan', 'Team'], ['Members', '14'], ['Default status', 'Draft']].slice(0, compact ? 3 : 4).map(([label, value]) => (
             <li key={label} className={cn('flex items-center justify-between', compact ? 'h-8 text-[12px]' : 'h-11 text-[13px]')}>
-              <span>{label}</span>
-              <span className="text-muted-foreground">{value}</span>
+              <span>{t(label)}</span>
+              <span className="text-muted-foreground">{t(value)}</span>
             </li>
           ))}
         </ul>
@@ -383,17 +387,17 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
             )}
           >
             <SearchIcon className="size-3.5" aria-hidden />
-            <span className="flex-1 text-left">{compact ? 'Search' : (<><span className="@min-[520px]/demo:hidden">Search</span><span className="hidden @min-[520px]/demo:inline">Search or run a command</span></>)}</span>
+            <span className="flex-1 text-left">{compact ? t('Search') : (<><span className="@min-[520px]/demo:hidden">{t('Search')}</span><span className="hidden @min-[520px]/demo:inline">{t('Search or run a command')}</span></>)}</span>
             {compact ? null : (
               <span className="flex gap-0.5" aria-hidden>
                 <Kbd>{MOD}</Kbd>
                 <Kbd>K</Kbd>
               </span>
             )}
-            {compact ? null : <span className="sr-only">Shortcut: {MOD} K</span>}
+            {compact ? null : <span className="sr-only">{t('Shortcut: {mod} K', { mod: MOD })}</span>}
           </button>
         ) : (
-          <div className="flex items-center gap-0.5" role="group" aria-label="Application menu">
+          <div className="flex items-center gap-0.5" role="group" aria-label={t('Application menu')}>
             {[
               { id: 'go', label: 'Go' },
               { id: 'project', label: 'Project' },
@@ -414,7 +418,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
                     menu === entry.id && 'bg-muted',
                   )}
                 >
-                  {entry.label}
+                  {t(entry.label)}
                   <ChevronDownIcon className="size-3 text-muted-foreground" aria-hidden />
                 </button>
                 {menu === entry.id ? (
@@ -422,19 +426,19 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
                     {entry.id === 'go'
                       ? VIEWS.map((item) => (
                           <button key={item.id} type="button" data-demo={`menu-item-go-${item.id}`} onClick={() => { go(item.id); setMenu(null) }} className={cn('flex w-full items-center rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[11px]' : 'h-8 px-2.5 text-[12.5px]')}>
-                            {item.label}
+                            {t(item.label)}
                           </button>
                         ))
                       : null}
                     {entry.id === 'view' ? (
                       <button type="button" data-demo="menu-item-theme" onClick={() => { toggleTheme(); setMenu(null) }} className={cn('flex w-full items-center rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[11px]' : 'h-8 px-2.5 text-[12.5px]')}>
-                        Toggle theme
+                        {t('Toggle theme')}
                       </button>
                     ) : null}
                     {entry.id === 'project' ? (
                       <>
                         <button type="button" data-demo="menu-item-new" onClick={() => { newProject(); setMenu(null) }} className={cn('flex w-full items-center rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[11px]' : 'h-8 px-2.5 text-[12.5px]')}>
-                          New project
+                          {t('New project')}
                         </button>
                         <button
                           type="button"
@@ -445,7 +449,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
                           onClick={() => setSubOpen(true)}
                           className={cn('flex w-full items-center justify-between rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[11px]' : 'h-8 px-2.5 text-[12.5px]', subOpen && 'bg-muted')}
                         >
-                          Change status
+                          {t('Change status')}
                           <ChevronRightIcon className="size-3 text-muted-foreground" aria-hidden />
                         </button>
                       </>
@@ -454,7 +458,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
                       <div className={cn('absolute top-0 right-full z-30 mr-1 rounded-xl bg-popover p-1 shadow-popover ring-1 ring-border', compact ? 'w-24' : 'w-32')} data-demo="submenu-panel">
                         {STATUSES.map((entryStatus) => (
                           <button key={entryStatus} type="button" data-demo={`submenu-item-${entryStatus.toLowerCase().replace(' ', '-')}`} onClick={() => { chooseStatus(entryStatus); setMenu(null); setSubOpen(false) }} className={cn('flex w-full items-center rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[11px]' : 'h-8 px-2.5 text-[12.5px]')}>
-                            {entryStatus}
+                            {t(entryStatus)}
                           </button>
                         ))}
                       </div>
@@ -481,7 +485,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
         <aside className="hidden w-[148px] shrink-0 flex-col @min-[520px]/demo:flex gap-0.5 border-r border-separator bg-sidebar p-2">
           <div className="flex items-center gap-2 px-2 py-2">
             <span className="grid size-5 place-items-center rounded-md bg-foreground text-[10px] font-bold text-background" aria-hidden>M</span>
-            <span className="text-[13px] font-semibold tracking-tight">Meridian</span>
+            <span className="text-[13px] font-semibold tracking-tight">{'Meridian'}</span>
           </div>
           {VIEWS.map((entry) => {
             const Icon = entry.icon
@@ -498,7 +502,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />
-                {entry.label}
+                {t(entry.label)}
               </button>
             )
           })}
@@ -519,7 +523,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
           <div className={cn('absolute inset-0 bg-foreground/25', reducedMotion ? '' : 'animate-fade-in')} onPointerDown={() => closePalette()} aria-hidden />
           <div
             role="dialog"
-            aria-label="Command palette"
+            aria-label={t('Command palette')}
             data-demo="palette"
             style={{ animationDuration: reducedMotion ? '120ms' : `${config.duration}ms` }}
             className={cn(
@@ -532,7 +536,7 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
               <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               {page === 'status' ? (
                 <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground" data-demo="page-chip">
-                  Change status
+                  {t('Change status')}
                 </span>
               ) : null}
               <input
@@ -543,9 +547,9 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
                 aria-autocomplete="list"
                 aria-controls={`${uid}-list`}
                 aria-activedescendant={activeRow ? optionId(rows.indexOf(activeRow)) : undefined}
-                aria-label={page === 'status' ? 'Set status to' : 'Command'}
+                aria-label={page === 'status' ? t('Set status to') : t('Command')}
                 value={query}
-                placeholder={page === 'status' ? 'Set status to…' : 'Type a command or search…'}
+                placeholder={page === 'status' ? t('Set status to…') : t('Type a command or search…')}
                 onChange={(event) => {
                   setQuery(event.target.value)
                   setActive(0)
@@ -556,11 +560,11 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
                 className={cn('min-w-0 flex-1 bg-transparent outline-none placeholder:text-tertiary', compact ? 'text-[12px]' : 'text-[14px]')}
               />
             </div>
-            <div ref={listRef} id={`${uid}-list`} role="listbox" aria-label={page === 'status' ? 'Statuses' : 'Commands'} data-demo="results" className={cn('relative overflow-y-auto overscroll-contain p-1.5', compact ? 'max-h-[104px]' : 'max-h-[300px]')}>
+            <div ref={listRef} id={`${uid}-list`} role="listbox" aria-label={page === 'status' ? t('Statuses') : t('Commands')} data-demo="results" className={cn('relative overflow-y-auto overscroll-contain p-1.5', compact ? 'max-h-[104px]' : 'max-h-[300px]')}>
               {groups.map((group, groupIndex) => (
                 <div key={group.label} role="group" aria-labelledby={`${uid}-group-${groupIndex}`}>
                   <div id={`${uid}-group-${groupIndex}`} className={cn('px-2 font-semibold tracking-[0.06em] text-tertiary uppercase', !config.showGroups && 'sr-only', compact ? 'pt-1 pb-0.5 text-[9.5px]' : 'pt-2 pb-1 text-[11px]')}>
-                    {group.label}
+                    {t(group.label)}
                   </div>
                   {group.rows.map((row) => {
                     const Icon = row.command.icon
@@ -610,20 +614,20 @@ export default function CommandPaletteDemo({ config, variant, size }: DemoProps<
               {rows.length === 0 ? (
                 <div className={cn('flex flex-col items-center gap-1 text-center text-muted-foreground', compact ? 'py-3 text-[11.5px]' : 'py-8 text-[13px]')} data-demo="empty">
                   <SearchIcon className={compact ? 'size-4' : 'size-5'} aria-hidden />
-                  <span className="font-medium text-foreground">No matching commands</span>
-                  {compact ? null : <span>Try “theme”, “status” or “inbox”.</span>}
+                  <span className="font-medium text-foreground">{t('No matching commands')}</span>
+                  {compact ? null : <span>{t('Try “theme”, “status” or “inbox”.')}</span>}
                 </div>
               ) : null}
             </div>
             {compact ? null : (
               <div className="flex h-8 items-center gap-3 border-t border-separator px-3 text-[11.5px] text-muted-foreground" aria-hidden>
-                <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> Navigate</span>
-                <span className="flex items-center gap-1"><Kbd>↵</Kbd> Run</span>
-                {page === 'status' ? <span className="flex items-center gap-1"><Kbd>⌫</Kbd> Back</span> : <span className="flex items-center gap-1"><Kbd>Esc</Kbd> Close</span>}
+                <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {t('Navigate')}</span>
+                <span className="flex items-center gap-1"><Kbd>↵</Kbd> {t('Run')}</span>
+                {page === 'status' ? <span className="flex items-center gap-1"><Kbd>⌫</Kbd> {t('Back')}</span> : <span className="flex items-center gap-1"><Kbd>{'Esc'}</Kbd> {t('Close')}</span>}
               </div>
             )}
             <div className="sr-only" aria-live="polite">
-              {rows.length === 0 ? 'No matching commands' : `${rows.length} ${rows.length === 1 ? 'result' : 'results'}`}
+              {rows.length === 0 ? t('No matching commands') : t.n(rows.length, '{count} result', '{count} results')}
             </div>
           </div>
         </div>
@@ -657,9 +661,9 @@ export const script: ScriptFactory<CommandPaletteConfig> = (b, { size, variant }
       b.wait(350),
       call('open'),
       b.wait(550),
-      call('setQuery', 'th'),
+      call('setQuery', t('th')),
       b.wait(350),
-      call('setQuery', 'them'),
+      call('setQuery', t('them')),
       b.wait(600),
       call('run'),
       b.wait(1100),
@@ -700,7 +704,7 @@ export const script: ScriptFactory<CommandPaletteConfig> = (b, { size, variant }
     b.wait(250),
     b.mark('Search'),
     b.caption('Fuzzy matching: a few letters are enough'),
-    b.type(INPUT, 'inb', { perChar: 110 }),
+    b.type(INPUT, t('inb'), { perChar: 110 }),
     b.notice('Matched characters are highlighted; results stay grouped', { target: PALETTE, placement: 'auto', hold: 2000 }),
     b.wait(550),
     b.key('Enter'),
@@ -708,7 +712,7 @@ export const script: ScriptFactory<CommandPaletteConfig> = (b, { size, variant }
     b.mark('Run'),
     b.caption('Enter runs the command — here it changes the app’s own theme'),
     KEY(b),
-    b.type(INPUT, 'theme', { perChar: 80 }),
+    b.type(INPUT, t('theme'), { perChar: 80 }),
     b.wait(350),
     b.key('Enter'),
     b.wait(800),

@@ -1,14 +1,28 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ArchiveIcon, MailOpenIcon, MailIcon, PinIcon, PinOffIcon, Trash2Icon, UndoIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoClock, useDemoTimers, useReducedMotionAlternative, useSprings } from '@/engine'
+import { capturePointer, releasePointer, screenScale, useDemoClock, useDemoTimers, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SwipeActionsConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Mail = { id: number; from: string; initials: string; tone: string; subject: string; preview: string; time: string; read: boolean; pinned: boolean }
 type ActionId = 'read' | 'pin' | 'archive' | 'delete'
+
+/*
+ * A stage shorter than 500 px has no room for five rows of three lines above the caption: the rows lose their
+ * preview line, and the layout keeps the caption's band free, so the Undo bar is never under the caption or below
+ * the edge. Rows are five mails of 68 px (or 52 px) plus the list's border; a card shows three of 46 px.
+ */
+const ROW_HEIGHT = 'h-[68px] [@container_demo_(max-height:499px)]:h-[52px]'
+const LIST_HEIGHT = 'min-h-[342px] [@container_demo_(max-height:499px)]:min-h-[262px]'
+const SHORT_STAGE_PADDING = '[@container_demo_(max-height:499px)]:pb-10'
+const SHORT_STAGE_HIDDEN = '[@container_demo_(max-height:499px)]:hidden'
 
 const MAILS: Mail[] = [
   { id: 1, from: 'Maya Chen', initials: 'MC', tone: 'bg-chart-1/20 text-chart-1', subject: 'Design review notes', preview: 'Attached are the comments from today’s session…', time: '9:41', read: false, pinned: false },
@@ -53,10 +67,10 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
     if (!row) return
     if (action === 'read') {
       update(id, { read: !row.read })
-      announce({ message: row.read ? 'Marked as unread' : 'Marked as read' })
+      announce({ message: t(row.read ? 'Marked as unread' : 'Marked as read') })
     } else if (action === 'pin') {
       update(id, { pinned: !row.pinned })
-      announce({ message: row.pinned ? 'Unpinned' : 'Pinned' })
+      announce({ message: t(row.pinned ? 'Unpinned' : 'Pinned') })
     } else {
       const index = rowsRef.current.findIndex((r) => r.id === id)
       const wrap = wraps.current.get(id)
@@ -67,8 +81,10 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
           : wrap.animate([{ height: `${wrap.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }], { ...EXIT, fill: 'forwards' })
         animation.onfinish = finish
       } else finish()
+      const subject = t(row.subject)
+      const short = subject.length > 22 ? `${subject.slice(0, 22)}…` : subject
       announce({
-        message: `${action === 'archive' ? 'Archived' : 'Deleted'} “${row.subject.length > 22 ? `${row.subject.slice(0, 22)}…` : row.subject}”`,
+        message: action === 'archive' ? t('Archived “{subject}”', { subject: short }) : t('Deleted “{subject}”', { subject: short }),
         undo: () => {
           setRows((list) => {
             const next = list.slice()
@@ -85,22 +101,21 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
   const unread = rows.filter((r) => !r.read).length
 
   return (
-    <div className="relative flex size-full items-center justify-center overflow-hidden">
+    <div className={cn('relative flex size-full items-center justify-center overflow-hidden', !compact && SHORT_STAGE_PADDING)}>
       <div className={cn('flex flex-col', compact ? 'w-[272px]' : 'w-[460px]')}>
         {!compact ? (
           <div className="mb-3 flex items-end justify-between px-1">
             <div>
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Mail</div>
-              <div className="text-[15px] font-semibold text-foreground">Inbox</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Mail')}</div>
+              <div className="text-[15px] font-semibold text-foreground">{t('Inbox')}</div>
             </div>
-            <div className="text-xs text-muted-foreground tabular-nums">{unread} unread</div>
+            <div className="text-xs text-muted-foreground tabular-nums">{t('{count} unread', { count: unread })}</div>
           </div>
         ) : null}
         <ul
           data-demo="list"
-          aria-label="Inbox"
-          style={{ minHeight: (compact ? 46 : 68) * (compact ? 3 : MAILS.length) + 2 }}
-          className="relative m-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-[var(--shadow-sm)]"
+          aria-label={t('Inbox')}
+          className={cn('relative m-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-[var(--shadow-sm)]', compact ? 'min-h-[140px]' : LIST_HEIGHT)}
         >
           {rows.map((row) => (
             <SwipeRow
@@ -120,7 +135,7 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
               }}
             />
           ))}
-          {rows.length === 0 ? <li className="list-none px-4 py-8 text-center text-sm text-muted-foreground">Inbox zero. Nothing left to do.</li> : null}
+          {rows.length === 0 ? <li className="list-none px-4 py-8 text-center text-sm text-muted-foreground">{t('Inbox zero. Nothing left to do.')}</li> : null}
         </ul>
         <div className={cn('mt-2 flex items-center justify-between px-1 text-xs', compact ? 'h-5' : 'h-7')}>
           {notice ? (
@@ -128,12 +143,12 @@ export default function SwipeActionsDemo({ config, size }: DemoProps<SwipeAction
               <span className="truncate text-[12px]">{notice.message}</span>
               {notice.undo ? (
                 <button type="button" data-demo="undo" onClick={notice.undo} className="ml-3 flex shrink-0 items-center gap-1 text-[12px] font-semibold outline-none focus-visible:underline">
-                  <UndoIcon className="size-3" /> Undo
+                  <UndoIcon className="size-3" /> {t('Undo')}
                 </button>
               ) : null}
             </div>
           ) : compact ? null : (
-            <span className="text-muted-foreground">Swipe a row, or focus it and press ← or →.</span>
+            <span className="text-muted-foreground">{t('Swipe a row, or focus it and press ← or →.')}</span>
           )}
         </div>
       </div>
@@ -154,7 +169,7 @@ type RowProps = {
   register: (node: HTMLElement | null) => void
 }
 
-type Session = { startX: number; startY: number; startOffset: number; phase: 'pending' | 'drag' | 'ignored'; samples: Array<{ t: number; x: number }>; moved: boolean }
+type Session = { startX: number; startY: number; scale: number; startOffset: number; phase: 'pending' | 'drag' | 'ignored'; samples: Array<{ t: number; x: number }>; moved: boolean }
 
 function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, onOpen, onAction, register }: RowProps) {
   const clock = useDemoClock()
@@ -169,7 +184,6 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
   const cfgRef = useRef(config)
   cfgRef.current = config
   const aw = compact ? Math.min(config.actionWidth, 60) : config.actionWidth
-  const rowHeight = compact ? 46 : 68
 
   const spring = useSprings({ x: 0 }, { stiffness: config.stiffness, damping: config.damping, mass: 1 }, ({ x }) => {
     const fg = fgRef.current
@@ -259,14 +273,15 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
     if (event.button !== 0) return
     capturePointer(event)
     spring.jump({ x: spring.get().x })
-    session.current = { startX: event.clientX, startY: event.clientY, startOffset: spring.get().x, phase: 'pending', samples: [{ t: clock.time, x: event.clientX }], moved: false }
+    session.current = { startX: event.clientX, startY: event.clientY, scale: screenScale(wrapRef.current), startOffset: spring.get().x, phase: 'pending', samples: [{ t: clock.time, x: event.clientX }], moved: false }
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const s = session.current
     if (!s || s.phase === 'ignored') return
-    const dx = event.clientX - s.startX
-    const dy = event.clientY - s.startY
+    // clientX/clientY are in screen pixels; the row offset and the thresholds are layout pixels (the stage may be shown scaled).
+    const dx = (event.clientX - s.startX) / s.scale
+    const dy = (event.clientY - s.startY) / s.scale
     if (s.phase === 'pending') {
       if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) s.phase = 'drag'
       else if (Math.abs(dy) > 8) {
@@ -299,7 +314,7 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
     const first = s.samples[0]
     const last = s.samples[s.samples.length - 1]
     const dt = Math.max(16, last.t - first.t)
-    const velocity = ((last.x - first.x) / dt) * 1000
+    const velocity = ((last.x - first.x) / s.scale / dt) * 1000
     const x = spring.get().x
     if (cancelled) return settle(side.current ?? 0)
     if (armed.current) return commit(armed.current, velocity)
@@ -341,13 +356,13 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
       className={cn('flex h-full shrink-0 flex-col items-center justify-center gap-1 text-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white', compact ? 'text-[10px]' : 'text-[11px]', 'font-semibold', tone, extra)}
     >
       {icon}
-      {label}
+      {t(label)}
     </button>
   )
   const iconCls = compact ? 'size-3.5' : 'size-[18px]'
 
   return (
-    <li ref={wrapRef} className="relative m-0 list-none overflow-hidden border-b border-separator last:border-b-0" style={{ height: rowHeight }}>
+    <li ref={wrapRef} className={cn('relative m-0 list-none overflow-hidden border-b border-separator last:border-b-0', compact ? 'h-[46px]' : ROW_HEIGHT)}>
       {/* Leading actions (swipe right) — the first action sits at the edge and commits on a full swipe. */}
       <div ref={leadRef} data-demo={`lead-${row.id}`} data-armed="false" style={{ width: 0, visibility: 'hidden' }} className="group/lead absolute inset-y-0 left-0 overflow-hidden bg-accent-blue">
         <div className="flex h-full" style={{ minWidth: aw * 2 }}>
@@ -367,7 +382,11 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
         data-demo={`row-${row.id}`}
         tabIndex={0}
         role="group"
-        aria-label={`${row.from}: ${row.subject}. ${row.read ? 'Read' : 'Unread'}${row.pinned ? ', pinned' : ''}. Press the left or right arrow key for actions.`}
+        aria-label={t('{from}: {subject}. {state}. Press the left or right arrow key for actions.', {
+          from: row.from,
+          subject: t(row.subject),
+          state: row.pinned ? t(row.read ? 'Read, pinned' : 'Unread, pinned') : t(row.read ? 'Read' : 'Unread'),
+        })}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(e) => onPointerEnd(e, false)}
@@ -385,12 +404,12 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
           <div className="flex items-baseline justify-between gap-2">
             <span className={cn('truncate', compact ? 'text-[12px]' : 'text-[13.5px]', row.read ? 'font-medium text-foreground' : 'font-semibold text-foreground')}>{row.from}</span>
             <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-              {row.pinned ? <PinIcon className="size-3 text-warning" aria-label="Pinned" /> : null}
-              {row.time}
+              {row.pinned ? <PinIcon className="size-3 text-warning" aria-label={t('Pinned')} /> : null}
+              {t(row.time)}
             </span>
           </div>
-          <div className={cn('truncate', compact ? 'text-[11px]' : 'text-[12.5px]', row.read ? 'text-muted-foreground' : 'text-foreground')}>{row.subject}</div>
-          {!compact ? <div className="truncate text-[12px] text-muted-foreground">{row.preview}</div> : null}
+          <div className={cn('truncate', compact ? 'text-[11px]' : 'text-[12.5px]', row.read ? 'text-muted-foreground' : 'text-foreground')}>{t(row.subject)}</div>
+          {!compact ? <div className={cn('truncate text-[12px] text-muted-foreground', SHORT_STAGE_HIDDEN)}>{t(row.preview)}</div> : null}
         </div>
       </div>
     </li>

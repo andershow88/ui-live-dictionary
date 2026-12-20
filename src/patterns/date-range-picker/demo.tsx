@@ -1,11 +1,16 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { useReducedMotionAlternative, useDemoApi } from '@/engine'
+import { showsFocus, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { DateRangePickerConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /* ——— Date helpers: days are integers (days since 1970-01-01, UTC), so rendering never depends on the user's time zone ——— */
 const DAY_MS = 86_400_000
@@ -19,6 +24,7 @@ export const daysInMonth = (year: number, month: number) => parts(dayIndex(year,
 export const TODAY = dayIndex(2026, 11, 18)
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 export function addMonths(index: number, delta: number) {
@@ -53,20 +59,30 @@ export function iso(index: number) {
 }
 export const dayLabel = (index: number) => {
   const p = parts(index)
-  return `${WEEKDAYS[p.dow]}, ${MONTHS[p.m]} ${p.d}, ${p.y}`
+  return t('{weekday}, {month} {day}, {year}', { weekday: t(WEEKDAYS[p.dow]), month: t(MONTHS[p.m]), day: p.d, year: p.y })
+}
+/** “4 January” or “4 January 2027” (German “4. Januar 2027”); `names` is MONTHS or MONTHS_SHORT. */
+const dayMonth = (index: number, names: string[], withYear: boolean) => {
+  const p = parts(index)
+  const vars = { day: p.d, month: t(names[p.m]), year: p.y }
+  return withYear ? t('{day} {month} {year}', vars) : t('{day} {month}', vars)
 }
 
 /** “4 – 11 January 2027” or “21 December 2026 – 3 January 2027”. */
 export function formatRange(start: number, end: number) {
   const a = parts(start)
   const b = parts(end)
-  if (a.y === b.y && a.m === b.m) return a.d === b.d ? `${a.d} ${MONTHS[a.m]} ${a.y}` : `${a.d} – ${b.d} ${MONTHS[b.m]} ${b.y}`
-  if (a.y === b.y) return `${a.d} ${MONTHS[a.m]} – ${b.d} ${MONTHS[b.m]} ${b.y}`
-  return `${a.d} ${MONTHS[a.m]} ${a.y} – ${b.d} ${MONTHS[b.m]} ${b.y}`
+  if (a.y === b.y && a.m === b.m) return a.d === b.d ? dayMonth(start, MONTHS, true) : t('{startDay} – {endDay} {month} {year}', { startDay: a.d, endDay: b.d, month: t(MONTHS[b.m]), year: b.y })
+  if (a.y === b.y) return `${dayMonth(start, MONTHS, false)} – ${dayMonth(end, MONTHS, true)}`
+  return `${dayMonth(start, MONTHS, true)} – ${dayMonth(end, MONTHS, true)}`
 }
-const short = (index: number, withYear: boolean) => {
-  const p = parts(index)
-  return `${p.d} ${MONTHS[p.m].slice(0, 3)}${withYear ? ` ${p.y}` : ''}`
+const short = (index: number, withYear: boolean) => dayMonth(index, MONTHS_SHORT, withYear)
+/** The card preview's short form, without the year: “12 – 18 Dec” or “28 Nov – 4 Dec”. */
+export function formatCompact(start: number, end: number) {
+  const a = parts(start)
+  const b = parts(end)
+  if (a.y === b.y && a.m === b.m) return a.d === b.d ? short(start, false) : t('{startDay} – {endDay} {month}', { startDay: a.d, endDay: b.d, month: t(MONTHS_SHORT[b.m]) })
+  return `${short(start, false)} – ${short(end, false)}`
 }
 export function formatField(start: number, end: number) {
   const a = parts(start)
@@ -115,14 +131,14 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
       setStart(index)
       setEnd(null)
       setHover(index)
-      setAnnounce(`Start date ${dayLabel(index)}. Select an end date.`)
+      setAnnounce(t('Start date {date}. Select an end date.', { date: dayLabel(index) }))
     } else if (index < start) {
       setStart(index)
       setHover(index)
-      setAnnounce(`Start date ${dayLabel(index)}. Select an end date.`)
+      setAnnounce(t('Start date {date}. Select an end date.', { date: dayLabel(index) }))
     } else {
       setEnd(index)
-      setAnnounce(`Selected range: ${formatRange(start, index)}`)
+      setAnnounce(t('Selected range: {range}', { range: formatRange(start, index) }))
     }
   }
 
@@ -142,7 +158,7 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
     setFocusDate(a)
     const key = monthKey(a)
     setView((current) => (key >= current && key <= current + visibleNow() - 1 ? current : key))
-    setAnnounce(`${item.label}. Selected range: ${formatRange(a, b)}`)
+    setAnnounce(t('{preset}. Selected range: {range}', { preset: t(item.label), range: formatRange(a, b) }))
   }
 
   const openPanel = () => {
@@ -160,14 +176,14 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
   const apply = () => {
     if (start === null || end === null) return
     setApplied([start, end])
-    setAnnounce(`Applied ${formatRange(start, end)}`)
+    setAnnounce(t('Applied {range}', { range: formatRange(start, end) }))
     closePanel(true)
   }
   const clear = () => {
     setStart(null)
     setEnd(null)
     setHover(null)
-    setAnnounce('Selection cleared')
+    setAnnounce(t('Selection cleared'))
   }
 
   useDemoApi({
@@ -251,7 +267,11 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
   const rangeA = start === null ? null : Math.min(start, end ?? previewEnd ?? start)
   const rangeB = start === null ? null : Math.max(start, end ?? previewEnd ?? start)
   const complete = start !== null && end !== null
-  const summary = complete ? `Selected range: ${formatRange(start, end)}` : start !== null ? `Start: ${formatRange(start, start)} · choose an end date` : 'Choose a start date'
+  const summary = complete
+    ? t('Selected range: {range}', { range: formatRange(start, end) })
+    : start !== null
+      ? t('Start: {date} · choose an end date', { date: formatRange(start, start) })
+      : t('Choose a start date')
   const days = applied ? applied[1] - applied[0] + 1 : 0
 
   const cell = compact ? 'h-6' : `h-8 [@container_demo_(max-height:440px)]:h-7`
@@ -267,23 +287,23 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
       <div key={key} className={cn('min-w-0', offset === 1 && '@max-[519px]/demo:hidden')} data-demo={`month-${offset}`}>
         <div className={cn('flex items-center justify-between', compact ? 'mb-0.5 h-5' : `mb-1.5 h-8 [@container_demo_(max-height:440px)]:mb-0.5 [@container_demo_(max-height:440px)]:h-7`)}>
           {firstVisible ? (
-            <NavButton label="Previous month" onClick={() => setView((v) => v - 1)} compact={compact}>
+            <NavButton label={t('Previous month')} onClick={() => setView((v) => v - 1)} compact={compact}>
               <ChevronLeftIcon className="size-4" aria-hidden />
             </NavButton>
           ) : (
             <span className={compact ? 'size-6' : `size-8 [@container_demo_(max-height:440px)]:size-7`} />
           )}
           <h2 id={headingId} aria-live="polite" className={cn('font-semibold text-foreground', compact ? 'text-[12px]' : 'text-[13.5px]')}>
-            {MONTHS[((key % 12) + 12) % 12]} {Math.floor(key / 12)}
+            {t(MONTHS[((key % 12) + 12) % 12])} {Math.floor(key / 12)}
           </h2>
           {lastVisible ? (
-            <NavButton label="Next month" onClick={() => setView((v) => v + 1)} compact={compact}>
+            <NavButton label={t('Next month')} onClick={() => setView((v) => v + 1)} compact={compact}>
               <ChevronRightIcon className="size-4" aria-hidden />
             </NavButton>
           ) : offset === 0 ? (
             <>
               <span className="size-8 [@container_demo_(max-height:440px)]:size-7 @max-[519px]/demo:hidden" />
-              <NavButton label="Next month" onClick={() => setView((v) => v + 1)} compact={compact} className="hidden @max-[519px]/demo:flex">
+              <NavButton label={t('Next month')} onClick={() => setView((v) => v + 1)} compact={compact} className="hidden @max-[519px]/demo:flex">
                 <ChevronRightIcon className="size-4" aria-hidden />
               </NavButton>
             </>
@@ -295,8 +315,8 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
           <thead>
             <tr>
               {weekdays.map((dow) => (
-                <th key={dow} scope="col" abbr={WEEKDAYS[dow]} className={cn('font-medium text-muted-foreground', compact ? 'h-4 text-[10px]' : `h-6 text-[11px] [@container_demo_(max-height:440px)]:h-5`)}>
-                  {WEEKDAYS[dow].slice(0, 2)}
+                <th key={dow} scope="col" abbr={t(WEEKDAYS[dow])} className={cn('font-medium text-muted-foreground', compact ? 'h-4 text-[10px]' : `h-6 text-[11px] [@container_demo_(max-height:440px)]:h-5`)}>
+                  {t(WEEKDAYS[dow]).slice(0, 2)}
                 </th>
               ))}
             </tr>
@@ -315,11 +335,11 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
                   const selected = rangeA !== null && rangeB !== null && index >= rangeA && index <= rangeB && !previewing
                   const isToday = index === TODAY
                   let label = dayLabel(index)
-                  if (isToday) label += ', today'
-                  if (complete && isStart) label += ', start of selected range'
-                  else if (complete && isEnd) label += ', end of selected range'
-                  else if (complete && inside) label += ', in selected range'
-                  else if (start === index && !complete) label += ', start date'
+                  if (isToday) label = t('{date}, today', { date: label })
+                  if (complete && isStart) label = t('{date}, start of selected range', { date: label })
+                  else if (complete && isEnd) label = t('{date}, end of selected range', { date: label })
+                  else if (complete && inside) label = t('{date}, in selected range', { date: label })
+                  else if (start === index && !complete) label = t('{date}, start date', { date: label })
                   return (
                     <td key={col} role="gridcell" aria-selected={selected || undefined} className={cn('relative p-0 text-center', cell)}>
                       {band ? (
@@ -377,11 +397,11 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
           onClick={() => preset(item)}
           className={cn(
             'shrink-0 rounded-full border font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-focus',
-            compact ? 'h-6 px-2 text-[10.5px]' : 'h-7 px-3 text-[12px]',
+            compact ? 'h-6 px-[7px] text-[10.5px]' : 'h-7 px-3 text-[12px]',
             active ? 'border-foreground bg-primary text-primary-foreground' : 'border-border bg-card text-foreground',
           )}
         >
-          {item.label}
+          {t(item.label)}
         </button>
       )
     })
@@ -393,10 +413,10 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
       ref={panelRef}
       id={`${uid}-panel`}
       role="dialog"
-      aria-label="Choose a date range"
+      aria-label={t('Choose a date range')}
       data-demo="panel"
       data-state={open ? 'open' : 'closed'}
-      className={cn('absolute z-20 rounded-2xl bg-popover text-popover-foreground shadow-popover ring-1 ring-border', compact ? 'inset-1.5 p-1.5' : `top-[104px] left-6 max-w-[calc(100%-48px)] p-4 @max-[519px]/demo:left-4 @max-[519px]/demo:max-w-[calc(100%-32px)] [@container_demo_(max-height:440px)]:top-[84px] [@container_demo_(max-height:440px)]:p-2.5`)}
+      className={cn('z-20 rounded-2xl bg-popover text-popover-foreground shadow-popover ring-1 ring-border', compact ? 'relative w-full max-w-[372px] p-1.5' : `absolute top-[104px] left-6 max-w-[calc(100%-48px)] p-4 @max-[519px]/demo:left-4 @max-[519px]/demo:max-w-[calc(100%-32px)] [@container_demo_(max-height:440px)]:top-[84px] [@container_demo_(max-height:440px)]:p-2.5`)}
       style={
         compact
           ? undefined
@@ -409,20 +429,31 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
       }
     >
       {compact ? (
-        <div className="flex size-full gap-3">
-          <div className="w-[200px] shrink-0">{monthEl(0)}</div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-1">
-            <div className="text-[10px] font-semibold tracking-[0.06em] text-tertiary uppercase">Quick ranges</div>
+        // Sized for the narrowest card (300 px of layout): the calendar takes about two thirds, the quick ranges
+        // keep the width of their longest label.
+        <div className="flex w-full gap-2.5">
+          <div className="w-[clamp(176px,64%,236px)] shrink-0">{monthEl(0)}</div>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 pt-1">
+            <div className="text-[9.5px] font-semibold tracking-[0.06em] whitespace-nowrap text-tertiary uppercase">{t('Quick ranges')}</div>
             {presetButtons(PRESETS.slice(0, 3))}
             <div data-demo="summary" className="mt-auto pb-0.5 text-[10.5px] leading-tight text-muted-foreground">
-              {complete ? <span className="font-medium text-foreground">{formatRange(start, end)}</span> : 'Pick a start date'}
+              {complete ? (
+                <>
+                  <span className="block font-medium whitespace-nowrap text-foreground">{formatCompact(start, end)}</span>
+                  <span className="block whitespace-nowrap">{t.n(end - start + 1, '{count} day', '{count} days')}</span>
+                </>
+              ) : start !== null ? (
+                t('Pick an end date')
+              ) : (
+                t('Pick a start date')
+              )}
             </div>
           </div>
         </div>
       ) : (
         <div className={`flex flex-col gap-3 [@container_demo_(max-height:440px)]:gap-2`}>
           {config.showPresets ? (
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick ranges">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Quick ranges')}>
               {presetButtons(PRESETS)}
             </div>
           ) : null}
@@ -431,7 +462,7 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
             <div data-demo="summary" role="status" className="min-w-0 text-[12.5px] text-muted-foreground">
               {complete ? (
                 <>
-                  <span className="font-medium text-foreground">{summary}</span> · {end - start + 1} {end - start + 1 === 1 ? 'day' : 'days'}
+                  <span className="font-medium text-foreground">{summary}</span> · {t.n(end - start + 1, '{count} day', '{count} days')}
                 </>
               ) : (
                 summary
@@ -439,7 +470,7 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button type="button" data-demo="clear" onClick={clear} className="h-8 rounded-lg px-2.5 text-[12.5px] font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                Clear
+                {t('Clear')}
               </button>
               <button
                 type="button"
@@ -448,7 +479,7 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
                 onClick={apply}
                 className="h-8 rounded-lg bg-primary px-3.5 text-[12.5px] font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-popover disabled:opacity-40"
               >
-                Apply
+                {t('Apply')}
               </button>
             </div>
           </div>
@@ -458,15 +489,15 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
   )
 
   return (
-    <div ref={rootRef} data-demo="window" className="relative size-full overflow-hidden bg-card" onPointerDown={onRootPointerDown}>
+    <div ref={rootRef} data-demo="window" className={cn('relative size-full overflow-hidden bg-card', compact && 'flex items-center justify-center p-1.5')} onPointerDown={onRootPointerDown}>
       {compact ? (
         panel
       ) : (
         <div className="flex size-full flex-col px-6 pt-6 @max-[519px]/demo:px-4 @max-[519px]/demo:pt-10 [@container_demo_(max-height:440px)]:pt-5">
-          <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">Store performance</div>
+          <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">{t('Store performance')}</div>
           <div className="mt-2 flex items-center gap-3">
             <span id={`${uid}-label`} className="text-[13px] font-medium text-foreground">
-              Report period
+              {t('Report period')}
             </span>
             <button
               ref={triggerRef}
@@ -479,7 +510,7 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
               aria-labelledby={`${uid}-label ${uid}-trigger`}
               onClick={() => (open ? closePanel(false) : openPanel())}
               onFocus={(event) => {
-                if (event.nativeEvent.isTrusted && event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+                if (showsFocus(event.currentTarget)) setKeyboard(true)
               }}
               className={cn(
                 'inline-flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-[13px] font-medium text-foreground shadow-xs outline-none',
@@ -489,25 +520,25 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
             >
               <CalendarIcon className="size-4 text-muted-foreground" aria-hidden />
               <span data-demo="field-value" className="tabular-nums">
-                {applied ? formatField(applied[0], applied[1]) : 'Select dates'}
+                {applied ? formatField(applied[0], applied[1]) : t('Select dates')}
               </span>
             </button>
           </div>
           <div data-demo="kpis" className="mt-6 grid grid-cols-3 gap-3">
             {[
-              ['Visitors', (days * 410).toLocaleString('en-US')],
-              ['Orders', (days * 27).toLocaleString('en-US')],
-              ['Revenue', `$${((days * 1560) / 1000).toFixed(1)}k`],
+              ['Visitors', formatNumber(days * 410)],
+              ['Orders', formatNumber(days * 27)],
+              ['Revenue', t('${amount}k', { amount: formatNumber((days * 1560) / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })],
             ].map(([name, value]) => (
               <div key={name} className="rounded-xl border border-separator p-3">
-                <div className="text-[11.5px] text-muted-foreground">{name}</div>
+                <div className="text-[11.5px] text-muted-foreground">{t(name)}</div>
                 <div className="mt-1 text-[18px] font-semibold tracking-tight text-foreground tabular-nums">{value}</div>
-                <div className="text-[11px] text-tertiary">{days} {days === 1 ? 'day' : 'days'}</div>
+                <div className="text-[11px] text-tertiary">{t.n(days, '{count} day', '{count} days')}</div>
               </div>
             ))}
           </div>
           <div className="mt-5 flex min-h-0 flex-1 flex-col pb-5" aria-hidden>
-            <div className="mb-2 text-[11.5px] font-medium text-muted-foreground">Daily visitors</div>
+            <div className="mb-2 text-[11.5px] font-medium text-muted-foreground">{t('Daily visitors')}</div>
             <div className="flex min-h-0 flex-1 items-end gap-1.5">
               {DAILY.map((value, i) => (
                 <div key={i} className="flex-1 rounded-t-md bg-muted" style={{ height: `${value}%` }} />
@@ -550,7 +581,7 @@ function Baseline({ compact }: { compact: boolean }) {
   return (
     <div data-demo="window" className="relative flex size-full items-center justify-center overflow-hidden bg-card">
       <div className={cn('flex flex-col', compact ? 'w-full px-4' : 'w-[420px] max-w-full px-6')}>
-        <div className={cn('font-semibold tracking-tight text-foreground', compact ? 'mb-2 text-[12.5px]' : 'mb-4 text-[16px]')}>Report period</div>
+        <div className={cn('font-semibold tracking-tight text-foreground', compact ? 'mb-2 text-[12.5px]' : 'mb-4 text-[16px]')}>{t('Report period')}</div>
         <div className="flex gap-3">
           {[
             ['start', 'Start date', start, setStart],
@@ -558,7 +589,7 @@ function Baseline({ compact }: { compact: boolean }) {
           ].map(([key, label, value, set]) => (
             <div key={key as string} className="flex min-w-0 flex-1 flex-col gap-1">
               <label htmlFor={`${uid}-${key}`} className={cn('font-medium text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>
-                {label as string}
+                {t(label as string)}
               </label>
               <input
                 id={`${uid}-${key}`}
@@ -571,7 +602,7 @@ function Baseline({ compact }: { compact: boolean }) {
             </div>
           ))}
         </div>
-        {!compact ? <p className="mt-3 text-[12px] text-muted-foreground">Two separate fields: no range preview, no presets, and nothing stops an end date before the start.</p> : null}
+        {!compact ? <p className="mt-3 text-[12px] text-muted-foreground">{t('Two separate fields: no range preview, no presets, and nothing stops an end date before the start.')}</p> : null}
       </div>
     </div>
   )

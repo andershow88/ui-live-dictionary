@@ -7,7 +7,7 @@ import { PATTERN_SLUGS, QUIET, openPattern, progressOf, seedSettings, stage, tra
  */
 test.describe('every demonstration', () => {
   test.describe.configure({ timeout: 90_000 })
-  expect(PATTERN_SLUGS).toHaveLength(106)
+  expect(PATTERN_SLUGS).toHaveLength(114)
 
   for (const slug of PATTERN_SLUGS) {
     test(slug, async ({ page }) => {

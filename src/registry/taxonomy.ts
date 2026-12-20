@@ -1,105 +1,108 @@
+import { msg } from '@/i18n/core'
+
 /**
  * Classification vocabulary (spec §32). Every dimension is a closed union so the type checker
- * rejects classifications that are not part of the taxonomy. Labels are what the UI displays.
+ * rejects classifications that are not part of the taxonomy. Labels are what the UI displays: English
+ * source texts (`msg`), translated where they are shown (`t(DIFFICULTIES[difficulty])`).
  */
 
 export const PATTERN_TYPES = {
-  microinteraction: 'Microinteraction',
-  'animation-technique': 'Animation Technique',
-  transition: 'Transition',
-  'interaction-pattern': 'Interaction Pattern',
-  'component-pattern': 'Component Pattern',
-  'navigation-pattern': 'Navigation Pattern',
-  'loading-pattern': 'Loading Pattern',
-  'feedback-pattern': 'Feedback Pattern',
-  'visual-effect': 'Visual Effect',
-  gesture: 'Gesture',
-  'ux-principle': 'UX Principle',
-  'accessibility-pattern': 'Accessibility Pattern',
-  'implementation-technique': 'Implementation Technique',
+  microinteraction: msg('Microinteraction'),
+  'animation-technique': msg('Animation Technique'),
+  transition: msg('Transition'),
+  'interaction-pattern': msg('Interaction Pattern'),
+  'component-pattern': msg('Component Pattern'),
+  'navigation-pattern': msg('Navigation Pattern'),
+  'loading-pattern': msg('Loading Pattern'),
+  'feedback-pattern': msg('Feedback Pattern'),
+  'visual-effect': msg('Visual Effect'),
+  gesture: msg('Gesture'),
+  'ux-principle': msg('UX Principle'),
+  'accessibility-pattern': msg('Accessibility Pattern'),
+  'implementation-technique': msg('Implementation Technique'),
 } as const
 export type PatternType = keyof typeof PATTERN_TYPES
 
 export const TRIGGERS = {
-  hover: 'Hover',
-  'pointer-movement': 'Pointer Movement',
-  click: 'Click',
-  'double-click': 'Double Click',
-  press: 'Press',
-  'long-press': 'Long Press',
-  drag: 'Drag',
-  swipe: 'Swipe',
-  scroll: 'Scroll',
-  keyboard: 'Keyboard',
-  focus: 'Focus',
-  input: 'Input',
-  selection: 'Selection',
-  'state-change': 'State Change',
-  'data-update': 'Data Update',
-  'page-load': 'Page Load',
-  'viewport-entry': 'Viewport Entry',
-  automatic: 'Automatic',
-  programmatic: 'Programmatic',
+  hover: msg('Hover'),
+  'pointer-movement': msg('Pointer Movement'),
+  click: msg('Click'),
+  'double-click': msg('Double Click'),
+  press: msg('Press'),
+  'long-press': msg('Long Press'),
+  drag: msg('Drag'),
+  swipe: msg('Swipe'),
+  scroll: msg('Scroll'),
+  keyboard: msg('Keyboard'),
+  focus: msg('Focus'),
+  input: msg('Input'),
+  selection: msg('Selection'),
+  'state-change': msg('State Change'),
+  'data-update': msg('Data Update'),
+  'page-load': msg('Page Load'),
+  'viewport-entry': msg('Viewport Entry'),
+  automatic: msg('Automatic'),
+  programmatic: msg('Programmatic'),
 } as const
 export type Trigger = keyof typeof TRIGGERS
 
 export const MOTION_TYPES = {
-  translation: 'Translation',
-  scale: 'Scale',
-  rotation: 'Rotation',
-  opacity: 'Opacity',
-  blur: 'Blur',
-  morphing: 'Morphing',
-  masking: 'Masking',
-  clipping: 'Clipping',
-  spring: 'Spring',
-  inertia: 'Inertia',
-  'layout-animation': 'Layout Animation',
-  'shared-element': 'Shared Element',
-  stagger: 'Stagger',
-  perspective: 'Perspective',
-  'color-transition': 'Color Transition',
-  'stroke-animation': 'Stroke Animation',
+  translation: msg('Translation'),
+  scale: msg('Scale'),
+  rotation: msg('Rotation'),
+  opacity: msg('Opacity'),
+  blur: msg('Blur'),
+  morphing: msg('Morphing'),
+  masking: msg('Masking'),
+  clipping: msg('Clipping'),
+  spring: msg('Spring'),
+  inertia: msg('Inertia'),
+  'layout-animation': msg('Layout Animation'),
+  'shared-element': msg('Shared Element'),
+  stagger: msg('Stagger'),
+  perspective: msg('Perspective'),
+  'color-transition': msg('Color Transition'),
+  'stroke-animation': msg('Stroke Animation'),
 } as const
 export type MotionType = keyof typeof MOTION_TYPES
 
 export const PLATFORMS = {
-  desktop: 'Desktop',
-  mobile: 'Mobile',
-  tablet: 'Tablet',
-  touch: 'Touch',
-  pointer: 'Pointer',
-  keyboard: 'Keyboard',
-  'cross-platform': 'Cross-Platform',
+  desktop: msg('Desktop'),
+  mobile: msg('Mobile'),
+  tablet: msg('Tablet'),
+  touch: msg('Touch'),
+  pointer: msg('Pointer'),
+  keyboard: msg('Keyboard'),
+  'cross-platform': msg('Cross-Platform'),
 } as const
 export type Platform = keyof typeof PLATFORMS
 
 export const DIFFICULTIES = {
-  beginner: 'Beginner',
-  intermediate: 'Intermediate',
-  advanced: 'Advanced',
-  expert: 'Expert',
+  beginner: msg('Beginner'),
+  intermediate: msg('Intermediate'),
+  advanced: msg('Advanced'),
+  expert: msg('Expert'),
 } as const
 export type Difficulty = keyof typeof DIFFICULTIES
 export const DIFFICULTY_ORDER: Difficulty[] = ['beginner', 'intermediate', 'advanced', 'expert']
 
 export const PERFORMANCE_CLASSES = {
-  lightweight: 'Lightweight',
-  moderate: 'Moderate',
-  'potentially-expensive': 'Potentially Expensive',
+  lightweight: msg('Lightweight'),
+  moderate: msg('Moderate'),
+  'potentially-expensive': msg('Potentially Expensive'),
 } as const
 export type PerformanceClass = keyof typeof PERFORMANCE_CLASSES
 
 export const ENVIRONMENTS = {
-  'native-css': 'Native CSS',
-  'css-js': 'CSS and JavaScript',
-  svg: 'SVG',
-  canvas: 'Canvas',
-  webgl: 'WebGL',
-  waapi: 'Web Animations API',
-  react: 'React',
-  'motion-react': 'Motion for React',
-  'browser-apis': 'Browser APIs',
+  'native-css': msg('Native CSS'),
+  'css-js': msg('CSS and JavaScript'),
+  svg: msg('SVG'),
+  canvas: msg('Canvas'),
+  webgl: msg('WebGL'),
+  waapi: msg('Web Animations API'),
+  react: msg('React'),
+  'motion-react': msg('Motion for React'),
+  'browser-apis': msg('Browser APIs'),
 } as const
 export type Environment = keyof typeof ENVIRONMENTS
 
@@ -109,37 +112,37 @@ export type Environment = keyof typeof ENVIRONMENTS
  */
 export const NAME_STATUSES = {
   established: {
-    label: 'Established term',
-    description: 'A widely recognised technical term used in documentation, specifications or platform guidelines.',
+    label: msg('Established term'),
+    description: msg('A widely recognised technical term used in documentation, specifications or platform guidelines.'),
   },
   common: {
-    label: 'Common industry term',
-    description: 'Widely used by designers and developers, but not defined by a standard.',
+    label: msg('Common industry term'),
+    description: msg('Widely used by designers and developers, but not defined by a standard.'),
   },
   descriptive: {
-    label: 'Descriptive name',
-    description: 'No universally accepted name exists. This title describes the behaviour accurately.',
+    label: msg('Descriptive name'),
+    description: msg('No universally accepted name exists. This title describes the behaviour accurately.'),
   },
   scientific: {
-    label: 'Research-based principle',
-    description: 'A named principle or model from human–computer interaction research.',
+    label: msg('Research-based principle'),
+    description: msg('A named principle or model from human–computer interaction research.'),
   },
 } as const
 export type NameStatus = keyof typeof NAME_STATUSES
 
 export const PERSONAL_STATUSES = {
-  interesting: 'Interesting',
-  'want-to-use': 'Want to Use',
-  'currently-using': 'Currently Using',
-  implemented: 'Already Implemented',
-  'need-to-learn': 'Need to Learn',
+  interesting: msg('Interesting'),
+  'want-to-use': msg('Want to Use'),
+  'currently-using': msg('Currently Using'),
+  implemented: msg('Already Implemented'),
+  'need-to-learn': msg('Need to Learn'),
 } as const
 export type PersonalStatus = keyof typeof PERSONAL_STATUSES
 
 export const LEARNING_STATES = {
-  'not-explored': 'Not Explored',
-  viewed: 'Viewed',
-  practiced: 'Practiced',
-  understood: 'Understood',
+  'not-explored': msg('Not Explored'),
+  viewed: msg('Viewed'),
+  practiced: msg('Practiced'),
+  understood: msg('Understood'),
 } as const
 export type LearningState = keyof typeof LEARNING_STATES

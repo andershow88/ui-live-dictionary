@@ -29,7 +29,7 @@ export default definePattern<PasswordStrengthConfig>({
     platforms: ['cross-platform', 'keyboard', 'touch'],
     environments: ['react', 'css-js'],
     performance: 'lightweight',
-    performanceNote: 'The heuristic is a few string operations per keystroke; the meter only transitions background colour on four small elements.',
+    performanceNote: 'The heuristic is a few string operations per keystroke; the meter only transitions background colour on five small elements.',
   },
   interactionLabel: 'Feedback',
   trigger: 'Typing in the password field; pressing the show/hide toggle',

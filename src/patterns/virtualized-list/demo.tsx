@@ -1,17 +1,35 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from 'lucide-react'
+import { showsFocus } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { activeLocale } from '@/i18n'
 import type { VirtualizedListConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const MERCHANTS = ['Cedar & Co. Coffee', 'Northline Transit', 'Greenfield Market', 'Pixel Forge Software', 'Harborview Rentals', 'Lumen Utilities', 'Bluebird Pharmacy', 'Atlas Cloud Services', 'Willow Books', 'Summit Fitness', 'Fable Cinemas', 'Orchard Bakery', 'Meridian Insurance', 'Tandem Cycles']
 const CATEGORIES = ['Food & drink', 'Transport', 'Groceries', 'Software', 'Housing', 'Utilities', 'Health', 'Entertainment']
 const BASE_TIME = Date.UTC(2026, 11, 18, 17, 40)
-const stamp = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const int = new Intl.NumberFormat('en-US')
+/** Formatters in the demo's language, created once per language: the baseline formats up to 1,000 rows per render. */
+const formatters = new Map<string, { stamp: Intl.DateTimeFormat; money: Intl.NumberFormat; int: Intl.NumberFormat }>()
+function fmt() {
+  const locale = activeLocale()
+  let found = formatters.get(locale)
+  if (!found) {
+    found = {
+      stamp: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }),
+      money: new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }),
+      int: new Intl.NumberFormat(locale),
+    }
+    formatters.set(locale, found)
+  }
+  return found
+}
 
 function transaction(index: number) {
   const hash = Math.imul(index + 1, 2654435761) >>> 0
@@ -22,14 +40,14 @@ function transaction(index: number) {
     merchant: credit ? 'Payment received' : MERCHANTS[hash % MERCHANTS.length],
     category: credit ? 'Income' : CATEGORIES[(hash >>> 8) % CATEGORIES.length],
     amount: (credit ? 1 : -1) * (credit ? cents * 3 : cents) / 100,
-    when: stamp.format(new Date(BASE_TIME - index * 11 * 60_000)),
+    when: fmt().stamp.format(new Date(BASE_TIME - index * 11 * 60_000)),
   }
 }
 
 const BASELINE_CAP = 1000
 
 function Row({ index, rowH, compact, active, ring, id, count, style }: { index: number; rowH: number; compact: boolean; active: boolean; ring: boolean; id: string; count: number; style?: CSSProperties }) {
-  const t = transaction(index)
+  const tx = transaction(index)
   const two = rowH >= 40 && !compact
   return (
     <div
@@ -42,18 +60,18 @@ function Row({ index, rowH, compact, active, ring, id, count, style }: { index: 
       className={cn('flex items-center gap-3 border-b border-separator px-3', active && 'bg-accent-blue/10', active && ring && 'outline-2 -outline-offset-2 outline-solid outline-focus')}
       style={{ height: rowH, ...style }}
     >
-      <span className={cn('shrink-0 text-muted-foreground tabular-nums', compact ? 'w-10 text-[8px]' : 'w-[58px] text-[11.5px]')}>{t.id}</span>
+      <span className={cn('shrink-0 text-muted-foreground tabular-nums', compact ? 'w-10 text-[8px]' : 'w-[58px] text-[11.5px]')}>{tx.id}</span>
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-foreground', compact ? 'text-[10px]' : 'text-[13px] font-medium')}>{t.merchant}</span>
+        <span className={cn('block truncate text-foreground', compact ? 'text-[10px]' : 'text-[13px] font-medium')}>{t(tx.merchant)}</span>
         {two ? (
           <span className="block truncate text-[11.5px] text-muted-foreground">
-            {t.category} · {t.when}
+            {t(tx.category)} · {tx.when}
           </span>
         ) : null}
       </span>
-      <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', t.amount > 0 ? 'text-success' : 'text-foreground', compact ? 'text-[10px]' : 'text-[13px] font-medium')}>
-        {compact ? null : t.amount > 0 ? <ArrowDownLeftIcon aria-hidden className="size-3" /> : <ArrowUpRightIcon aria-hidden className="size-3 text-muted-foreground" />}
-        {money.format(t.amount)}
+      <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', tx.amount > 0 ? 'text-success' : 'text-foreground', compact ? 'text-[10px]' : 'text-[13px] font-medium')}>
+        {compact ? null : tx.amount > 0 ? <ArrowDownLeftIcon aria-hidden className="size-3" /> : <ArrowUpRightIcon aria-hidden className="size-3 text-muted-foreground" />}
+        {fmt().money.format(tx.amount)}
       </span>
     </div>
   )
@@ -127,9 +145,10 @@ export default function VirtualizedListDemo({ config, variant, size }: DemoProps
   }
 
   const rowId = (index: number) => `${uid}-row-${index}`
+  const int = fmt().int
   const stat = (label: string, value: string) => (
     <div className="flex items-baseline justify-between gap-2 border-b border-separator py-1.5 last:border-b-0">
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
+      <dt className="text-[12px] text-muted-foreground">{t(label)}</dt>
       <dd className="text-[12.5px] font-medium text-foreground tabular-nums">{value}</dd>
     </div>
   )
@@ -153,7 +172,7 @@ export default function VirtualizedListDemo({ config, variant, size }: DemoProps
       onPointerDown={() => setKeyboard(false)}
       onFocus={(event) => {
         setFocused(true)
-        if (event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+        if (showsFocus(event.currentTarget)) setKeyboard(true)
       }}
       onBlur={() => setFocused(false)}
       className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-card outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
@@ -176,10 +195,10 @@ export default function VirtualizedListDemo({ config, variant, size }: DemoProps
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-md">
           <div className="flex h-7 shrink-0 items-center justify-between border-b border-separator px-3">
             <span id={labelId} className="text-[10px] font-semibold text-foreground">
-              Transactions
+              {t('Transactions')}
             </span>
             <span data-demo="rendered" className="rounded-full bg-accent-blue/10 px-2 py-0.5 text-[9px] font-medium text-accent-blue-text tabular-nums">
-              {int.format(mounted)} rendered of {int.format(total)}
+              {t('{mounted} rendered of {total}', { mounted: int.format(mounted), total: int.format(total) })}
             </span>
           </div>
           {list}
@@ -194,19 +213,19 @@ export default function VirtualizedListDemo({ config, variant, size }: DemoProps
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-md">
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-separator px-3">
             <h2 id={labelId} className="shrink-0 text-[14px] font-semibold tracking-tight text-foreground">
-              Transactions
+              {t('Transactions')}
             </h2>
-            <span className="truncate pl-2 text-[11.5px] text-muted-foreground @max-[559px]/demo:hidden">{virtual ? 'Use ↑ ↓ after focusing the list' : 'Every row is in the DOM'}</span>
+            <span className="truncate pl-2 text-[11.5px] text-muted-foreground @max-[559px]/demo:hidden">{virtual ? t('Use ↑ ↓ after focusing the list') : t('Every row is in the DOM')}</span>
           </div>
           {list}
         </div>
-        <aside data-demo="panel" aria-label="Render window" className="flex w-[210px] shrink-0 flex-col rounded-2xl border border-border bg-card p-3 shadow-md @max-[559px]/demo:w-[190px] @max-[559px]/demo:p-2.5">
-          <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Render window</div>
+        <aside data-demo="panel" aria-label={t('Render window')} className="flex w-[210px] shrink-0 flex-col rounded-2xl border border-border bg-card p-3 shadow-md @max-[559px]/demo:w-[190px] @max-[559px]/demo:p-2.5">
+          <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Render window')}</div>
           <div data-demo="rendered" className="mt-2 flex items-baseline gap-1.5">
             <span className={cn('text-[28px] leading-none font-semibold tracking-tight tabular-nums', virtual ? 'text-accent-blue-text' : 'text-warning')}>{int.format(mounted)}</span>
-            <span className="text-[12px] text-muted-foreground tabular-nums">rows of {int.format(total)}</span>
+            <span className="text-[12px] text-muted-foreground tabular-nums">{t('rows of {total}', { total: int.format(total) })}</span>
           </div>
-          <div className="mt-0.5 text-[11.5px] text-muted-foreground">{virtual ? 'Rendered rows (in the DOM)' : count < total ? `Rendered rows, capped at ${int.format(BASELINE_CAP)}` : 'Rendered rows (in the DOM)'}</div>
+          <div className="mt-0.5 text-[11.5px] text-muted-foreground">{virtual ? t('Rendered rows (in the DOM)') : count < total ? t('Rendered rows, capped at {cap}', { cap: int.format(BASELINE_CAP) }) : t('Rendered rows (in the DOM)')}</div>
           <div className="mt-3 flex min-h-0 flex-1 gap-3 @max-[559px]/demo:mt-2">
             <div aria-hidden className="relative w-2.5 shrink-0 rounded-full bg-muted @max-[559px]/demo:hidden" data-demo="minimap">
               <div className="absolute inset-x-0 rounded-full bg-accent-blue" style={{ top: `${markerTop}%`, height: `${markerH}%`, minHeight: 3 }} />
@@ -214,14 +233,14 @@ export default function VirtualizedListDemo({ config, variant, size }: DemoProps
             <dl className="m-0 min-w-0 flex-1">
               {stat('Mounted range', mounted ? `#${int.format(start + 1)}–${int.format(end + 1)}` : '–')}
               {stat('Visible rows', int.format(visibleCount))}
-              {stat('Overscan', virtual ? `${above} above · ${below} below` : 'none')}
+              {stat('Overscan', virtual ? t('{above} above · {below} below', { above, below }) : t('none'))}
               {stat('Row height', `${rowH} px`)}
               {stat('Scroll height', `${int.format(count * rowH)} px`)}
               {stat('Active row', `#${int.format(active + 1)}`)}
             </dl>
           </div>
           <p className="mt-2 text-[11.5px] leading-snug text-muted-foreground">
-            {virtual ? `${int.format(total - mounted)} rows are represented only by the spacer height.` : 'Cost grows with the row count: this is why the baseline is capped.'}
+            {virtual ? t('{count} rows are represented only by the spacer height.', { count: int.format(total - mounted) }) : t('Cost grows with the row count: this is why the baseline is capped.')}
           </p>
         </aside>
       </div>

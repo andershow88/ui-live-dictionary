@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { ChevronRight, Heart, Loader2, Moon, Play, RotateCcw, Sun, Check } from 'lucide-react'
 import { subscribeFrame } from '@/engine/clock'
+import { formatNumber, useT } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 /* ———————————————————— Math helpers ———————————————————— */
@@ -56,30 +57,30 @@ function prefersReducedMotion() {
 
 /** Plays a 0 → total ms timeline on the shared frame loop. Never starts by itself. */
 function usePlayer(total: number, rest: number) {
-  const [t, setT] = React.useState(rest)
+  const [time, setTime] = React.useState(rest)
   const [playing, setPlaying] = React.useState(false)
   const stop = React.useRef<(() => void) | null>(null)
 
   const play = React.useCallback(() => {
     stop.current?.()
     let elapsed = 0
-    setT(0)
+    setTime(0)
     setPlaying(true)
     stop.current = subscribeFrame((dt) => {
       elapsed += dt
       if (elapsed >= total) {
         stop.current?.()
         stop.current = null
-        setT(total)
+        setTime(total)
         setPlaying(false)
       } else {
-        setT(elapsed)
+        setTime(elapsed)
       }
     })
   }, [total])
 
   React.useEffect(() => () => stop.current?.(), [])
-  return { t, playing, play }
+  return { time, playing, play }
 }
 
 /** A 0..1 value that can be dragged by hand or swept by the Play button. */
@@ -125,7 +126,7 @@ function Stage({
   caption,
   onPlay,
   playing,
-  playLabel = 'Play',
+  playLabel,
   autoOnHover = true,
   hidePlay,
   label,
@@ -140,6 +141,7 @@ function Stage({
   label: string
   children: React.ReactNode
 }) {
+  const t = useT()
   return (
     <figure
       aria-label={label}
@@ -158,7 +160,7 @@ function Stage({
             className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {playing ? <RotateCcw className="size-3" aria-hidden /> : <Play className="size-3" aria-hidden />}
-            {playing ? 'Restart' : playLabel}
+            {playing ? t('Restart') : (playLabel ?? t('Play'))}
           </button>
         ) : null}
       </figcaption>
@@ -171,17 +173,18 @@ const svgBase = 'size-full'
 /* ———————————————————— Demos ———————————————————— */
 
 function EasingDemo() {
+  const t = useT()
   const total = 1700
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const rows = [
     { name: 'linear', fn: (x: number) => x, cls: 'fill-muted-foreground' },
     { name: 'ease-in', fn: easeIn, cls: 'fill-accent-blue' },
     { name: 'ease-out', fn: easeOut, cls: 'fill-accent-blue' },
     { name: 'ease-in-out', fn: easeInOut, cls: 'fill-accent-blue' },
   ]
-  const p = clamp01(t / 1300)
+  const p = clamp01(time / 1300)
   return (
-    <Stage label="Four dots racing with different easing curves" caption="1300 ms · same distance" onPlay={play} playing={playing}>
+    <Stage label={t('Four dots racing with different easing curves')} caption={t('1300 ms · same distance')} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         {rows.map((row, i) => {
           const y = 22 + i * 31
@@ -199,10 +202,11 @@ function EasingDemo() {
 }
 
 function BezierDemo() {
+  const t = useT()
   const total = 1600
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const fn = React.useMemo(() => bezier(0.34, 1.56, 0.64, 1), [])
-  const p = clamp01(t / 1200)
+  const p = clamp01(time / 1200)
   const e = fn(p)
   const size = 70
   const ox = 22
@@ -211,7 +215,7 @@ function BezierDemo() {
   const py = (y: number) => oy - y * size
   const path = `M ${px(0)} ${py(0)} C ${px(0.34)} ${py(1.56)}, ${px(0.64)} ${py(1)}, ${px(1)} ${py(1)}`
   return (
-    <Stage label="A cubic Bézier curve with an overshoot and a dot following it" caption="cubic-bezier(0.34, 1.56, 0.64, 1)" onPlay={play} playing={playing}>
+    <Stage label={t('A cubic Bézier curve with an overshoot and a dot following it')} caption={'cubic-bezier(0.34, 1.56, 0.64, 1)'} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <rect x={px(0)} y={py(1)} width={size} height={size} rx="3" className="fill-card stroke-border" />
         <line x1={px(0)} y1={py(0)} x2={px(0.34)} y2={py(1.56)} className="stroke-muted-foreground/60" strokeDasharray="2 3" />
@@ -220,21 +224,22 @@ function BezierDemo() {
         <circle cx={px(0.64)} cy={py(1)} r="3" className="fill-muted-foreground" />
         <path d={path} fill="none" className="stroke-accent-blue" strokeWidth="2.2" strokeLinecap="round" />
         <circle cx={px(p)} cy={py(e)} r="4.5" className="fill-foreground" />
-        <text x={px(0)} y={oy + 12} className="fill-muted-foreground" fontSize="8.5">time</text>
-        <text x={px(0) - 4} y={py(1) - 5} className="fill-muted-foreground" fontSize="8.5">progress</text>
+        <text x={px(0)} y={oy + 12} className="fill-muted-foreground" fontSize="8.5">{t('time')}</text>
+        <text x={px(0) - 4} y={py(1) - 5} className="fill-muted-foreground" fontSize="8.5">{t('progress')}</text>
         <line x1="150" x2="286" y1="68" y2="68" className="stroke-border" strokeWidth="2" strokeLinecap="round" />
         <line x1={150 + 136} x2={150 + 136} y1="58" y2="78" className="stroke-muted-foreground/50" strokeDasharray="2 2" />
         <circle cx={150 + e * 136} cy="68" r="8" className="fill-accent-blue" />
-        <text x="150" y="100" className="fill-muted-foreground" fontSize="8.5">y &gt; 1 pushes the dot past the target</text>
+        <text x="150" y="100" className="fill-muted-foreground" fontSize="8.5">{t('y > 1 pushes the dot past the target')}</text>
       </svg>
     </Stage>
   )
 }
 
 function SpringDemo() {
+  const t = useT()
   const total = 1300
-  const { t, playing, play } = usePlayer(total, total)
-  const sec = t / 1000
+  const { time, playing, play } = usePlayer(total, total)
+  const sec = time / 1000
   const T = 1.1
   const s = spring(sec)
   const gx = (time: number) => 12 + (time / T) * 276
@@ -248,30 +253,31 @@ function SpringDemo() {
   const peakTime = Math.PI / (Math.sqrt(SPRING_K) * Math.sqrt(1 - (SPRING_C / (2 * Math.sqrt(SPRING_K))) ** 2))
   const peak = 1 + Math.exp((-Math.PI * (SPRING_C / (2 * Math.sqrt(SPRING_K)))) / Math.sqrt(1 - (SPRING_C / (2 * Math.sqrt(SPRING_K))) ** 2))
   return (
-    <Stage label="A box driven by an underdamped spring that overshoots its target" caption="stiffness 220 · damping 14" onPlay={play} playing={playing}>
+    <Stage label={t('A box driven by an underdamped spring that overshoots its target')} caption={t('stiffness {stiffness} · damping {damping}', { stiffness: SPRING_K, damping: SPRING_C })} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <line x1="182" x2="182" y1="8" y2="48" className="stroke-muted-foreground/60" strokeDasharray="3 3" />
-        <text x="186" y="18" className="fill-muted-foreground" fontSize="8.5">target</text>
+        <text x="186" y="18" className="fill-muted-foreground" fontSize="8.5">{t('target')}</text>
         <rect x={20 + s * 140} y="20" width="22" height="22" rx="6" className="fill-accent-blue" />
         <line x1="12" x2="288" y1={gy(1)} y2={gy(1)} className="stroke-muted-foreground/50" strokeDasharray="3 3" />
         <polyline points={full.join(' ')} fill="none" className="stroke-border" strokeWidth="2" />
         <polyline points={upto.join(' ')} fill="none" className="stroke-accent-blue" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx={gx(Math.min(sec, T))} cy={gy(s)} r="3.5" className="fill-foreground" />
-        <text x={gx(peakTime) + 8} y={gy(peak) - 4} className="fill-muted-foreground" fontSize="8.5">overshoot</text>
+        <text x={gx(peakTime) + 8} y={gy(peak) - 4} className="fill-muted-foreground" fontSize="8.5">{t('overshoot')}</text>
       </svg>
     </Stage>
   )
 }
 
 function StaggerDemo() {
+  const t = useT()
   const total = 1300
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const widths = [190, 150, 210, 130, 170]
   return (
-    <Stage label="Five rows appearing one after another" caption="delay = index × 90 ms" onPlay={play} playing={playing}>
+    <Stage label={t('Five rows appearing one after another')} caption={t('delay = index × 90 ms')} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         {widths.map((w, i) => {
-          const p = clamp01((t - i * 90) / 450)
+          const p = clamp01((time - i * 90) / 450)
           const e = easeOutStrong(p)
           return (
             <g key={i} opacity={e} transform={`translate(0 ${(1 - e) * 14})`}>
@@ -286,8 +292,9 @@ function StaggerDemo() {
 }
 
 function FlipDemo() {
+  const t = useT()
   const total = 1700
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const first = { x: 22, y: 62, w: 62, h: 44 }
   const last = { x: 168, y: 14, w: 112, h: 80 }
   const steps = [
@@ -296,17 +303,17 @@ function FlipDemo() {
     { name: 'Invert', at: 700 },
     { name: 'Play', at: 900 },
   ]
-  const active = steps.reduce((acc, step, index) => (t >= step.at ? index : acc), 0)
-  const e = easeOutStrong(clamp01((t - 900) / 750))
+  const active = steps.reduce((acc, step, index) => (time >= step.at ? index : acc), 0)
+  const e = easeOutStrong(clamp01((time - 900) / 750))
   // Before the layout change the box sits at "first"; afterwards it is at "last" but inverted.
-  const atLast = t >= 350
-  const progress = t >= 900 ? e : 0
+  const atLast = time >= 350
+  const progress = time >= 900 ? e : 0
   const x = atLast ? lerp(first.x, last.x, progress) : first.x
   const y = atLast ? lerp(first.y, last.y, progress) : first.y
   const sx = atLast ? lerp(first.w / last.w, 1, progress) : first.w / last.w
   const sy = atLast ? lerp(first.h / last.h, 1, progress) : first.h / last.h
   return (
-    <Stage label="FLIP: first, last, invert, play" caption={t >= 900 ? 'transform → none' : t >= 350 ? 'transform: inverted' : 'layout: before'} onPlay={play} playing={playing}>
+    <Stage label={t('FLIP: first, last, invert, play')} caption={time >= 900 ? 'transform → none' : time >= 350 ? t('transform: inverted') : t('layout: before')} onPlay={play} playing={playing}>
       <div className="flex h-7 items-center gap-1 px-3 pt-2">
         {steps.map((step, i) => (
           <span
@@ -332,18 +339,19 @@ function FlipDemo() {
 }
 
 function ClipDemo() {
+  const t = useT()
   const total = 1500
-  const { t, playing, play } = usePlayer(total, 750)
-  const r = easeInOut(clamp01(t / total)) * 150
+  const { time, playing, play } = usePlayer(total, 750)
+  const r = easeInOut(clamp01(time / total)) * 150
   return (
-    <Stage label="A shape growing out of a corner to reveal an image" caption={`clip-path: circle(${r.toFixed(0)}% at 85% 15%)`} onPlay={play} playing={playing}>
+    <Stage label={t('A shape growing out of a corner to reveal an image')} caption={`clip-path: circle(${r.toFixed(0)}% at 85% 15%)`} onPlay={play} playing={playing}>
       <div className="absolute inset-3">
         <div className="absolute inset-0 rounded-lg border border-dashed border-border" />
         <div
           className="absolute inset-0 overflow-hidden rounded-lg bg-linear-to-br from-accent-blue to-chart-2"
           style={{ clipPath: `circle(${r}% at 85% 15%)` }}
         >
-          <div className="absolute bottom-3 left-3 text-[22px] font-semibold tracking-tight text-white">Reveal</div>
+          <div className="absolute bottom-3 left-3 text-[22px] font-semibold tracking-tight text-white">{t('Reveal')}</div>
           <div className="absolute top-3 left-3 size-8 rounded-full bg-white/25" />
         </div>
       </div>
@@ -352,9 +360,10 @@ function ClipDemo() {
 }
 
 function OriginDemo() {
+  const t = useT()
   const total = 1800
-  const { t, playing, play } = usePlayer(total, 450)
-  const angle = 50 * Math.sin(Math.PI * easeInOut(clamp01(t / total)) * 2) * (t >= total ? 0 : 1)
+  const { time, playing, play } = usePlayer(total, 450)
+  const angle = 50 * Math.sin(Math.PI * easeInOut(clamp01(time / total)) * 2) * (time >= total ? 0 : 1)
   const box = (origin: string, dot: { left: string; top: string }, name: string) => (
     <div className="flex flex-col items-center gap-4">
       <div className="relative size-[60px]">
@@ -366,7 +375,7 @@ function OriginDemo() {
     </div>
   )
   return (
-    <Stage label="The same rotation around two different transform origins" caption="rotate(±50deg)" onPlay={play} playing={playing}>
+    <Stage label={t('The same rotation around two different transform origins')} caption={'rotate(±50deg)'} onPlay={play} playing={playing}>
       <div className="flex h-full items-center justify-center gap-16 pb-1">
         {box('50% 50%', { left: '50%', top: '50%' }, 'center')}
         {box('0 0', { left: '0%', top: '0%' }, 'top left')}
@@ -376,14 +385,15 @@ function OriginDemo() {
 }
 
 function OpacityDemo() {
+  const t = useT()
   const [hidden, setHidden] = React.useState(false)
   const rows = [
-    { code: 'opacity: 0', note: 'keeps space · still clickable', style: { opacity: hidden ? 0 : 1 } },
-    { code: 'visibility: hidden', note: 'keeps space · not clickable', style: { visibility: hidden ? ('hidden' as const) : ('visible' as const) } },
-    { code: 'display: none', note: 'no space · not rendered', style: { display: hidden ? 'none' : 'block' } },
+    { code: 'opacity: 0', note: t('keeps space · still clickable'), style: { opacity: hidden ? 0 : 1 } },
+    { code: 'visibility: hidden', note: t('keeps space · not clickable'), style: { visibility: hidden ? ('hidden' as const) : ('visible' as const) } },
+    { code: 'display: none', note: t('no space · not rendered'), style: { display: hidden ? 'none' : 'block' } },
   ]
   return (
-    <Stage label="Three ways of hiding an element and what each one does to layout" caption={hidden ? 'target hidden' : 'target visible'} onPlay={() => setHidden((v) => !v)} playLabel={hidden ? 'Show' : 'Hide'} autoOnHover={false}>
+    <Stage label={t('Three ways of hiding an element and what each one does to layout')} caption={hidden ? t('target hidden') : t('target visible')} onPlay={() => setHidden((v) => !v)} playLabel={hidden ? t('Show') : t('Hide')} autoOnHover={false}>
       <div className="flex h-full flex-col justify-center gap-2.5 px-4">
         {rows.map((row) => (
           <div key={row.code} className="flex items-center gap-2.5">
@@ -404,14 +414,15 @@ function OpacityDemo() {
 }
 
 function LayoutShiftDemo() {
+  const t = useT()
   const total = 1500
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const [reserve, setReserve] = React.useState(false)
-  const loaded = t >= 700
+  const loaded = time >= 700
   const height = reserve || loaded ? 40 : 0
   const shifted = loaded && !reserve
   return (
-    <Stage label="An image loading late and pushing content down, with and without reserved space" caption={shifted ? 'content moved 40 px → layout shift' : reserve ? 'space reserved → no shift' : 'before the image loads'} onPlay={play} playing={playing} playLabel="Load" autoOnHover={false}>
+    <Stage label={t('An image loading late and pushing content down, with and without reserved space')} caption={shifted ? t('content moved 40 px → layout shift') : reserve ? t('space reserved → no shift') : t('before the image loads')} onPlay={play} playing={playing} playLabel={t('Load')} autoOnHover={false}>
       <div className="flex h-full gap-3 px-4 py-3">
         <div className="flex w-[170px] flex-col gap-1.5">
           <div className="h-2.5 w-24 rounded-full bg-foreground/25" />
@@ -430,12 +441,12 @@ function LayoutShiftDemo() {
             onClick={() => setReserve((v) => !v)}
             className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[10.5px] text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            Reserve space
+            {t('Reserve space')}
             <span className={cn('relative h-3.5 w-6 rounded-full transition-colors', reserve ? 'bg-accent-blue' : 'bg-foreground/25')}>
               <span className={cn('absolute top-0.5 size-2.5 rounded-full bg-white transition-[left]', reserve ? 'left-3' : 'left-0.5')} />
             </span>
           </button>
-          {shifted ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">button jumped ↓</span> : null}
+          {shifted ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">{t('button jumped ↓')}</span> : null}
         </div>
       </div>
     </Stage>
@@ -443,6 +454,7 @@ function LayoutShiftDemo() {
 }
 
 function StackDemo() {
+  const t = useT()
   const [order, setOrder] = React.useState([0, 1, 2]) // last = frontmost
   const raise = (id: number) => setOrder((prev) => [...prev.filter((x) => x !== id), id])
   const cycle = () => setOrder((prev) => [prev[prev.length - 1], ...prev.slice(0, -1)])
@@ -451,9 +463,9 @@ function StackDemo() {
     '0 6px 14px color-mix(in oklch, var(--foreground) 16%, transparent)',
     '0 14px 28px color-mix(in oklch, var(--foreground) 24%, transparent)',
   ]
-  const names = ['Card A', 'Card B', 'Card C']
+  const names = ['A', 'B', 'C'].map((name) => t('Card {name}', { name }))
   return (
-    <Stage label="Three overlapping cards; clicking one raises it above the others" caption="z-index sets order · shadow sets elevation" onPlay={cycle} playLabel="Cycle" autoOnHover={false}>
+    <Stage label={t('Three overlapping cards; clicking one raises it above the others')} caption={t('z-index sets order · shadow sets elevation')} onPlay={cycle} playLabel={t('Cycle')} autoOnHover={false}>
       <div className="relative mx-auto h-full w-[250px]">
         {names.map((name, id) => {
           const rank = order.indexOf(id)
@@ -466,7 +478,7 @@ function StackDemo() {
               style={{ left: 12 + id * 52, top: 14 + id * 18, zIndex: rank + 1, boxShadow: shadows[rank], transform: `translateY(${-rank * 2}px)` }}
             >
               <span className="text-[11px] font-semibold">{name}</span>
-              <span className="font-mono text-[10px] text-muted-foreground">z-index: {rank + 1}</span>
+              <span className="font-mono text-[10px] text-muted-foreground">{`z-index: ${rank + 1}`}</span>
             </button>
           )
         })}
@@ -476,9 +488,10 @@ function StackDemo() {
 }
 
 function BlurDemo() {
+  const t = useT()
   const total = 1000
-  const { t, playing, play } = usePlayer(total, 480)
-  const p = easeInOut(clamp01(t / total))
+  const { time, playing, play } = usePlayer(total, 480)
+  const p = easeInOut(clamp01(time / total))
   const icon = (blur: boolean, name: string) => (
     <div className="flex flex-col items-center gap-2">
       <div className="relative size-[60px] rounded-xl bg-card ring-1 ring-border">
@@ -497,9 +510,9 @@ function BlurDemo() {
     </div>
   )
   return (
-    <Stage label="An icon crossfade without and with blur" caption={`filter: blur(${(p * 5).toFixed(1)}px)`} onPlay={play} playing={playing}>
+    <Stage label={t('An icon crossfade without and with blur')} caption={`filter: blur(${(p * 5).toFixed(1)}px)`} onPlay={play} playing={playing}>
       <div className="flex h-full items-center justify-center gap-14 pb-1">
-        {icon(false, 'opacity only')}
+        {icon(false, t('opacity only'))}
         {icon(true, 'opacity + blur')}
       </div>
     </Stage>
@@ -507,12 +520,13 @@ function BlurDemo() {
 }
 
 function BackdropDemo() {
+  const t = useT()
   const total = 2200
-  const { t, playing, play } = usePlayer(total, 1100)
-  const p = t / total
+  const { time, playing, play } = usePlayer(total, 1100)
+  const p = time / total
   const x = 14 + (0.5 - 0.5 * Math.cos(p * Math.PI * 2)) * 126
   return (
-    <Stage label="A frosted panel sliding over colourful shapes" caption="backdrop-filter: blur(10px)" onPlay={play} playing={playing}>
+    <Stage label={t('A frosted panel sliding over colourful shapes')} caption={'backdrop-filter: blur(10px)'} onPlay={play} playing={playing}>
       <div className="absolute inset-0">
         <div className="absolute top-4 left-10 size-16 rounded-full bg-accent-blue" />
         <div className="absolute top-12 left-40 size-20 rounded-2xl bg-chart-2" />
@@ -522,7 +536,7 @@ function BackdropDemo() {
           className="absolute top-5 flex h-[86px] w-[130px] items-end rounded-xl bg-card/35 p-3 ring-1 ring-card backdrop-blur-[10px]"
           style={{ left: x }}
         >
-          <span className="text-[11px] font-semibold text-foreground">Frosted glass</span>
+          <span className="text-[11px] font-semibold text-foreground">{t('Frosted glass')}</span>
         </div>
       </div>
     </Stage>
@@ -530,9 +544,10 @@ function BackdropDemo() {
 }
 
 function PerspectiveDemo() {
+  const t = useT()
   const total = 2000
-  const { t, playing, play } = usePlayer(total, 500)
-  const angle = 52 * Math.sin((t / total) * Math.PI * 2)
+  const { time, playing, play } = usePlayer(total, 500)
+  const angle = 52 * Math.sin((time / total) * Math.PI * 2)
   const card = (persp: boolean, name: string) => (
     <div className="flex flex-col items-center gap-2">
       <div style={{ perspective: persp ? 380 : 'none' }} className="h-[72px] w-[92px]">
@@ -542,9 +557,9 @@ function PerspectiveDemo() {
     </div>
   )
   return (
-    <Stage label="A card rotating around the Y axis without and with perspective" caption={`rotateY(${angle.toFixed(0)}deg)`} onPlay={play} playing={playing}>
+    <Stage label={t('A card rotating around the Y axis without and with perspective')} caption={`rotateY(${angle.toFixed(0)}deg)`} onPlay={play} playing={playing}>
       <div className="flex h-full items-center justify-center gap-10 pb-1">
-        {card(false, 'no perspective')}
+        {card(false, t('no perspective'))}
         {card(true, 'perspective: 380px')}
       </div>
     </Stage>
@@ -552,9 +567,10 @@ function PerspectiveDemo() {
 }
 
 function KeyframesDemo() {
+  const t = useT()
   const total = 1800
-  const { t, playing, play } = usePlayer(total, 720)
-  const p = clamp01(t / total)
+  const { time, playing, play } = usePlayer(total, 720)
+  const p = clamp01(time / total)
   const frames = [
     { at: 0, x: 24, y: 78, s: 1 },
     { at: 0.4, x: 138, y: 26, s: 1.25 },
@@ -568,7 +584,7 @@ function KeyframesDemo() {
   const y = lerp(a.y, b.y, local)
   const s = lerp(a.s, b.s, local)
   return (
-    <Stage label="A ball animated between three keyframes" caption="@keyframes: 0% · 40% · 100%" onPlay={play} playing={playing}>
+    <Stage label={t('A ball animated between three keyframes')} caption={'@keyframes: 0% · 40% · 100%'} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         {frames.map((f) => (
           <circle key={f.at} cx={f.x} cy={f.y} r="11" className="fill-none stroke-muted-foreground/60" strokeDasharray="3 3" />
@@ -588,28 +604,29 @@ function KeyframesDemo() {
 }
 
 function TimelineDemo() {
+  const t = useT()
   const total = 1600
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const tracks = [
-    { name: 'Card', delay: 0, dur: 600 },
-    { name: 'Title', delay: 150, dur: 600 },
-    { name: 'Image', delay: 300, dur: 700 },
-    { name: 'Button', delay: 600, dur: 500 },
+    { name: t('Card'), delay: 0, dur: 600 },
+    { name: t('Title'), delay: 150, dur: 600 },
+    { name: t('Image'), delay: 300, dur: 700 },
+    { name: t('Button'), delay: 600, dur: 500 },
   ]
   const sx = (ms: number) => 62 + (ms / 1300) * 226
-  const head = Math.min(t, 1300)
+  const head = Math.min(time, 1300)
   return (
-    <Stage label="Four animations arranged on a shared timeline with different delays" caption="delay + duration on one timeline" onPlay={play} playing={playing}>
+    <Stage label={t('Four animations arranged on a shared timeline with different delays')} caption={t('delay + duration on one timeline')} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         {[0, 500, 1000].map((tick) => (
           <g key={tick}>
             <line x1={sx(tick)} x2={sx(tick)} y1="8" y2="108" className="stroke-border" />
-            <text x={sx(tick)} y="125" textAnchor="middle" className="fill-muted-foreground" fontSize="8.5">{tick} ms</text>
+            <text x={sx(tick)} y="125" textAnchor="middle" className="fill-muted-foreground" fontSize="8.5">{`${tick} ms`}</text>
           </g>
         ))}
         {tracks.map((track, i) => {
           const y = 14 + i * 24
-          const progress = clamp01((t - track.delay) / track.dur)
+          const progress = clamp01((time - track.delay) / track.dur)
           return (
             <g key={track.name}>
               <text x="12" y={y + 11} className="fill-muted-foreground" fontSize="9.5">{track.name}</text>
@@ -626,16 +643,17 @@ function TimelineDemo() {
 }
 
 function TransformDemo() {
+  const t = useT()
   const total = 1600
-  const { t, playing, play } = usePlayer(total, 800)
-  const w = Math.sin(Math.PI * easeInOut(clamp01(t / total)))
+  const { time, playing, play } = usePlayer(total, 800)
+  const w = Math.sin(Math.PI * easeInOut(clamp01(time / total)))
   const items = [
     { name: 'translate', style: { transform: `translateX(${w * 36 - 18}px)` }, code: `${(w * 36 - 18).toFixed(0)}px` },
     { name: 'rotate', style: { transform: `rotate(${w * 90}deg)` }, code: `${(w * 90).toFixed(0)}deg` },
     { name: 'scale', style: { transform: `scale(${0.6 + w * 0.7})` }, code: (0.6 + w * 0.7).toFixed(2) },
   ]
   return (
-    <Stage label="Translate, rotate and scale applied to three squares" caption="transform leaves the layout box untouched" onPlay={play} playing={playing}>
+    <Stage label={t('Translate, rotate and scale applied to three squares')} caption={t('transform leaves the layout box untouched')} onPlay={play} playing={playing}>
       <div className="flex h-full items-center justify-around px-3 pb-1">
         {items.map((item) => (
           <div key={item.name} className="flex flex-col items-center gap-3.5">
@@ -655,12 +673,13 @@ function TransformDemo() {
 }
 
 function LerpDemo() {
+  const t = useT()
   const { value, set, play, playing } = useScrub(0.35, 1800)
   const a = 40
   const b = 240
   const result = lerp(a, b, value)
   return (
-    <Stage label="Linear interpolation between two numbers controlled by a slider" caption={`${a} + (${b} − ${a}) × ${value.toFixed(2)} = ${result.toFixed(0)}`} onPlay={play} playing={playing} autoOnHover={false}>
+    <Stage label={t('Linear interpolation between two numbers controlled by a slider')} caption={`${a} + (${b} − ${a}) × ${value.toFixed(2)} = ${result.toFixed(0)}`} onPlay={play} playing={playing} autoOnHover={false}>
       <div className="flex h-full flex-col justify-center gap-4 px-5">
         <div className="relative h-10">
           <div className="absolute inset-x-0 top-5 h-0.5 rounded-full bg-border" />
@@ -679,7 +698,7 @@ function LerpDemo() {
             value={value}
             onChange={(event) => set(Number(event.target.value))}
             className="h-1 flex-1 cursor-pointer accent-accent-blue"
-            aria-label="Interpolation factor t"
+            aria-label={t('Interpolation factor t')}
           />
           <span className="w-9 text-right font-mono text-foreground">{value.toFixed(2)}</span>
         </label>
@@ -689,11 +708,12 @@ function LerpDemo() {
 }
 
 function SquashDemo() {
+  const t = useT()
   const total = 1500
-  const { t, playing, play } = usePlayer(total, 728)
+  const { time, playing, play } = usePlayer(total, 728)
   const cycle = 750
-  const n = Math.min(1, Math.floor(t / cycle))
-  const u = t >= total ? 0 : (t % cycle) / cycle
+  const n = Math.min(1, Math.floor(time / cycle))
+  const u = time >= total ? 0 : (time % cycle) / cycle
   const amp = [74, 34][n]
   const h = 4 * u * (1 - u) * amp
   const speed = Math.abs(1 - 2 * u)
@@ -704,7 +724,7 @@ function SquashDemo() {
   const floor = 112
   const r = 15
   return (
-    <Stage label="A ball that stretches as it falls and squashes when it lands" caption={`scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`} onPlay={play} playing={playing}>
+    <Stage label={t('A ball that stretches as it falls and squashes when it lands')} caption={`scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <line x1="20" x2="280" y1={floor + 1} y2={floor + 1} className="stroke-border" strokeWidth="2" strokeLinecap="round" />
         <ellipse cx="150" cy={floor + 1} rx={16 - h * 0.12} ry="2.6" className="fill-foreground/15" />
@@ -717,17 +737,18 @@ function SquashDemo() {
 const MOTION_PATH = 'M 22 104 C 70 4, 142 4, 168 66 S 254 128, 280 34'
 
 function MotionPathDemo() {
+  const t = useT()
   const total = 2000
-  const { t, playing, play } = usePlayer(total, 900)
+  const { time, playing, play } = usePlayer(total, 900)
   const pathRef = React.useRef<SVGPathElement>(null)
   const [length, setLength] = React.useState(0)
   React.useLayoutEffect(() => {
     if (pathRef.current) setLength(pathRef.current.getTotalLength())
   }, [])
-  const p = easeInOut(clamp01(t / total))
+  const p = easeInOut(clamp01(time / total))
   const point = length && pathRef.current ? pathRef.current.getPointAtLength(p * length) : { x: 22, y: 104 }
   return (
-    <Stage label="A dot travelling along a curved path" caption={`offset-distance: ${(p * 100).toFixed(0)}%`} onPlay={play} playing={playing}>
+    <Stage label={t('A dot travelling along a curved path')} caption={`offset-distance: ${(p * 100).toFixed(0)}%`} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <path ref={pathRef} d={MOTION_PATH} fill="none" className="stroke-border" strokeWidth="2" strokeDasharray="4 4" />
         <path d={MOTION_PATH} fill="none" pathLength={1} className="stroke-accent-blue" strokeWidth="2.4" strokeLinecap="round" strokeDasharray={`${p} 1`} opacity={p > 0 ? 1 : 0} />
@@ -739,12 +760,13 @@ function MotionPathDemo() {
 }
 
 function StrokeDemo() {
+  const t = useT()
   const total = 1800
-  const { t, playing, play } = usePlayer(total, total)
-  const ring = easeInOut(clamp01(t / 1000))
-  const check = easeOut(clamp01((t - 850) / 750))
+  const { time, playing, play } = usePlayer(total, total)
+  const ring = easeInOut(clamp01(time / 1000))
+  const check = easeOut(clamp01((time - 850) / 750))
   return (
-    <Stage label="A circle and a checkmark drawn by animating the stroke dash offset" caption={`stroke-dashoffset: ${(1 - check).toFixed(2)}`} onPlay={play} playing={playing}>
+    <Stage label={t('A circle and a checkmark drawn by animating the stroke dash offset')} caption={`stroke-dashoffset: ${(1 - check).toFixed(2)}`} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <g transform="translate(150 68)">
           <circle r="42" fill="none" className="stroke-border" strokeWidth="5" />
@@ -757,6 +779,7 @@ function StrokeDemo() {
 }
 
 function ParallaxDemo() {
+  const t = useT()
   const { value, set, play, playing } = useScrub(0.4, 2200)
   const wave = (amp: number, freq: number, base: number, phase: number) => {
     const pts: string[] = []
@@ -772,7 +795,7 @@ function ParallaxDemo() {
     [],
   )
   return (
-    <Stage label="Three landscape layers moving at different speeds as a slider is dragged" caption="far layers move less than near ones" onPlay={play} playing={playing} autoOnHover={false}>
+    <Stage label={t('Three landscape layers moving at different speeds as a slider is dragged')} caption={t('far layers move less than near ones')} onPlay={play} playing={playing} autoOnHover={false}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <circle cx={230 - value * 20} cy="30" r="13" className="fill-foreground/15" />
         {layers.map((layer, i) => (
@@ -786,7 +809,7 @@ function ParallaxDemo() {
         step={0.005}
         value={value}
         onChange={(event) => set(Number(event.target.value))}
-        aria-label="Scroll position"
+        aria-label={t('Scroll position')}
         className="absolute inset-x-4 top-2 h-1 cursor-pointer accent-accent-blue"
       />
     </Stage>
@@ -794,8 +817,9 @@ function ParallaxDemo() {
 }
 
 function DebounceDemo() {
+  const t = useT()
   const total = 2000
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const events = [0, 70, 140, 220, 300, 760, 840, 920, 1330, 1380]
   const throttleMs = 350
   const debounceMs = 300
@@ -806,12 +830,12 @@ function DebounceDemo() {
   const debounced = events.filter((e, i) => i === events.length - 1 || events[i + 1] - e > debounceMs).map((e) => e + debounceMs)
   const x = (ms: number) => 70 + (ms / 1700) * 218
   const rows = [
-    { name: 'events', data: events, cls: 'fill-muted-foreground' },
+    { name: t('events'), data: events, cls: 'fill-muted-foreground' },
     { name: 'throttle', data: throttled, cls: 'fill-accent-blue' },
     { name: 'debounce', data: debounced, cls: 'fill-success' },
   ]
   return (
-    <Stage label="A burst of events with throttled and debounced calls" caption={`throttle ${throttleMs} ms · debounce ${debounceMs} ms`} onPlay={play} playing={playing}>
+    <Stage label={t('A burst of events with throttled and debounced calls')} caption={t('throttle {throttle} ms · debounce {debounce} ms', { throttle: throttleMs, debounce: debounceMs })} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         {rows.map((row, i) => {
           const y = 28 + i * 34
@@ -819,26 +843,27 @@ function DebounceDemo() {
             <g key={row.name}>
               <text x="12" y={y + 3} className="fill-muted-foreground" fontSize="9.5">{row.name}</text>
               <line x1={x(0)} x2={x(1700)} y1={y} y2={y} className="stroke-border" strokeWidth="1.5" />
-              {row.data.filter((ms) => ms <= t).map((ms) => (
+              {row.data.filter((ms) => ms <= time).map((ms) => (
                 <rect key={ms} x={x(ms) - 2} y={y - (i === 0 ? 7 : 11)} width="4" height={i === 0 ? 14 : 22} rx="2" className={row.cls} />
               ))}
             </g>
           )
         })}
-        <line x1={x(Math.min(t, 1700))} x2={x(Math.min(t, 1700))} y1="8" y2="122" className="stroke-foreground/60" strokeWidth="1" />
+        <line x1={x(Math.min(time, 1700))} x2={x(Math.min(time, 1700))} y1="8" y2="122" className="stroke-foreground/60" strokeWidth="1" />
       </svg>
     </Stage>
   )
 }
 
 function SkeletonDemo() {
+  const t = useT()
   const total = 2200
-  const { t, playing, play } = usePlayer(total, 0)
-  const loaded = t >= 1200
+  const { time, playing, play } = usePlayer(total, 0)
+  const loaded = time >= 1200
   const shimmer = playing && !loaded && !prefersReducedMotion()
   const bar = (cls: string) => <div className={cn('rounded-full bg-foreground/12', shimmer && 'animate-pulse', cls)} />
   return (
-    <Stage label="A skeleton placeholder replaced by loaded content" caption={loaded ? 'content loaded' : playing ? 'loading…' : 'placeholder'} onPlay={play} playing={playing} playLabel="Load">
+    <Stage label={t('A skeleton placeholder replaced by loaded content')} caption={loaded ? t('content loaded') : playing ? t('loading…') : t('placeholder')} onPlay={play} playing={playing} playLabel={t('Load')}>
       <div className="relative mx-auto mt-4 h-[100px] w-[250px]">
         <div className={cn('absolute inset-0 flex items-start gap-3 transition-opacity duration-(--duration-panel)', loaded ? 'opacity-0' : 'opacity-100')}>
           <div className={cn('size-11 shrink-0 rounded-full bg-foreground/12', shimmer && 'animate-pulse')} />
@@ -849,10 +874,10 @@ function SkeletonDemo() {
           </div>
         </div>
         <div className={cn('absolute inset-0 flex items-start gap-3 transition-opacity duration-(--duration-panel)', loaded ? 'opacity-100' : 'opacity-0')}>
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-blue text-[15px] font-semibold text-white">AL</div>
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-blue text-[15px] font-semibold text-white">{'AL'}</div>
           <div className="pt-0.5">
-            <div className="text-[13px] font-semibold">Ada Lovelace</div>
-            <div className="mt-1 text-[11px] leading-snug text-muted-foreground">Analyst and writer. Published the first algorithm intended for a machine.</div>
+            <div className="text-[13px] font-semibold">{'Ada Lovelace'}</div>
+            <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{t('Analyst and writer. Published the first algorithm intended for a machine.')}</div>
           </div>
         </div>
       </div>
@@ -861,33 +886,35 @@ function SkeletonDemo() {
 }
 
 function InertiaDemo() {
+  const t = useT()
   const total = 2400
-  const { t, playing, play } = usePlayer(total, total)
+  const { time, playing, play } = usePlayer(total, total)
   const v = 560
   const k = 2.6
   const pos = (ms: number) => (v / k) * (1 - Math.exp((-k * ms) / 1000))
-  const ghosts = Array.from({ length: 9 }, (_, i) => i * 120).filter((ms) => ms <= t)
-  const speed = v * Math.exp((-k * t) / 1000)
+  const ghosts = Array.from({ length: 9 }, (_, i) => i * 120).filter((ms) => ms <= time)
+  const speed = v * Math.exp((-k * time) / 1000)
   return (
-    <Stage label="A box released with a velocity and slowing down through friction" caption={`velocity ${speed.toFixed(0)} px/s · friction ${k}/s`} onPlay={play} playing={playing} playLabel="Flick">
+    <Stage label={t('A box released with a velocity and slowing down through friction')} caption={t('velocity {speed} px/s · friction {friction}/s', { speed: speed.toFixed(0), friction: formatNumber(k) })} onPlay={play} playing={playing} playLabel={t('Flick')}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <line x1="14" x2="286" y1="96" y2="96" className="stroke-border" strokeWidth="2" strokeLinecap="round" />
         {ghosts.map((ms) => (
           <rect key={ms} x={18 + pos(ms)} y="58" width="30" height="30" rx="8" className="fill-accent-blue" opacity={0.08 + (ms / 1100) * 0.08} />
         ))}
-        <rect x={18 + pos(t)} y="58" width="30" height="30" rx="8" className="fill-accent-blue" />
-        <path d="M 22 34 h 26" className="stroke-muted-foreground" strokeWidth="2" strokeLinecap="round" opacity={t < 300 ? 1 : 0.35} />
-        <path d="M 44 29 l 5 5 l -5 5" fill="none" className="stroke-muted-foreground" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity={t < 300 ? 1 : 0.35} />
-        <text x="58" y="37" className="fill-muted-foreground" fontSize="9">release velocity</text>
+        <rect x={18 + pos(time)} y="58" width="30" height="30" rx="8" className="fill-accent-blue" />
+        <path d="M 22 34 h 26" className="stroke-muted-foreground" strokeWidth="2" strokeLinecap="round" opacity={time < 300 ? 1 : 0.35} />
+        <path d="M 44 29 l 5 5 l -5 5" fill="none" className="stroke-muted-foreground" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity={time < 300 ? 1 : 0.35} />
+        <text x="58" y="37" className="fill-muted-foreground" fontSize="9">{t('release velocity')}</text>
       </svg>
     </Stage>
   )
 }
 
 function MorphDemo() {
+  const t = useT()
   const total = 1400
-  const { t, playing, play } = usePlayer(total, 0)
-  const p = easeInOut(clamp01(t / total))
+  const { time, playing, play } = usePlayer(total, 0)
+  const p = easeInOut(clamp01(time / total))
   const N = 16
   const pts = Array.from({ length: N }, (_, i) => {
     const th = (i / N) * Math.PI * 2
@@ -896,7 +923,7 @@ function MorphDemo() {
     return `${(150 + Math.cos(th) * r).toFixed(1)},${(66 + Math.sin(th) * r).toFixed(1)}`
   })
   return (
-    <Stage label="A square morphing into a circle by interpolating sixteen points" caption="16 points → 16 points" onPlay={play} playing={playing}>
+    <Stage label={t('A square morphing into a circle by interpolating sixteen points')} caption={t('16 points → 16 points')} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         <polygon points={pts.join(' ')} className="fill-accent-blue" strokeLinejoin="round" />
         {pts.map((pt, i) => {
@@ -909,14 +936,15 @@ function MorphDemo() {
 }
 
 function DisclosureDemo() {
+  const t = useT()
   const [open, setOpen] = React.useState<number | null>(0)
   const items = [
-    { title: 'Shipping', detail: 'Standard delivery takes 3 to 5 working days.' },
-    { title: 'Advanced settings', detail: 'Rarely used options live here until you ask for them.' },
-    { title: 'Returns', detail: 'Items can be sent back within 30 days.' },
+    { title: t('Shipping'), detail: t('Standard delivery takes 3 to 5 working days.') },
+    { title: t('Advanced settings'), detail: t('Rarely used options live here until you ask for them.') },
+    { title: t('Returns'), detail: t('Items can be sent back within 30 days.') },
   ]
   return (
-    <Stage label="An accordion revealing detail on demand" caption="aria-expanded toggles with each click" onPlay={() => setOpen(open === null ? 0 : null)} playLabel={open === null ? 'Open' : 'Close'} autoOnHover={false}>
+    <Stage label={t('An accordion revealing detail on demand')} caption={t('aria-expanded toggles with each click')} onPlay={() => setOpen(open === null ? 0 : null)} playLabel={open === null ? t('Open') : t('Close')} autoOnHover={false}>
       <div className="mx-auto flex h-full w-[260px] flex-col justify-center">
         {items.map((item, i) => {
           const isOpen = open === i
@@ -945,18 +973,19 @@ function DisclosureDemo() {
 }
 
 function FpsDemo() {
+  const t = useT()
   const total = 1800
-  const { t, playing, play } = usePlayer(total, total)
-  const travel = easeInOut(clamp01(t / 1500))
+  const { time, playing, play } = usePlayer(total, total)
+  const travel = easeInOut(clamp01(time / 1500))
   const rows = [
     { name: '60 fps', frame: 1000 / 60, y: 42 },
     { name: '12 fps', frame: 1000 / 12, y: 96 },
   ]
   return (
-    <Stage label="The same movement shown at 60 and at 12 frames per second" caption="16.7 ms per frame vs 83 ms per frame" onPlay={play} playing={playing}>
+    <Stage label={t('The same movement shown at 60 and at 12 frames per second')} caption={t('{fast} ms per frame vs {slow} ms per frame', { fast: formatNumber(16.7), slow: 83 })} onPlay={play} playing={playing}>
       <svg viewBox="0 0 300 136" className={svgBase} role="img" aria-hidden>
         {rows.map((row) => {
-          const shown = Math.floor(Math.min(t, 1500) / row.frame) * row.frame
+          const shown = Math.floor(Math.min(time, 1500) / row.frame) * row.frame
           const p = easeInOut(clamp01(shown / 1500))
           const frames = Math.round(1500 / row.frame)
           return (
@@ -972,18 +1001,19 @@ function FpsDemo() {
             </g>
           )
         })}
-        <text x="288" y="128" textAnchor="end" className="fill-muted-foreground" fontSize="8.5" opacity={travel > 0 ? 1 : 0}>each dot is one frame</text>
+        <text x="288" y="128" textAnchor="end" className="fill-muted-foreground" fontSize="8.5" opacity={travel > 0 ? 1 : 0}>{t('each dot is one frame')}</text>
       </svg>
     </Stage>
   )
 }
 
 function OptimisticDemo() {
+  const t = useT()
   const total = 1800
-  const { t, playing, play } = usePlayer(total, 600)
-  const started = playing || t < total
+  const { time, playing, play } = usePlayer(total, 600)
+  const started = playing || time < total
   const row = (name: string, optimistic: boolean) => {
-    const confirmed = t >= 1100
+    const confirmed = time >= 1100
     const count = 12 + (started && (optimistic || confirmed) ? 1 : 0)
     const pending = started && !confirmed
     return (
@@ -1002,12 +1032,12 @@ function OptimisticDemo() {
           {pending ? (
             <>
               <Loader2 className={cn('size-3', playing && !prefersReducedMotion() && 'animate-spin')} aria-hidden />
-              {optimistic ? 'saving in background' : 'waiting for server'}
+              {optimistic ? t('saving in background') : t('waiting for server')}
             </>
           ) : started ? (
             <>
               <Check className="size-3 text-success" aria-hidden />
-              saved
+              {t('saved')}
             </>
           ) : null}
         </span>
@@ -1015,10 +1045,10 @@ function OptimisticDemo() {
     )
   }
   return (
-    <Stage label="A like button that updates instantly versus one that waits for the server" caption="server round trip: 1100 ms" onPlay={play} playing={playing} playLabel="Like">
+    <Stage label={t('A like button that updates instantly versus one that waits for the server')} caption={t('server round trip: 1100 ms')} onPlay={play} playing={playing} playLabel={t('Like')}>
       <div className="flex h-full flex-col justify-center gap-4 px-5">
-        {row('Pessimistic', false)}
-        {row('Optimistic', true)}
+        {row(t('Pessimistic'), false)}
+        {row(t('Optimistic'), true)}
       </div>
     </Stage>
   )
@@ -1028,6 +1058,7 @@ const ROW_H = 24
 const ROW_COUNT = 1000
 
 function VirtualDemo() {
+  const t = useT()
   const viewport = 96
   const ref = React.useRef<HTMLDivElement>(null)
   const [top, setTop] = React.useState(0)
@@ -1059,13 +1090,13 @@ function VirtualDemo() {
   React.useEffect(() => () => stop.current?.(), [])
 
   return (
-    <Stage label="A scrollable list of one thousand rows that renders only the visible ones" caption={`DOM rows: ${rendered} of ${ROW_COUNT.toLocaleString('en-US')}`} onPlay={play} playing={playing} playLabel="Scroll" autoOnHover={false}>
+    <Stage label={t('A scrollable list of one thousand rows that renders only the visible ones')} caption={t('DOM rows: {rendered} of {total}', { rendered, total: formatNumber(ROW_COUNT) })} onPlay={play} playing={playing} playLabel={t('Scroll')} autoOnHover={false}>
       <div className="flex h-full items-center justify-center gap-5 px-4">
         <div
           ref={ref}
           tabIndex={0}
           role="list"
-          aria-label="Virtualized list"
+          aria-label={t('Virtualized list')}
           onScroll={(event) => setTop(event.currentTarget.scrollTop)}
           onWheel={() => {
             stop.current?.()
@@ -1085,7 +1116,7 @@ function VirtualDemo() {
                   style={{ top: index * ROW_H, height: ROW_H }}
                 >
                   <span className="size-2 rounded-full bg-accent-blue/70" />
-                  Item {index + 1}
+                  {t('Item {number}', { number: index + 1 })}
                 </div>
               )
             })}
@@ -1093,8 +1124,8 @@ function VirtualDemo() {
         </div>
         <div className="w-[96px] text-[11px] leading-snug text-muted-foreground">
           <div className="text-[22px] font-semibold tracking-tight text-foreground tabular-nums">{rendered}</div>
-          rows in the DOM
-          <div className="mt-2 text-[10px]">of {ROW_COUNT.toLocaleString('en-US')}</div>
+          {t('rows in the DOM')}
+          <div className="mt-2 text-[10px]">{t('of {total}', { total: formatNumber(ROW_COUNT) })}</div>
         </div>
       </div>
     </Stage>

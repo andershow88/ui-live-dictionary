@@ -9,10 +9,14 @@
 
 export type PointerKind = 'mouse' | 'touch'
 
+/*
+ * Every position in this store is relative to the top-left corner of the demo root, in screen pixels: the overlay
+ * lies over the demo and moves with it, so what it shows stays in place when the page scrolls.
+ */
+
 export interface PointerVisual {
-  /** Client (viewport) coordinates. */
-  clientX: number
-  clientY: number
+  x: number
+  y: number
   visible: boolean
   kind: PointerKind
   pressed: boolean
@@ -24,8 +28,8 @@ export interface PointerVisual {
 
 export interface OverlayRipple {
   id: number
-  clientX: number
-  clientY: number
+  x: number
+  y: number
   kind: PointerKind
 }
 
@@ -37,7 +41,7 @@ export interface OverlayKey {
 export interface OverlayNotice {
   id: number
   text: string
-  /** Rect of the annotated element in client coordinates (null = general note). */
+  /** Rect of the annotated element (null = general note). */
   anchor: { left: number; top: number; width: number; height: number } | null
   placement: 'top' | 'bottom' | 'left' | 'right' | 'auto'
 }
@@ -59,8 +63,8 @@ let nextId = 1
 
 export class OverlayStore {
   pointer: PointerVisual = {
-    clientX: 0,
-    clientY: 0,
+    x: 0,
+    y: 0,
     visible: false,
     kind: 'mouse',
     pressed: false,
@@ -109,8 +113,8 @@ export class OverlayStore {
     this.patch({ caption })
   }
 
-  addRipple(clientX: number, clientY: number, kind: PointerKind) {
-    const ripple = { id: nextId++, clientX, clientY, kind }
+  addRipple(x: number, y: number, kind: PointerKind) {
+    const ripple = { id: nextId++, x, y, kind }
     this.patch({ ripples: [...this.snapshot.ripples.slice(-3), ripple] })
     return ripple.id
   }

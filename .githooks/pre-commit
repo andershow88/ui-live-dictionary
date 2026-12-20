@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a commit that would add a secret or a private detail (API keys, tokens, environment files, home paths).
+# Enabled for this working copy with:  git config core.hooksPath .githooks
+exec node scripts/check-secrets.mjs --staged

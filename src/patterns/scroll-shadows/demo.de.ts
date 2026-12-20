@@ -1,0 +1,127 @@
+import type { Dictionary } from '@/i18n'
+import type { Keep } from '@/i18n/demo'
+
+export default {
+  Invoices: 'Rechnungen',
+  'December · 12 invoices': 'Dezember · 12 Rechnungen',
+  'scroll state → overlays': 'Scroll-Zustand → Overlays',
+  'More content': 'Mehr Inhalt',
+  Above: 'Oben',
+  Below: 'Unten',
+  Left: 'Links',
+  Right: 'Rechts',
+
+  // Table head
+  Invoice: 'Rechnung',
+  Customer: 'Kunde',
+  Project: 'Projekt',
+  Issued: 'Ausgestellt',
+  Due: 'Fällig',
+  Amount: 'Betrag',
+  Status: 'Status',
+
+  // Status
+  Paid: 'Bezahlt',
+  Overdue: 'Überfällig',
+  Sent: 'Versendet',
+  Draft: 'Entwurf',
+
+  // Projects
+  'Brand refresh': 'Markenauffrischung',
+  'Design system': 'Designsystem',
+  'Website redesign': 'Website-Redesign',
+  Packaging: 'Verpackung',
+  'Mobile app': 'Mobile App',
+  'Campaign assets': 'Kampagnenmaterial',
+  'Patient portal': 'Patientenportal',
+  'Product photography': 'Produktfotografie',
+  'Onboarding flow': 'Onboarding-Ablauf',
+  'Annual report': 'Jahresbericht',
+  Dashboard: 'Dashboard',
+  'Brand guidelines': 'Markenrichtlinien',
+
+  // Dates (issued and due)
+  'Nov 02': '02. Nov.',
+  'Nov 05': '05. Nov.',
+  'Nov 09': '09. Nov.',
+  'Nov 12': '12. Nov.',
+  'Nov 14': '14. Nov.',
+  'Nov 18': '18. Nov.',
+  'Nov 20': '20. Nov.',
+  'Nov 22': '22. Nov.',
+  'Nov 25': '25. Nov.',
+  'Nov 27': '27. Nov.',
+  'Dec 01': '01. Dez.',
+  'Dec 02': '02. Dez.',
+  'Dec 03': '03. Dez.',
+  'Dec 05': '05. Dez.',
+  'Dec 09': '09. Dez.',
+  'Dec 12': '12. Dez.',
+  'Dec 14': '14. Dez.',
+  'Dec 18': '18. Dez.',
+  'Dec 20': '20. Dez.',
+  'Dec 22': '22. Dez.',
+  'Dec 25': '25. Dez.',
+  'Dec 27': '27. Dez.',
+  'Jan 01': '01. Jan.',
+  'Jan 03': '03. Jan.',
+
+  // Amounts
+  '$12,400': '12.400 $',
+  '$8,750': '8.750 $',
+  '$15,200': '15.200 $',
+  '$4,980': '4.980 $',
+  '$22,000': '22.000 $',
+  '$6,300': '6.300 $',
+  '$18,640': '18.640 $',
+  '$3,150': '3.150 $',
+  '$9,900': '9.900 $',
+  '$11,200': '11.200 $',
+  '$14,780': '14.780 $',
+  '$5,400': '5.400 $',
+
+  // Step Through
+  'At the top': 'Ganz oben',
+  'There is more content below but none above, so only the bottom edge shows a shadow.': 'Unten gibt es weiteren Inhalt, oben keinen, daher zeigt nur der untere Rand einen Schatten.',
+  'In the middle': 'In der Mitte',
+  'Content continues in both directions, so both edges carry a shadow.': 'Der Inhalt geht in beide Richtungen weiter, daher tragen beide Ränder einen Schatten.',
+  'At the bottom': 'Ganz unten',
+  'The last row has been reached. The bottom shadow is gone, so the edge looks final.': 'Die letzte Zeile ist erreicht. Der untere Schatten ist verschwunden, sodass der Rand abgeschlossen wirkt.',
+  Sideways: 'Seitwärts',
+  'A wide table shows left and right shadows with the same logic on the horizontal axis.': 'Eine breite Tabelle zeigt nach derselben Logik auf der horizontalen Achse Schatten links und rechts.',
+
+  // Script
+  'Content simply stops at the edge: nothing hints at more rows': 'Der Inhalt endet einfach am Rand: Nichts deutet auf weitere Zeilen hin',
+  'Only the bottom edge shows a shadow: more rows below': 'Nur der untere Rand zeigt einen Schatten: Darunter folgen weitere Zeilen',
+  'No affordance at the clipped edge': 'Kein Hinweis am abgeschnittenen Rand',
+  'A soft shadow marks the edge with more content': 'Ein weicher Schatten markiert den Rand mit weiterem Inhalt',
+  Scrolling: 'Scrollen',
+  'Scrolling reveals content, but the edges look the same throughout': 'Scrollen zeigt Inhalt, aber die Ränder sehen durchgehend gleich aus',
+  'Once content moves out of view, the top shadow appears': 'Sobald Inhalt aus dem Blick rückt, erscheint der obere Schatten',
+  'The top edge looks identical': 'Der obere Rand sieht genauso aus',
+  'Both edges now have content beyond them': 'Hinter beiden Rändern liegt jetzt weiterer Inhalt',
+  'The end of the list looks the same as everywhere else': 'Das Ende der Liste sieht aus wie jede andere Stelle',
+  'At the end the bottom shadow disappears': 'Am Ende verschwindet der untere Schatten',
+  'A wide table is clipped on the right without a cue': 'Eine breite Tabelle wird rechts ohne Hinweis abgeschnitten',
+  'The same logic applies horizontally': 'Horizontal gilt dieselbe Logik',
+  Back: 'Zurück',
+} satisfies Dictionary
+
+export const keep: Keep = [
+  // Invoice numbers and sample customer (company) names.
+  /^INV-\d+$/,
+  'Harbor & Pine',
+  'Lumen Labs',
+  'Orchard Studio',
+  'Northgate Foods',
+  'Blue Fern',
+  'Kite & Co.',
+  'Alder Health',
+  'Meridian Bikes',
+  'Fieldnote',
+  'Stonebridge',
+  'Tidewater',
+  'Copperline',
+  // CSS shown as code.
+  'background-attachment: local',
+]

@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { TextScrambleConfig } from './index'
 import { scrambleFrame, totalDuration } from './scramble'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 export const MESSAGES = [
   { id: 'deploy', label: 'Deployment', text: 'Deployment complete. 3 services are live.' },
@@ -14,12 +18,15 @@ export const MESSAGES = [
   { id: 'welcome', label: 'Welcome', text: 'Welcome back, Alex.' },
 ] as const
 
+/** The message in the active language: the scramble, its duration and the accessible name all use it. */
+const messageText = (index: number) => t(MESSAGES[index].text)
+
 export default function TextScrambleDemo({ config, variant, size }: DemoProps<TextScrambleConfig>) {
   const compact = size === 'card'
   const reduced = useReducedMotionAlternative()
   const tween = useTween()
   const [index, setIndex] = useState(0)
-  const text = MESSAGES[index].text
+  const text = messageText(index)
   const total = totalDuration(text, config)
   const [time, setTime] = useState(Number.POSITIVE_INFINITY) // idle: fully decoded
   const cancelRef = useRef<(() => void) | null>(null)
@@ -39,7 +46,7 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
       setTime(Number.POSITIVE_INFINITY)
       return
     }
-    const duration = totalDuration(MESSAGES[next].text, configRef.current)
+    const duration = totalDuration(messageText(next), configRef.current)
     const run = tween({ from: 0, to: duration, duration, onUpdate: setTime })
     cancelRef.current = run.cancel
     void run.promise.then((done) => {
@@ -51,7 +58,7 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
   useDemoTimeline(total, (progress) => {
     cancelRef.current?.()
     cancelRef.current = null
-    setTime(progress >= 1 ? Number.POSITIVE_INFINITY : progress * totalDuration(MESSAGES[indexRef.current].text, configRef.current))
+    setTime(progress >= 1 ? Number.POSITIVE_INFINITY : progress * totalDuration(messageText(indexRef.current), configRef.current))
   })
 
   const frame = scrambleFrame(text, time, config)
@@ -71,8 +78,8 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
           <span className="grid size-6 place-items-center rounded-md bg-muted text-muted-foreground">
             <LockKeyholeIcon className="size-3.5" />
           </span>
-          <span className="text-[13px] font-semibold tracking-tight">Secure Messages</span>
-          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">Incoming</span>
+          <span className="text-[13px] font-semibold tracking-tight">{t('Secure Messages')}</span>
+          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{t('Incoming')}</span>
         </div>
 
         <div className={cn('rounded-xl border border-border bg-background', compact ? 'p-3' : 'px-5 py-5')}>
@@ -93,7 +100,7 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
               <div className="h-full rounded-full bg-accent-blue" style={{ width: `${progress * 100}%` }} />
             </div>
             <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              {settled}/{letters} decoded
+              {t('{settled}/{letters} decoded', { settled, letters })}
             </span>
           </div>
         </div>
@@ -112,11 +119,11 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
                   index === i ? 'border-chip-on-border bg-chip-on text-foreground' : 'border-border bg-secondary text-muted-foreground',
                 )}
               >
-                {message.label}
+                {t(message.label)}
               </button>
             ))}
             <Button variant="outline" className="ml-auto" data-demo="decode" onClick={() => decode(index)}>
-              <RotateCcwIcon /> Decode again
+              <RotateCcwIcon /> {t('Decode again')}
             </Button>
           </div>
         ) : null}
@@ -126,7 +133,7 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
 }
 
 export const script: ScriptFactory<TextScrambleConfig> = (b, { config, size }) => {
-  const settle = (i: number) => totalDuration(MESSAGES[i].text, config) + 350
+  const settle = (i: number) => totalDuration(messageText(i), config) + 350
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.9, 0.9] }),
@@ -135,11 +142,11 @@ export const script: ScriptFactory<TextScrambleConfig> = (b, { config, size }) =
       b.hidePointer(),
     ]
   }
-  const direction = {
-    'left-to-right': 'from left to right',
-    'right-to-left': 'from right to left',
-    'center-out': 'from the centre outward',
-    random: 'in a random order',
+  const orderNote = {
+    'left-to-right': 'Characters settle one by one, from left to right',
+    'right-to-left': 'Characters settle one by one, from right to left',
+    'center-out': 'Characters settle one by one, from the centre outward',
+    random: 'Characters settle one by one, in a random order',
   }[config.direction]
   return [
     b.mark('Trigger'),
@@ -148,9 +155,9 @@ export const script: ScriptFactory<TextScrambleConfig> = (b, { config, size }) =
     ...b.click('[data-demo="message-1"]', { moveDuration: 1000 }),
     b.mark('Decode'),
     b.caption('Every character cycles through random glyphs'),
-    b.wait(Math.round(totalDuration(MESSAGES[1].text, config) * 0.3)),
-    b.notice(`Characters settle one by one, ${direction}`, { target: '[data-demo="message"]', placement: 'top', hold: 2000 }),
-    b.wait(settle(1) - Math.round(totalDuration(MESSAGES[1].text, config) * 0.3)),
+    b.wait(Math.round(totalDuration(messageText(1), config) * 0.3)),
+    b.notice(orderNote, { target: '[data-demo="message"]', placement: 'top', hold: 2000 }),
+    b.wait(settle(1) - Math.round(totalDuration(messageText(1), config) * 0.3)),
     b.notice('Real text stays in the accessibility tree; the scrambled glyphs are decoration', { target: '[data-demo="message"]', placement: 'bottom', hold: 2200 }),
     b.wait(1000),
     b.mark('Replay'),

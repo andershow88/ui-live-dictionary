@@ -3,15 +3,16 @@ import type { CategoryId } from '@/registry/categories'
 import { DIFFICULTIES, ENVIRONMENTS, MOTION_TYPES, PATTERN_TYPES, PERSONAL_STATUSES, PLATFORMS, TRIGGERS } from '@/registry/taxonomy'
 import type { Difficulty, Environment, MotionType, PatternType, PersonalStatus, Platform, Trigger } from '@/registry/taxonomy'
 import { asStringArray, isRecord } from '@/lib/storage'
+import { msg } from '@/i18n/core'
 
 export type SupportFilter = 'manual' | 'playback' | 'comparison' | 'reduced-motion' | 'step-through'
 
 export const SUPPORT_FILTERS: Record<SupportFilter, string> = {
-  manual: 'Manual Interaction',
-  playback: 'Automatic Playback',
-  comparison: 'Comparison Mode',
-  'reduced-motion': 'Reduced-Motion Alternative',
-  'step-through': 'Step Through',
+  manual: msg('Manual Interaction'),
+  playback: msg('Automatic Playback'),
+  comparison: msg('Comparison Mode'),
+  'reduced-motion': msg('Reduced-Motion Alternative'),
+  'step-through': msg('Step Through'),
 }
 
 export interface LibraryFilters {
@@ -44,15 +45,16 @@ export const EMPTY_FILTERS: LibraryFilters = {
 
 export type FilterDimension = Exclude<keyof LibraryFilters, 'favoritesOnly'>
 
+/** Labels (of the dimensions and their options) are English source texts, translated where shown: `t(dimension.label)`. */
 export const FILTER_DIMENSIONS: Array<{ key: FilterDimension; label: string; param: string; options: () => Array<{ value: string; label: string }> }> = [
-  { key: 'types', label: 'Pattern Type', param: 'type', options: () => entries(PATTERN_TYPES) },
-  { key: 'triggers', label: 'Trigger', param: 'trigger', options: () => entries(TRIGGERS) },
-  { key: 'motion', label: 'Motion Type', param: 'motion', options: () => entries(MOTION_TYPES) },
-  { key: 'difficulty', label: 'Difficulty', param: 'difficulty', options: () => entries(DIFFICULTIES) },
-  { key: 'platforms', label: 'Platform', param: 'platform', options: () => entries(PLATFORMS) },
-  { key: 'environments', label: 'Implementation', param: 'tech', options: () => entries(ENVIRONMENTS) },
-  { key: 'statuses', label: 'Personal Status', param: 'status', options: () => entries(PERSONAL_STATUSES) },
-  { key: 'supports', label: 'Capabilities', param: 'supports', options: () => entries(SUPPORT_FILTERS) },
+  { key: 'types', label: msg('Pattern Type'), param: 'type', options: () => entries(PATTERN_TYPES) },
+  { key: 'triggers', label: msg('Trigger'), param: 'trigger', options: () => entries(TRIGGERS) },
+  { key: 'motion', label: msg('Motion Type'), param: 'motion', options: () => entries(MOTION_TYPES) },
+  { key: 'difficulty', label: msg('Difficulty'), param: 'difficulty', options: () => entries(DIFFICULTIES) },
+  { key: 'platforms', label: msg('Platform'), param: 'platform', options: () => entries(PLATFORMS) },
+  { key: 'environments', label: msg('Implementation'), param: 'tech', options: () => entries(ENVIRONMENTS) },
+  { key: 'statuses', label: msg('Personal Status'), param: 'status', options: () => entries(PERSONAL_STATUSES) },
+  { key: 'supports', label: msg('Capabilities'), param: 'supports', options: () => entries(SUPPORT_FILTERS) },
 ]
 
 function entries(record: Record<string, string>) {

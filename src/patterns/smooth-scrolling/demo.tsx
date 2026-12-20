@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SmoothScrollingConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 interface Section {
   id: string
@@ -129,13 +133,13 @@ export default function SmoothScrollingDemo({ config, variant, size }: DemoProps
           <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-4">
             <div className="flex h-6 min-w-0 items-center gap-1.5 rounded-md bg-muted px-2 text-[11px] text-muted-foreground" data-demo="address">
               <Link2Icon className="size-3 shrink-0" />
-              <span className="truncate tabular-nums">atlas.dev/docs/guide<span className="text-foreground">#{hash}</span></span>
+              <span className="truncate tabular-nums">{'atlas.dev/docs/guide'}<span className="text-foreground">#{hash}</span></span>
             </div>
           </div>
         )}
         <div className="flex min-h-0 flex-1">
-          <nav aria-label="On this page" className={cn('shrink-0 border-r border-border bg-background/60', compact ? 'w-[100px] px-1.5 py-2' : 'w-48 px-3 py-5')} data-demo="toc">
-            {compact ? null : <div className="mb-2 px-2 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">On this page</div>}
+          <nav aria-label={t('On this page')} className={cn('shrink-0 border-r border-border bg-background/60', compact ? 'w-[100px] px-1.5 py-2' : 'w-48 px-3 py-5')} data-demo="toc">
+            {compact ? null : <div className="mb-2 px-2 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('On this page')}</div>}
             <ul className={compact ? 'space-y-0.5' : 'space-y-0.5'}>
               {SECTIONS.map((section) => {
                 const isActive = active === section.id
@@ -156,7 +160,7 @@ export default function SmoothScrollingDemo({ config, variant, size }: DemoProps
                       )}
                     >
                       {isActive ? <span className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent-blue" aria-hidden /> : null}
-                      {section.title}
+                      {t(section.title)}
                     </a>
                   </li>
                 )
@@ -169,7 +173,7 @@ export default function SmoothScrollingDemo({ config, variant, size }: DemoProps
             data-scrolling="false"
             tabIndex={0}
             role="region"
-            aria-label="Guide content"
+            aria-label={t('Guide content')}
             onScroll={onScroll}
             onWheel={interrupt}
             onTouchStart={interrupt}
@@ -188,11 +192,11 @@ export default function SmoothScrollingDemo({ config, variant, size }: DemoProps
                 className={cn('border-b border-border/60 last:border-b-0', compact ? 'min-h-[110px] px-3 py-3' : 'min-h-[280px] px-9 py-8', index === SECTIONS.length - 1 && 'min-h-full')}
               >
                 <h3 tabIndex={-1} className={cn('rounded-sm font-semibold tracking-tight text-foreground outline-none focus:underline focus:decoration-accent-blue focus:decoration-2 focus:underline-offset-4', compact ? 'text-xs' : 'text-xl')}>
-                  {section.title}
+                  {t(section.title)}
                 </h3>
                 <div className={cn('max-w-[58ch] space-y-3', compact ? 'mt-1 space-y-1.5' : 'mt-3')}>
                   {section.paragraphs.map((text) => (
-                    <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'text-[9px]' : 'text-sm')}>{text}</p>
+                    <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'text-[9px]' : 'text-sm')}>{t(text)}</p>
                   ))}
                   {section.code ? (
                     <pre className={cn('rounded-lg bg-muted font-mono text-foreground', compact ? 'p-1.5 text-[9px]' : 'p-3 text-[13px]')}>{section.code}</pre>

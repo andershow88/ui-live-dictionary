@@ -5,9 +5,11 @@ demonstration**: a simulated pointer performs the interaction with real browser 
 over at any moment and try it yourself, tune its parameters, compare it with a version without the
 pattern, and copy implementation code or a ready-to-paste prompt for an AI coding assistant.
 
-The collection contains 106 patterns in 19 categories under five main categories, from beginner to expert
+The collection contains 114 patterns in 19 categories under five main categories, from beginner to expert
 level: microinteractions (magnetic button, liquid like button), layout transitions (shared element
-transition, FLIP reordering), forms (combobox, one-time code input, inline validation, floating label, date range picker),
+transition, FLIP reordering), forms (combobox, one-time code input, inline validation, floating label), dates
+and times (date picker, date range picker, date stepper, segmented date field, week strip, month and year
+picker, time slot picker, natural language date input, calendar heatmap),
 overlays (modal dialog, bottom sheet, popover, tooltip), navigation (command palette, context menu,
 breadcrumbs), data display (sortable table, virtualized list, tree view, faceted filters), feedback and
 loading (optimistic UI, delayed spinner, connection status), AI interfaces (streaming response, ghost text,
@@ -23,10 +25,16 @@ threshold, chunking) as interactive experiments.
 - **Learning tools**: Motion Lab (duration, easing, spring, transform, stagger), a Contrast Checker (WCAG 2.2
   ratios, AA/AAA, the closest passing colour in the same hue), a glossary of 90+ terms with small visual
   demos, and curated learning paths.
+- **Assistant**: ask about patterns in your own words or with a screenshot. It names what you saw, checks
+  whether the library already has it, shows matching patterns as live cards, advises on interface questions,
+  notes a new pattern for adding once you confirm it (with a check against duplicates), and writes prompts
+  for Claude Code. It starts empty and answers only what you ask. It uses the Anthropic API with your own key
+  and is the only part of the application that needs a network connection (see [Assistant](#assistant)).
+- **Two languages**: English and German for the whole application, including every pattern, its
+  documentation and the glossary. The switch is in the sidebar above Settings.
 - **Shell**: a sidebar with collapsible main categories, breadcrumbs, and one theme toggle (Light → Dark →
   System) that reveals the new theme as a circle growing from the button. Command palette (⌘K / Ctrl+K),
-  keyboard shortcuts (press `?`), reduced-motion support, data export/import. No account, no backend, no
-  tracking.
+  keyboard shortcuts (press `?`), reduced-motion support, data export/import. No account, no tracking.
 
 ## Technology stack
 
@@ -36,6 +44,8 @@ threshold, chunking) as interactive experiments.
 | Styling | Tailwind CSS 4 with design tokens (`src/styles/tokens.css`), Geist font, lucide-react icons |
 | Components | Radix UI primitives (`radix-ui`), class-variance-authority, sonner (toasts) |
 | Routing / state | react-router 8, zustand 5 with versioned, sanitised `localStorage` persistence |
+| Languages | English in the code, German as translation files next to it; no library (`src/i18n`) |
+| Assistant | `@anthropic-ai/sdk` in a local server part (a Vite plugin), react-markdown with remark-gfm for answers, IndexedDB for conversations |
 | Tests | Vitest + Testing Library (jsdom), Playwright (Chromium + WebKit) with axe-core |
 | Lint | oxlint |
 
@@ -54,6 +64,8 @@ npm run dev
 
 The development server runs on **http://localhost:5317** (the next free port if 5317 is taken).
 
+Everything except the assistant works right away. For the assistant see [Assistant](#assistant).
+
 ## Commands
 
 | Command | What it does |
@@ -62,10 +74,11 @@ The development server runs on **http://localhost:5317** (the next free port if 
 | `npm run build` | Type-checks the project (`tsc -b`) and builds the production bundle into `dist/`. |
 | `npm run preview` | Serves the production build from `dist/` (port 5318). Run `npm run build` first. |
 | `npm run typecheck` | TypeScript only, no output. |
-| `npm run lint` | oxlint over `src`, `scripts` and `tests`. |
+| `npm run lint` | oxlint over `src`, `server`, `scripts` and `tests`. |
 | `npm test` | Unit and integration tests (Vitest, single run). `npm run test:watch` for watch mode. |
-| `npm run test:e2e` | End-to-end tests (Playwright). Builds the app and serves it on port 5399 first. |
-| `npm run pattern:create -- "Name"` | Scaffolds a new pattern (see [Adding a pattern](#adding-a-pattern)). |
+| `npm run test:e2e` | End-to-end tests (Playwright). Builds the app and serves it on port 5399 first, with the assistant in test mode (no API calls). |
+| `npm run pattern:create -- "Name"` | Scaffolds a new pattern in both languages (see [Adding a pattern](#adding-a-pattern)). |
+| `npm run check:secrets` | Scans every file git tracks or would add for keys, tokens, private paths and files that must not be committed. |
 
 During development, `/__harness/<slug>` renders one demo in isolation (stage and card size, with play,
 reset and manual controls). The harness only exists in the development build.
@@ -83,15 +96,21 @@ src/
 ├── content/glossary/    glossary entries, one file per glossary category
 ├── engine/              the demonstration engine (clock, script, pointer simulation, playback, animation, config schema)
 ├── features/            one folder per screen or capability (library, inspector, compare, collections,
-│                        command-palette, quick-look, motion-lab, glossary, learn, settings, search, shortcuts, about)
-├── patterns/<slug>/     one folder per pattern: index.ts · demo.tsx · docs.ts · optional <slug>.test.tsx
-├── registry/            pattern types, automatic discovery, categories and taxonomy
+│                        command-palette, quick-look, motion-lab, glossary, learn, assistant, settings, search,
+│                        shortcuts, about)
+├── i18n/                the translator, the German application texts (de/texts) and the language tests
+├── patterns/<slug>/     one folder per pattern: index.ts · demo.tsx · docs.ts, their German counterparts
+│                        index.de.ts · demo.de.ts · docs.de.ts, and an optional <slug>.test.tsx
+├── registry/            pattern types, automatic discovery, categories, taxonomy and pattern translations
 ├── stores/              zustand stores: settings, library (favourites, collections, notes, presets…), filters, UI
 ├── styles/tokens.css    design tokens (light and dark)
 └── tests/               test setup and the shared pattern contract test
+server/assistant/            the assistant's local server part (a Vite plugin for the dev and preview servers)
 scripts/create-pattern.mjs   the pattern generator
+scripts/check-secrets.mjs    the check for secrets (also the pre-commit hook in .githooks/)
 tests/e2e/                   Playwright suites
 docs/                        developer documentation
+pattern-requests/            patterns noted through the assistant, one file each (created on first use)
 ```
 
 ## Architecture in brief
@@ -115,6 +134,50 @@ The full developer documentation is in **[docs/ARCHITECTURE.md](docs/ARCHITECTUR
   progress, custom presets, history) live in `localStorage` under the `ui-live-dictionary:` prefix. Stored
   data is versioned and sanitised on load; corrupt data is backed up and replaced with defaults instead of
   breaking the app. Everything can be exported, imported and reset in Settings.
+- **Languages** (`src/i18n`). English is the source and the key (`t('Settings')`); German is a set of
+  translation files that load on demand. Tests fail on any text without a German translation. Details in
+  [docs/I18N.md](docs/I18N.md).
+- **Assistant** (`src/features/assistant`, `server/assistant`). The browser holds the conversation and runs
+  the assistant's tools against the registry and the search; a local server part adds the API key and relays
+  the request to the Anthropic API. Whether a proposed pattern already exists is decided by code, not by the
+  model. The server part also counts what each request used; the statistics page draws it with the
+  application's own SVG charts.
+
+## Assistant
+
+The assistant needs two things: the dev or preview server (`npm run dev`, `npm run preview`), which carries
+its local server part, and an Anthropic API key. A build served from a static host has neither; the page
+then says that the assistant is not available.
+
+The key is looked for in this order:
+
+1. a key saved under Settings → AI assistant (stored on your computer outside the project folder, never
+   shown again),
+2. the environment variable `ANTHROPIC_API_KEY`,
+3. a dotenv file named by `ASSISTANT_ENV_FILE`, for a key you share with other tools. Put the line into
+   `.env.local`, which git ignores: `ASSISTANT_ENV_FILE=/path/to/shared/.env`.
+
+The key never reaches the browser, a log or this repository. Settings → AI assistant shows where it comes
+from, tests the connection and holds the model (Claude Fable 5.2 by default), the thinking mode, the answer
+language, web search and its limit. Model, thinking mode and web search can also be changed in the message
+field for each message.
+
+Answers are billed to the account behind the key; the line under each answer estimates what it cost.
+
+**Statistics.** Assistant → Statistics shows what the assistant used: requests, tokens and estimated cost
+over time as line and bar charts, key figures with their change against the period before, breakdowns by
+model, thinking mode and conversation, how the requests ended, and a monthly budget to compare the month
+with. Any period can be chosen (today, the last 7, 30 or 90 days, this month, this year, all time, or two
+dates of your own) and shown in steps of an hour, a day, a week or a month; the requests of a period can be
+exported as CSV or JSON. The local server counts every request it sends to the API in a file on your computer
+outside the project folder (`~/.config/ui-live-dictionary/usage.jsonl`), starting with the first request
+after this feature was added. A record holds numbers and settings only, never a message, a picture or the
+key. Costs are estimates from list prices and the invoice is authoritative; the budget is a comparison and
+never stops a request.
+
+Conversations and their pictures stay in your browser. A pattern you confirm is saved as
+`pattern-requests/<slug>.md` with a prompt for Claude Code that builds it; the application itself never
+generates pattern code.
 
 ## Adding a pattern
 
@@ -122,11 +185,13 @@ The full developer documentation is in **[docs/ARCHITECTURE.md](docs/ARCHITECTUR
 npm run pattern:create -- "Elastic Dropdown" --category microinteractions
 ```
 
-This creates `src/patterns/elastic-dropdown/` with a working starter demo (`index.ts`, `demo.tsx`,
-`docs.ts`) and a test file. It derives the slug, assigns the next pattern number, validates the
-category, and refuses to overwrite an existing pattern. Use `--dry-run` to see what it would write. The
-new pattern immediately appears in the library and in search. Replace the starter content following
-**[docs/PATTERN_AUTHORING.md](docs/PATTERN_AUTHORING.md)**, then run `npm test`.
+This creates `src/patterns/elastic-dropdown/` with a working starter demo in both languages (`index.ts`,
+`demo.tsx`, `docs.ts` and their German counterparts `index.de.ts`, `demo.de.ts`, `docs.de.ts`) and a test
+file. It derives the slug, assigns the next pattern number, validates the category, and refuses to overwrite
+an existing pattern. Use `--dry-run` to see what it would write. The new pattern immediately appears in the
+library and in search. Replace the starter content following
+**[docs/PATTERN_AUTHORING.md](docs/PATTERN_AUTHORING.md)**, translate it following
+**[docs/I18N.md](docs/I18N.md)**, then run `npm test`.
 
 Glossary entries, categories, implementation examples, automatic sequences, comparisons and AI prompts
 are covered step by step in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#how-to).
@@ -143,8 +208,22 @@ npx playwright test tests/e2e/journey.spec.ts --project=chromium   # one suite, 
   for every pattern (metadata, configuration, documentation, generated code and prompt, scripts, and
   that the demo mounts in stage, card and comparison form), glossary integrity, the spring/easing
   maths and the demo clock, configuration validation and URL round-trips, store sanitising and import,
-  sequential focus navigation for scripted Tab presses, the theme transition state machine and the
-  WCAG contrast and OKLCH colour maths.
+  sequential focus navigation for scripted Tab presses, the simulated pointer's positions (measured from
+  the demo, so a scrolling page cannot move them) and its hit test for the part of a demo that is not on
+  screen, the theme transition state machine, the WCAG contrast and OKLCH colour maths, the day arithmetic
+  of the date patterns, and the search field's URL handling.
+- **Languages (Vitest):** every application text has a German translation, every pattern's German files
+  match its English ones (parameters, presets, lists, examples), every demo renders in German without an
+  untranslated text, and every other name of every pattern finds it in both languages.
+- **Assistant (Vitest):** the conversation history rules, one turn with tools, stops and failures, the
+  duplicate check against every pattern name in both languages, tool input validation, the cost estimate
+  and the saved request; on the server side the request guard, the request files and the endpoints on a
+  real local server, with temporary folders and without a key or an API call.
+- **Statistics (Vitest):** what the server records for every way a request can end, and that a record
+  holds numbers only; days, periods, steps, sums, the comparison with the period before and the budget;
+  number and date formats in both languages; the CSV export; the charts (axis from zero, gaps instead of
+  invented zeros, the readout under the pointer and the arrow keys, the table view) and the page with its
+  states.
 - **End-to-end (Playwright):** every pattern's automatic demo (play, pause, resume, finish, reset, every
   scripted press reaching its target) and manual mode; both sides of every comparison at the narrowest
   side-by-side size; card previews on hover; library search, filters, shortcuts, palette and Quick Look; the
@@ -152,14 +231,24 @@ npx playwright test tests/e2e/journey.spec.ts --project=chromium   # one suite, 
   persistence across reloads and recovery from corrupt storage; the full user journey from the
   specification; axe accessibility audits of every page and every demo in light and dark themes;
   layouts from 320 px to 2560 px wide; performance (idle pages run no frame loop, finished or abandoned
-  demonstrations leave nothing running, playback speed and pause reach CSS and Web Animations).
+  demonstrations leave nothing running, playback speed and pause reach CSS and Web Animations); the
+  assistant against a scripted server (conversations, tools, proposals and duplicates, prompts, images,
+  settings, failures), which never calls the API; the statistics page with a ledger of its own per test
+  (periods, steps, charts by pointer and keyboard, budget, export, delete, phone and desktop widths, axe);
+  and regressions (scripted presses while the page scrolls
+  during playback, the calendar heatmap on narrow stages, fast typing in the search field, the language
+  switch in the sidebar, the rail and the mobile drawer, stages in small windows and shown scaled, and the
+  application's menus, popovers, the command palette, Quick Look and its keys, the shortcuts and the keyboard
+  focus while a demonstration plays: whose it is, and that a demonstration shows the same with a real and with
+  an emulated focus).
 
 ## Documentation
 
 | File | Contents |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Developer documentation: architecture, engine, registry, configuration, persistence, how-tos |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Developer documentation: architecture, engine, registry, configuration, persistence, languages, assistant, how-tos |
 | [docs/PATTERN_AUTHORING.md](docs/PATTERN_AUTHORING.md) | Writing a pattern: metadata rules, demo rules, scripts, docs, quality bar |
+| [docs/I18N.md](docs/I18N.md) | Languages: how texts are translated, the checks, German style and terms |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Design tokens and conventions, and the design reference summary |
 | [PATTERN_CHECKLIST.md](PATTERN_CHECKLIST.md) | Pattern inventory with the status of every pattern |
 | [PROGRESS.md](PROGRESS.md) | Project status, decisions, verification results and known limitations |
@@ -167,9 +256,15 @@ npx playwright test tests/e2e/journey.spec.ts --project=chromium   # one suite, 
 
 ## Privacy
 
-The application has no backend and makes no network requests beyond loading its own files. Nothing is
-tracked. All personal data stays in your browser's `localStorage`; Settings → Data lets you export,
-import and delete it.
+Nothing is tracked, and there is no account. Without the assistant the application makes no network
+requests beyond loading its own files. All personal data stays in your browser (`localStorage`, and
+IndexedDB for the assistant's conversations); Settings → Data lets you export, import and delete it.
+
+The assistant is the one exception: what you write and attach in a conversation is sent to the Anthropic
+API, under your own API key, and is handled there under the terms of your Anthropic account. Web search is
+off until you allow it. The key stays on your computer. What the assistant's requests used (tokens, estimated
+cost, duration, never their content) is counted in a file on your computer; Assistant → Statistics shows and
+deletes it.
 
 ## Browser support
 

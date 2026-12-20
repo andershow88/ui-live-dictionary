@@ -1,11 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { CalendarIcon, MessageSquareIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoFrame, useReducedMotionAlternative, useSprings } from '@/engine'
+import { capturePointer, layoutBox, releasePointer, screenScale, useDemoFrame, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { VelocityTiltConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
@@ -68,7 +73,7 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
     const energy = Math.min(1, speed / 1600)
     card.style.boxShadow = `0 ${(3 + lift * 10 + energy * 8).toFixed(1)}px ${(10 + lift * 18 + energy * 14).toFixed(1)}px rgb(0 0 0 / ${(0.1 + lift * 0.08 + energy * 0.06).toFixed(2)}), 0 1px 2px rgb(0 0 0 / 0.1)`
     if (velocityRef.current) velocityRef.current.textContent = `${String(Math.round(speed)).padStart(4)} px/s`
-    if (tiltRef.current) tiltRef.current.textContent = `${s.tilt.rz >= 0 ? '+' : '−'}${Math.abs(s.tilt.rz).toFixed(1).padStart(4)}°`
+    if (tiltRef.current) tiltRef.current.textContent = `${s.tilt.rz >= 0 ? '+' : '−'}${formatNumber(Number(Math.abs(s.tilt.rz).toFixed(1)), { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).padStart(4)}°`
   }
 
   const spring = useSprings({ rz: 0, rx: 0, lift: 0 }, { stiffness: config.stiffness, damping: config.damping, mass: 1 }, (values) => {
@@ -87,13 +92,15 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
+    const scale = screenScale(root)
     const rect = root.getBoundingClientRect()
-    const lane = root.querySelector<HTMLElement>('[data-demo="lane-1"]')?.getBoundingClientRect()
+    const laneElement = root.querySelector<HTMLElement>('[data-demo="lane-1"]')
+    const lane = laneElement ? layoutBox(laneElement, root) : null
     const s = sim.current
-    s.board = { w: rect.width, h: rect.height }
+    s.board = { w: rect.width / scale, h: rect.height / scale }
     const home = lane
-      ? { x: Math.max(4, lane.left - rect.left + lane.width / 2 - cardW / 2), y: lane.top - rect.top + (compact ? 26 : 44) }
-      : { x: rect.width * 0.15, y: rect.height * 0.25 }
+      ? { x: Math.max(4, lane.left + lane.width / 2 - cardW / 2), y: lane.top + (compact ? 26 : 44) }
+      : { x: s.board.w * 0.15, y: s.board.h * 0.25 }
     s.home = home
     s.pos = { ...home }
     s.last = { ...home }
@@ -173,9 +180,11 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
     const s = sim.current
     if (!s.dragging) return
     const { maxX, maxY } = bounds()
+    // The pointer moves in screen pixels, the card (and so the measured velocity) in layout pixels.
+    const scale = screenScale(rootRef.current)
     s.pos = {
-      x: clamp(s.startPos.x + event.clientX - s.startPointer.x, 4, maxX),
-      y: clamp(s.startPos.y + event.clientY - s.startPointer.y, 4, maxY),
+      x: clamp(s.startPos.x + (event.clientX - s.startPointer.x) / scale, 4, maxX),
+      y: clamp(s.startPos.y + (event.clientY - s.startPointer.y) / scale, 4, maxY),
     }
     render()
   }
@@ -196,7 +205,7 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
         {LANES.map((lane, index) => (
           <div key={lane.title} data-demo={`lane-${index + 1}`} className={cn('flex flex-col rounded-xl bg-muted/60 ring-1 ring-border/70', compact ? 'p-1.5' : 'p-3')}>
             <div className={cn('flex items-center justify-between font-semibold text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>
-              <span>{lane.title}</span>
+              <span>{t(lane.title)}</span>
               <span className="rounded-full bg-background px-1.5 font-medium tabular-nums">{lane.count}</span>
             </div>
             {!compact ? (
@@ -204,7 +213,7 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
                 {index === 0 ? <div style={{ height: cardH }} aria-hidden className="rounded-lg border border-dashed border-border" /> : null}
                 {lane.ghosts.map((ghost) => (
                   <div key={ghost} className="rounded-lg border border-border bg-card/70 px-3 py-2.5 text-[13px] text-muted-foreground">
-                    {ghost}
+                    {t(ghost)}
                   </div>
                 ))}
               </div>
@@ -226,12 +235,12 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm')}>Ship onboarding v2</div>
+        <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm')}>{t('Ship onboarding v2')}</div>
         <div className={cn('flex items-center gap-1.5', compact ? 'mt-1' : 'mt-2.5')}>
-          <span className={cn('rounded-md bg-accent-blue/15 font-medium text-accent-blue-text', compact ? 'px-1 text-[7px]' : 'px-1.5 py-0.5 text-[11px]')}>Design</span>
+          <span className={cn('rounded-md bg-accent-blue/15 font-medium text-accent-blue-text', compact ? 'px-1 text-[7px]' : 'px-1.5 py-0.5 text-[11px]')}>{t('Design')}</span>
           {!compact ? (
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-              <CalendarIcon className="size-3" /> Due Fri
+              <CalendarIcon className="size-3" /> {t('Due Fri')}
             </span>
           ) : null}
         </div>
@@ -251,12 +260,12 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
 
       {!compact ? (
         <div className="absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-card px-4 py-1.5 font-mono text-[11px] whitespace-pre text-muted-foreground shadow-sm ring-card">
-          <span className="font-semibold text-foreground">{velocityMode ? 'Velocity-based tilt' : 'Position-based tilt'}</span>
+          <span className="font-semibold text-foreground">{velocityMode ? t('Velocity-based tilt') : t('Position-based tilt')}</span>
           <span>
-            velocity <span ref={velocityRef} className="text-foreground">{'   0 px/s'}</span>
+            {t('velocity')} <span ref={velocityRef} className="text-foreground">{'   0 px/s'}</span>
           </span>
           <span>
-            tilt <span ref={tiltRef} className="text-foreground">{'+ 0.0°'}</span>
+            {t('tilt')} <span ref={tiltRef} className="text-foreground">{'+ 0.0°'}</span>
           </span>
         </div>
       ) : null}

@@ -1,10 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon, CalendarIcon, DownloadIcon, UsersIcon, XIcon, CircleCheckIcon } from 'lucide-react'
-import { useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
+import { layoutBox, screenScale, useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SharedElementConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Project = { id: string; title: string; sub: string; hue: number; owner: string; updated: string; desc: string; members: number }
 
@@ -30,9 +34,10 @@ function art(hue: number) {
 type Rect = { left: number; top: number; width: number; height: number }
 
 /** The transform that makes `to` appear exactly where `from` is (the "Invert" step of FLIP). */
-function invert(from: DOMRect, to: DOMRect, uniform: boolean) {
-  const dx = from.left - to.left
-  const dy = from.top - to.top
+function invert(from: DOMRect, to: DOMRect, uniform: boolean, scale: number) {
+  // The rectangles are measured on screen; the translate is written in layout pixels (the stage may be scaled).
+  const dx = (from.left - to.left) / scale
+  const dy = (from.top - to.top) / scale
   const sy = to.height ? from.height / to.height : 1
   const sx = uniform ? sy : to.width ? from.width / to.width : 1
   return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
@@ -82,10 +87,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
       reveals: Array.from(root?.querySelectorAll<HTMLElement>('[data-reveal]') ?? []),
     }
   }
-  const relative = (rect: DOMRect): Rect => {
-    const base = rootRef.current!.getBoundingClientRect()
-    return { left: rect.left - base.left, top: rect.top - base.top, width: rect.width, height: rect.height }
-  }
+  const relative = (element: Element): Rect => layoutBox(element, rootRef.current!)
 
   const clearInline = () => {
     const { backdrop, reveals } = parts()
@@ -102,11 +104,12 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
       overlay?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duration * 0.6, easing: 'ease-out', fill: 'backwards' })
       return
     }
+    const scale = screenScale(rootRef.current)
     for (const { src, dst, uniform } of pairs(id)) {
       if (!dst) continue
       if (!src) continue
       dst.animate(
-        [{ transformOrigin: '0 0', transform: invert(src.getBoundingClientRect(), dst.getBoundingClientRect(), uniform) }, { transformOrigin: '0 0', transform: 'none' }],
+        [{ transformOrigin: '0 0', transform: invert(src.getBoundingClientRect(), dst.getBoundingClientRect(), uniform, scale) }, { transformOrigin: '0 0', transform: 'none' }],
         { duration, easing, fill: 'backwards' },
       )
     }
@@ -125,16 +128,17 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
   const freeze = (id: string) => {
     const { backdrop, reveals } = parts()
     const next: { first?: Rect; last?: Rect } = {}
+    const scale = screenScale(rootRef.current)
     for (const { src, dst, uniform } of pairs(id)) {
       if (!dst || !src) continue
       const from = src.getBoundingClientRect()
       const to = dst.getBoundingClientRect()
       if (!uniform) {
-        next.first = relative(from)
-        next.last = relative(to)
+        next.first = relative(src)
+        next.last = relative(dst)
       }
       dst.style.transformOrigin = '0 0'
-      dst.style.transform = invert(from, to, uniform)
+      dst.style.transform = invert(from, to, uniform, scale)
     }
     if (backdrop) backdrop.style.opacity = '0'
     for (const el of reveals) el.style.opacity = '0'
@@ -158,10 +162,11 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
       overlay?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.6, easing: 'ease-in', fill: 'forwards' })
       cancelClose.current = timers.after(duration * 0.6, finishClose)
     } else {
+      const scale = screenScale(rootRef.current)
       for (const { src, dst, uniform } of pairs(id)) {
         if (!dst || !src) continue
         dst.animate(
-          [{ transformOrigin: '0 0', transform: 'none' }, { transformOrigin: '0 0', transform: invert(src.getBoundingClientRect(), dst.getBoundingClientRect(), uniform) }],
+          [{ transformOrigin: '0 0', transform: 'none' }, { transformOrigin: '0 0', transform: invert(src.getBoundingClientRect(), dst.getBoundingClientRect(), uniform, scale) }],
           { duration, easing, fill: 'forwards' },
         )
       }
@@ -201,7 +206,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
       setOpenId(null)
       if (step === 1) {
         const media = rootRef.current?.querySelector<HTMLElement>(`[data-card="${TARGET_ID}"] [data-src="media"]`)
-        if (media) setGhost({ first: relative(media.getBoundingClientRect()) })
+        if (media) setGhost({ first: relative(media) })
       } else setGhost(null)
     } else if (step === 2) {
       if (api.openId) {
@@ -237,8 +242,8 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
   const stats: Array<[string, string, typeof UsersIcon]> = selected
     ? [
         ['Members', String(selected.members), UsersIcon],
-        ['Updated', selected.updated, CalendarIcon],
-        ['Status', 'On track', CircleCheckIcon],
+        ['Updated', t(selected.updated), CalendarIcon],
+        ['Status', t('On track'), CircleCheckIcon],
       ]
     : []
 
@@ -247,7 +252,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
       ref={closeRef}
       type="button"
       data-demo="close"
-      aria-label="Close"
+      aria-label={t('Close')}
       onClick={close}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-lg text-[12px] font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus',
@@ -255,7 +260,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
       )}
     >
       {icon === 'back' ? <ArrowLeftIcon className="size-3.5" /> : <XIcon className="size-3.5" />}
-      {icon === 'back' ? 'Projects' : null}
+      {icon === 'back' ? t('Projects') : null}
     </button>
   )
 
@@ -272,8 +277,8 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
       >
         {!compact ? (
           <div className="mb-3 flex items-baseline justify-between">
-            <div className="text-[15px] font-semibold tracking-tight">{example === 'thumbnail' ? 'Brand Gallery' : 'Projects'}</div>
-            <div className="text-[11px] text-muted-foreground">{items.length} {example === 'thumbnail' ? 'images' : 'projects'}</div>
+            <div className="text-[15px] font-semibold tracking-tight">{example === 'thumbnail' ? t('Brand Gallery') : t('Projects')}</div>
+            <div className="text-[11px] text-muted-foreground">{example === 'thumbnail' ? t.n(items.length, '{count} image', '{count} images') : t.n(items.length, '{count} project', '{count} projects')}</div>
           </div>
         ) : null}
         <div
@@ -306,7 +311,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
                 type="button"
                 data-demo="item"
                 data-card={project.id}
-                aria-label={example === 'thumbnail' ? `Open ${project.title}` : undefined}
+                aria-label={example === 'thumbnail' ? t('Open {title}', { title: project.title }) : undefined}
                 onClick={() => open(project.id)}
                 onPointerEnter={() => setHoverId(project.id)}
                 onPointerLeave={() => setHoverId((current) => (current === project.id ? null : current))}
@@ -332,7 +337,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
                     >
                       {project.title}
                     </div>
-                    {!compact ? <div className="truncate text-[11px] text-muted-foreground">{project.sub}</div> : null}
+                    {!compact ? <div className="truncate text-[11px] text-muted-foreground">{t(project.sub)}</div> : null}
                   </div>
                 ) : null}
               </button>
@@ -363,7 +368,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
             <div className={cn('relative flex size-full flex-col', compact ? 'p-3' : 'p-6 [@container_demo_(max-height:440px)]:p-4')}>
               <div data-reveal className="flex items-center justify-between">
                 {closeButton('back')}
-                {!compact ? <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-success">Active</span> : null}
+                {!compact ? <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-success">{t('Active')}</span> : null}
               </div>
               <div data-dst="media" className={cn('mt-3 w-full rounded-2xl', compact ? 'min-h-0 flex-1' : 'h-[44%] shrink-0 [@container_demo_(max-height:440px)]:h-auto [@container_demo_(max-height:440px)]:min-h-0 [@container_demo_(max-height:440px)]:flex-1')} style={{ background: art(selected.hue) }} />
               <div data-dst="title" className={cn('w-fit font-semibold tracking-tight', compact ? 'mt-2 text-sm' : 'mt-5 text-[22px] leading-7 [@container_demo_(max-height:440px)]:mt-3 [@container_demo_(max-height:440px)]:text-lg [@container_demo_(max-height:440px)]:leading-6')}>
@@ -371,18 +376,18 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
               </div>
               {!compact ? (
                 <>
-                  <p data-reveal className="mt-1.5 max-w-[34rem] [@container_demo_(max-height:440px)]:hidden text-[13px] leading-5 text-muted-foreground">{selected.desc}</p>
+                  <p data-reveal className="mt-1.5 max-w-[34rem] [@container_demo_(max-height:440px)]:hidden text-[13px] leading-5 text-muted-foreground">{t(selected.desc)}</p>
                   <div className="mt-4 grid grid-cols-3 gap-2.5 [@container_demo_(max-height:440px)]:mt-3">
                     {stats.map(([label, value, Icon]) => (
                       <div key={label} data-reveal className="rounded-xl border border-border bg-card px-3 py-2.5">
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Icon className="size-3.5" />{label}</div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Icon className="size-3.5" />{t(label)}</div>
                         <div className="mt-0.5 text-[13px] font-medium">{value}</div>
                       </div>
                     ))}
                   </div>
                   <div data-reveal className="mt-auto flex items-center gap-2 pt-3">
-                    <span className="inline-flex h-8 items-center rounded-lg bg-primary px-3.5 text-[12px] font-medium text-primary-foreground">Open project</span>
-                    <span className="text-[12px] text-muted-foreground">Owner · {selected.owner}</span>
+                    <span className="inline-flex h-8 items-center rounded-lg bg-primary px-3.5 text-[12px] font-medium text-primary-foreground">{t('Open project')}</span>
+                    <span className="text-[12px] text-muted-foreground">{t('Owner · {owner}', { owner: selected.owner })}</span>
                   </div>
                 </>
               ) : null}
@@ -395,10 +400,10 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
               <div data-reveal className={cn('flex items-center justify-between', compact ? 'mt-2 w-[62%]' : 'mt-4 w-[58%]')}>
                 <div className="min-w-0">
                   <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[15px]')}>{selected.title}</div>
-                  {!compact ? <div className="text-[12px] text-muted-foreground">{selected.sub} · 2400 × 1500</div> : null}
+                  {!compact ? <div className="text-[12px] text-muted-foreground">{t(selected.sub)} · 2400 × 1500</div> : null}
                 </div>
                 {!compact ? (
-                  <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-medium text-primary-foreground"><DownloadIcon className="size-3.5" />Download</span>
+                  <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-medium text-primary-foreground"><DownloadIcon className="size-3.5" />{t('Download')}</span>
                 ) : null}
               </div>
             </div>
@@ -406,18 +411,18 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
           {example === 'list' ? (
             <div className={cn('relative flex size-full flex-col', compact ? 'p-2.5' : 'p-5')}>
               <div data-reveal className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Inspector</span>
+                <span className="text-[10px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Inspector')}</span>
                 {closeButton('x')}
               </div>
               <div data-dst="media" className={cn('mt-2.5 w-full rounded-xl', compact ? 'h-[46%]' : 'aspect-[2/1]')} style={{ background: art(selected.hue) }} />
               <div data-dst="title" className={cn('w-fit font-semibold tracking-tight', compact ? 'mt-2 text-[12px]' : 'mt-4 text-lg leading-6')}>{selected.title}</div>
               {!compact ? (
                 <>
-                  <p data-reveal className="mt-1 text-[12px] leading-5 text-muted-foreground">{selected.desc}</p>
+                  <p data-reveal className="mt-1 text-[12px] leading-5 text-muted-foreground">{t(selected.desc)}</p>
                   <dl className="mt-4 divide-y divide-border rounded-xl border border-border bg-background text-[12px]">
-                    {([['Owner', selected.owner], ['Members', String(selected.members)], ['Updated', selected.updated]] as const).map(([label, value]) => (
+                    {([['Owner', selected.owner], ['Members', String(selected.members)], ['Updated', t(selected.updated)]] as const).map(([label, value]) => (
                       <div key={label} data-reveal className="flex items-center justify-between px-3 py-2">
-                        <dt className="text-muted-foreground">{label}</dt>
+                        <dt className="text-muted-foreground">{t(label)}</dt>
                         <dd className="font-medium">{value}</dd>
                       </div>
                     ))}

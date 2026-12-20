@@ -20,13 +20,17 @@ import {
   UploadIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, layoutBox, useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { OriginAwareMenuConfig } from './index'
 import { computePlacement } from './utils'
 import type { Placement } from './utils'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type MenuId = 'new' | 'view' | 'more'
 type Item = { id: string; label: string; icon?: LucideIcon; hint?: string; danger?: boolean; checked?: boolean; separatorBefore?: boolean }
@@ -91,7 +95,7 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
   const [place, setPlace] = useState<Placement>({ left: 0, top: 0, side: 'bottom', align: 'start', originX: 0, originY: 0 })
   const [hoverItem, setHoverItem] = useState<string | null>(null)
   const [hoverTrigger, setHoverTrigger] = useState<MenuId | null>(null)
-  const [status, setStatus] = useState('6 items')
+  const [status, setStatus] = useState(() => t('6 items'))
   const gap = 6
 
   const openMenu = useCallback(
@@ -110,10 +114,10 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
     const menu = menuRef.current
     const trigger = triggerRefs.current.get(activeId)
     if (!root || !menu || !trigger) return
-    const rootRect = root.getBoundingClientRect()
-    const t = trigger.getBoundingClientRect()
+    // Layout pixels throughout, like offsetWidth and the left/top it is written to (the stage may be shown scaled).
+    const rootRect = layoutBox(root, root)
     const next = computePlacement(
-      { left: t.left - rootRect.left, top: t.top - rootRect.top, width: t.width, height: t.height },
+      layoutBox(trigger, root),
       { width: menu.offsetWidth, height: menu.offsetHeight },
       { width: rootRect.width, height: rootRect.height },
       { gap, margin: compact ? 6 : 10, originMode: config.originMode },
@@ -169,14 +173,15 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
-      const current = items.indexOf(document.activeElement as HTMLElement)
+      const focused = focusWithin(menuRef.current)
+      const current = focused ? items.indexOf(focused) : -1
       const next = event.key === 'ArrowDown' ? (current + 1) % items.length : (current - 1 + items.length) % items.length
       items[next]?.focus({ preventScroll: true })
     }
   }
 
   const choose = (item: Item) => {
-    setStatus(`${item.label.replace('…', '')} selected`)
+    setStatus(t('“{item}” selected', { item: t(item.label).replace('…', '') }))
     close(true)
   }
 
@@ -216,9 +221,9 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
             className={triggerClass('new', cn('bg-foreground px-3 text-background', compact && 'px-2.5', activeId === 'new' && open && 'bg-foreground text-background opacity-90'))}
           >
             <PlusIcon className="size-3.5" aria-hidden />
-            New
+            {t('New')}
           </button>
-          {!compact ? <div className="text-[13px] font-semibold tracking-tight">Project Files</div> : null}
+          {!compact ? <div className="text-[13px] font-semibold tracking-tight">{t('Project Files')}</div> : null}
           <button
             ref={(element) => {
               if (element) triggerRefs.current.set('view', element)
@@ -233,7 +238,7 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
             className={triggerClass('view', cn('px-2.5 text-muted-foreground', hoverTrigger === 'view' && 'bg-muted text-foreground'))}
           >
             <ListIcon className="size-3.5" aria-hidden />
-            View
+            {t('View')}
             <ChevronDownIcon className="size-3 opacity-60" aria-hidden />
           </button>
         </div>
@@ -246,7 +251,7 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
               <li key={file.name} className={cn('flex items-center gap-3 rounded-lg', compact ? 'h-7 px-1.5 text-[12px]' : 'h-10 px-2 text-[13px]')}>
                 <Icon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
                 <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
-                <span className="text-[12px] text-tertiary">{file.meta}</span>
+                <span className="text-[12px] text-tertiary">{t(file.meta)}</span>
               </li>
             )
           })}
@@ -263,7 +268,7 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
             }}
             type="button"
             data-demo="trigger-more"
-            aria-label="More actions"
+            aria-label={t('More actions')}
             aria-haspopup="menu"
             aria-expanded={open && activeId === 'more'}
             onPointerEnter={() => setHoverTrigger('more')}
@@ -280,7 +285,7 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
       <div
         ref={menuRef}
         role="menu"
-        aria-label={activeId === 'new' ? 'New' : activeId === 'view' ? 'View' : 'More actions'}
+        aria-label={activeId === 'new' ? t('New') : activeId === 'view' ? t('View') : t('More actions')}
         data-demo="menu"
         data-state={open ? 'open' : 'closed'}
         data-side={place.side}
@@ -329,7 +334,7 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
                 )}
               >
                 {Icon ? <Icon className={cn('shrink-0', compact ? 'size-3.5' : 'size-4', item.danger ? 'text-error' : 'text-muted-foreground')} aria-hidden /> : null}
-                <span className="flex-1 truncate">{item.label}</span>
+                <span className="flex-1 truncate">{t(item.label)}</span>
                 {item.checked ? <CheckIcon className="size-3.5 text-muted-foreground" aria-hidden /> : null}
                 {item.hint && !compact ? <span className="text-[12px] text-tertiary">{item.hint}</span> : null}
               </div>

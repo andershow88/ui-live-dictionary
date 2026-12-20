@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/misc'
 import { useSettings } from '@/stores/settings'
 import { useLibrary } from '@/stores/library'
 import { getCategory } from '@/registry/categories'
+import { useT } from '@/i18n'
 
 /* Secondary pages are code-split; the library and inspector are part of the main bundle so the
    card → inspector View Transition never waits for a network request. */
@@ -21,13 +22,16 @@ const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then(
 const AboutPage = lazy(() => import('@/features/about/AboutPage').then((m) => ({ default: m.AboutPage })))
 const LearnPage = lazy(() => import('@/features/learn/LearnPage').then((m) => ({ default: m.LearnPage })))
 const ContrastPage = lazy(() => import('@/features/contrast/ContrastPage').then((m) => ({ default: m.ContrastPage })))
+const AssistantPage = lazy(() => import('@/features/assistant/AssistantPage').then((m) => ({ default: m.AssistantPage })))
+const StatisticsPage = lazy(() => import('@/features/assistant/statistics/StatisticsPage').then((m) => ({ default: m.StatisticsPage })))
 
 function NotFound() {
+  const t = useT()
   return (
     <div className="mx-auto max-w-[1100px] px-(--page-padding) py-10">
-      <EmptyState icon={<CompassIcon />} title="Page not found" description="The address does not match any page in UI Live Dictionary.">
+      <EmptyState icon={<CompassIcon />} title={t('Page not found')} description={t('The address does not match any page in UI Live Dictionary.')}>
         <Button asChild variant="outline" size="sm">
-          <Link to="/patterns">Go to the library</Link>
+          <Link to="/patterns">{t('Go to the library')}</Link>
         </Button>
       </EmptyState>
     </div>
@@ -35,20 +39,21 @@ function NotFound() {
 }
 
 function RouteError() {
+  const t = useT()
   const error = useRouteError()
-  const message = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : error instanceof Error ? error.message : 'Unknown error'
+  const message = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : error instanceof Error ? error.message : t('Unknown error')
   return (
     <div className="mx-auto max-w-[1100px] px-(--page-padding) py-10">
-      <EmptyState icon={<AlertTriangleIcon />} title="Something went wrong" description="This page failed to render. Your saved data is not affected.">
+      <EmptyState icon={<AlertTriangleIcon />} title={t('Something went wrong')} description={t('This page failed to render. Your saved data is not affected.')}>
         <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-          Reload
+          {t('Reload')}
         </Button>
         <Button asChild variant="ghost" size="sm">
-          <Link to="/patterns">Go to the library</Link>
+          <Link to="/patterns">{t('Go to the library')}</Link>
         </Button>
       </EmptyState>
       <details className="mx-auto max-w-md text-xs text-muted-foreground">
-        <summary className="cursor-pointer">Technical details</summary>
+        <summary className="cursor-pointer">{t('Technical details')}</summary>
         <pre className="mt-2 overflow-auto rounded-lg bg-muted p-3 whitespace-pre-wrap">{message}</pre>
       </details>
     </div>
@@ -78,6 +83,10 @@ export const router = createBrowserRouter([
           { path: 'learn', element: <LearnPage /> },
           { path: 'learn/:pathId', element: <LearnPage /> },
           { path: 'contrast', element: <ContrastPage /> },
+          { path: 'assistant', element: <AssistantPage /> },
+          // Before the conversations: "statistics" is a page of its own, not the id of a conversation.
+          { path: 'assistant/statistics', element: <StatisticsPage /> },
+          { path: 'assistant/:conversationId', element: <AssistantPage /> },
           { path: 'glossary', element: <GlossaryPage /> },
           { path: 'glossary/:termId', element: <GlossaryPage /> },
           { path: 'settings', element: <SettingsPage /> },

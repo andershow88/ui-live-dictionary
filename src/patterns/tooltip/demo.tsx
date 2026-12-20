@@ -2,11 +2,15 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { BoldIcon, CodeIcon, ItalicIcon, Link2Icon, ListIcon, UnderlineIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useDemoClock, useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { layoutBox, layoutPoint, useDemoClock, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn, MOD } from '@/lib/utils'
 import type { TooltipConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Tool = { id: string; label: string; shortcut: string[]; icon: LucideIcon }
 
@@ -92,9 +96,9 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
     if (baseline) {
       cancelOpen()
       openCancel.current = timers.after(NATIVE_DELAY, () => {
-        const root = rootRef.current?.getBoundingClientRect()
-        const p = pointerAt.current
-        setPos({ x: p.x - (root?.left ?? 0) + 10, y: p.y - (root?.top ?? 0) + 20, side: 'bottom' })
+        const root = rootRef.current
+        const p = root ? layoutPoint({ clientX: pointerAt.current.x, clientY: pointerAt.current.y }, root) : pointerAt.current
+        setPos({ x: p.x + 10, y: p.y + 20, side: 'bottom' })
         tipNow.current = id
         setTip(id)
       })
@@ -154,29 +158,29 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
     const button = buttons.current.get(tip)
     const el = tipRef.current
     if (!root || !button || !el) return
-    const r = root.getBoundingClientRect()
-    const b = button.getBoundingClientRect()
+    // Layout pixels, like offsetWidth and the translate (the stage may be shown scaled).
+    const r = layoutBox(root, root)
+    const b = layoutBox(button, root)
     const w = el.offsetWidth
     const h = el.offsetHeight
     let side = config.side
-    if (side === 'bottom' && b.bottom - r.top + h > r.height - 4 && b.top - r.top - h > 4) side = 'top'
-    if (side === 'top' && b.top - r.top - h < 4 && b.bottom - r.top + h < r.height - 4) side = 'bottom'
-    const x = Math.min(Math.max(b.left - r.left + b.width / 2 - w / 2, 6), r.width - w - 6)
-    const y = side === 'bottom' ? b.bottom - r.top : b.top - r.top - h
+    if (side === 'bottom' && b.bottom + h > r.height - 4 && b.top - h > 4) side = 'top'
+    if (side === 'top' && b.top - h < 4 && b.bottom + h < r.height - 4) side = 'bottom'
+    const x = Math.min(Math.max(b.left + b.width / 2 - w / 2, 6), r.width - w - 6)
+    const y = side === 'bottom' ? b.bottom : b.top - h
     setPos({ x, y, side })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tip])
 
   const current = TOOLS.find((tool) => tool.id === tip)
-  const text = (
-    <>
-      {pressed.bold ? <strong className="font-semibold">Release notes</strong> : 'Release notes'} for version 2.4 are{' '}
+  const text = t.rich('<notes>Release notes</notes> for version 2.4 are <status>ready for review</status>.', {
+    notes: (children) => (pressed.bold ? <strong className="font-semibold">{children}</strong> : children),
+    status: (children) => (
       <span className={cn(pressed.italic && 'italic', pressed.underline && 'underline decoration-1 underline-offset-2', pressed.link && 'text-accent-blue-text underline underline-offset-2', pressed.code && 'rounded bg-muted px-1 font-mono text-[0.92em]')}>
-        ready for review
+        {children}
       </span>
-      .
-    </>
-  )
+    ),
+  })
 
   return (
     <div
@@ -192,10 +196,10 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
       }}
     >
       <div className={cn('flex size-full flex-col items-center', compact ? 'pt-5' : 'pt-14')}>
-        <p className={cn('mb-3 font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'mb-2 text-[9.5px]' : 'text-[11px]')}>Release notes · Draft</p>
+        <p className={cn('mb-3 font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'mb-2 text-[9.5px]' : 'text-[11px]')}>{t('Release notes · Draft')}</p>
         <div
           role="toolbar"
-          aria-label="Text formatting"
+          aria-label={t('Text formatting')}
           data-demo="toolbar"
           onKeyDown={onToolbarKeyDown}
           className={cn('flex items-center rounded-xl border border-border bg-card shadow-sm', compact ? 'gap-0.5 p-1' : 'gap-1 p-1.5')}
@@ -214,7 +218,7 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
                 type="button"
                 data-demo={`tool-${tool.id}`}
                 data-tool={tool.id}
-                aria-label={tool.label}
+                aria-label={t(tool.label)}
                 aria-pressed={on}
                 aria-describedby={showing && !baseline ? tipId : undefined}
                 tabIndex={rove === index ? 0 : -1}
@@ -273,7 +277,7 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
           {/* Transparent padding bridges the gap so the pointer can travel from the button onto the tooltip. */}
           <div className={pos.side === 'bottom' ? 'pt-2' : 'pb-2'}>
             <div className={cn('flex items-center gap-2 rounded-lg bg-foreground text-background shadow-popover', compact ? 'px-2 py-1 text-[10.5px]' : 'px-2.5 py-1.5 text-[12.5px]')}>
-              <span className="font-medium whitespace-nowrap">{current?.label}</span>
+              <span className="font-medium whitespace-nowrap">{current ? t(current.label) : null}</span>
               <span className="flex items-center gap-0.5 whitespace-nowrap opacity-75" aria-hidden>
                 {current?.shortcut.map((key) => (
                   <kbd key={key} className="rounded bg-background/20 px-1 text-[10.5px] leading-4 font-medium">
@@ -293,7 +297,7 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
           className="pointer-events-none absolute top-0 left-0 z-30 border border-border bg-popover px-1.5 py-0.5 whitespace-nowrap text-popover-foreground shadow-xs"
           style={{ transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`, visibility: tip ? 'visible' : 'hidden', fontSize: compact ? 10.5 : 12, fontFamily: 'system-ui, sans-serif' }}
         >
-          {current?.label}
+          {current ? t(current.label) : null}
         </div>
       )}
     </div>

@@ -7,6 +7,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ToggleSquashConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Geometry of the switch in px. The thumb travels `track - thumb - 2 × inset`. */
 const SIZES = {
@@ -152,8 +156,8 @@ export default function ToggleSquashDemo({ config, variant, size }: DemoProps<To
       <div className={cn('w-full overflow-hidden rounded-xl bg-card text-card-foreground shadow-md ring-1 ring-border', compact ? 'max-w-[270px]' : 'max-w-[440px]')}>
         {!compact ? (
           <div className="border-b border-separator px-5 py-3.5">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Network</div>
-            <div className="mt-0.5 text-[15px] font-semibold">Data &amp; sync</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Network')}</div>
+            <div className="mt-0.5 text-[15px] font-semibold">{t('Data & sync')}</div>
           </div>
         ) : null}
         <ul>
@@ -163,11 +167,11 @@ export default function ToggleSquashDemo({ config, variant, size }: DemoProps<To
                 <row.icon className={compact ? 'size-3.5' : 'size-[18px]'} />
               </span>
               <div className="min-w-0 flex-1">
-                <div className={cn('truncate font-medium', compact ? 'text-[13px]' : 'text-sm')}>{row.label}</div>
-                {!compact ? <div className="truncate text-[12.5px] text-muted-foreground">{row.description}</div> : null}
+                <div className={cn('truncate font-medium', compact ? 'text-[13px]' : 'text-sm')}>{t(row.label)}</div>
+                {!compact ? <div className="truncate text-[12.5px] text-muted-foreground">{t(row.description)}</div> : null}
               </div>
               <SquashSwitch
-                label={row.label}
+                label={t(row.label)}
                 checked={values[row.key]}
                 onChange={(next) => setValues((previous) => ({ ...previous, [row.key]: next }))}
                 config={config}

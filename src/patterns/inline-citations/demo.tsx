@@ -1,10 +1,14 @@
 import { useId, useRef, useState } from 'react'
 import { BookOpenIcon, SparklesIcon } from 'lucide-react'
-import { useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
+import { showsFocus, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { InlineCitationsConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Fictional internal documents; the answer is a scripted paraphrase of the snippets. */
 export const SOURCES = [
@@ -41,7 +45,8 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
   const cancelScroll = useRef<(() => void) | null>(null)
 
   const sentences = compact ? ANSWER.slice(0, 2) : ANSWER
-  const popWidth = compact ? 176 : 270
+  // Wide enough in a card for the longest document line (German) to stay on one line.
+  const popWidth = compact ? 204 : 270
   const sourceId = (n: number) => `${uid}-source-${n}`
   const popId = `${uid}-preview`
 
@@ -65,7 +70,7 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
     const item = list?.querySelector<HTMLElement>(`[data-source="${n}"]`)
     setPreview(null)
     setSelected(n)
-    setAnnounce(`Source ${n}: ${SOURCES[n - 1].doc}`)
+    setAnnounce(t('Source {n}: {doc}', { n, doc: t(SOURCES[n - 1].doc) }))
     if (!list || !item) return
     cancelScroll.current?.()
     const to = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, item.offsetTop - 6))
@@ -92,19 +97,19 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
           return (
             <span key={i}>
               <span data-sentence={sentence.src} className={cn('rounded-[5px] px-0.5 -mx-0.5 box-decoration-clone', !reduced && 'transition-colors duration-200', on && 'bg-[var(--highlight)]')}>
-                {sentence.text}
+                {t(sentence.text)}
               </span>
               {enhanced ? (
                 <button
                   type="button"
                   data-demo={`chip-${sentence.src}`}
-                  aria-label={`Source ${sentence.src}: ${SOURCES[sentence.src - 1].doc}`}
+                  aria-label={t('Source {n}: {doc}', { n: sentence.src, doc: t(SOURCES[sentence.src - 1].doc) })}
                   aria-describedby={activeN === sentence.src ? popId : undefined}
                   onPointerEnter={(event) => show(sentence.src, event.currentTarget)}
                   onPointerLeave={scheduleHide}
                   onFocus={(event) => {
                     show(sentence.src, event.currentTarget)
-                    setRinged(keyboard.current || event.currentTarget.matches(':focus-visible') ? sentence.src : null)
+                    setRinged(keyboard.current || showsFocus(event.currentTarget) ? sentence.src : null)
                   }}
                   onBlur={() => {
                     scheduleHide()
@@ -148,10 +153,10 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
         >
           <div className="flex items-center gap-1.5">
             <BookOpenIcon className={cn('shrink-0 text-accent-blue-text', compact ? 'size-3' : 'size-3.5')} aria-hidden />
-            <span className={cn('font-semibold tracking-tight', compact ? 'text-[10px]' : 'text-[13px]')}>{SOURCES[preview.n - 1].title}</span>
+            <span className={cn('font-semibold tracking-tight', compact ? 'text-[10px]' : 'text-[13px]')}>{t(SOURCES[preview.n - 1].title)}</span>
           </div>
-          <div className={cn('mt-0.5 text-muted-foreground', compact ? 'text-[9px]' : 'text-[11.5px]')}>{SOURCES[preview.n - 1].doc}</div>
-          <p className={cn('mt-1.5 border-l-2 border-border pl-2 text-foreground', compact ? 'text-[9.5px] leading-[1.4]' : 'text-[12.5px] leading-[1.5]')}>{SOURCES[preview.n - 1].snippet}</p>
+          <div className={cn('mt-0.5 text-muted-foreground', compact ? 'text-[9px]' : 'text-[11.5px]')}>{t(SOURCES[preview.n - 1].doc)}</div>
+          <p className={cn('mt-1.5 border-l-2 border-border pl-2 text-foreground', compact ? 'line-clamp-2 text-[9.5px] leading-[1.4]' : 'text-[12.5px] leading-[1.5]')}>{t(SOURCES[preview.n - 1].snippet)}</p>
         </div>
       ) : null}
     </div>
@@ -162,7 +167,7 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
       ref={listRef}
       tabIndex={0}
       role="region"
-      aria-label="Sources"
+      aria-label={t('Sources')}
       data-demo="sources"
       className={cn('relative overflow-y-auto overscroll-contain rounded-lg border border-border bg-background outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-[62px]' : 'h-[96px] @min-[520px]:h-[128px]')}
     >
@@ -177,8 +182,8 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
           >
             <span className={cn('mt-px grid shrink-0 place-items-center rounded-md bg-accent-blue/15 font-semibold text-accent-blue-text tabular-nums', compact ? 'size-4 text-[9px]' : 'size-5 text-[11px]')}>{source.n}</span>
             <div className="min-w-0">
-              <div className={cn('font-medium', compact ? 'truncate text-[10px] leading-4' : 'text-[12.5px] leading-5')}>{source.doc}</div>
-              {!compact ? <div className="text-[12px] leading-[1.45] text-muted-foreground">{source.snippet}</div> : null}
+              <div className={cn('font-medium', compact ? 'truncate text-[10px] leading-4' : 'text-[12.5px] leading-5')}>{t(source.doc)}</div>
+              {!compact ? <div className="text-[12px] leading-[1.45] text-muted-foreground">{t(source.snippet)}</div> : null}
             </div>
           </li>
         ))}
@@ -186,10 +191,10 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
     </div>
   ) : (
     <div className="rounded-lg border border-border bg-background px-3 py-2" data-demo="sources">
-      <div className={cn('mb-1 font-medium text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12px]')}>Sources</div>
+      <div className={cn('mb-1 font-medium text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12px]')}>{t('Sources')}</div>
       <ul className={cn('space-y-0.5 text-foreground underline decoration-border underline-offset-2', compact ? 'text-[9.5px]' : 'text-[12.5px]')}>
         {(compact ? SOURCES.slice(0, 2) : SOURCES).map((source) => (
-          <li key={source.n}>{source.doc}</li>
+          <li key={source.n}>{t(source.doc)}</li>
         ))}
       </ul>
     </div>
@@ -204,17 +209,17 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
               <span className="grid size-6 place-items-center rounded-md bg-accent-blue/15 text-accent-blue-text">
                 <SparklesIcon className="size-3.5" aria-hidden />
               </span>
-              <span className="text-[13px] font-semibold tracking-tight">Policy Assistant</span>
-              <span className="ml-auto text-[11.5px] text-muted-foreground">Scripted demo · fictional documents</span>
+              <span className="text-[13px] font-semibold tracking-tight">{t('Policy Assistant')}</span>
+              <span className="ml-auto text-[11.5px] text-muted-foreground">{t('Scripted demo · fictional documents')}</span>
             </div>
             <div className="hidden justify-end @min-[520px]:flex">
-              <p className="rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[13px]">{QUESTION}</p>
+              <p className="rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[13px]">{t(QUESTION)}</p>
             </div>
           </>
         ) : null}
         {answer}
         <div className="flex flex-col gap-1.5">
-          {enhanced ? <div className={cn('font-medium text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12px]')}>Sources · {SOURCES.length}</div> : null}
+          {enhanced ? <div className={cn('font-medium text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12px]')}>{t('Sources · {count}', { count: SOURCES.length })}</div> : null}
           {sources}
         </div>
       </div>
@@ -241,12 +246,15 @@ export const script: ScriptFactory<InlineCitationsConfig> = (b, { variant, size 
           b.hidePointer(),
           b.caption(null),
         ]
+  // A preview opens below its chip and stays open while the pointer is on it. Wherever the text wraps, a later chip
+  // can lie under the preview of an earlier one, so the pointer visits the chips from the last to the first: it comes
+  // from below, moves up or along the line, and never has to cross the open preview to reach the next chip.
   if (size === 'card')
     return [
       b.pointer('mouse', { at: [0.85, 0.85] }),
-      ...b.hover('[data-demo="chip-1"]', { duration: 800, dwell: 1000 }),
-      ...b.hover('[data-demo="chip-2"]', { duration: 500, dwell: 900 }),
-      ...b.click('[data-demo="chip-2"]', { moveDuration: 200 }),
+      ...b.hover('[data-demo="chip-2"]', { duration: 800, dwell: 1000 }),
+      ...b.hover('[data-demo="chip-1"]', { duration: 500, dwell: 900 }),
+      ...b.click('[data-demo="chip-1"]', { moveDuration: 200 }),
       b.wait(1200),
       b.hidePointer(),
     ]
@@ -254,22 +262,23 @@ export const script: ScriptFactory<InlineCitationsConfig> = (b, { variant, size 
     b.mark('Chips'),
     b.caption('Each claim carries a numbered citation'),
     b.pointer('mouse', { at: [0.85, 0.85] }),
-    ...b.hover('[data-demo="chip-1"]', { duration: 900, dwell: 1500 }),
-    b.notice('The supported sentence is highlighted and the source previewed', { target: '[data-sentence="1"]', placement: 'top', hold: 2400 }),
-    b.wait(900),
-    ...b.hover('[data-demo="chip-2"]', { duration: 600, dwell: 1200 }),
+    ...b.hover('[data-demo="chip-4"]', { duration: 900, dwell: 300 }),
+    b.notice('The supported sentence is highlighted and the source previewed', { target: '[data-sentence="4"]', placement: 'top', hold: 2400 }),
+    b.wait(2100),
+    ...b.hover('[data-demo="chip-3"]', { duration: 600, dwell: 1200 }),
     b.mark('Jump to source'),
     b.caption('Activating a chip scrolls the sources panel and focuses the source'),
-    ...b.click('[data-demo="chip-3"]', { moveDuration: 700 }),
+    ...b.click('[data-demo="chip-3"]', { moveDuration: 200 }),
     b.wait(1000),
-    b.notice('Source 3 is scrolled into view and highlighted', { target: '[data-source="3"]', placement: 'top', hold: 2200 }),
-    b.wait(1200),
+    b.notice('Source 3 is scrolled into view and highlighted', { target: '[data-source="3"]', placement: 'top', hold: 1700 }),
+    b.wait(1800),
     b.mark('Keyboard'),
     b.caption('Focus shows the same preview, and Escape closes it'),
     b.hidePointer(),
-    b.tab({ to: '[data-demo="chip-4"]' }),
+    // Focus is on the source the jump moved it to, the last stop of the demo: Tab wraps to the first chip.
+    b.tab({ to: '[data-demo="chip-1"]' }),
     b.wait(1300),
-    b.key('Escape', { target: '[data-demo="chip-4"]' }),
+    b.key('Escape', { target: '[data-demo="chip-1"]' }),
     b.wait(900),
     b.caption(null),
   ]

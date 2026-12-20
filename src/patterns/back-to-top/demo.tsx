@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { BackToTopConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const ENTRIES = [
   { version: '4.2.0', title: 'Faster incremental builds', text: 'Module graphs are cached between runs, so rebuilding after a small edit no longer starts from scratch.', tag: 'Performance' },
@@ -101,7 +105,7 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
           data-scrolling="false"
           tabIndex={0}
           role="region"
-            aria-label="Release notes"
+            aria-label={t('Release notes')}
           onScroll={onScroll}
           onWheel={interrupt}
           onTouchStart={interrupt}
@@ -110,21 +114,21 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
         >
           <div className={cn('mx-auto', compact ? '' : 'max-w-[600px]')}>
             <div className={compact ? 'pb-2' : 'pb-6'}>
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">Changelog</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">{t('Changelog')}</div>
               <h2 ref={topRef} data-demo="top" tabIndex={-1} className={cn('mt-0.5 rounded-sm font-semibold tracking-tight text-foreground outline-none focus:underline focus:decoration-accent-blue focus:decoration-2 focus:underline-offset-4', compact ? 'text-base' : 'text-2xl')}>
-                Release notes
+                {t('Release notes')}
               </h2>
-              {compact ? null : <p className="mt-1.5 text-sm text-muted-foreground">Everything that changed in Meridian, newest first.</p>}
+              {compact ? null : <p className="mt-1.5 text-sm text-muted-foreground">{t('Everything that changed in Meridian, newest first.')}</p>}
             </div>
             <ol className={compact ? 'space-y-2' : 'space-y-6'}>
               {ENTRIES.map((entry) => (
                 <li key={entry.version} className={cn('border-t border-border', compact ? 'pt-2' : 'pt-5')}>
                   <div className="flex items-center gap-2">
                     <span className={cn('rounded-md bg-muted font-mono font-medium text-muted-foreground tabular-nums', compact ? 'px-1 text-[9px]' : 'px-1.5 py-0.5 text-xs')}>{entry.version}</span>
-                    <span className={cn('rounded-full bg-accent-blue/10 font-medium text-accent-blue-text', compact ? 'px-1.5 text-[8px]' : 'px-2 py-0.5 text-[11px]')}>{entry.tag}</span>
+                    <span className={cn('rounded-full bg-accent-blue/10 font-medium text-accent-blue-text', compact ? 'px-1.5 text-[8px]' : 'px-2 py-0.5 text-[11px]')}>{t(entry.tag)}</span>
                   </div>
-                  <h3 className={cn('font-semibold text-foreground', compact ? 'mt-1 text-[11px]' : 'mt-2 text-base')}>{entry.title}</h3>
-                  {compact ? null : <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{entry.text}</p>}
+                  <h3 className={cn('font-semibold text-foreground', compact ? 'mt-1 text-[11px]' : 'mt-2 text-base')}>{t(entry.title)}</h3>
+                  {compact ? null : <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t(entry.text)}</p>}
                 </li>
               ))}
             </ol>
@@ -133,7 +137,7 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
         <button
           type="button"
           data-demo="button"
-          aria-label="Back to top"
+          aria-label={t('Back to top')}
           onClick={returnToTop}
           onPointerEnter={() => setHover(true)}
           onPointerLeave={() => {
@@ -173,7 +177,7 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
       </div>
       {compact ? null : (
         <div className="pointer-events-none absolute bottom-8 left-8 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-medium text-background tabular-nums shadow-md" data-demo="status">
-          Scrolled {offset} px · button {visible ? 'shown' : `at ${threshold} px`}
+          {visible ? t('Scrolled {offset} px · button shown', { offset }) : t('Scrolled {offset} px · button at {threshold} px', { offset, threshold })}
         </div>
       )}
     </div>
@@ -204,7 +208,7 @@ export const script: ScriptFactory<BackToTopConfig> = (b, { config, variant, siz
     b.pointer('mouse', { at: [0.55, 0.55] }),
     b.wait(900),
     b.mark('Scroll down'),
-    b.caption(`The button appears after scrolling past ${config.threshold} px`),
+    b.caption(t('The button appears after scrolling past {threshold} px', { threshold: config.threshold })),
     b.scroll(SCROLLER, { by: past, duration: 1900 }),
     b.notice('It fades and scales in once the threshold is passed', { target: BUTTON, placement: 'left', hold: 2200 }),
     b.wait(700),

@@ -1,0 +1,32 @@
+import type { Dictionary } from '../../core'
+
+/** Sidebar and navigation. */
+export default {
+  'Interaction reference': 'Interaktionsreferenz',
+  'Search & commands': 'Suche & Befehle',
+  'Search patterns and commands': 'Patterns und Befehle durchsuchen',
+  'Search…': 'Suchen…',
+  'patterns and commands': 'in Patterns und Befehlen',
+  'Main navigation': 'Hauptnavigation',
+  Library: 'Bibliothek',
+  Categories: 'Kategorien',
+  Tools: 'Werkzeuge',
+  'All Patterns': 'Alle Patterns',
+  Favorites: 'Favoriten',
+  'Recently Viewed': 'Zuletzt angesehen',
+  Collections: 'Sammlungen',
+  Assistant: 'Assistent',
+  Statistics: 'Statistiken',
+  'AI statistics': 'KI-Statistiken',
+  'Motion Lab': 'Motion Lab',
+  Compare: 'Vergleichen',
+  'Learning Paths': 'Lernpfade',
+  Glossary: 'Glossar',
+  'Contrast Checker': 'Kontrastprüfer',
+  Settings: 'Einstellungen',
+  About: 'Über',
+  'Expand sidebar': 'Seitenleiste ausklappen',
+  'Collapse sidebar': 'Seitenleiste einklappen',
+  Collapse: 'Einklappen',
+  Language: 'Sprache',
+} satisfies Dictionary

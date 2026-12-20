@@ -14,7 +14,7 @@ import {
   XCircleIcon,
 } from 'lucide-react'
 import type { AnyPattern, ImplementationExample, PatternConfig } from '@/registry/types'
-import { getPattern } from '@/registry/patterns'
+import { usePatternLookup } from '@/registry/localize'
 import { getCategory } from '@/registry/categories'
 import { DIFFICULTIES, ENVIRONMENTS, LEARNING_STATES, MOTION_TYPES, NAME_STATUSES, PATTERN_TYPES, PERFORMANCE_CLASSES, PERSONAL_STATUSES, PLATFORMS, TRIGGERS } from '@/registry/taxonomy'
 import type { LearningState, PersonalStatus } from '@/registry/taxonomy'
@@ -31,6 +31,7 @@ import { DOCS_TABS, type DocsTab } from './docs-tabs'
 import { DocsSkeleton } from './DocsPlaceholder'
 import { NameStatusBadge } from './NameStatusBadge'
 import { cn, formatRelativeTime } from '@/lib/utils'
+import { useT } from '@/i18n'
 import { AddToCollectionMenu } from './AddToCollectionMenu'
 
 
@@ -50,25 +51,26 @@ export function DocsTabs({
   shareUrl: string
 }) {
   const { module, error, retry } = useDocsModule(pattern)
+  const t = useT()
   return (
     <TabsPrimitive.Root value={tab} onValueChange={(value) => onTabChange(value as DocsTab)} className="min-w-0">
-      <TabsPrimitive.List aria-label="Documentation" className="no-scrollbar -mx-1 flex gap-0.5 overflow-x-auto border-b px-1">
+      <TabsPrimitive.List aria-label={t('Documentation')} className="no-scrollbar -mx-1 flex gap-0.5 overflow-x-auto border-b px-1">
         {DOCS_TABS.map((entry) => (
           <TabsPrimitive.Trigger
             key={entry.value}
             value={entry.value}
             className="relative h-10 shrink-0 rounded-t-md px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors duration-(--duration-hover) outline-hidden hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 data-[state=active]:text-foreground data-[state=active]:after:absolute data-[state=active]:after:inset-x-2 data-[state=active]:after:-bottom-px data-[state=active]:after:h-0.5 data-[state=active]:after:rounded-full data-[state=active]:after:bg-foreground"
           >
-            {entry.label}
+            {t(entry.label)}
           </TabsPrimitive.Trigger>
         ))}
       </TabsPrimitive.List>
       <div className="pt-6 pb-16">
         {error ? (
           <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            The documentation could not be loaded.{' '}
+            {t('The documentation could not be loaded.')}{' '}
             <Button variant="link" size="sm" onClick={retry}>
-              Try again
+              {t('Try again')}
             </Button>
           </div>
         ) : !module ? (
@@ -169,31 +171,32 @@ function KeyValue({ rows }: { rows: Array<[string, React.ReactNode]> }) {
 
 function OverviewTab({ pattern, docs }: { pattern: AnyPattern; docs: NonNullable<ReturnType<typeof useDocsModule>['module']>['documentation'] }) {
   const c = pattern.classification
+  const t = useT()
   return (
     <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-7">
-        <Section title="What it is">
+        <Section title={t('What it is')}>
           <Prose>{docs.overview.whatItIs}</Prose>
         </Section>
-        <Section title="How it works">
+        <Section title={t('How it works')}>
           <Prose>{docs.overview.howItWorks}</Prose>
         </Section>
         <div className="grid gap-7 md:grid-cols-2">
-          <Section title="Trigger">
+          <Section title={t('Trigger')}>
             <Prose>{docs.overview.trigger}</Prose>
           </Section>
-          <Section title="Why it is useful">
+          <Section title={t('Why it is useful')}>
             <Prose>{docs.overview.whyUseful}</Prose>
           </Section>
         </div>
-        <Section title="How it feels">
+        <Section title={t('How it feels')}>
           <Prose>{docs.overview.userExperience}</Prose>
         </Section>
-        <Section title="Commonly used in">
+        <Section title={t('Commonly used in')}>
           <Chips items={docs.overview.commonlyUsed} />
         </Section>
         {docs.useCases.length ? (
-          <Section title="Practical use cases">
+          <Section title={t('Practical use cases')}>
             <div className="overflow-hidden rounded-xl ring-card">
               {docs.useCases.map((useCase) => (
                 <div key={useCase.context} className="grid gap-1 border-b border-separator px-4 py-3 last:border-b-0 sm:grid-cols-[180px_1fr] sm:gap-4">
@@ -205,7 +208,7 @@ function OverviewTab({ pattern, docs }: { pattern: AnyPattern; docs: NonNullable
           </Section>
         ) : null}
         {docs.references.length ? (
-          <Section title="References">
+          <Section title={t('References')}>
             <ul className="space-y-1.5">
               {docs.references.map((reference) => (
                 <li key={reference.url}>
@@ -223,23 +226,23 @@ function OverviewTab({ pattern, docs }: { pattern: AnyPattern; docs: NonNullable
 
       <aside className="space-y-5">
         <div className="rounded-xl bg-card p-4 ring-card">
-          <SectionLabel className="mb-3">Terminology</SectionLabel>
+          <SectionLabel className="mb-3">{t('Terminology')}</SectionLabel>
           <div className="text-[13px]">
             <div className="flex items-center gap-2">
               <span className="font-semibold">{pattern.name}</span>
               <NameStatusBadge pattern={pattern} />
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{NAME_STATUSES[pattern.nameStatus].description}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{t(NAME_STATUSES[pattern.nameStatus].description)}</p>
             <dl className="mt-3 space-y-2">
               {pattern.originalName ? (
                 <div>
-                  <dt className="text-xs text-muted-foreground">Original supplied name</dt>
+                  <dt className="text-xs text-muted-foreground">{t('Original supplied name')}</dt>
                   <dd className="font-medium">“{pattern.originalName}”</dd>
                 </div>
               ) : null}
               {pattern.aliases.length ? (
                 <div>
-                  <dt className="text-xs text-muted-foreground">Also known as</dt>
+                  <dt className="text-xs text-muted-foreground">{t('Also known as')}</dt>
                   <dd>{pattern.aliases.join(' · ')}</dd>
                 </div>
               ) : null}
@@ -253,30 +256,33 @@ function OverviewTab({ pattern, docs }: { pattern: AnyPattern; docs: NonNullable
           </div>
         </div>
         <div className="rounded-xl bg-card p-4 ring-card">
-          <SectionLabel className="mb-3">Classification</SectionLabel>
+          <SectionLabel className="mb-3">{t('Classification')}</SectionLabel>
           <KeyValue
             rows={[
-              ['Type', c.types.map((t) => PATTERN_TYPES[t]).join(', ')],
-              ['Trigger', c.triggers.map((t) => TRIGGERS[t]).join(', ')],
-              ['Motion', c.motion.map((t) => MOTION_TYPES[t]).join(', ') || '—'],
-              ['Platforms', c.platforms.map((t) => PLATFORMS[t]).join(', ')],
-              ['Technology', c.environments.map((t) => ENVIRONMENTS[t]).join(', ')],
-              ['Difficulty', DIFFICULTIES[pattern.difficulty]],
+              [t('Type'), c.types.map((type) => t(PATTERN_TYPES[type])).join(', ')],
+              [t('Trigger'), c.triggers.map((trigger) => t(TRIGGERS[trigger])).join(', ')],
+              [t('Motion'), c.motion.map((motion) => t(MOTION_TYPES[motion])).join(', ') || '—'],
+              [t('Platforms'), c.platforms.map((platform) => t(PLATFORMS[platform])).join(', ')],
+              [t('Technology'), c.environments.map((environment) => t(ENVIRONMENTS[environment])).join(', ')],
+              [t('Difficulty'), t(DIFFICULTIES[pattern.difficulty])],
               [
-                'Performance',
+                t('Performance'),
                 <span key="perf">
-                  {PERFORMANCE_CLASSES[c.performance]}
+                  {t(PERFORMANCE_CLASSES[c.performance])}
                   <span className="mt-0.5 block text-xs text-muted-foreground">{c.performanceNote}</span>
                 </span>,
               ],
               [
-                'Categories',
+                t('Categories'),
                 <span key="cats" className="flex flex-wrap gap-1">
-                  {pattern.categories.map((id) => (
-                    <Link key={id} to={`/categories/${id}`} className="text-accent-blue-text hover:underline">
-                      {getCategory(id)?.label}
-                    </Link>
-                  ))}
+                  {pattern.categories.map((id) => {
+                    const category = getCategory(id)
+                    return (
+                      <Link key={id} to={`/categories/${id}`} className="text-accent-blue-text hover:underline">
+                        {category ? t(category.label) : null}
+                      </Link>
+                    )
+                  })}
                 </span>,
               ],
             ]}
@@ -290,22 +296,23 @@ function OverviewTab({ pattern, docs }: { pattern: AnyPattern; docs: NonNullable
 /* ——— Playground (parameter reference) ——— */
 
 function PlaygroundTab({ pattern, config }: { pattern: AnyPattern; config: PatternConfig }) {
+  const t = useT()
   return (
     <div className="space-y-6">
       <p className="max-w-[72ch] text-[13.5px] leading-relaxed text-muted-foreground">
-        Adjust the parameters in the configuration panel — the live preview, the implementation code and the AI prompt update immediately. Double-click a parameter label or slider to reset it.
-        The configuration is stored in the page URL, so the link reproduces exactly what you see.
+        {t('Adjust the parameters in the configuration panel — the live preview, the implementation code and the AI prompt update immediately. Double-click a parameter label or slider to reset it.')}{' '}
+        {t('The configuration is stored in the page URL, so the link reproduces exactly what you see.')}
       </p>
       {pattern.parameters.length ? (
         <div className="overflow-x-auto rounded-xl ring-card">
           <table className="w-full min-w-[560px] text-left text-[13px]">
             <thead className="border-b bg-muted/40 text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
               <tr>
-                <th className="px-4 py-2 font-semibold">Parameter</th>
-                <th className="px-4 py-2 font-semibold">Effect</th>
-                <th className="px-4 py-2 font-semibold">Range</th>
-                <th className="px-4 py-2 font-semibold">Default</th>
-                <th className="px-4 py-2 font-semibold">Current</th>
+                <th className="px-4 py-2 font-semibold">{t('Parameter')}</th>
+                <th className="px-4 py-2 font-semibold">{t('Effect')}</th>
+                <th className="px-4 py-2 font-semibold">{t('Range')}</th>
+                <th className="px-4 py-2 font-semibold">{t('Default')}</th>
+                <th className="px-4 py-2 font-semibold">{t('Current')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-separator">
@@ -319,10 +326,10 @@ function PlaygroundTab({ pattern, config }: { pattern: AnyPattern; config: Patte
                       : parameter.type === 'select' || parameter.type === 'segmented'
                         ? parameter.options.map((o) => o.label).join(' / ')
                         : parameter.type === 'boolean'
-                          ? 'On / Off'
+                          ? t('On / Off')
                           : parameter.type === 'easing'
-                            ? 'CSS easing function'
-                            : 'Colour'}
+                            ? t('CSS easing function')
+                            : t('Colour')}
                   </td>
                   <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">{formatValue(parameter, pattern.defaults[parameter.key])}</td>
                   <td className={cn('px-4 py-2.5 whitespace-nowrap tabular-nums', config[parameter.key] !== pattern.defaults[parameter.key] && 'font-semibold text-accent-blue-text')}>
@@ -334,10 +341,10 @@ function PlaygroundTab({ pattern, config }: { pattern: AnyPattern; config: Patte
           </table>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">This demonstration has no adjustable parameters.</p>
+        <p className="text-sm text-muted-foreground">{t('This demonstration has no adjustable parameters.')}</p>
       )}
       {pattern.presets.length ? (
-        <Section title="Presets">
+        <Section title={t('Presets')}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {pattern.presets.map((preset) => (
               <div key={preset.id} className="rounded-xl bg-card p-3.5 ring-card">
@@ -365,14 +372,15 @@ function ImplementationTab({
 }) {
   const [active, setActive] = useState(examples[0]?.id ?? '')
   const example = examples.find((e) => e.id === active) ?? examples[0]
+  const t = useT()
   return (
     <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-6">
         {examples.length ? (
           <div>
             <div className="mb-3 flex flex-wrap items-center gap-3">
-              <SegmentedControl value={example?.id ?? ''} onValueChange={setActive} options={examples.map((e) => ({ value: e.id, label: e.label }))} aria-label="Implementation language" size="sm" />
-              <span className="text-xs text-muted-foreground">Generated from the current configuration</span>
+              <SegmentedControl value={example?.id ?? ''} onValueChange={setActive} options={examples.map((e) => ({ value: e.id, label: e.label }))} aria-label={t('Implementation language')} size="sm" />
+              <span className="text-xs text-muted-foreground">{t('Generated from the current configuration')}</span>
             </div>
             {example ? (
               <>
@@ -381,7 +389,7 @@ function ImplementationTab({
                 </p>
                 {example.dependencies?.length ? (
                   <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <PackageIcon className="size-3.5" /> Dependencies:
+                    <PackageIcon className="size-3.5" /> {t('Dependencies:')}
                     {example.dependencies.map((dependency) => (
                       <code key={dependency} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px] text-foreground">
                         {dependency}
@@ -399,42 +407,42 @@ function ImplementationTab({
             ) : null}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No code examples for this entry.</p>
+          <p className="text-sm text-muted-foreground">{t('No code examples for this entry.')}</p>
         )}
       </div>
       <aside className="space-y-6">
-        <Section title="Animated properties">
+        <Section title={t('Animated properties')}>
           <Chips items={docs.technical.animationProperties} mono />
         </Section>
-        <Section title="Techniques">
+        <Section title={t('Techniques')}>
           <BulletList items={docs.technical.implementationTechniques} />
         </Section>
-        <Section title="Timing & easing">
+        <Section title={t('Timing & easing')}>
           <KeyValue
             rows={[
-              ['Timing', docs.technical.suggestedTiming],
-              ['Easing', docs.technical.suggestedEasing],
+              [t('Timing'), docs.technical.suggestedTiming],
+              [t('Easing'), docs.technical.suggestedEasing],
             ]}
           />
         </Section>
         {pattern.cssProperties.length ? (
-          <Section title="CSS properties">
+          <Section title={t('CSS properties')}>
             <Chips items={pattern.cssProperties} mono />
           </Section>
         ) : null}
         {pattern.jsApis.length ? (
-          <Section title="JavaScript APIs">
+          <Section title={t('JavaScript APIs')}>
             <Chips items={pattern.jsApis} mono />
           </Section>
         ) : null}
-        <Section title="Performance">
+        <Section title={t('Performance')}>
           <BulletList items={docs.technical.performance} />
         </Section>
-        <Section title="Accessibility">
+        <Section title={t('Accessibility')}>
           <BulletList items={docs.technical.accessibility} />
         </Section>
         {docs.technical.compatibility?.length ? (
-          <Section title="Browser support">
+          <Section title={t('Browser support')}>
             <BulletList items={docs.technical.compatibility} />
           </Section>
         ) : null}
@@ -447,24 +455,25 @@ function ImplementationTab({
 
 function BestPracticesTab({ docs }: { docs: NonNullable<ReturnType<typeof useDocsModule>['module']>['documentation'] }) {
   const b = docs.bestPractices
+  const t = useT()
   return (
     <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
-      <Section title="When to use it">
+      <Section title={t('When to use it')}>
         <BulletList items={b.whenToUse} icon={<CheckCircle2Icon />} tone="good" />
       </Section>
-      <Section title="When not to use it">
+      <Section title={t('When not to use it')}>
         <BulletList items={b.whenNotToUse} icon={<XCircleIcon />} tone="bad" />
       </Section>
-      <Section title="Recommended behaviour">
+      <Section title={t('Recommended behaviour')}>
         <BulletList items={b.recommendedBehavior} />
       </Section>
-      <Section title="Common mistakes">
+      <Section title={t('Common mistakes')}>
         <BulletList items={b.commonMistakes} icon={<AlertTriangleIcon />} tone="bad" />
       </Section>
-      <Section title="Mobile & touch">
+      <Section title={t('Mobile & touch')}>
         <BulletList items={b.mobile} />
       </Section>
-      <Section title="Reduced motion">
+      <Section title={t('Reduced motion')}>
         <Prose>{b.reducedMotion}</Prose>
       </Section>
     </div>
@@ -474,8 +483,10 @@ function BestPracticesTab({ docs }: { docs: NonNullable<ReturnType<typeof useDoc
 /* ——— Related ——— */
 
 function RelatedTab({ pattern }: { pattern: AnyPattern }) {
-  const related = pattern.relatedPatterns.map((r) => ({ ...r, pattern: getPattern(r.slug) })).filter((r) => r.pattern)
-  if (!related.length) return <p className="text-sm text-muted-foreground">No related patterns yet.</p>
+  const t = useT()
+  const find = usePatternLookup()
+  const related = pattern.relatedPatterns.map((r) => ({ ...r, pattern: find(r.slug) })).filter((r) => r.pattern)
+  if (!related.length) return <p className="text-sm text-muted-foreground">{t('No related patterns yet.')}</p>
   return (
     <div className="grid gap-3 md:grid-cols-2">
       {related.map(({ pattern: other, reason }) => (
@@ -485,7 +496,7 @@ function RelatedTab({ pattern }: { pattern: AnyPattern }) {
               <Link to={`/patterns/${other!.slug}`} className="text-[14px] font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-(--focus)">
                 {other!.name}
               </Link>
-              <p className="mt-0.5 text-xs text-muted-foreground">{getCategory(other!.categories[0])?.label}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t(getCategory(other!.categories[0])?.label ?? '')}</p>
             </div>
             <ArrowUpRightIcon className="size-4 text-muted-foreground transition-transform duration-(--duration-small) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </div>
@@ -493,7 +504,7 @@ function RelatedTab({ pattern }: { pattern: AnyPattern }) {
           <div className="relative z-10 mt-3">
             <Button asChild variant="ghost" size="xs" className="-ml-2">
               <Link to={`/compare?a=${pattern.slug}&b=${other!.slug}`}>
-                <Columns2Icon /> Compare side by side
+                <Columns2Icon /> {t('Compare side by side')}
               </Link>
             </Button>
           </div>
@@ -520,23 +531,25 @@ function UseThisPatternTab({
   const examples = useMemo(() => module.implementation(config), [module, config])
   const css = useMemo(() => (module.css ? module.css(config) : null), [module, config])
   const docs = module.documentation
+  const t = useT()
   const configLines = describeConfig(pattern.parameters, config)
+  // A text summary in the language of the documentation it summarizes.
   const implementationDetails = [
-    `${pattern.name} — implementation details`,
+    t('{name} — implementation details', { name: pattern.name }),
     '',
-    `Animated properties: ${docs.technical.animationProperties.join(', ')}`,
-    `Techniques: ${docs.technical.implementationTechniques.join('; ')}`,
-    `Suggested timing: ${docs.technical.suggestedTiming}`,
-    `Suggested easing: ${docs.technical.suggestedEasing}`,
-    pattern.cssProperties.length ? `CSS properties: ${pattern.cssProperties.join(', ')}` : '',
-    pattern.jsApis.length ? `JavaScript APIs: ${pattern.jsApis.join(', ')}` : '',
+    t('Animated properties: {list}', { list: docs.technical.animationProperties.join(', ') }),
+    t('Techniques: {list}', { list: docs.technical.implementationTechniques.join('; ') }),
+    t('Suggested timing: {value}', { value: docs.technical.suggestedTiming }),
+    t('Suggested easing: {value}', { value: docs.technical.suggestedEasing }),
+    pattern.cssProperties.length ? t('CSS properties: {list}', { list: pattern.cssProperties.join(', ') }) : '',
+    pattern.jsApis.length ? t('JavaScript APIs: {list}', { list: pattern.jsApis.join(', ') }) : '',
     '',
-    'Performance:',
+    t('Performance:'),
     ...docs.technical.performance.map((line) => `- ${line}`),
     '',
-    'Accessibility:',
+    t('Accessibility:'),
     ...docs.technical.accessibility.map((line) => `- ${line}`),
-    ...(configLines.length ? ['', 'Current configuration:', ...configLines.map((line) => `- ${line}`)] : []),
+    ...(configLines.length ? ['', t('Current configuration:'), ...configLines.map((line) => `- ${line}`)] : []),
   ]
     .filter((line, index, lines) => line !== '' || lines[index - 1] !== '')
     .join('\n')
@@ -548,33 +561,33 @@ function UseThisPatternTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="flex items-center gap-2 text-[14px] font-semibold">
-              <SparklesIcon className="size-4 text-accent-blue-text" /> AI implementation prompt
+              <SparklesIcon className="size-4 text-accent-blue-text" /> {t('AI implementation prompt')}
             </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">Reflects the live configuration. Paste it into Claude Code or another coding assistant.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t('Reflects the live configuration. Paste it into Claude Code or another coding assistant.')}</p>
           </div>
-          <CopyButton text={prompt} label="Copy AI Prompt" variant="default" size="sm" data-testid="copy-prompt" />
+          <CopyButton text={prompt} label={t('Copy AI Prompt')} variant="default" size="sm" data-testid="copy-prompt" />
         </div>
-        <pre className="max-h-[460px] overflow-auto rounded-xl border bg-muted/40 p-4 font-sans text-[13px] leading-[1.65] whitespace-pre-wrap" tabIndex={0} role="region" aria-label="AI prompt" data-testid="prompt-preview">
+        <pre className="max-h-[460px] overflow-auto rounded-xl border bg-muted/40 p-4 font-sans text-[13px] leading-[1.65] whitespace-pre-wrap" tabIndex={0} role="region" aria-label={t('AI prompt')} data-testid="prompt-preview">
           {prompt}
         </pre>
       </div>
       <aside className="space-y-5">
         <div className="rounded-xl bg-card p-4 ring-card">
-          <SectionLabel className="mb-3">Copy</SectionLabel>
+          <SectionLabel className="mb-3">{t('Copy')}</SectionLabel>
           <div className="grid gap-1.5">
-            <CopyRow label="Technical Name" text={pattern.name} />
-            <CopyRow label="Description" text={`${pattern.name}: ${pattern.description}`} />
-            <CopyRow label="Implementation Details" text={implementationDetails} />
-            {css ? <CopyRow label="CSS" text={css} /> : null}
-            {examples[0] ? <CopyRow label={`Code Example (${examples[0].label})`} text={examples[0].code} /> : null}
-            <CopyRow label="AI Prompt" text={prompt} />
-            <CopyRow label="Current Configuration" text={configurationJson} />
-            <CopyRow label="Share Link" text={shareUrl} icon={<Link2Icon />} />
+            <CopyRow label={t('Technical Name')} text={pattern.name} />
+            <CopyRow label={t('Description')} text={`${pattern.name}: ${pattern.description}`} />
+            <CopyRow label={t('Implementation Details')} text={implementationDetails} />
+            {css ? <CopyRow label={'CSS'} text={css} /> : null}
+            {examples[0] ? <CopyRow label={t('Code Example ({label})', { label: examples[0].label })} text={examples[0].code} /> : null}
+            <CopyRow label={t('AI Prompt')} text={prompt} />
+            <CopyRow label={t('Current Configuration')} text={configurationJson} />
+            <CopyRow label={t('Share Link')} text={shareUrl} icon={<Link2Icon />} />
           </div>
         </div>
         {configLines.length ? (
           <div className="rounded-xl bg-card p-4 ring-card">
-            <SectionLabel className="mb-3">Current configuration</SectionLabel>
+            <SectionLabel className="mb-3">{t('Current configuration')}</SectionLabel>
             <ul className="space-y-1 text-[13px]">
               {pattern.parameters.map((parameter) => (
                 <li key={parameter.key} className="flex justify-between gap-3">
@@ -591,13 +604,14 @@ function UseThisPatternTab({
 }
 
 function CopyRow({ label, text, icon }: { label: string; text: string; icon?: React.ReactNode }) {
+  const t = useT()
   return (
     <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-muted/50">
       <span className="flex items-center gap-2 text-[13px] [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
         {icon}
         {label}
       </span>
-      <CopyButton text={text} label="Copy" copiedLabel="Copied" variant="ghost" size="xs" aria-label={`Copy ${label}`} />
+      <CopyButton text={text} label={t('Copy')} copiedLabel={t('Copied')} variant="ghost" size="xs" aria-label={t('Copy {label}', { label })} />
     </div>
   )
 }
@@ -613,6 +627,7 @@ function NotesTab({ pattern }: { pattern: AnyPattern }) {
   const setLearning = useLibrary((s) => s.setLearning)
   const [draft, setDraft] = useState(note?.text ?? '')
   const [savedAt, setSavedAt] = useState<number | null>(note?.updatedAt ?? null)
+  const t = useT()
 
   useEffect(() => {
     if (draft === (note?.text ?? '')) return
@@ -628,17 +643,17 @@ function NotesTab({ pattern }: { pattern: AnyPattern }) {
       <div>
         <div className="mb-2 flex items-baseline justify-between">
           <label htmlFor="pattern-note" className="text-[14px] font-semibold">
-            Personal notes
+            {t('Personal notes')}
           </label>
           <span className="text-xs text-muted-foreground" aria-live="polite">
-            {savedAt ? `Saved ${formatRelativeTime(savedAt)}` : 'Saved automatically on this device'}
+            {savedAt ? t('Saved {time}', { time: formatRelativeTime(savedAt) }) : t('Saved automatically on this device')}
           </span>
         </div>
         <Textarea
           id="pattern-note"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={`Ideas for using ${pattern.name} — e.g. “Use on the MyUsage dashboard counters”, “Reduce damping for primary buttons”…`}
+          placeholder={t('Ideas for using {name} — e.g. “Use on the MyUsage dashboard counters”, “Reduce damping for primary buttons”…', { name: pattern.name })}
           className="min-h-[220px] text-[13.5px] leading-relaxed"
           maxLength={20000}
         />
@@ -646,28 +661,28 @@ function NotesTab({ pattern }: { pattern: AnyPattern }) {
       <div className="space-y-5">
         <div>
           <label className="mb-1.5 block text-[13px] font-medium" htmlFor="pattern-status">
-            Personal status
+            {t('Personal status')}
           </label>
           <Select
             id="pattern-status"
             value={status ?? 'none'}
             onValueChange={(value) => setStatus(pattern.slug, value === 'none' ? null : (value as PersonalStatus))}
-            options={[{ value: 'none', label: 'No status' }, ...Object.entries(PERSONAL_STATUSES).map(([value, label]) => ({ value, label }))]}
+            options={[{ value: 'none', label: t('No status') }, ...Object.entries(PERSONAL_STATUSES).map(([value, label]) => ({ value, label: t(label) }))]}
           />
         </div>
         <div>
-          <div className="mb-1.5 text-[13px] font-medium">Learning progress</div>
+          <div className="mb-1.5 text-[13px] font-medium">{t('Learning progress')}</div>
           <SegmentedControl
             value={learning}
             onValueChange={(value) => setLearning(pattern.slug, value as LearningState)}
-            options={Object.entries(LEARNING_STATES).map(([value, label]) => ({ value: value as LearningState, label }))}
-            aria-label="Learning progress"
+            options={Object.entries(LEARNING_STATES).map(([value, label]) => ({ value: value as LearningState, label: t(label) }))}
+            aria-label={t('Learning progress')}
             size="sm"
             fullWidth
           />
         </div>
         <div>
-          <div className="mb-1.5 text-[13px] font-medium">Collections</div>
+          <div className="mb-1.5 text-[13px] font-medium">{t('Collections')}</div>
           <AddToCollectionMenu slug={pattern.slug} name={pattern.name} variant="inline" />
         </div>
       </div>

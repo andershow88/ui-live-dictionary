@@ -1,4 +1,5 @@
 import { POINTER_EASING, cubicBezier } from '../animation/easing'
+import { screenScale } from '../animation/flip'
 import { dispatchKey, focusedElementIn, keyLabel, nextTabbable, setNativeValue, simulateFocus } from '../pointer-simulation/simulator'
 import type { KeyModifiers } from '../pointer-simulation/simulator'
 import type { DemoApi, Point, PointerKind, ScriptItem, ScriptRuntime, ScriptStep, Target } from './types'
@@ -119,6 +120,13 @@ async function travel(rt: ScriptRuntime, to: Point, duration: number, easing: (t
 }
 
 export class ScriptBuilder {
+  /** `translate` turns the English texts of captions, notices and chapter marks into the application language. */
+  private readonly translate: (text: string) => string
+
+  constructor(translate: (text: string) => string = (text) => text) {
+    this.translate = translate
+  }
+
   /** Shows the simulated pointer (mouse arrow or touch indicator). */
   pointer(kind: PointerKind = 'mouse', from: Target = DEFAULT_START): ScriptStep {
     return step('pointer', 0, (rt) => {
@@ -283,11 +291,15 @@ export class ScriptBuilder {
     })
   }
 
-  /** Relative drag by pixels from the current position (while pressed). */
+  /**
+   * Relative drag by pixels from the current position (while pressed). The distance is in layout pixels, like the
+   * demo's own thresholds and sizes: on a stage that is shown scaled the pointer travels the scaled distance.
+   */
   dragBy(dx: number, dy: number, options: { duration?: number; easing?: (t: number) => number } = {}): ScriptStep {
     const duration = options.duration ?? 600
     return step('drag', duration, async (rt) => {
-      const to = { x: rt.pointer.x + dx, y: rt.pointer.y + dy }
+      const scale = screenScale(rt.root)
+      const to = { x: rt.pointer.x + dx * scale, y: rt.pointer.y + dy * scale }
       await travel(rt, to, duration, options.easing ?? smooth, 0)
     })
   }
@@ -304,7 +316,7 @@ export class ScriptBuilder {
     ]
   }
 
-  /** Touch swipe across a target by dx/dy pixels. */
+  /** Touch swipe across a target by dx/dy layout pixels (see dragBy). */
   swipe(target: Target, options: { dx: number; dy?: number; duration?: number; holdAfter?: number; release?: boolean }): ScriptItem[] {
     return [
       step('touch', 0, async (rt) => ensurePointer(rt, 'touch')),
@@ -457,8 +469,9 @@ export class ScriptBuilder {
 
   /** Instructional caption at the bottom of the canvas (null hides it). */
   caption(text: string | null): ScriptStep {
+    const shown = text === null ? null : this.translate(text)
     return step('caption', 0, (rt) => {
-      if (rt.settings.showCaptions) rt.overlay.setCaption(text)
+      if (rt.settings.showCaptions) rt.overlay.setCaption(shown)
     })
   }
 
@@ -468,6 +481,7 @@ export class ScriptBuilder {
    * missing, hidden at this stage size or outside the demo) it is a general note at the top of the stage.
    */
   notice(text: string, options: { target?: Target; placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'; hold?: number } = {}): ScriptStep {
+    const shown = this.translate(text)
     return step('notice', 0, (rt) => {
       if (!rt.settings.showNotices) return
       const element = options.target ? rt.resolveElement(options.target) : null
@@ -477,8 +491,8 @@ export class ScriptBuilder {
       const root = rt.root.getBoundingClientRect()
       const visible = !!rect && (rect.width > 0 || rect.height > 0) && rect.right > root.left && rect.left < root.right && rect.bottom > root.top && rect.top < root.bottom
       const id = rt.overlay.addNotice({
-        text,
-        anchor: rect && visible ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+        text: shown,
+        anchor: rect && visible ? { left: rect.left - root.left, top: rect.top - root.top, width: rect.width, height: rect.height } : null,
         placement: options.placement ?? 'auto',
       })
       void rt.clock.sleep(options.hold ?? 2200, rt.signal).then(
@@ -498,7 +512,7 @@ export class ScriptBuilder {
         await fn({ api: rt.api, root: rt.root })
         if (duration > 0) await rt.sleep(duration)
       },
-      options.label,
+      options.label === undefined ? undefined : this.translate(options.label),
     )
   }
 
@@ -529,7 +543,7 @@ export class ScriptBuilder {
 
   /** Chapter marker on the progress bar. */
   mark(label: string): ScriptStep {
-    return step('mark', 0, () => {}, label)
+    return step('mark', 0, () => {}, this.translate(label))
   }
 
   /** Runs several steps at the same time; duration is the longest of them. */

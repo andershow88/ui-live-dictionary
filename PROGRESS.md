@@ -1,12 +1,13 @@
 # Progress — UI Live Dictionary
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-20_
 
 ## Current phase
-Phase 7 (expansion) of `IMPLEMENTATION_PLAN.md` is complete and reviewed in the working copy, together with the
-additions of 2026-12-19 below: 106 patterns, a reorganised sidebar, a top bar with breadcrumbs and a theme toggle with a circular reveal, a Contrast Checker, and
-the fixes of the review pass below; every check in Verification passes. The first release (38 patterns) is pushed
-to GitHub (`main`, `fc8b681`); this phase is not committed yet.
+Phases 9 to 11 of `IMPLEMENTATION_PLAN.md` are complete in the working copy: languages, search and preview
+stability, eight date patterns and the Assistant (9), the Assistant's statistics (10) and the final verification
+of the whole working copy (11), which found and corrected the defects listed under "Phase 11" below. 114 patterns
+in English and German. The results of the checks are in Verification. Phases 1–8 (106 patterns, the reorganised
+shell, the Contrast Checker) are on GitHub (`main`, `00e75be`); nothing since is committed.
 
 ## Phase 7 — expansion (2026-12-18, second session)
 - **Patterns 39–105** (67 new; inventory in `PATTERN_CHECKLIST.md`): forms (one-time code, inline validation,
@@ -169,7 +170,364 @@ pattern first for 7 of the 10 names; it now does for all 10. Changes:
   were (0.00 px). Screenshots reviewed: stage at 1440 × 900 and Compare at 1280 × 800, light and dark, outlined and
   filled, and the card preview.
 
-## Verification (2026-12-19, final run)
+## Phase 9 — languages, stability, date patterns and the Assistant (2026-12-19, third session)
+Requested by the owner, in this order: a language switch (English and German) for the whole application; a
+stable search (typing made the page jitter and lost input); a review of the display when searching for "date";
+card previews that overlapped (`date-range-picker`, `von-restorff-effect`); further modern date patterns; an AI
+assistant; and that no secret may reach GitHub.
+
+- **Two languages** (`docs/I18N.md`). English is the source language and the key of every text; German lives in
+  files next to it (`src/i18n/de/texts/*.ts` for the application, `index.de.ts` · `docs.de.ts` · `demo.de.ts` for
+  each pattern, `src/content/glossary/de/` for the glossary) and is loaded as its own chunk. The switch sits in
+  the sidebar above Settings: two buttons (Deutsch, English) in the open sidebar, one button that shows the
+  current language and switches to the other in the rail; Settings → Appearance has the same choice. The first
+  visit follows the browser's language; the choice persists; `<html lang>` follows it. Numbers, dates and plurals
+  go through `src/i18n/format.ts`. All 114 patterns (metadata, documentation, prompts, demonstrations, captions),
+  the shell, every page and the glossary are translated; the German interface uses the informal "du". Tests fail
+  on an application text without a German translation, on a German entry that nothing uses, on a pattern whose
+  German files do not match its English ones, and on a demonstration that renders an untranslated text.
+- **Search.** The search field owns its text and the address follows once typing pauses
+  (`src/hooks/use-url-state.ts`); the page never reads back an address it wrote itself, so fast typing can no
+  longer be overwritten by an older state, and the address is written a few times per second at most. The
+  library keeps its layout steady while results change. In German the search index holds the German texts plus
+  the English names, so terms of both languages find a pattern.
+- **Card previews.** Every demonstration can count on 300 × 187 px as a card (`CARD_LAYOUT` in
+  `components/preview/DemoStage.tsx`). A smaller preview (compact density, the thumbnail of a list row) shows
+  that same layout scaled down as a whole, instead of squeezing it until its parts overlap, and the demonstration
+  mounts once its size is known. `date-range-picker`, `von-restorff-effect` and the other previews that
+  overlapped were reworked for the card size.
+- **Patterns 107–114, dates and times** (inventory in `PATTERN_CHECKLIST.md`): `date-stepper` (a date box with
+  previous, next and Today, the owner's own example), `date-picker`, `segmented-date-field`, `week-strip`,
+  `month-year-picker`, `time-slot-picker`, `natural-language-date-input` and `calendar-heatmap`. All of them use
+  one day arithmetic (`src/lib/calendar.ts`: a day is a whole number, the days since 1970-01-01 in UTC, so nothing
+  depends on the time zone or the clock of the machine; months, week starts and ISO weeks are computed from it) and
+  treat 18 December 2026 as "today", so every demonstration shows the same dates on any day and in both languages.
+  Written by parallel agents from `docs/PATTERN_AUTHORING.md`, each with documentation, code examples, an AI
+  prompt, presets, a comparison, a reduced-motion alternative, German files and its own behaviour tests;
+  references only from a list of URLs checked beforehand (38 URLs, all answered with HTTP 200). Then reviewed in
+  the inspector at three window sizes, in the comparison view and at phone size, in both languages: notice
+  placements, a band kept free for the caption, long captions split in two, the date stepper's toolbar on a
+  phone-sized stage, the heatmap's position on narrow stages (below).
+- **Assistant** (`/assistant`, `docs/ARCHITECTURE.md` § Assistant; the one part of the application that talks to
+  an external service, at the owner's request). It starts empty and answers what is asked: it names a pattern
+  from a screenshot or a description, checks whether the library has it, shows library patterns as live cards,
+  advises on interface questions, notes a new pattern for adding after the user confirmed it, and writes prompts
+  for Claude Code in the application's language. The browser holds the conversations (IndexedDB) and runs the
+  tools; a local server part (`server/assistant/`, a Vite plugin on the dev and preview servers) adds the API key
+  and relays the answer, answers only this application on this computer and forwards only what the application
+  is built to send. Model (Claude Fable 5.2 by default), thinking mode (a gauge with five levels) and web search
+  are chosen in the message field for each message and as defaults under Settings → AI assistant, together with
+  the key's source, a connection test, the answer language and the number of web searches per request. Whether a
+  proposal already exists is decided by code (`duplicates.ts`: slug, names and other names in both languages,
+  ignoring case, punctuation, word order, plural endings and filler words), never by the model alone; a confirmed
+  proposal is saved as `pattern-requests/<slug>.md` with a build prompt for Claude Code. The application does
+  not generate pattern code.
+- **Secrets.** The API key is read at run time (own key file outside the repository → `ANTHROPIC_API_KEY` → the
+  dotenv file named by `ASSISTANT_ENV_FILE` in the uncommitted `.env.local`) and never reaches the browser, a
+  log, a file of the repository or an error message. `npm run check:secrets` scans what git would take (keys and
+  tokens of common services, private key blocks, credentials in URLs, values assigned to secret-looking names,
+  absolute home paths, file names that must not be committed); `.githooks/pre-commit` runs it once a working copy
+  enables it (`git config core.hooksPath .githooks`). `assignment.rtf` stays in the local working copy only.
+- **Engine: positions belong to the demo, not to the window.** The simulated pointer kept window coordinates, so
+  a page that scrolled while a demonstration played made every later press miss: the pointer was drawn where it
+  had been, and the press went to whatever had moved under it. Found when a screenshot scrolled the page during
+  playback; reproduced in 12 of 12 runs, and with a page scrolled by 60 px every 700 ms in `combobox`,
+  `tag-input` and `date-picker` (2 of 2 runs each). Every position is now measured from the top-left corner of
+  the demo root (`simulator.ts`, `resolveTargetPoint` in `controller.ts`, notice anchors in `builder.ts`, the
+  overlay store and `DemoOverlay`), and the window position is added only when an event is dispatched. This had
+  been so since the first release and affected every pattern.
+- **Engine: the part of a stage that is not on screen.** `document.elementsFromPoint` knows only what is visible.
+  In a short or phone-sized window, where the lower part of the stage is scrolled out of view, presses there
+  reached nothing. The simulator now finds the element from the layout in exactly that case (`hitByLayout`).
+- **Engine: the click ring** was drawn 18 px up and to the left of the click in every pattern (moved twice, by
+  its utility classes and by its keyframes); the keyframes now only scale it.
+- **`calendar-heatmap` on narrow stages** (the comparison view at 1280 × 760, phone widths): a hidden selection
+  ring kept the position of the first render and widened the scroll area, the grid scrolled to that end and stayed
+  there, out of sight. The ring is collapsed while hidden, and the scroll position follows the table's width.
+- **Scaffold.** `npm run pattern:create` writes the German files as well. A real run was checked: the pattern
+  it creates type-checks, passes its own tests (7), the language test (3), the registry contract (6) and the
+  coverage test, lints without a warning and plays in the browser in both languages; it was deleted afterwards.
+- **Card previews, measured while they play.** Every card was played at five widths (272–540 px) in the grid at
+  both densities and in the list view, in both languages, and every scripted press that missed was recorded.
+  `inline-citations`: the preview of one chip covered the next chip, so the following click reached the preview
+  (English at every width, German at three); its scripts now visit the chips from the last to the first, because a
+  preview opens below its chip, and the compact preview is narrower. Engine: where the browser's own hit test sees
+  nothing (a card scrolled out of view), `hitByLayout` took the rectangle around all lines of a wrapped inline
+  element as its box and so found the sentence instead of the chip at the end of its first line; it now tests
+  line by line (`getClientRects()`), with a unit test that fails against the earlier code.
+- **The room a demonstration can count on.** Stage layouts are written for 480 × 400 px and up. The canvas of the
+  inspector, of the comparison and of the Compare page could get lower than that in short windows (340, 320 and
+  300 px): six patterns in English and seven in German missed a press at 1280 × 600. No canvas is lower than
+  400 px now; the page scrolls instead. A stage that is still smaller than 480 × 400 px (phones, an upright
+  tablet, Quick Look in a short window) lays the demonstration out at that minimum and shows it scaled as a whole
+  (`STAGE_LAYOUT` in `DemoStage.tsx`, the same mechanism compact cards and list thumbnails use), instead of
+  cutting controls off: before, 17–18 patterns missed a press at 320 × 568, 9–10 at 375 × 812 and 4–6 at
+  430 × 932. Two layouts were tightened for the smallest stage as well (`swipe-actions`: lower rows on a short
+  stage, so its Undo bar stays above the caption; `faceted-filters`: the baseline's Apply button was cut by 12 px
+  at 482 × 400).
+- **Two units: what is measured on screen and what a demo writes.** `getBoundingClientRect()` and
+  `clientX`/`clientY` are screen pixels; styles, `offsetWidth`, `scrollLeft` and constants are layout pixels. They
+  are the same only on an unscaled stage, and a stage is scaled at every zoom other than 100 %, in a small window,
+  in a compact card (about 0.9) and in the thumbnail of a list row (about 0.37). Found through the popover's
+  thumbnail, whose panel lay outside its box so that the click on a link in it missed. A probe that plays a pattern
+  at zoom 100 % and 50 % and compares, in layout pixels, where every part comes to rest listed 17 of 114 patterns
+  before any change and 25 of the 36 measuring demos once the engine converted script distances.
+  Engine: the pixel values of a script (`offset`, `point`, `dragBy`, `swipe`) are layout pixels and are converted
+  for the simulated pointer, which like a real one moves on screen (a function target returns a point measured on
+  screen and is taken as it is); new helpers `layoutBox`, `layoutPoint` and the exported `screenScale` do the
+  conversion for a demo; unit tests at scales 1, 0.6 and 1.5, two of which fail without the conversion.
+  Demos: 32 of the 36 that measure were corrected (four only form ratios of two measurements, which need nothing):
+  floating parts placed from their trigger (`popover`, `tooltip`, `hover-card`, `dropdown-menu`, `context-menu`,
+  `origin-aware-menu`, `split-button`, `mention-autocomplete`, `product-tour`, `collapsible-sidebar`,
+  `chart-tooltip`, `focus-visible`), parts that follow the pointer (`custom-cursor`, `pointer-spotlight`,
+  `magnetic-button`, `velocity-tilt`, `fitts-law`, `circular-theme-reveal`), drags and gestures, where a distance
+  between two pointer positions became a translate, a size or a scroll offset or was compared with a threshold
+  (`bottom-sheet`, `drag-lift`, `resizable-panels`, `swipe-actions`, `toast-stack`, `pull-to-refresh`,
+  `rubber-band-overscroll`, `snap-carousel`, `cover-flow`, `container-query-card`, `breadcrumbs`,
+  `file-dropzone`), and `shared-element-transition` (the inverted transform and the Step Through guides) and
+  `scroll-reveal` (a row tolerance). Nothing changes at the normal size: each pattern's resting places at 100 %
+  were stored before the change and compared after it. The rule is in `CLAUDE.md`, `docs/ARCHITECTURE.md` and
+  `docs/PATTERN_AUTHORING.md`.
+- **Assistant, checked against the real API a second time (web search switched on).** Three defects that the
+  scripted server could not show, because it had been written from the same assumptions as the application:
+  (1) The API rejected every request that switched web search on: `web_search_20260318` is by default only
+  callable from code the model runs on Anthropic's servers, and a tool like that cannot be offered with a
+  `tool_addition` message. It is now declared with `allowed_callers: ['direct']` (the documented way to have the
+  model call the search itself); a conversation that began with the earlier declaration defines the tool in the
+  message instead of referring to it, so its tool list stays untouched; the scripted server enforces the same
+  rule with the API's wording, and the handler accepts exactly these two forms. (2) A web search called together
+  with a library search stayed "searching" for ever and lost its sources: the API runs such a search with the
+  next request and answers it at the start of the next answer. The runner now keeps an answer like that open
+  across the tool results (`awaitsServerTool`), as it already did for a paused turn. (3) A text with citations
+  arrives as one block per cited passage and was shown as fragments with a source list under each; the pieces are
+  now joined into one text, a cited passage is followed by the numbers of its sources (small raised marks that
+  open the source), and the sources are listed once. Each has a unit test that fails without the correction, the
+  scripted server reproduces all three situations (`mock:web`, `mock:mixed`, the earlier declaration), and the
+  end-to-end suite covers them. Real requests made for this: two answers with web search (22 s each, about
+  $0.25 each) and one small request in the shape of an earlier conversation (about $0.15), after the first
+  real test of the day (about $0.26); two rejected requests cost nothing.
+- **Regression suite** (`tests/e2e/regressions.spec.ts`): scrolling while a demonstration plays (also in the
+  comparison), the calendar heatmap on narrow stages, the library search (fast typing, corrections, steady
+  layout, clearing), the language switch (open sidebar, rail, phone drawer, German inspector and search), the
+  minimum canvas height, the scaled stage on a phone, the zoomed popover and scaled card previews.
+- **Smaller corrections from the review.** `password-strength-meter` describes its five segments correctly;
+  `snap-carousel` and `cover-flow` keep their English names in German (the German wording is an alias);
+  `origin-aware-menu` quotes the chosen item with the quotation marks of the language; four demos format rounded
+  numbers through the language's number format; the scaffold (`npm run pattern:create`) no longer produces a
+  lint warning.
+- **Decisions.** The owner approved the whole plan; four points had no separate answer and follow the plan's
+  recommendation: (1) adding a pattern means a saved request with a ready prompt, not code generated inside the
+  application; (2) the Assistant shares an API key with the owner's other tools through `ASSISTANT_ENV_FILE`;
+  (3) one small test with the real key (a few requests), every automated test against the scripted server;
+  (4) all eight proposed date patterns.
+
+## Phase 10 — statistics of the Assistant (2026-12-19, third session)
+Requested by the owner: a sub-item of the AI part with its statistics (requests, tokens, cost and so on) "for a
+clear control", shown in a modern way with line charts over time, a bar chart over time, freely chosen periods
+and the important key figures.
+
+- **Where.** Assistant → Statistics (`/assistant/statistics`): a sub-item under the Assistant in the open
+  sidebar and an icon of its own in the rail, a command in the palette, a link in the Assistant's header and a
+  row under Settings → AI assistant.
+- **What is counted.** The local server part writes one record per request it sends to the API
+  (`server/assistant/usage.ts`, fields in `docs/ARCHITECTURE.md` § Statistics): when, how long, which model and
+  thinking mode, the tokens by how they are billed, web searches, the estimated cost and how the request ended.
+  A record holds numbers and settings only: never a message, an image, a tool input or the key. The ledger is a
+  file in the user's configuration folder, outside the repository and readable by the user only; test mode keeps
+  its ledgers in memory and never touches that file. Counting starts with the first request after the feature
+  was added. Nothing was backfilled: the real test requests of phase 9 are not in it.
+- **What the page shows.** Eight key figures (estimated cost, requests, tokens, cost per request, share read
+  from the cache, web searches, conversations, response time), the first four with their change against the
+  period before and a small trend line. Cost over time as a line chart, per step or as a running total, with the
+  period before as a dashed line and the monthly budget as a limit line. Tokens over time as a stacked bar chart
+  by how they are billed. Requests over time as a line per model. Rankings by model, thinking mode and
+  conversation, for cost, tokens or requests. How the requests ended. A monthly budget with a projection; it
+  compares and never stops a request. The requests of the period as a list, as CSV and as JSON. Delete after a
+  confirmation.
+- **Periods and steps.** Today, the last 7, 30 or 90 days, this month, this year, all time, or two dates chosen
+  by hand; in steps of an hour, a day, a week or a month, as far as a step fits the period (2 to 200 steps). The
+  choice and the budget persist. Days are the calendar days of this computer; weeks begin on Monday in German
+  and on Sunday in English.
+- **Charts.** The application's own SVG components (`src/features/assistant/statistics/charts/`), no chart
+  library: one axis from zero in round steps, the readout of a whole step under the pointer (the column is the
+  target, not the mark), arrow keys that walk the steps and announce each one, and a table with the same numbers
+  for every chart. A model keeps its colour wherever it appears. The four chart colours were run through the
+  palette validator of the chart guideline on the card surface of both themes: no check fails; two of the light
+  colours have less than 3:1 against the card, which the legend, the names in the readout and the table view
+  answer.
+- **Numbers that say what they are.** Time before the first counted request and time that has not begun stays
+  empty in every chart and table instead of being drawn as zero. A period is compared with the one before only
+  when that one was counted in full. Costs are estimates from list prices and are named as such; a sum that
+  leaves requests out because they have no estimate (an answer another model took over, a model without a list
+  price) says how many. A request that was stopped or broke off counts with the input that is known, and its
+  cost is marked as a lower bound.
+- **Independent review.** A second agent read the finished feature without changing anything, with the task to
+  find defects in privacy, the separation of test mode and real use, the ledger file, the counting, the time
+  arithmetic and the tests. It found no path by which content or the key could reach the ledger, a log or an
+  answer of the server, and none by which test mode could reach the real file. What it did find was corrected,
+  each with a test: a ledger line cut off by a crash swallowed the record written after it (the line is closed
+  first now); the rankings, the budget and the average per request did not say that requests without an estimate
+  were missing in their sums; a delete reported success while the page kept the old numbers if the reading after
+  it failed (the server's confirmation empties the page now); "today" stayed yesterday on a page left open
+  overnight (the ledger is read again when the day changes); the period before counted as complete when counting
+  had begun in the middle of its first day; an hour that a clock change skips appeared as an empty step with the
+  name of the next one. Left as they are, on purpose: a ledger write that hangs delays the end of an answer (a
+  write that fails does not, and is logged); the server returns the whole ledger at once (about 250 bytes per
+  request).
+- **One request against the real API (2026-12-20, final build, normal mode).** A short question to Claude
+  Fable 5.2 in the lowest thinking mode, sent through the application: answered after 1.2 s; 16,784 input tokens
+  (16,780 of them written to the cache), 44 output tokens, estimated at $0.17, which is what the list prices give
+  for these numbers. The ledger went from no record to one, with the fields named above and nothing else; the
+  file can be read and written by its owner only (mode 600, its folder 700). The page showed the request in the
+  key figures, the three charts and the list. That record is the owner's first and stays where it is. The test
+  found one slip in the wording: an average of exactly one read "1 requests per conversation"; it is singular
+  now, in both languages, with a test.
+
+## Phase 11 — final verification (2026-12-20, third session)
+Every check was run on the whole working copy, the browser suites completely and in both browsers, seven times
+(the runs are listed under Verification). What they found, and what was done about it:
+
+- **Week strip: the visible text of a day was not part of its name.** axe (`label-content-name-mismatch`) on the
+  seven day buttons: each showed the weekday letter and the number, and was named with the full date. The letters
+  are now a layer of their own outside the buttons, hidden from assistive technology; a button shows the day
+  number, which its name contains (WCAG 2.5.3). The rendering is unchanged (compared pixel by pixel in both
+  browsers, six views each); the code example and the accessibility notes of the pattern say the same in both
+  languages.
+- **Two tests pressed faster than a person can.** One opened a popover before the zoom menu had handed the focus
+  back to its button (the menu's return of the focus then closed the popover); one reloaded the Contrast Checker
+  before the address had followed the swap of the colours (it follows after a pause of 250 ms). Both tests now
+  wait for what a person would see. The application was right in both cases.
+- **A test that failed only in WebKit and only under load led to a class of old defects.** What the script of a
+  demonstration did was taken for the person's input by the application around it. All of these are in the
+  committed version (`00e75be`) as well:
+  - A menu, the sort select, the filter popover or the command palette that was open while a demonstration played
+    closed with the script's next press, as on a press outside it (measured on the old build: after 0.5 to
+    0.7 s). One had to open it again, sometimes several times. Scripted events now end at the root element of
+    the document (`dispatchScripted`): React still delivers them to the demo, and what listens on `document` or
+    `window` hears the person only.
+  - Quick Look closed as soon as the demonstration inside it pressed Escape (`popover`: after 6 s), and so did an
+    open menu. Every layer of the shell now ignores an Escape that is not the person's (`ignoreScriptedEscape`).
+  - The shortcuts did nothing while a demonstration showed a dialog, a menu or a listbox of its own: Space did not
+    pause `date-range-picker` or `dropdown-menu`, Q did not open Quick Look on a page of results with such cards.
+    `modalOpen()` now counts the layers of the shell only.
+  - The script took the keyboard focus from the person. A number typed into a parameter field while the
+    demonstration played was committed half-typed or thrown away (the field lost the focus after 1.0 to 2.2 s),
+    the Configure popover of the Compare page closed (after 0.7 to 2.0 s), and somebody who started a
+    demonstration with Enter on Play lost their place and could not Tab on until the run was over. A script now
+    takes the real focus only for somebody who used the pointer last, in a window that is in front. For everybody
+    else (somebody who works with the keyboard, the focus in a field or on a value control outside the demo, a
+    layer of the shell open, the window in the background) a stage is driven like a card preview: it is `inert`
+    and the focus of the demonstration is emulated (`focusInUse`, `useFocusInUse`). A run that holds the real
+    focus keeps it through a key such as Space; one Tab leaves it.
+  - Quick Look did not do what its footer says. It opened with the focus on its favourite button: Space and ↵
+    marked the pattern as a favourite instead of pausing and opening the inspector, and the tooltip of that
+    button took the first Escape, so closing needed two. Once the demonstration inside had taken the focus, the
+    keys did nothing at all. Quick Look now puts the focus on the dialog, hears its keys there (also after ← →),
+    and its stage always emulates the focus. Measured in both browsers, also after a click inside the dialog.
+    A crawl of 13 pages that opened 64 layers with the keyboard found no other layer that one Escape did not
+    close.
+  - Under an open menu, select or dialog every press of the script missed its target: such a layer switches
+    pointer events off for the page under it. The script's own hit test now looks past that.
+- **The other half of the same class: a demonstration whose focus was emulated was not the same demonstration.**
+  Emulated focus existed before (card previews, the second stage of a comparison) and the corrections above use
+  it far more. It was incomplete: only the steps of a script sent focus events. 62 of the 114 demos move the
+  focus themselves (`element.focus()`), and inside an inert part of the page that call does nothing, so later
+  keys of the script went to the wrong element and steps were skipped without an error. Measured on the build
+  before the correction, by recording every state of a demo's content over a whole run, started once with a
+  click (real focus) and once with Enter on Play (emulated focus): 37 of 114 patterns differed. 11 of those
+  differ between any two runs (a measured time, a percentage or an offset in their text); in 26 the difference
+  was repeatable and came from the focus. The command palette showed 6 of its 33 states, the context menu 12
+  of 27, the dropdown menu 7 of 18, the segmented date field 3 of 12, and inline editing never showed "Title
+  can't be empty.". The same was true of every card preview and of the second stage of every comparison in the
+  committed version. Corrected in the engine, not in 62 demos:
+  - The emulated focus is complete. Inside a demo that emulates, `element.focus()` and `element.blur()` move the
+    emulated focus with the events and the order of a real change of focus. Demos ask the engine for the focused
+    element (`focusWithin`, 8 demos) and whether a focus is shown (`showsFocus`, 27 demos) instead of
+    `document.activeElement` and `:focus-visible`; a test reads the source of every demo and fails on either.
+  - It looks the same. The element with the emulated focus carries a mark that the `focus`, `focus-visible` and
+    `focus-within` variants of the stylesheet answer like the real focus. Before, CSS focus styles were missing
+    wherever the focus was emulated. "Shown" follows what Chromium and WebKit were measured to do with a focus
+    that a script moves for somebody who uses the pointer: shown on what is typed into, on nothing else. Inline
+    editing drew the focus that Enter returns to the value in previews only; it now draws it in both cases.
+  - While a script drives a demo, what the person does to the real focus is kept from the demo. A click on Loop
+    or Pause during a run blurred the field the script was typing into, and the field saved or closed (inline
+    editing showed 19 of its 37 states after two clicks on Loop; also in the committed version). The field now
+    keeps the focus of the demonstration as an emulated one, also when the person tabs away or the window goes
+    to the back.
+  After the corrections, the same measurement extended by the look of every element in every state (outline,
+  shadow, border colour, background, colour, opacity), on the final build with nothing else running: 101 of 114
+  patterns show the same states and look the same in every state with either focus. The other 13 have text
+  that depends on timing (a measured time, a percentage, an offset) and differ between two runs with the real
+  focus as well; their sequence of focused elements is the same with either focus, and 10 of them never focus
+  anything. In WebKit the 26 patterns that used to differ were compared: 25 show the same states and look, and
+  the text of `resizable-panels` follows its drag there and differs between two runs with the real focus too
+  (same sequence of focused elements). A measurement made while other checks were running reported more
+  differences of the timing kind (18 instead of 13); it was repeated alone. One mistake of mine on the way was
+  caught by the same care: the first version of the new `focus-within` rule made a library card show its
+  favourite button whenever its preview typed into a field. It now counts an emulated focus inside its demo
+  only, and a test holds that.
+- **Three demos that did something when their page loaded, on the development server only.** The multi-step
+  form moves the focus to its heading when the step changes, and skipped the first run of that effect with a
+  flag. React runs the effects of a mount twice in development, which defeated the flag:
+  `/patterns/multi-step-form` opened with the focus on the demo's heading (also in the committed version; the
+  production build, which the browser suites test, was not affected). Found by loading all 114 patterns on the
+  development server and reading where the focus is. A search for the same kind of flag, and a comparison of
+  every demo mounted with and without strict mode, found two more: the empty state announced "Create your first
+  project." in its status region on load, and the like count of the liquid heart slid in once. The three effects
+  now compare with the value they saw last. The pattern contract mounts every demo in strict mode and fails
+  when one takes the focus or starts with other text than without strict mode (both checks fail on the old
+  code).
+- **A failed load that nobody handled.** The shell fetches the documentation tabs ahead when the first screen is
+  idle. Leaving the page while that fetch was on its way was reported as an error of the page in WebKit (the cause
+  of the second test that failed under load); the same happened when the server did not answer. The fetch ahead
+  now fails without consequence. The glossary of the command palette kept a load that had failed for good; it is
+  tried again the next time the palette opens.
+
+Tests added with these corrections: `simulator.test.tsx` (events of a script end inside the application; the
+keyboard focus of the person; a demo that moves the focus itself; the focus of a demo while a script drives it;
+the script's pointer under a layer of the shell), `simulator.fresh.test.tsx`, `src/lib/shortcuts.test.ts`,
+`src/registry/focus-conventions.test.ts`, `src/content/glossary/lazy.test.tsx`, a test of the week strip, and two
+groups in `tests/e2e/regressions.spec.ts` (the shell while a demonstration plays, 20 tests in each browser; a
+part of the application that is fetched ahead). The tests of the glossary loader and of the fetch ahead were run
+against the old code as well and fail there.
+
+## Verification (2026-12-20, working copy)
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | 0 errors, 485 warnings (see below) |
+| Unit / integration | `npm test` | 1,931 / 1,931 pass (54 files) |
+| Production build | `npm run build` | Pass, no warnings |
+| End-to-end | `npm run test:e2e` | 1,322 tests in Chromium and WebKit: 1,208 pass, 0 fail, 114 skipped by design (9.9 min) |
+| Secrets | `npm run check:secrets` | 965 files that git tracks or would add: nothing found (self-test: 39 samples behave as expected) |
+
+The browser suites were run completely seven times during the final verification. Runs one to three were made
+while the Assistant's statistics were still being reviewed: 1,160 passed and 6 failed, then 1,164 and 2, then
+1,182 and 0. The failures were the week strip's accessibility finding, the two tests that pressed too fast, and
+the WebKit test that led to the class of defects around the focus and the events of a script (Phase 11). Run
+four, after those corrections: 1,188 passed, 0 failed. Runs five to seven, after the work on the emulated
+focus and with the ten tests added for it (each runs in both browsers): 1,208 passed, 0 failed, every time.
+Each followed a correction (the three demos that acted on load, the wording in the statistics); the seventh
+is the state described here.
+The 114 skipped tests are checks that are made in one browser only (every comparison at its narrowest size and
+the paste of a file, in Chromium).
+
+Lint: 442 of the warnings are in files of the last commit (which had 444), 43 in files added since: 23 in the
+Assistant (13 of them in the statistics) and 20 in the eight date patterns. They are of the kinds described under
+Known limitations.
+
+Measured on the final state besides the suites (probes that play every one of the 114 patterns on the development
+server and report each scripted press that missed its target, every warning and every error): the stage at 1440 × 900,
+in the comparison at 1280 × 760, in a window 600 px high, at 320 × 568, 375 × 812, 390 × 844, 430 × 932 and 768 ×
+1024, each in English and in German; at zoom 50 % (English) and 75 % (German); the card previews in the grid
+(comfortable and compact, five card widths) and in the list, in both languages. No finding in any of them. A zoomed
+stage places every element as the unzoomed one does (75 % and 150 %, within 4 px, all 114). The probes of the shell
+during playback were repeated on the final build in both browsers: 64 layers opened with the keyboard on 13 pages each
+close with one Escape; a field of the shell keeps the focus for the 12 s of five demonstrations; the Configure popover
+of the comparison stays open; a click on Loop during a run changes no state of seven demonstrations that type or move
+the focus.
+
+## Verification of the committed version (`00e75be`, 2026-12-19)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | Pass |
@@ -233,12 +591,50 @@ default settings (0 frames).
   all 16 placement combinations), not every caption of every pattern against every parameter value.
 - At playback speeds above 1×, simulated flick gestures are faster too, which can change momentum-based
   outcomes slightly.
-- Pattern metadata (all `index.ts`) is in the initial bundle by design: search and filters need it. With 106
-  patterns this chunk is ~481 kB (~131 kB gzip); splitting inspector-only metadata (parameters, presets,
-  relation reasons) into lazy chunks would reduce it.
+- Pattern metadata (all `index.ts`) is in the initial bundle by design: search and filters need it. With 114
+  patterns this chunk is ~523 kB (~143 kB gzip); splitting inspector-only metadata (parameters, presets,
+  relation reasons) into lazy chunks would reduce it. The German texts are a chunk of their own (~515 kB,
+  ~164 kB gzip) that is loaded only when German is chosen.
+
+Added with phases 9 and 10:
+- **Small stages.** On a phone the whole demonstration is shown smaller (scale about 0.6 at 320 px, 0.75 at
+  390 px, 0.83 at 430 px, 0.97 on an upright 768 px tablet) instead of in a phone layout of its own per pattern.
+  At the smallest stage sizes a caption can lie over the lowest row of a demonstration, and a notice label can
+  briefly overlap secondary content. Notices about motion are also shown in the reduced-motion alternative.
+- **Card previews.** A few labels are cut short in the smallest card tiles (`hick-law`, the figures of
+  `collapsible-sidebar`, the status line of `context-menu`). `product-tour`: its popover touches the right edge of
+  the card in the second step and covers the top of the chart it points at in the third, the card's replay button
+  lies over the lower right of the popover's button at one width, and the popover glides in from the corner each
+  time the preview restarts. No scripted press misses because of any of these.
+- **German.** Sample file, folder, business and person names in demonstrations stay English. `chart-tooltip`
+  writes amounts as „78,4k $“ because „Tsd. $“ does not fit its axis; `date-picker` keeps dollar prices. The
+  names of the easing curves in the Motion Lab are technical names and stay as they are. A native date field
+  (Assistant → Statistics, a period chosen by hand) follows the language of the browser, not of the application.
+- **Measured presses.** The probes that record a scripted press which missed its target cover clicks, drags and
+  typing; a step that only hovers is not checked by them.
+- **Assistant.** Conversations stored before the citation change keep their text in the pieces it arrived in.
+  A request the user stops is noted by the server a moment after the browser lets go of it, so it reaches the
+  statistics with the next reading. What a stopped request is billed is not stated by the API: the statistics
+  count the input that is known and mark the cost as a lower bound.
+- **The keyboard focus during playback.** After a click on Play a demonstration takes the real keyboard focus
+  when its script focuses something, and gives it back when the run ends. Somebody who works with the keyboard
+  keeps their focus instead, and the demonstration shows an emulated one. Both run and look the same, with two
+  exceptions that only a browser can draw: the text cursor and the highlight of selected text exist with the real
+  focus only. After a key of somebody who had started the run with the pointer (Space to pause), the browser
+  shows the real focus on every element the script focuses next, as it does for anybody who uses the keyboard;
+  with the emulated focus, and before that key, a focus that a script moves is shown on fields only. A demo that
+  wants to show a focus its own keys moved draws it from its state. The comparison of the two kinds of focus
+  covers the default configuration of every pattern on its stage; presets, baselines and card previews follow
+  the same rules but were compared by their own tests only (every press lands, every run finishes).
+- **Statistics.** Costs are estimates from the list prices in `protocol.ts` (as of 2026-11); the invoice is
+  authoritative. A request that another model answered, and a request to a model without a list price in the
+  table (Claude Haiku 5.5), has no estimate and is named as such. Titles of conversations are shown only in the
+  browser that keeps them. The page shows what the ledger held when it was last read (on opening, when the
+  window comes back to the front, when the day changes, and with the Refresh button); it does not update while
+  a request is running elsewhere. On the day the clock is set back, the hour that comes twice is one step.
 
 ## Next steps
-1. Commit and push phase 7 and the 2026-12-19 additions (after review).
+1. Commit and push phases 9 to 11 (after the owner's approval; `npm run check:secrets` first).
 2. Optional: split inspector-only pattern metadata out of the initial bundle (see Known limitations).
 3. Optional: Firefox in the Playwright matrix.
 4. New content via `npm run pattern:create`, `src/content/glossary/*`, `src/registry/categories.ts`

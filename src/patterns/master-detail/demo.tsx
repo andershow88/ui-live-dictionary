@@ -1,11 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ArchiveIcon, ChevronLeftIcon, MonitorIcon, ReplyIcon, SmartphoneIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { MasterDetailConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Message = { id: string; from: string; initials: string; subject: string; preview: string; time: string; unread: boolean; body: string[] }
 
@@ -115,20 +119,20 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
   const listPane = (
     <div className={cn('flex min-h-0 flex-col', split ? 'w-[42%] shrink-0 border-r border-border' : 'w-1/2 shrink-0')} inert={!split && view === 'detail'} data-demo="list-pane">
       <div className={cn('flex items-center justify-between border-b border-border', compact ? 'h-8 px-2.5' : 'h-11 px-3.5')}>
-        <h2 className={cn('m-0 font-semibold text-foreground', compact ? 'text-[11.5px]' : 'text-[13.5px]')}>Inbox</h2>
-        <span className={cn('text-muted-foreground tabular-nums', compact ? 'text-[10px]' : 'text-xs')}>{unread} unread</span>
+        <h2 className={cn('m-0 font-semibold text-foreground', compact ? 'text-[11.5px]' : 'text-[13.5px]')}>{t('Inbox')}</h2>
+        <span className={cn('text-muted-foreground tabular-nums', compact ? 'text-[10px]' : 'text-xs')}>{t('{unread} unread', { unread })}</span>
       </div>
       <div
         ref={listRef}
         role="listbox"
-        aria-label="Messages"
+        aria-label={t('Messages')}
         tabIndex={compact ? -1 : 0}
         aria-activedescendant={selectedId ? `${base}-${selectedId}` : undefined}
         data-demo="list"
         onKeyDown={onListKeyDown}
         onFocus={(event) => {
           setListFocused(true)
-          if (event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+          if (showsFocus(event.currentTarget)) setKeyboard(true)
         }}
         onBlur={() => setListFocused(false)}
         className="min-h-0 flex-1 overflow-y-auto outline-none"
@@ -155,14 +159,14 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
               <span className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', isRead ? 'bg-transparent' : 'bg-accent-blue')} aria-hidden />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className={cn('truncate text-foreground', compact ? 'text-[11px]' : 'text-[13px]', isRead ? 'font-medium' : 'font-semibold')}>{m.from}</span>
-                  <span className={cn('shrink-0 text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[11px]')}>{m.time}</span>
+                  <span className={cn('truncate text-foreground', compact ? 'text-[11px]' : 'text-[13px]', isRead ? 'font-medium' : 'font-semibold')}>{t(m.from)}</span>
+                  <span className={cn('shrink-0 text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[11px]')}>{t(m.time)}</span>
                 </div>
                 <div className={cn('truncate text-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
-                  {m.subject}
-                  {!isRead ? <span className="sr-only"> (unread)</span> : null}
+                  {t(m.subject)}
+                  {!isRead ? <span className="sr-only"> {t('(unread)')}</span> : null}
                 </div>
-                {!compact ? <div className="truncate text-xs text-muted-foreground">{m.preview}</div> : null}
+                {!compact ? <div className="truncate text-xs text-muted-foreground">{t(m.preview)}</div> : null}
               </div>
             </div>
           )
@@ -183,18 +187,18 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
             className={cn('flex items-center gap-0.5 rounded-md font-medium text-accent-blue-text outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-1 text-[11px]' : 'h-8 px-2 text-[13px]')}
           >
             <ChevronLeftIcon className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
-            Back<span className="sr-only"> to inbox</span>
+            {t.rich('Back<sr> to inbox</sr>', { sr: (children) => <span className="sr-only">{children}</span> })}
           </button>
         ) : (
-          <span className="px-1.5 text-[13px] font-semibold text-foreground">Message</span>
+          <span className="px-1.5 text-[13px] font-semibold text-foreground">{t('Message')}</span>
         )}
         <div className="ml-auto flex items-center gap-1">
           {!compact ? (
             <>
-              <button type="button" aria-label="Reply" className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              <button type="button" aria-label={t('Reply')} className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <ReplyIcon className="size-4" aria-hidden />
               </button>
-              <button type="button" aria-label="Archive" className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              <button type="button" aria-label={t('Archive')} className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <ArchiveIcon className="size-4" aria-hidden />
               </button>
             </>
@@ -203,23 +207,23 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
       </div>
       <div className={cn('min-h-0 flex-1 overflow-y-auto', compact ? 'p-2.5' : 'p-4')} data-demo="detail">
         {selected ? (
-          <article key={selected.id} aria-label={selected.subject}>
-            <h3 className={cn('m-0 font-semibold text-foreground', compact ? 'text-[12px] leading-tight' : 'text-[16px]')}>{selected.subject}</h3>
+          <article key={selected.id} aria-label={t(selected.subject)}>
+            <h3 className={cn('m-0 font-semibold text-foreground', compact ? 'text-[12px] leading-tight' : 'text-[16px]')}>{t(selected.subject)}</h3>
             <div className={cn('flex items-center gap-2', compact ? 'mt-1.5' : 'mt-3')}>
-              <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground', compact ? 'size-5 text-[8px]' : 'size-8 text-[11px]')}>{selected.initials}</span>
+              <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground', compact ? 'size-5 text-[8px]' : 'size-8 text-[11px]')}>{t(selected.initials)}</span>
               <div className="min-w-0">
-                <div className={cn('truncate font-medium text-foreground', compact ? 'text-[10.5px]' : 'text-[13px]')}>{selected.from}</div>
-                <div className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-xs')}>{selected.time}</div>
+                <div className={cn('truncate font-medium text-foreground', compact ? 'text-[10.5px]' : 'text-[13px]')}>{t(selected.from)}</div>
+                <div className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-xs')}>{t(selected.time)}</div>
               </div>
             </div>
             {selected.body.slice(0, compact ? 1 : 2).map((paragraph) => (
               <p key={paragraph} className={cn('text-foreground/90', compact ? 'mt-1.5 text-[10px] leading-snug' : 'mt-4 text-[13px] leading-relaxed')}>
-                {compact ? paragraph.slice(0, 96) + '…' : paragraph}
+                {compact ? t(paragraph).slice(0, 96) + '…' : t(paragraph)}
               </p>
             ))}
           </article>
         ) : (
-          <div className="flex h-full items-center justify-center text-center text-[13px] text-muted-foreground">Select a message to read it.</div>
+          <div className="flex h-full items-center justify-center text-center text-[13px] text-muted-foreground">{t('Select a message to read it.')}</div>
         )}
       </div>
     </div>
@@ -229,7 +233,7 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
     <div className="relative flex size-full flex-col items-center justify-center gap-3 overflow-hidden px-4">
       {!compact && enhanced ? (
         <div className="hidden items-center gap-2 text-xs text-muted-foreground @[420px]/demo:flex" data-demo="size-switch">
-          <span>Demo width</span>
+          <span>{t('Demo width')}</span>
           <div className="flex rounded-lg border border-border bg-card p-0.5">
             {([
               ['wide', 'Wide', MonitorIcon],
@@ -247,7 +251,7 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
                 className={cn('flex h-7 items-center gap-1.5 rounded-md px-2.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus', frame === value ? 'bg-muted text-foreground' : 'text-muted-foreground')}
               >
                 <Icon className="size-3.5" aria-hidden />
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -276,9 +280,9 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
         <p className="text-center text-xs text-muted-foreground [@container_demo_(max-height:440px)]:hidden">
           {enhanced
             ? split
-              ? 'Side by side: choosing a message updates the detail. Use Up and Down.'
-              : 'Narrow: the detail pushes in as its own view. Back returns to the highlighted message.'
-            : 'Every message opens as a separate page, whatever the width. Going back forgets the selection.'}
+              ? t('Side by side: choosing a message updates the detail. Use Up and Down.')
+              : t('Narrow: the detail pushes in as its own view. Back returns to the highlighted message.')
+            : t('Every message opens as a separate page, whatever the width. Going back forgets the selection.')}
         </p>
       ) : null}
     </div>

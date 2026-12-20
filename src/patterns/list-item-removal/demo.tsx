@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ListItemRemovalConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type FileItem = { id: string; name: string; meta: string; icon: LucideIcon; tone: string }
 
@@ -86,8 +90,8 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
       next.delete(item.id)
       return next
     })
-    showNotice({ message: `Deleted “${item.name}”`, item, index })
-    setAnnouncement(`${item.name} deleted. Undo available.`)
+    showNotice({ message: t('Deleted “{name}”', { name: item.name }), item, index })
+    setAnnouncement(t('{name} deleted. Undo available.', { name: item.name }))
   }
 
   const remove = (id: string) => {
@@ -134,7 +138,7 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
       return next
     })
     setEntering(item.id)
-    setAnnouncement(`${item.name} restored.`)
+    setAnnouncement(t('{name} restored.', { name: item.name }))
   }
 
   return (
@@ -143,16 +147,16 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
         {!compact ? (
           <div className="mb-3 flex items-end justify-between px-1 [@container_demo_(max-height:440px)]:mb-2">
             <div>
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Files</div>
-              <div className="text-[15px] font-semibold text-foreground">Project Assets</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Files')}</div>
+              <div className="text-[15px] font-semibold text-foreground">{'Project Assets'}</div>
             </div>
-            <div className="text-xs text-muted-foreground tabular-nums" data-demo="count">{items.length} items</div>
+            <div className="text-xs text-muted-foreground tabular-nums" data-demo="count">{t.n(items.length, '{count} item', '{count} items')}</div>
           </div>
         ) : null}
         <ul
           ref={listRef}
           data-demo="list"
-          aria-label="Files"
+          aria-label={t('Files')}
           style={compact ? { minHeight: rowH * source.length + 2 } : undefined}
           className={cn('relative m-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-[var(--shadow-sm)]', !compact && 'min-h-[326px] [@container_demo_(max-height:440px)]:min-h-[266px]')}
         >
@@ -183,12 +187,12 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className={cn('truncate font-medium text-foreground', compact ? 'text-[12px]' : 'text-[13.5px]')}>{item.name}</div>
-                    {!compact ? <div className="truncate text-[12px] text-muted-foreground">{item.meta}</div> : null}
+                    {!compact ? <div className="truncate text-[12px] text-muted-foreground">{t(item.meta)}</div> : null}
                   </div>
                   <button
                     type="button"
                     data-demo={`delete-${item.id}`}
-                    aria-label={`Delete ${item.name}`}
+                    aria-label={t('Delete {name}', { name: item.name })}
                     onClick={() => remove(item.id)}
                     className={cn(
                       'flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus',
@@ -201,7 +205,7 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
               </li>
             )
           })}
-          {items.length === 0 ? <li className="list-none px-4 py-10 text-center text-sm text-muted-foreground">No files left.</li> : null}
+          {items.length === 0 ? <li className="list-none px-4 py-10 text-center text-sm text-muted-foreground">{t('No files left.')}</li> : null}
         </ul>
         <div className={cn('mt-2 flex items-center', compact ? 'h-6' : 'h-8')}>
           {notice ? (
@@ -212,11 +216,11 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
             >
               <span className="truncate text-[12px]">{notice.message}</span>
               <button type="button" data-demo="undo" onClick={undo} className="ml-3 flex shrink-0 items-center gap-1 text-[12px] font-semibold outline-none focus-visible:underline">
-                <UndoIcon className="size-3" /> Undo
+                <UndoIcon className="size-3" /> {t('Undo')}
               </button>
             </div>
           ) : !compact ? (
-            <span className="px-1 text-xs text-muted-foreground">{enhanced ? 'Delete a file: it exits, then the gap closes.' : 'Delete a file: it disappears and the list jumps.'}</span>
+            <span className="px-1 text-xs text-muted-foreground">{enhanced ? t('Delete a file: it exits, then the gap closes.') : t('Delete a file: it disappears and the list jumps.')}</span>
           ) : null}
         </div>
       </div>

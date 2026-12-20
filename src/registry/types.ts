@@ -11,6 +11,8 @@ import type {
   Trigger,
 } from './taxonomy'
 import type { ScriptFactory } from '@/engine/script/types'
+import type { DemoText } from '@/i18n/demo'
+import type { Language } from '@/i18n/language'
 
 /* ———————————————————— Configuration ———————————————————— */
 
@@ -113,6 +115,11 @@ export interface DemoModule<C extends PatternConfig = PatternConfig> {
   script: ScriptFactory<C>
   /** Step Through stages (only for patterns with supports.stepThrough). */
   steps?: StepDefinition[]
+  /**
+   * The demo's texts in the application language (`export const t = demoText({ de })`). The stage uses it for
+   * the captions, notices and chapter marks of the script and for the Step Through texts.
+   */
+  t?: DemoText
 }
 
 /* ———————————————————— Documentation ———————————————————— */
@@ -207,6 +214,8 @@ export interface PatternDefinition<C extends PatternConfig = PatternConfig> {
   /** Stable identifier, equal to the slug. */
   id: string
   slug: string
+  /** Set on translated copies (see registry/localize.ts); the definitions in src/patterns are English and omit it. */
+  language?: Language
   /** Position in the collection: 1–38 for the original set; later patterns continue the sequence. */
   number: number
   name: string

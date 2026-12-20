@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, Columns2Icon, CopyIcon, EllipsisIcon, Link2Icon, RotateCcwIcon, SearchXIcon, SlidersHorizontalIcon, SparklesIcon } from 'lucide-react'
+import { ArrowLeftIcon, BotMessageSquareIcon, ChevronLeftIcon, ChevronRightIcon, Columns2Icon, CopyIcon, EllipsisIcon, Link2Icon, RotateCcwIcon, SearchXIcon, SlidersHorizontalIcon, SparklesIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AnyPattern, PatternConfig } from '@/registry/types'
-import { PATTERNS, getPattern } from '@/registry/patterns'
+import { PATTERNS } from '@/registry/patterns'
+import { usePattern, usePatternLookup, usePatterns } from '@/registry/localize'
 import { getCategory } from '@/registry/categories'
 import { DIFFICULTIES } from '@/registry/taxonomy'
 import { decodeConfigFromSearch, encodeConfigToSearch, isDefaultConfig } from '@/engine/configuration/schema'
@@ -20,37 +21,41 @@ import { Tip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/menu'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { copyText } from '@/lib/clipboard'
-import { useShortcuts } from '@/lib/shortcuts'
+import { ignoreScriptedEscape, useShortcuts } from '@/lib/shortcuts'
 import { useMediaQuery } from '@/hooks/use-media'
+import { useExternalUrl, useUrlWriter } from '@/hooks/use-url-state'
 import { withViewTransition } from '@/lib/view-transition'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 import { PreviewArea, useFullscreen } from './PreviewArea'
 import type { InspectorMode } from './PreviewArea'
 import { ParameterPanel } from './ParameterPanel'
 import { DOCS_TABS, type DocsTab } from './docs-tabs'
 import { DocsPlaceholder } from './DocsPlaceholder'
 import { NameStatusBadge } from './NameStatusBadge'
+import { askAssistant } from '@/features/assistant/links'
 import { AddToCollectionMenu } from './AddToCollectionMenu'
 
 export function InspectorRoute() {
   const { slug } = useParams()
-  const pattern = getPattern(slug)
+  const pattern = usePattern(slug)
   if (!pattern) return <PatternNotFound slug={slug ?? ''} />
   return <InspectorPage key={pattern.slug} pattern={pattern} />
 }
 
 function PatternNotFound({ slug }: { slug: string }) {
-  const suggestions = searchPatterns(PATTERNS, slug.replace(/-/g, ' '), { limit: 4 })
+  const t = useT()
+  const suggestions = searchPatterns(usePatterns(), slug.replace(/-/g, ' '), { limit: 4, language: t.language })
   return (
     <div className="mx-auto max-w-[1100px] px-(--page-padding) py-10">
-      <EmptyState icon={<SearchXIcon />} title="Pattern not found" description={<>There is no pattern at “/patterns/{slug}”. It may have been renamed.</>}>
+      <EmptyState icon={<SearchXIcon />} title={t('Pattern not found')} description={t('There is no pattern at “/patterns/{slug}”. It may have been renamed.', { slug })}>
         <Button asChild variant="outline" size="sm">
-          <Link to="/patterns">Show all patterns</Link>
+          <Link to="/patterns">{t('Show all patterns')}</Link>
         </Button>
       </EmptyState>
       {suggestions.length ? (
         <div className="mx-auto max-w-md">
-          <div className="mb-2 text-center text-xs text-muted-foreground">Did you mean</div>
+          <div className="mb-2 text-center text-xs text-muted-foreground">{t('Did you mean')}</div>
           <div className="flex flex-wrap justify-center gap-2">
             {suggestions.map((match) => (
               <Button key={match.id} asChild variant="secondary" size="sm">
@@ -81,6 +86,8 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
   const visibleSlugs = useUi((s) => s.visibleSlugs)
   const isWide = useMediaQuery('(min-width: 1180px)')
   const [configOpen, setConfigOpen] = useState(false)
+  const t = useT()
+  const find = usePatternLookup()
 
   const [config, setConfigState] = useState<PatternConfig>(() => decodeConfigFromSearch(pattern.parameters, pattern.defaults, searchParams).config)
   const modeParam = searchParams.get('mode') as InspectorMode | null
@@ -94,14 +101,17 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
   const controller = useController({ mode: mode === 'manual' ? 'manual' : mode === 'step' ? 'step' : 'automatic', speed: settings.defaultSpeed, loop: settings.loopDemos, supportsSeek: pattern.supports.seek })
   const fullscreen = useFullscreen()
 
-  // Record the visit (Recently Viewed, view counts, learning state "viewed").
+  // Record the visit (Recently Viewed, view counts, learning state "viewed"); once per pattern, not per language.
   useEffect(() => {
     recordView(pattern.slug)
+  }, [pattern.slug, recordView])
+  // The window title follows the name in the application language.
+  useEffect(() => {
     document.title = `${pattern.name} — UI Live Dictionary`
     return () => {
       document.title = 'UI Live Dictionary'
     }
-  }, [pattern.slug, pattern.name, recordView])
+  }, [pattern.name])
 
   // Warm the docs chunk so tabs render instantly.
   useEffect(() => {
@@ -126,23 +136,15 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
     [config, pattern, setSearchParams],
   )
 
-  const setConfig = useCallback(
-    (next: PatternConfig) => {
-      setConfigState(next)
-      writeParams({ config: next })
-    },
-    [writeParams],
+  // Back/Forward or a link: adopt the configuration of the URL.
+  useExternalUrl(() => setConfigState(decodeConfigFromSearch(pattern.parameters, pattern.defaults, searchParams).config))
+  // A slider changes the configuration many times per second; the URL follows when it pauses.
+  const configSearch = encodeConfigToSearch(pattern.parameters, pattern.defaults, config).toString()
+  const urlConfigSearch = useMemo(
+    () => encodeConfigToSearch(pattern.parameters, pattern.defaults, decodeConfigFromSearch(pattern.parameters, pattern.defaults, searchParams).config).toString(),
+    [pattern, searchParams],
   )
-
-  // Back/forward: adopt configuration changes made through the URL.
-  const lastSearch = useRef(searchParams.toString())
-  useEffect(() => {
-    const serialized = searchParams.toString()
-    if (serialized === lastSearch.current) return
-    lastSearch.current = serialized
-    const decoded = decodeConfigFromSearch(pattern.parameters, pattern.defaults, searchParams).config
-    setConfigState((current) => (JSON.stringify(current) === JSON.stringify(decoded) ? current : decoded))
-  }, [searchParams, pattern])
+  const flushConfig = useUrlWriter(configSearch !== urlConfigSearch, configSearch, () => writeParams({ config }))
 
   const setMode = useCallback(
     (next: InspectorMode) => {
@@ -163,9 +165,13 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
   // Previous / next pattern follows the library order the user came from.
   const order = visibleSlugs.includes(pattern.slug) && visibleSlugs.length > 1 ? visibleSlugs : PATTERNS.map((p) => p.slug)
   const index = order.indexOf(pattern.slug)
-  const previous = index > 0 ? getPattern(order[index - 1]) : undefined
-  const next = index >= 0 && index < order.length - 1 ? getPattern(order[index + 1]) : undefined
-  const goTo = (target?: AnyPattern) => target && withViewTransition(() => navigate(`/patterns/${target.slug}`))
+  const previous = index > 0 ? find(order[index - 1]) : undefined
+  const next = index >= 0 && index < order.length - 1 ? find(order[index + 1]) : undefined
+  const goTo = (target?: AnyPattern) => {
+    if (!target) return
+    flushConfig()
+    withViewTransition(() => navigate(`/patterns/${target.slug}`))
+  }
 
   const shareUrl = useMemo(() => {
     const params = encodeConfigToSearch(pattern.parameters, pattern.defaults, config)
@@ -175,7 +181,10 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
 
   const getPrompt = useCallback(async () => (await loadDocs(pattern)).prompt(config), [pattern, config])
 
-  const back = () => withViewTransition(() => navigate(lastLibrary || '/patterns'))
+  const back = () => {
+    flushConfig()
+    withViewTransition(() => navigate(lastLibrary || '/patterns'))
+  }
 
   // Expose this inspector to the command palette ("Play current demonstration", "Copy prompt"…).
   const setInspector = useUi((s) => s.setInspector)
@@ -194,7 +203,7 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
     'shift+r': () => controller.reset(),
     f: () => {
       const added = toggleFavorite(pattern.slug)
-      toast(added ? `Added ${pattern.name} to Favorites` : `Removed ${pattern.name} from Favorites`)
+      toast(added ? t('Added {name} to Favorites', { name: pattern.name }) : t('Removed {name} from Favorites', { name: pattern.name }))
     },
     'shift+f': () => fullscreen.toggle(),
     escape: () => {
@@ -207,24 +216,34 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
 
   const category = getCategory(pattern.categories[0])
   const changed = !isDefaultConfig(pattern.parameters, pattern.defaults, config)
+  const backLabel =
+    lastLibrary.startsWith('/categories/') && category
+      ? t(getCategory(lastLibrary.split('/')[2]?.split('?')[0] ?? '')?.label ?? 'All Patterns')
+      : lastLibrary.startsWith('/favorites')
+        ? t('Favorites')
+        : lastLibrary.startsWith('/recent')
+          ? t('Recently Viewed')
+          : lastLibrary.startsWith('/collections')
+            ? t('Collection')
+            : t('All Patterns')
 
   const panel = (
-    <ParameterPanel pattern={pattern} config={config} onChange={setConfig} getPrompt={getPrompt} />
+    <ParameterPanel pattern={pattern} config={config} onChange={setConfigState} getPrompt={getPrompt} />
   )
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-(--page-padding) pt-4 pb-6">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-2">
-        <Tip label="Back to the library" shortcut="Esc">
+        <Tip label={t('Back to the library')} shortcut="Esc">
           <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={back}>
-            <ArrowLeftIcon /> {lastLibrary.startsWith('/categories/') && category ? getCategory(lastLibrary.split('/')[2]?.split('?')[0] ?? '')?.label ?? 'All Patterns' : lastLibrary.startsWith('/favorites') ? 'Favorites' : lastLibrary.startsWith('/recent') ? 'Recently Viewed' : lastLibrary.startsWith('/collections') ? 'Collection' : 'All Patterns'}
+            <ArrowLeftIcon /> {backLabel}
           </Button>
         </Tip>
         <div className="flex-1" />
         <div className="flex items-center gap-0.5">
-          <Tip label={previous ? `Previous: ${previous.name}` : 'No previous pattern'} shortcut="←">
-            <Button variant="ghost" size="icon-sm" aria-label="Previous pattern" disabled={!previous} onClick={() => goTo(previous)}>
+          <Tip label={previous ? t('Previous: {name}', { name: previous.name }) : t('No previous pattern')} shortcut="←">
+            <Button variant="ghost" size="icon-sm" aria-label={t('Previous pattern')} disabled={!previous} onClick={() => goTo(previous)}>
               <ChevronLeftIcon />
             </Button>
           </Tip>
@@ -232,12 +251,10 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
             <span aria-hidden>
               {index + 1} / {order.length}
             </span>
-            <span className="sr-only">
-              Pattern {index + 1} of {order.length}
-            </span>
+            <span className="sr-only">{t('Pattern {number} of {total}', { number: index + 1, total: order.length })}</span>
           </span>
-          <Tip label={next ? `Next: ${next.name}` : 'No next pattern'} shortcut="→">
-            <Button variant="ghost" size="icon-sm" aria-label="Next pattern" disabled={!next} onClick={() => goTo(next)}>
+          <Tip label={next ? t('Next: {name}', { name: next.name }) : t('No next pattern')} shortcut="→">
+            <Button variant="ghost" size="icon-sm" aria-label={t('Next pattern')} disabled={!next} onClick={() => goTo(next)}>
               <ChevronRightIcon />
             </Button>
           </Tip>
@@ -253,10 +270,11 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
             <NameStatusBadge pattern={pattern} />
           </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            {pattern.aliases.length ? <>Also known as {pattern.aliases.slice(0, 4).join(', ')}</> : null}
+            {pattern.aliases.length ? t('Also known as {aliases}', { aliases: pattern.aliases.slice(0, 4).join(', ') }) : null}
             {pattern.originalName && pattern.originalName.toLowerCase() !== pattern.name.toLowerCase() ? (
               <>
-                {pattern.aliases.length ? ' · ' : ''}Original name: <span className="text-foreground/80">“{pattern.originalName}”</span>
+                {pattern.aliases.length ? ' · ' : ''}
+                {t.rich('Original name: <name>“{original}”</name>', { name: (children) => <span className="text-foreground/80">{children}</span> }, { original: pattern.originalName })}
               </>
             ) : null}
           </p>
@@ -267,7 +285,7 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
               const cat = getCategory(id)
               return cat ? (
                 <Link key={id} to={`/categories/${id}`} className="inline-flex h-[22px] items-center gap-1 rounded-md border px-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground">
-                  <cat.icon className="size-3" /> {cat.label}
+                  <cat.icon className="size-3" /> {t(cat.label)}
                 </Link>
               ) : null
             })}
@@ -275,28 +293,28 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
               <DifficultyMeter difficulty={pattern.difficulty} />
             </span>
             <span className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground xl:inline" title={pattern.trigger}>
-              Trigger: {pattern.trigger}
+              {t('Trigger: {trigger}', { trigger: pattern.trigger })}
             </span>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:pt-0.5">
           <FavoriteButton slug={pattern.slug} name={pattern.name} size="md" />
-          <Tip label="Copy technical name">
+          <Tip label={t('Copy technical name')}>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy technical name"
-              onClick={async () => (await copyText(pattern.name)) && toast.success(`Copied “${pattern.name}”`)}
+              aria-label={t('Copy technical name')}
+              onClick={async () => (await copyText(pattern.name)) && toast.success(t('Copied “{name}”', { name: pattern.name }))}
             >
               <CopyIcon />
             </Button>
           </Tip>
-          <Tip label="Copy share link (includes configuration)">
+          <Tip label={t('Copy share link (includes configuration)')}>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy share link"
-              onClick={async () => (await copyText(shareUrl)) && toast.success('Link copied', { description: changed ? 'It includes your current configuration.' : undefined })}
+              aria-label={t('Copy share link')}
+              onClick={async () => (await copyText(shareUrl)) && toast.success(t('Link copied'), { description: changed ? t('It includes your current configuration.') : undefined })}
             >
               <Link2Icon />
             </Button>
@@ -304,34 +322,37 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
           <AddToCollectionMenu slug={pattern.slug} name={pattern.name} variant="icon" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="More actions">
+              <Button variant="ghost" size="icon-sm" aria-label={t('More actions')}>
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuItem
                 onSelect={async () => {
-                  if (await copyText(await getPrompt())) toast.success('AI prompt copied', { description: 'It reflects the current configuration.' })
+                  if (await copyText(await getPrompt())) toast.success(t('AI prompt copied'), { description: t('It reflects the current configuration.') })
                 }}
               >
-                <SparklesIcon /> Copy AI Prompt
+                <SparklesIcon /> {t('Copy AI Prompt')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate(`/compare?a=${pattern.slug}&b=${pattern.relatedPatterns[0]?.slug ?? ''}`)}>
-                <Columns2Icon /> Compare with Another Pattern
+                <Columns2Icon /> {t('Compare with Another Pattern')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate(askAssistant(t('About the pattern “{name}”: ', { name: pattern.name })))}>
+                <BotMessageSquareIcon /> {t('Ask the Assistant About This Pattern')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => controller.replay()}>
-                Replay <DropdownMenuShortcut>R</DropdownMenuShortcut>
+                {t('Replay')} <DropdownMenuShortcut>R</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => controller.reset()}>
-                Reset Demonstration <DropdownMenuShortcut>⇧R</DropdownMenuShortcut>
+                {t('Reset Demonstration')} <DropdownMenuShortcut>⇧R</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => fullscreen.toggle()}>
-                Fullscreen Preview <DropdownMenuShortcut>⇧F</DropdownMenuShortcut>
+                {t('Fullscreen Preview')} <DropdownMenuShortcut>⇧F</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!changed} onSelect={() => setConfig({ ...pattern.defaults })}>
-                <RotateCcwIcon /> Reset Configuration
+              <DropdownMenuItem disabled={!changed} onSelect={() => setConfigState({ ...pattern.defaults })}>
+                <RotateCcwIcon /> {t('Reset Configuration')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -342,22 +363,22 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
       <div className={cn('mt-5 grid gap-5', sidePanel ? 'grid-cols-[minmax(0,1fr)_var(--inspector-panel-width)]' : 'grid-cols-1')} style={{ ['--inspector-panel-width' as string]: `${settings.inspectorPanelWidth}px` }}>
         <PreviewArea pattern={pattern} controller={controller} config={config} mode={mode} onModeChange={setMode} fullscreen={fullscreen} />
         {sidePanel ? (
-          <aside aria-label="Configuration" className="no-scrollbar max-h-[calc(100svh-120px)] self-start overflow-y-auto rounded-xl bg-card p-4 ring-card lg:sticky lg:top-4">
+          <aside aria-label={t('Configuration')} className="no-scrollbar max-h-[calc(100svh-120px)] self-start overflow-y-auto rounded-xl bg-card p-4 ring-card lg:sticky lg:top-4">
             {panel}
           </aside>
         ) : (
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setConfigOpen(true)}>
-              <SlidersHorizontalIcon /> Configure
+              <SlidersHorizontalIcon /> {t('Configure')}
               {changed ? (
                 <>
                   <span className="ml-1 size-1.5 rounded-full bg-accent-blue" aria-hidden />
-                  <span className="sr-only"> (changed)</span>
+                  <span className="sr-only"> {t('(changed)')}</span>
                 </>
               ) : null}
             </Button>
             <span className="text-xs text-muted-foreground">
-              {DIFFICULTIES[pattern.difficulty]} · {pattern.parameters.length} parameters
+              {t(DIFFICULTIES[pattern.difficulty])} · {t.n(pattern.parameters.length, '{count} parameter', '{count} parameters')}
             </span>
           </div>
         )}
@@ -369,10 +390,11 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
             <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/20 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
             <DialogPrimitive.Content
               aria-describedby={undefined}
+              onEscapeKeyDown={ignoreScriptedEscape()}
               className="fixed inset-x-0 bottom-0 z-50 max-h-[78svh] overflow-y-auto rounded-t-2xl border-t bg-popover px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))] shadow-dialog outline-none data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[380px] sm:rounded-2xl sm:border"
             >
               <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-border sm:hidden" aria-hidden />
-              <DialogPrimitive.Title className="sr-only">Configuration</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="sr-only">{t('Configuration')}</DialogPrimitive.Title>
               {panel}
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>

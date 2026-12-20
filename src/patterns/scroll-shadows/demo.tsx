@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ScrollShadowsConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Status = 'Paid' | 'Overdue' | 'Sent' | 'Draft'
 const ROWS: Array<[string, string, string, string, string, string, Status]> = [
@@ -126,7 +130,7 @@ export default function ScrollShadowsDemo({ config, variant, mode, step, size }:
   const chip = (label: string, on: boolean, icon: React.ReactNode) => (
     <span key={label} className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium', on ? 'bg-accent-blue/10 text-accent-blue-text' : 'bg-muted text-muted-foreground')}>
       {icon}
-      {label}
+      {t(label)}
     </span>
   )
 
@@ -135,12 +139,12 @@ export default function ScrollShadowsDemo({ config, variant, mode, step, size }:
       <div className="mx-auto flex size-full max-w-[640px] flex-col overflow-hidden rounded-xl bg-card shadow-[var(--ring-card)]">
         <div className={cn('flex shrink-0 items-center justify-between border-b border-border', compact ? 'px-3 py-1.5' : 'px-5 py-3')}>
           <div>
-            <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[15px]')}>Invoices</h2>
-            {compact ? null : <p className="text-xs text-muted-foreground">December · 12 invoices</p>}
+            <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[15px]')}>{t('Invoices')}</h2>
+            {compact ? null : <p className="text-xs text-muted-foreground">{t('December · 12 invoices')}</p>}
           </div>
           {shadows && !compact ? (
             <span className="rounded-md bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground" data-demo="technique">
-              {css ? 'background-attachment: local' : 'scroll state → overlays'}
+              {css ? 'background-attachment: local' : t('scroll state → overlays')}
             </span>
           ) : null}
         </div>
@@ -150,7 +154,7 @@ export default function ScrollShadowsDemo({ config, variant, mode, step, size }:
             ref={scrollerRef}
             data-demo="scroller"
             role="region"
-            aria-label="Invoices"
+            aria-label={t('Invoices')}
             tabIndex={0}
             onScroll={measure}
             className="size-full overflow-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
@@ -160,7 +164,7 @@ export default function ScrollShadowsDemo({ config, variant, mode, step, size }:
               <thead>
                 <tr>
                   {columns.map((head) => (
-                    <th key={head} scope="col" className={cn('border-b border-border font-semibold whitespace-nowrap text-muted-foreground', compact ? 'px-2.5 py-1.5 text-[9px]' : 'px-5 py-2.5 text-xs', head === 'Amount' && 'text-right')}>{head}</th>
+                    <th key={head} scope="col" className={cn('border-b border-border font-semibold whitespace-nowrap text-muted-foreground', compact ? 'px-2.5 py-1.5 text-[9px]' : 'px-5 py-2.5 text-xs', head === 'Amount' && 'text-right')}>{t(head)}</th>
                   ))}
                 </tr>
               </thead>
@@ -175,9 +179,13 @@ export default function ScrollShadowsDemo({ config, variant, mode, step, size }:
                           {isStatus ? (
                             <span className="inline-flex items-center gap-1.5 text-foreground">
                               <span className={cn('size-1.5 rounded-full', TONE[cell as Status])} />
-                              {cell}
+                              {t(cell)}
                             </span>
-                          ) : cell}
+                          ) : index < 2 ? (
+                            cell
+                          ) : (
+                            t(cell)
+                          )}
                         </td>
                       )
                     })}
@@ -191,7 +199,7 @@ export default function ScrollShadowsDemo({ config, variant, mode, step, size }:
 
         {shadows && !compact ? (
           <div className="flex shrink-0 items-center gap-1.5 border-t border-border bg-muted/40 px-5 py-2" data-demo="edges">
-            <span className="mr-1 text-[11px] text-muted-foreground">More content</span>
+            <span className="mr-1 text-[11px] text-muted-foreground">{t('More content')}</span>
             {chip('Above', edges.top, <ArrowUpIcon className="size-3" aria-hidden />)}
             {chip('Below', edges.bottom, <ArrowDownIcon className="size-3" aria-hidden />)}
             {horizontal ? chip('Left', edges.left, <ArrowLeftIcon className="size-3" aria-hidden />) : null}

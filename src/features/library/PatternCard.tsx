@@ -14,6 +14,7 @@ import { PatternPreview } from './PatternPreview'
 import { withViewTransition } from '@/lib/view-transition'
 import { cn } from '@/lib/utils'
 import { Tip } from '@/components/ui/tooltip'
+import { useT } from '@/i18n'
 
 export function useOpenPattern() {
   const navigate = useNavigate()
@@ -22,14 +23,16 @@ export function useOpenPattern() {
 
 export function DifficultyMeter({ difficulty, className }: { difficulty: Difficulty; className?: string }) {
   const level = { beginner: 1, intermediate: 2, advanced: 3, expert: 4 }[difficulty]
+  const t = useT()
+  const label = t(DIFFICULTIES[difficulty])
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-xs text-muted-foreground', className)} title={`Difficulty: ${DIFFICULTIES[difficulty]}`}>
+    <span className={cn('inline-flex items-center gap-1.5 text-xs text-muted-foreground', className)} title={t('Difficulty: {level}', { level: label })}>
       <span className="flex items-end gap-[2px]" aria-hidden>
         {[1, 2, 3, 4].map((bar) => (
           <span key={bar} className={cn('w-[3px] rounded-full', bar <= level ? 'bg-foreground/55' : 'bg-foreground/12')} style={{ height: 4 + bar * 2 }} />
         ))}
       </span>
-      {DIFFICULTIES[difficulty]}
+      {label}
     </span>
   )
 }
@@ -37,12 +40,13 @@ export function DifficultyMeter({ difficulty, className }: { difficulty: Difficu
 export function FavoriteButton({ slug, name, className, size = 'sm' }: { slug: string; name: string; className?: string; size?: 'sm' | 'md' }) {
   const isFavorite = useLibrary((s) => s.favorites[slug] !== undefined)
   const toggleFavorite = useLibrary((s) => s.toggleFavorite)
+  const t = useT()
   return (
-    <Tip label={isFavorite ? 'Remove from Favorites' : 'Add to Favorites'} shortcut="F">
+    <Tip label={isFavorite ? t('Remove from Favorites') : t('Add to Favorites')} shortcut="F">
       <button
         type="button"
         aria-pressed={isFavorite}
-        aria-label={isFavorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+        aria-label={isFavorite ? t('Remove {name} from favorites', { name }) : t('Add {name} to favorites', { name })}
         onClick={(event) => {
           event.preventDefault()
           event.stopPropagation()
@@ -62,11 +66,12 @@ export function FavoriteButton({ slug, name, className, size = 'sm' }: { slug: s
 }
 
 function MatchHint({ result }: { result: LibraryResult }) {
+  const t = useT()
   if (!result.matchedField || !['alias', 'originalName', 'keyword', 'css', 'api', 'technique'].includes(result.matchedField)) return null
   if (result.matchedText.toLowerCase() === result.pattern.name.toLowerCase()) return null
   return (
     <div className="mt-1.5 truncate text-[11.5px] text-muted-foreground">
-      <span className="text-tertiary">{FIELD_LABELS[result.matchedField]}:</span> <span className="font-medium text-foreground/80">{result.matchedText}</span>
+      <span className="text-tertiary">{t(FIELD_LABELS[result.matchedField])}:</span> <span className="font-medium text-foreground/80">{result.matchedText}</span>
     </div>
   )
 }
@@ -139,6 +144,7 @@ export function PatternRow({ result, query }: { result: LibraryResult; query: st
   const selected = useUi((s) => s.selected === pattern.slug)
   const select = useUi((s) => s.select)
   const open = useOpenPattern()
+  const t = useT()
 
   return (
     <div
@@ -175,7 +181,12 @@ export function PatternRow({ result, query }: { result: LibraryResult; query: st
         {query ? <MatchHint result={result} /> : null}
       </div>
       <div role="cell" className="hidden truncate text-[12.5px] text-muted-foreground md:block">
-        {pattern.categories.map((id) => getCategory(id)?.label).filter(Boolean).slice(0, 2).join(', ')}
+        {pattern.categories
+          .map((id) => getCategory(id)?.label)
+          .filter((label) => label !== undefined)
+          .slice(0, 2)
+          .map((label) => t(label))
+          .join(', ')}
       </div>
       <div role="cell" className="hidden truncate text-[12.5px] text-muted-foreground md:block">
         {pattern.interactionLabel}

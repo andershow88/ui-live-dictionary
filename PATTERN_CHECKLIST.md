@@ -1,4 +1,4 @@
-# Pattern Inventory — 106 patterns
+# Pattern Inventory — 114 patterns
 
 Patterns 1–38 are the required set of `assignment.rtf` §11, in its order. Patterns 39–105 were added on
 2026-12-18 after a survey of current product interfaces (forms, overlays, navigation, data display,
@@ -8,7 +8,13 @@ script lengths, parameter and preset counts and implementation-example labels be
 the registry (`src/registry`, each pattern's `index.ts`, `demo.tsx` and `docs.ts`) on 2026-12-18. Pattern 106
 (`floating-label`) was added on 2026-12-19, when a list of ten interaction names was checked against the
 library: the other nine were already covered (see `PROGRESS.md`). Its row and the totals were generated from
-the registry on that day.
+the registry on that day. Patterns 107–114 are eight date and time patterns added on 2026-12-19, after the
+owner asked for further modern date patterns: the date stepper (the owner's own example), a single date
+picker, a segmented date field, a week strip, a month and year picker, a time slot picker, a natural language
+date input and a calendar heatmap. Their rows and the totals were generated from the registry on that day,
+together with the script lengths of four earlier patterns whose scripts had changed since (`date-range-picker`,
+`master-detail`, `streaming-response`, `floating-label`). All 114 rows were compared with the registry once
+more at the end of that day; one script length had changed since (`inline-citations`).
 
 **Status legend:** ✅ implemented and covered by the automated checks listed below · — not offered
 (see notes).
@@ -28,8 +34,8 @@ the registry on that day.
 Impl = implementation examples · More = Compare (baseline vs. enhanced), Steps (Step Through), Seek
 (scrubbable timeline), Reduced-motion alt. (separate reduced-motion rendering).
 
-**Totals:** 31 beginner · 49 intermediate · 22 advanced · 4 expert. Manual interaction 106 · Compare 105 ·
-Reduced-motion alternative 102 · Step Through 21 · Seek 4.
+**Totals:** 31 beginner · 52 intermediate · 27 advanced · 4 expert. Manual interaction 114 · Compare 113 ·
+Reduced-motion alternative 110 · Step Through 21 · Seek 4.
 
 | # | ID | Preferred technical name | Original source name | Alternative names | Categories | Classification | Difficulty | Demo | Auto | Manual | Config | Docs | Impl | Prompt | Tests | More |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -80,7 +86,7 @@ Reduced-motion alternative 102 · Step Through 21 · Seek 4.
 | 45 | `autosave-status` | Autosave Status Indicator | — | Autosave Indicator, Save Status Indicator, Document Saved Status, … | Feedback & Status, Forms & Input | Feedback Pattern, Component Pattern | Intermediate | ✅ | ✅ 22.6 s · card 9.7 s | ✅ | ✅ 3 params · 3 presets | ✅ | ✅ React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 46 | `file-dropzone` | File Drop Zone | — | Drag and Drop File Upload, File Upload Dropzone, Drop Files Here, … | Forms & Input, Gestures & Dragging, Feedback & Status | Component Pattern, Gesture, Feedback Pattern | Intermediate | ✅ | ✅ 17.1 s · card 5.7 s | ✅ | ✅ 3 params · 3 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 47 | `range-slider` | Range Slider | — | Dual-Thumb Slider, Price Range Slider, Min Max Slider, … | Forms & Input, Buttons & Controls | Component Pattern, Interaction Pattern, Accessibility Pattern | Intermediate | ✅ | ✅ 10.3 s · card 4.2 s | ✅ | ✅ 4 params · 4 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
-| 48 | `date-range-picker` | Date Range Picker | — | Date Range Selector, Calendar Range Picker, Check-in Check-out Picker, … | Forms & Input, Overlays & Popovers | Component Pattern, Interaction Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 10.4 s · card 4.4 s | ✅ | ✅ 4 params · 3 presets | ✅ | ✅ React + TypeScript, Native baseline | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 48 | `date-range-picker` | Date Range Picker | — | Date Range Selector, Calendar Range Picker, Check-in Check-out Picker, … | Forms & Input, Overlays & Popovers | Component Pattern, Interaction Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 10.7 s · card 4.4 s | ✅ | ✅ 4 params · 3 presets | ✅ | ✅ React + TypeScript, Native baseline | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 49 | `slash-command-menu` | Slash Command Menu | — | Slash Menu, Block Insert Menu, Command Palette in Editor, … | Forms & Input, Overlays & Popovers | Component Pattern, Interaction Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 10.3 s · card 4.2 s | ✅ | ✅ 3 params · 3 presets | ✅ | ✅ React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 50 | `mention-autocomplete` | Mention Autocomplete | — | @Mentions, At Mention Suggestions, User Mention Picker, … | Forms & Input, Collaboration | Component Pattern, Interaction Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 11.2 s · card 3.7 s | ✅ | ✅ 3 params · 3 presets | ✅ | ✅ React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 51 | `modal-dialog` | Modal Dialog | — | Modal Window, Dialog Box, Modal Popup, … | Overlays & Popovers, Accessibility | Component Pattern, Accessibility Pattern | Intermediate | ✅ | ✅ 6.6 s · card 4.1 s | ✅ | ✅ 5 params · 5 presets | ✅ | ✅ Native <dialog>, React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
@@ -102,7 +108,7 @@ Reduced-motion alternative 102 · Step Through 21 · Seek 4.
 | 67 | `bulk-selection` | Bulk Selection | — | Multi-Select List, Batch Actions, Bulk Actions, … | Data Display, Forms & Input | Interaction Pattern, Component Pattern | Advanced | ✅ | ✅ 11.6 s · card 3.7 s | ✅ | ✅ 1 params · 2 presets | ✅ | ✅ React + TypeScript, CSS (action bar) | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 68 | `tree-view` | Tree View | — | Treeview, File Tree, Nested Tree, … | Data Display, Navigation | Component Pattern, Navigation Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 7.7 s · card 3.8 s | ✅ | ✅ 4 params · 4 presets | ✅ | ✅ React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 69 | `resizable-panels` | Resizable Panels | — | Split Pane, Window Splitter, Resizable Split View, … | Layout & Components, Gestures & Dragging | Interaction Pattern, Component Pattern, Gesture | Advanced | ✅ | ✅ 10.3 s · card 4.0 s | ✅ | ✅ 4 params · 4 presets | ✅ | ✅ React + TypeScript, CSS (grid with custom property) | ✅ | ✅ | Compare, Reduced-motion alt. |
-| 70 | `master-detail` | List–Detail Layout | — | Master–Detail, Master Detail Layout, List Detail View, … | Layout & Components, Navigation | Component Pattern, Navigation Pattern | Intermediate | ✅ | ✅ 8.6 s · card 3.7 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ React + TypeScript, CSS container query | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 70 | `master-detail` | List–Detail Layout | — | Master–Detail, Master Detail Layout, List Detail View, … | Layout & Components, Navigation | Component Pattern, Navigation Pattern | Intermediate | ✅ | ✅ 8.9 s · card 3.7 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ React + TypeScript, CSS container query | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 71 | `chart-tooltip` | Chart Tooltip | — | Crosshair Tooltip, Chart Hover Tooltip, Chart Crosshair | Data Display, Hover & Pointer Effects | Interaction Pattern, Component Pattern, Accessibility Pattern | Intermediate | ✅ | ✅ 9.6 s · card 3.3 s | ✅ | ✅ 3 params · 3 presets | ✅ | ✅ React + TypeScript, HTML table alternative | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 72 | `faceted-filters` | Faceted Filters | — | Faceted Search, Faceted Navigation, Filter Sidebar with Counts, … | Data Display, Forms & Input | Component Pattern, Interaction Pattern, Feedback Pattern | Intermediate | ✅ | ✅ 9.2 s · card 4.4 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 73 | `optimistic-ui` | Optimistic UI | — | Optimistic Update, Optimistic Updates, Optimistic Rendering | Feedback & Status, Data Display | Feedback Pattern, Interaction Pattern | Expert | ✅ | ✅ 11.6 s · card 5.0 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ React 19 · useOptimistic, React · explicit rollback | ✅ | ✅ | Compare, Reduced-motion alt. |
@@ -111,10 +117,10 @@ Reduced-motion alternative 102 · Step Through 21 · Seek 4.
 | 76 | `error-shake` | Error Shake | — | Shake on Error, Invalid Input Shake, Wrong Password Shake, … | Microinteractions, Feedback & Status, Forms & Input | Microinteraction, Feedback Pattern | Beginner | ✅ | ✅ 8.7 s · card 3.4 s | ✅ | ✅ 3 params · 3 presets | ✅ | ✅ React + Web Animations API, CSS keyframes | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 77 | `delayed-spinner` | Delayed Loading Indicator | — | Delayed Spinner, Spinner Delay, Minimum Spinner Duration, … | Loading States, Feedback & Status | Loading Pattern, Feedback Pattern | Intermediate | ✅ | ✅ 10.0 s · card 3.3 s | ✅ | ✅ 2 params · 3 presets | ✅ | ✅ React hook, CSS (delayed fade-in) | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 78 | `progressive-image` | Progressive Image Loading | — | Blur-Up Image, LQIP, Low-Quality Image Placeholder, … | Loading States, Visual Effects | Loading Pattern, Visual Effect | Intermediate | ✅ | ✅ 7.9 s · card 3.1 s | ✅ | ✅ 4 params · 4 presets | ✅ | ✅ HTML + CSS, React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
-| 79 | `streaming-response` | Streaming Response | — | Streaming Text Response, Token Streaming, Streaming Chat Answer, … | AI Interfaces, Loading States | Interaction Pattern, Loading Pattern | Intermediate | ✅ | ✅ 13.0 s · card 3.3 s | ✅ | ✅ 4 params · 4 presets | ✅ | ✅ React + TypeScript, CSS (caret) | ✅ | ✅ | Compare, Steps, Reduced-motion alt. |
+| 79 | `streaming-response` | Streaming Response | — | Streaming Text Response, Token Streaming, Streaming Chat Answer, … | AI Interfaces, Loading States | Interaction Pattern, Loading Pattern | Intermediate | ✅ | ✅ 21.4 s · card 3.3 s | ✅ | ✅ 4 params · 4 presets | ✅ | ✅ React + TypeScript, CSS (caret) | ✅ | ✅ | Compare, Steps, Reduced-motion alt. |
 | 80 | `ghost-text` | Inline Completion | — | Ghost Text, Inline Suggestion, Inline Autocomplete, … | AI Interfaces, Forms & Input | Interaction Pattern, Component Pattern | Advanced | ✅ | ✅ 11.5 s · card 4.5 s | ✅ | ✅ 3 params · 3 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 81 | `ai-diff-review` | AI Edit Review | — | Suggested Edits, Inline Diff Review, Accept or Reject Changes, … | AI Interfaces, Data Display | Interaction Pattern, Component Pattern | Advanced | ✅ | ✅ 11.7 s · card 5.5 s | ✅ | ✅ 1 params · 3 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
-| 82 | `inline-citations` | Inline Citations | — | Source Citations, Numbered Citations, Source Chips, … | AI Interfaces, Data Display | Interaction Pattern, Component Pattern | Intermediate | ✅ | ✅ 11.1 s · card 4.8 s | ✅ | ✅ 2 params · 3 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 82 | `inline-citations` | Inline Citations | — | Source Citations, Numbered Citations, Source Chips, … | AI Interfaces, Data Display | Interaction Pattern, Component Pattern | Intermediate | ✅ | ✅ 11.2 s · card 4.8 s | ✅ | ✅ 2 params · 3 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 83 | `reasoning-disclosure` | Reasoning Disclosure | — | Thinking Indicator, Agent Progress Steps, Worked For Summary, … | AI Interfaces, Loading States | Loading Pattern, Feedback Pattern | Beginner | ✅ | ✅ 11.0 s · card 4.3 s | ✅ | ✅ 1 params · 3 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Steps, Reduced-motion alt. |
 | 84 | `live-cursors` | Live Cursors | — | Multiplayer Cursors, Presence Cursors, Collaborative Cursors | Collaboration, Hover & Pointer Effects | Interaction Pattern, Visual Effect | Expert | ✅ | ✅ 9.4 s · card 3.9 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ TypeScript, CSS, React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 85 | `typing-indicator` | Typing Indicator | — | Is Typing Indicator, Typing Dots, Chat Typing Bubble | Collaboration, Feedback & Status | Feedback Pattern, Microinteraction | Beginner | ✅ | ✅ 11.7 s · card 3.8 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ TypeScript, CSS, HTML, React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
@@ -138,15 +144,23 @@ Reduced-motion alternative 102 · Step Through 21 · Seek 4.
 | 103 | `goal-gradient-effect` | Goal-Gradient Effect | — | Goal Gradient Hypothesis, Goal-Gradient Hypothesis | UX Principles, Onboarding & Guidance | UX Principle | Beginner | ✅ | ✅ 5.4 s · card 2.8 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare |
 | 104 | `law-of-proximity` | Law of Proximity | — | Proximity Principle, Gestalt Proximity, Principle of Proximity | UX Principles, Layout & Components | UX Principle | Beginner | ✅ | ✅ 10.1 s · card 3.3 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ CSS, React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 | 105 | `chunking` | Chunking | — | Chunking Information, Content Chunking, Input Grouping | UX Principles, Forms & Input | UX Principle, Component Pattern | Beginner | ✅ | ✅ 11.9 s · card 3.9 s | ✅ | ✅ 3 params · 4 presets | ✅ | ✅ TypeScript, React + TypeScript | ✅ | ✅ | Compare |
-| 106 | `floating-label` | Floating Label | — | Float Label, Floating Placeholder, Animated Input Label | Forms & Input, Microinteractions | Component Pattern, Microinteraction | Beginner | ✅ | ✅ 11.1 s · card 3.5 s | ✅ | ✅ 4 params · 5 presets | ✅ | ✅ HTML + CSS, React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 106 | `floating-label` | Floating Label | — | Float Label, Floating Placeholder, Animated Input Label | Forms & Input, Microinteractions | Component Pattern, Microinteraction | Beginner | ✅ | ✅ 11.8 s · card 3.5 s | ✅ | ✅ 4 params · 5 presets | ✅ | ✅ HTML + CSS, React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 107 | `date-stepper` | Date Stepper | — | Date Navigator, Day Navigator, Previous and Next Day Buttons, … | Forms & Input, Navigation | Component Pattern, Interaction Pattern, Navigation Pattern | Intermediate | ✅ | ✅ 11.6 s · card 3.9 s | ✅ | ✅ 6 params · 4 presets | ✅ | ✅ React + TypeScript, date-labels.ts | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 108 | `date-picker` | Date Picker | — | Datepicker, Single Date Picker, Calendar Picker, … | Forms & Input, Overlays & Popovers | Component Pattern, Interaction Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 11.7 s · card 3.6 s | ✅ | ✅ 6 params · 4 presets | ✅ | ✅ React + TypeScript, CSS, Native baseline | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 109 | `segmented-date-field` | Segmented Date Field | — | Segmented Date Input, Date Segment Field, Spinbutton Date Field, … | Forms & Input | Component Pattern, Interaction Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 9.2 s · card 4.2 s | ✅ | ✅ 4 params · 5 presets | ✅ | ✅ React + TypeScript, Native date input | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 110 | `week-strip` | Week Strip | — | Calendar Strip, Horizontal Calendar Strip, Swipeable Week Calendar, … | Forms & Input, Gestures & Dragging | Component Pattern, Interaction Pattern, Gesture | Advanced | ✅ | ✅ 12.4 s · card 4.5 s | ✅ | ✅ 6 params · 5 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 111 | `month-year-picker` | Month and Year Picker | — | Month Picker, Year Picker, Month-Year Picker, … | Forms & Input | Component Pattern, Interaction Pattern, Accessibility Pattern | Advanced | ✅ | ✅ 11.0 s · card 4.3 s | ✅ | ✅ 5 params · 4 presets | ✅ | ✅ React + TypeScript, CSS, Native month input | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 112 | `time-slot-picker` | Time Slot Picker | — | Time Slot Selector, Appointment Slot Picker, Booking Time Slots, … | Forms & Input | Component Pattern, Interaction Pattern | Intermediate | ✅ | ✅ 11.3 s · card 4.3 s | ✅ | ✅ 5 params · 4 presets | ✅ | ✅ React + TypeScript, CSS | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 113 | `natural-language-date-input` | Natural Language Date Input | — | Natural Language Date Parser, Smart Date Input, Relative Date Input, … | Forms & Input | Component Pattern, Interaction Pattern | Advanced | ✅ | ✅ 10.8 s · card 4.2 s | ✅ | ✅ 4 params · 4 presets | ✅ | ✅ Parser (TypeScript), React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
+| 114 | `calendar-heatmap` | Calendar Heatmap | — | Contribution Graph, Contribution Calendar, Activity Heatmap, … | Data Display | Component Pattern, Interaction Pattern, Accessibility Pattern | Intermediate | ✅ | ✅ 11.7 s · card 4.8 s | ✅ | ✅ 6 params · 4 presets | ✅ | ✅ React + TypeScript | ✅ | ✅ | Compare, Reduced-motion alt. |
 
 ## Notes
 
 - **Original names are preserved verbatim** for patterns 1–38, including the spelling in the source list
   (for example `Delete collapase`, `Hicks Law`); they are searchable and shown on each pattern page. Where
   an original name was informal or ambiguous, the pattern's documentation contains an interpretation note.
-  Patterns 39–106 have no original source name.
-- **Reduced-motion alternatives** exist for 102 patterns, including the seven gesture- and pointer-driven
+  Patterns 39–114 have no original source name.
+- **Reduced-motion alternatives** exist for 110 patterns, including the seven gesture- and pointer-driven
   ones that originally had none (`pointer-spotlight`, `swipe-actions`, `rubber-band-overscroll`,
   `cover-flow`, `fitts-law`, `hick-hyman-law`, `doherty-threshold`). The inspector previews them with
   "Preview reduced-motion alternative". `virtualized-list`, `von-restorff-effect`, `goal-gradient-effect`
@@ -155,6 +169,12 @@ Reduced-motion alternative 102 · Step Through 21 · Seek 4.
   documentation discusses visible-button alternatives instead.
 - **Step Through** is offered where the pattern has distinct stages; **Seek** where the demo is a pure
   function of time (timeline-driven). Physics- and gesture-driven demos replay instead of scrubbing.
+- **Nominal lengths** add up every step of a script, and a step that waits for a state counts with its full
+  time limit. A demonstration that waits for something that ends on its own therefore finishes earlier than
+  its nominal length: `streaming-response` is listed with 21.4 s and plays for about 14.6 s (measured in
+  Chromium, English and German, 2026-12-19).
+- **Date patterns** treat 18 December 2026 (a Friday) as "today" and share one day arithmetic
+  (`src/lib/calendar.ts`), so every demonstration shows the same dates on every day and in both languages.
 - **Overlays stay inside the stage.** Dialogs, drawers, sheets, popovers, tooltips, menus and tours are
   positioned within the demo and make the content behind them `inert`; they do not use the top layer
   (`<dialog>`, the Popover API), which would escape the preview. Their documentation recommends the native

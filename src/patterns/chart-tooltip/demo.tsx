@@ -1,19 +1,26 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { TableIcon, TrendingDownIcon, TrendingUpIcon, LineChartIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { layoutBox, layoutPoint, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { ChartTooltipConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Fictional monthly recurring revenue, in thousands of dollars. */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const VALUES = [41.2, 43.8, 47.5, 46.1, 52.9, 58.4, 56.7, 61.3, 66.0, 64.2, 71.8, 78.4]
 
-const money = (v: number) => `$${v.toFixed(1)}k`
+/** One decimal, like toFixed(1): "78.4" in English, "78,4" in German. */
+const fixed1 = (v: number) => formatNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })
+const money = (v: number) => t('${amount}k', { amount: fixed1(v) })
 const change = (i: number) => (i === 0 ? null : ((VALUES[i] - VALUES[i - 1]) / VALUES[i - 1]) * 100)
-const pct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`
+const pct = (v: number) => (v >= 0 ? t('+{value}%', { value: fixed1(Math.abs(v)) }) : t('−{value}%', { value: fixed1(Math.abs(v)) }))
 
 type Geometry = { w: number; h: number; l: number; r: number; t: number; b: number; ticks: number[]; labelEvery: number }
 const STAGE: Geometry = { w: 640, h: 300, l: 46, r: 18, t: 16, b: 30, ticks: [0, 20, 40, 60, 80], labelEvery: 1 }
@@ -92,12 +99,13 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
   const onPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!interactive) return
     const index = indexAt(event.clientX)
-    const wrap = plotRef.current?.getBoundingClientRect()
+    const wrap = plotRef.current
     if (index === null || !wrap) return
     setSource('pointer')
     setKeyboard(false)
     setActive(index)
-    setPointer({ x: event.clientX - wrap.left, y: event.clientY - wrap.top })
+    // The tooltip is placed in layout pixels; clientX/clientY are screen pixels (the stage may be scaled).
+    setPointer(layoutPoint(event, wrap))
   }
   const clear = () => {
     setActive(null)
@@ -108,8 +116,9 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
   const anchor = (() => {
     if (active === null) return null
     if (source === 'pointer') return pointer
-    const rect = svgRef.current?.getBoundingClientRect()
-    const scale = rect ? rect.width / g.w : 1
+    const svg = svgRef.current
+    const wrap = plotRef.current
+    const scale = svg && wrap ? layoutBox(svg, wrap).width / g.w : 1
     return { x: geometry.x(active) * scale, y: geometry.y(VALUES[active]) * scale }
   })()
 
@@ -162,7 +171,14 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
   const activeChange = active !== null ? change(active) : null
   const latest = VALUES.length - 1
   const headline = change(latest)!
-  const announcement = active !== null && source === 'keyboard' ? `${MONTHS[active]} 2026: revenue ${money(VALUES[active])}${activeChange !== null ? `, ${activeChange >= 0 ? 'up' : 'down'} ${Math.abs(activeChange).toFixed(1)} percent from ${MONTHS[active - 1]}` : ', first month of the year'}.` : ''
+  const announcement =
+    active === null || source !== 'keyboard'
+      ? ''
+      : activeChange === null
+        ? t('{month} 2026: revenue {amount}, first month of the year.', { month: t(MONTHS[active]), amount: money(VALUES[active]) })
+        : activeChange >= 0
+          ? t('{month} 2026: revenue {amount}, up {change} percent from {previous}.', { month: t(MONTHS[active]), amount: money(VALUES[active]), change: fixed1(Math.abs(activeChange)), previous: t(MONTHS[active - 1]) })
+          : t('{month} 2026: revenue {amount}, down {change} percent from {previous}.', { month: t(MONTHS[active]), amount: money(VALUES[active]), change: fixed1(Math.abs(activeChange)), previous: t(MONTHS[active - 1]) })
   const showRing = interactive && keyboard
   const aspect = `${g.w} / ${g.h}`
   const transition = reduced ? 'none' : `transform ${config.snapDuration}ms ease-out, opacity 120ms ease-out`
@@ -172,12 +188,12 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
       <div className="w-full" style={{ maxWidth: compact ? 292 : 640 }}>
         <div className={cn('flex items-start justify-between gap-3', compact ? 'mb-1' : 'mb-3')}>
           <div>
-            <div className={cn('font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'text-[9px]' : 'text-[11px]')}>Monthly revenue</div>
+            <div className={cn('font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'text-[9px]' : 'text-[11px]')}>{t('Monthly revenue')}</div>
             <div className="flex items-baseline gap-2">
               <span className={cn('font-semibold text-foreground tabular-nums', compact ? 'text-[15px]' : 'text-[22px]')}>{money(VALUES[latest])}</span>
               <span className={cn('flex items-center gap-1 font-medium text-foreground tabular-nums', compact ? 'text-[10px]' : 'text-xs')}>
                 <TrendingUpIcon className={cn('text-success', compact ? 'size-3' : 'size-3.5')} aria-hidden />
-                {pct(headline)} vs Nov
+                {t('{change} vs {month}', { change: pct(headline), month: t(MONTHS[latest - 1]) })}
               </span>
             </div>
           </div>
@@ -196,20 +212,20 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
               )}
             >
               {table ? <LineChartIcon className="size-3.5" aria-hidden /> : <TableIcon className="size-3.5" aria-hidden />}
-              View as table
+              {t('View as table')}
             </button>
           ) : null}
         </div>
 
         {table ? (
-          <div data-demo="table" className="overflow-auto rounded-xl border border-border bg-card" style={{ aspectRatio: aspect }} tabIndex={0} role="region" aria-label="Monthly revenue table">
+          <div data-demo="table" className="overflow-auto rounded-xl border border-border bg-card" style={{ aspectRatio: aspect }} tabIndex={0} role="region" aria-label={t('Monthly revenue table')}>
             <table className="w-full border-collapse text-left text-[12px] tabular-nums">
-              <caption className="sr-only">Monthly revenue in thousands of dollars, January to December 2026</caption>
+              <caption className="sr-only">{t('Monthly revenue in thousands of dollars, January to December 2026')}</caption>
               <thead className="sticky top-0 bg-card">
                 <tr className="border-b border-border text-muted-foreground">
-                  <th scope="col" className="px-3 py-1.5 font-medium">Month</th>
-                  <th scope="col" className="px-3 py-1.5 text-right font-medium">Revenue</th>
-                  <th scope="col" className="px-3 py-1.5 text-right font-medium">Change vs previous month</th>
+                  <th scope="col" className="px-3 py-1.5 font-medium">{t('Month')}</th>
+                  <th scope="col" className="px-3 py-1.5 text-right font-medium">{t('Revenue')}</th>
+                  <th scope="col" className="px-3 py-1.5 text-right font-medium">{t('Change vs previous month')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -217,7 +233,7 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
                   const c = change(i)
                   return (
                     <tr key={month} className="border-b border-border/60 last:border-0">
-                      <th scope="row" className="px-3 py-0.5 font-medium text-foreground">{month} 2026</th>
+                      <th scope="row" className="px-3 py-0.5 font-medium text-foreground">{t(month)} 2026</th>
                       <td className="px-3 py-0.5 text-right text-foreground">{money(VALUES[i])}</td>
                       <td className="px-3 py-0.5 text-right text-muted-foreground">{c === null ? '—' : pct(c)}</td>
                     </tr>
@@ -231,7 +247,7 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
             ref={plotRef}
             data-demo="plot"
             role="group"
-            aria-label={interactive ? 'Monthly revenue, January to December 2026. Use the left and right arrow keys to move between months.' : 'Monthly revenue, January to December 2026'}
+            aria-label={interactive ? t('Monthly revenue, January to December 2026. Use the left and right arrow keys to move between months.') : t('Monthly revenue, January to December 2026')}
             tabIndex={interactive && !compact ? 0 : undefined}
             onPointerMove={onPointer}
             onPointerDown={onPointer}
@@ -239,7 +255,7 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
             onKeyDown={onKeyDown}
             onFocus={(event) => {
               if (!interactive || compact) return
-              if (event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+              if (showsFocus(event.currentTarget)) setKeyboard(true)
             }}
             onBlur={() => {
               setKeyboard(false)
@@ -263,14 +279,14 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
                 <g key={tick}>
                   <line x1={g.l} x2={g.w - g.r} y1={geometry.y(tick)} y2={geometry.y(tick)} stroke="var(--border)" strokeWidth="1" strokeDasharray={tick === 0 ? undefined : '3 4'} />
                   <text x={g.l - 8} y={geometry.y(tick) + 3.5} textAnchor="end" fontSize={compact ? 8.5 : 11} fill="var(--muted-foreground)">
-                    {tick === 0 ? '$0' : `$${tick}k`}
+                    {tick === 0 ? t('$0') : t('${amount}k', { amount: tick })}
                   </text>
                 </g>
               ))}
               {MONTHS.map((month, i) =>
                 i % g.labelEvery === 0 ? (
                   <text key={month} x={geometry.x(i)} y={g.h - (compact ? 6 : 9)} textAnchor="middle" fontSize={compact ? 8.5 : 11} fill="var(--muted-foreground)">
-                    {month}
+                    {t(month)}
                   </text>
                 ) : null,
               )}
@@ -305,15 +321,15 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
                 className="pointer-events-none absolute top-0 left-0 z-10 rounded-lg border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-popover"
                 style={{ width: compact ? 112 : 160 }}
               >
-                <div className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[11px]')}>{MONTHS[active]} 2026</div>
+                <div className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[11px]')}>{t(MONTHS[active])} 2026</div>
                 <div className={cn('font-semibold tabular-nums', compact ? 'text-[12px]' : 'text-[15px]')}>{money(VALUES[active])}</div>
                 <div className={cn('mt-0.5 flex items-center gap-1 text-foreground tabular-nums', compact ? 'text-[9.5px]' : 'text-[11.5px]')}>
                   {activeChange === null ? (
-                    <span className="text-muted-foreground">First month of the year</span>
+                    <span className="text-muted-foreground">{t('First month of the year')}</span>
                   ) : (
                     <>
                       {activeChange >= 0 ? <TrendingUpIcon className="size-3 shrink-0 text-success" aria-hidden /> : <TrendingDownIcon className="size-3 shrink-0 text-error" aria-hidden />}
-                      {pct(activeChange)} vs {MONTHS[active - 1]}
+                      {t('{change} vs {month}', { change: pct(activeChange), month: t(MONTHS[active - 1]) })}
                     </>
                   )}
                 </div>
@@ -323,7 +339,7 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
         )}
         {!compact ? (
           <p className="mt-2 px-0.5 text-xs text-muted-foreground">
-            {interactive ? 'Move the pointer over the chart, or focus it and use the arrow keys.' : 'A static chart: exact values are not available without reading the axes.'}
+            {interactive ? t('Move the pointer over the chart, or focus it and use the arrow keys.') : t('A static chart: exact values are not available without reading the axes.')}
           </p>
         ) : null}
         <div className="sr-only" aria-live="polite" role="status">{announcement}</div>

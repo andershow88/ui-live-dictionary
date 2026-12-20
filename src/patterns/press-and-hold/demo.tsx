@@ -5,7 +5,12 @@ import { useDemoFrame, useDemoTimers, useReducedMotionAlternative } from '@/engi
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { PressAndHoldConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Phase = 'idle' | 'holding' | 'rewinding' | 'done'
 
@@ -108,10 +113,12 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
   }
 
   const done = phase === 'done'
-  const seconds = (config.holdDuration / 1000).toFixed(config.holdDuration % 1000 === 0 ? 0 : 1)
+  const digits = config.holdDuration % 1000 === 0 ? 0 : 1
+  // Rounded by toFixed first: Intl would round 1.15 up where toFixed gives 1.1 (a duration off the 100 ms grid, e.g. from the URL).
+  const seconds = formatNumber(Number((config.holdDuration / 1000).toFixed(digits)), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })
   const hint = !enhanced
-    ? done ? 'Project deleted' : 'Click once to delete — no protection against accidents'
-    : message === 'done' ? 'Project deleted' : message === 'holding' ? 'Keep holding…' : message === 'cancelled' ? 'Released early — nothing was deleted' : `Hold for ${seconds} s to delete`
+    ? done ? t('Project deleted') : t('Click once to delete — no protection against accidents')
+    : message === 'done' ? t('Project deleted') : message === 'holding' ? t('Keep holding…') : message === 'cancelled' ? t('Released early — nothing was deleted') : t('Hold for {seconds} s to delete', { seconds })
   const ring = config.indicator === 'ring'
 
   return (
@@ -122,8 +129,8 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
             <FolderIcon className={compact ? 'size-4' : 'size-5'} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className={cn('truncate font-semibold', compact ? 'text-[13px]' : 'text-[15px]', done && 'line-through decoration-muted-foreground/60')}>Marketing Website</div>
-            <div className={cn('truncate text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>{done ? 'Moved to trash' : '42 files · Edited 2 days ago'}</div>
+            <div className={cn('truncate font-semibold', compact ? 'text-[13px]' : 'text-[15px]', done && 'line-through decoration-muted-foreground/60')}>{'Marketing Website'}</div>
+            <div className={cn('truncate text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>{done ? t('Moved to trash') : t('42 files · Edited 2 days ago')}</div>
           </div>
         </div>
 
@@ -206,7 +213,7 @@ function Label({ done, ring, ringRef, compact }: { done: boolean; ring: boolean;
       ) : (
         <Trash2Icon className={icon} />
       )}
-      {done ? 'Project deleted' : 'Hold to delete project'}
+      {done ? t('Project deleted') : t('Hold to delete project')}
     </span>
   )
 }

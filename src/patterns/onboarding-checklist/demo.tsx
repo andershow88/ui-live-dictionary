@@ -4,6 +4,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { OnboardingChecklistConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const TASKS = [
   { id: 'account', title: 'Create your account', text: 'Your workspace is ready to use.' },
@@ -23,10 +27,10 @@ export const steps: StepDefinition[] = [
 
 /** Pure: the heading and the line below it for a given progress. */
 export function progressCopy(done: number, total: number) {
-  if (done >= total) return { title: 'All set', hint: 'Every step is complete.' }
+  if (done >= total) return { title: t('All set'), hint: t('Every step is complete.') }
   const left = total - done
-  if (left === 1) return { title: 'Almost there', hint: '1 step left' }
-  return { title: 'Get started', hint: `${left} steps left` }
+  if (left === 1) return { title: t('Almost there'), hint: t.n(left, '{count} step left', '{count} steps left') }
+  return { title: t('Get started'), hint: t.n(left, '{count} step left', '{count} steps left') }
 }
 
 const RING = 2 * Math.PI * 18
@@ -82,7 +86,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
   }
 
   useEffect(() => {
-    setAnnounce(enhanced ? `${count} of ${total} steps done` : '')
+    setAnnounce(enhanced ? t('{count} of {total} steps done', { count, total }) : '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count, enhanced])
 
@@ -113,7 +117,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
     return (
       <div className="flex size-full items-center justify-center p-4">
         <div className={cn('flex w-full items-center justify-between rounded-2xl bg-card ring-card', compact ? 'max-w-[280px] gap-2 p-2.5 text-[10px]' : 'max-w-[440px] gap-3 p-4 text-[13px]')}>
-          <span className="text-muted-foreground">Setup guide dismissed.</span>
+          <span className="text-muted-foreground">{t('Setup guide dismissed.')}</span>
           <button
             ref={restoreRef}
             type="button"
@@ -121,7 +125,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
             onClick={restart}
             className="rounded-md px-1.5 py-1 font-medium text-accent-blue-text outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            Show setup guide
+            {t('Show setup guide')}
           </button>
         </div>
       </div>
@@ -134,7 +138,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
     return (
       <div className="flex size-full items-center justify-center p-4">
         <div className={cn('w-full rounded-2xl bg-card ring-card', compact ? 'max-w-[280px] p-3' : 'max-w-[440px] p-6')}>
-          <h2 className={cn('font-semibold tracking-tight', compact ? 'text-xs' : 'text-base')}>Get started</h2>
+          <h2 className={cn('font-semibold tracking-tight', compact ? 'text-xs' : 'text-base')}>{t('Get started')}</h2>
           <ul className={cn('mt-2 space-y-1.5', compact ? 'text-[10px]' : 'text-sm')}>
             {TASKS.map((task, index) => (
               <li key={task.id}>
@@ -147,7 +151,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
                   className={cn('flex w-full gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-focus', tasks[index] && 'text-muted-foreground line-through')}
                 >
                   <span aria-hidden>•</span>
-                  {task.title}
+                  {t(task.title)}
                 </button>
               </li>
             ))}
@@ -184,7 +188,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
           <div className="min-w-0 flex-1">
             <h2 className={cn('font-semibold tracking-tight', compact ? 'text-xs' : 'text-base')}>{copy.title}</h2>
             <p className={cn('text-muted-foreground tabular-nums', compact ? 'text-[10px]' : 'text-[13px]')}>
-              <span data-demo="count">{count} of {total} done</span> · {copy.hint}
+              <span data-demo="count">{t('{count} of {total} done', { count, total })}</span> · {copy.hint}
             </p>
           </div>
         </div>
@@ -218,11 +222,11 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
                         <Check checked={isDone} animate={animate} ms={config.checkMs} className={compact ? 'size-3' : 'size-4'} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={cn('block font-medium transition-colors', compact ? 'text-[10px] leading-tight' : 'text-[13px]', isDone ? 'text-muted-foreground' : 'text-foreground')}>{task.title}</span>
-                        {compact ? null : <span className="block text-xs text-muted-foreground">{task.text}</span>}
+                        <span className={cn('block font-medium transition-colors', compact ? 'text-[10px] leading-tight' : 'text-[13px]', isDone ? 'text-muted-foreground' : 'text-foreground')}>{t(task.title)}</span>
+                        {compact ? null : <span className="block text-xs text-muted-foreground">{t(task.text)}</span>}
                       </span>
                       {isNext && !isDone ? (
-                        <span className={cn('shrink-0 rounded-full bg-accent-blue/15 font-medium text-accent-blue-text', compact ? 'px-1.5 text-[8px]' : 'px-2 py-0.5 text-[11px]')}>Up next</span>
+                        <span className={cn('shrink-0 rounded-full bg-accent-blue/15 font-medium text-accent-blue-text', compact ? 'px-1.5 text-[8px]' : 'px-2 py-0.5 text-[11px]')}>{t('Up next')}</span>
                       ) : null}
                     </button>
                   </li>
@@ -235,7 +239,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
         <div className="grid" style={{ gridTemplateRows: isCollapsed ? '1fr' : '0fr', opacity: isCollapsed ? 1 : 0, transition: gridTransition }} inert={!isCollapsed} data-demo="success">
           <div className="min-h-0 overflow-hidden">
             <div className={cn('flex items-center justify-between gap-3', compact ? 'pt-2' : 'pt-4')}>
-              <p className={cn('text-muted-foreground', compact ? 'text-[10px] leading-tight' : 'text-[13px]')}>Your workspace is ready. Your team can start collaborating.</p>
+              <p className={cn('text-muted-foreground', compact ? 'text-[10px] leading-tight' : 'text-[13px]')}>{t('Your workspace is ready. Your team can start collaborating.')}</p>
               <button
                 type="button"
                 data-demo="dismiss"
@@ -245,7 +249,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
                 }}
                 className={cn('shrink-0 rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3.5 text-[13px]')}
               >
-                Dismiss
+                {t('Dismiss')}
               </button>
             </div>
           </div>

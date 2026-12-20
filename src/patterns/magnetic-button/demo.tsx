@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRightIcon } from 'lucide-react'
-import { useReducedMotionAlternative, useSprings } from '@/engine'
+import { layoutBox, screenScale, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { MagneticButtonConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /**
  * Displacement of the button's visual layer for a pointer at (dx, dy) from the button centre.
@@ -68,8 +72,10 @@ export default function MagneticButtonDemo({ config, variant, mode, step, size }
     const hit = hitRef.current
     if (!hit) return
     const rect = hit.getBoundingClientRect()
-    const dx = clientX - (rect.left + rect.width / 2)
-    const dy = clientY - (rect.top + rect.height / 2)
+    // Measured on screen; the radius and the displacement are layout pixels.
+    const scale = screenScale(areaRef.current)
+    const dx = (clientX - (rect.left + rect.width / 2)) / scale
+    const dy = (clientY - (rect.top + rect.height / 2)) / scale
     const isInside = Math.hypot(dx, dy) < config.radius
     setInside((previous) => (previous === isInside ? previous : isInside))
     if (!magnetic) return
@@ -93,9 +99,8 @@ export default function MagneticButtonDemo({ config, variant, mode, step, size }
     const [fx, fy] = STEP_POINTER[Math.min(step, STEP_POINTER.length - 1)]
     const dx = fx * config.radius
     const dy = fy * config.radius
-    const hitRect = hit.getBoundingClientRect()
-    const areaRect = area.getBoundingClientRect()
-    setGhost({ x: hitRect.left - areaRect.left + hitRect.width / 2 + dx, y: hitRect.top - areaRect.top + hitRect.height / 2 + dy })
+    const box = layoutBox(hit, area)
+    setGhost({ x: box.left + box.width / 2 + dx, y: box.top + box.height / 2 + dy })
     setInside(Math.hypot(dx, dy) < config.radius)
     if (magnetic) spring.set(magneticOffset(dx, dy, config))
   }, [mode, step, config, magnetic, spring])
@@ -112,8 +117,8 @@ export default function MagneticButtonDemo({ config, variant, mode, step, size }
       <div className="flex flex-col items-center gap-3">
         {!compact ? (
           <div className="text-center">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Deploy preview ready</div>
-            <div className="mt-1 text-sm text-muted-foreground">3 changes · Built in 42 s</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Deploy preview ready')}</div>
+            <div className="mt-1 text-sm text-muted-foreground">{t('3 changes · Built in 42 s')}</div>
           </div>
         ) : null}
         <div className="relative">
@@ -150,7 +155,7 @@ export default function MagneticButtonDemo({ config, variant, mode, step, size }
               )}
             >
               <span ref={labelRef} className="flex items-center gap-2 will-change-transform">
-                Publish changes
+                {t('Publish changes')}
                 <ArrowRightIcon className="size-4" />
               </span>
             </span>

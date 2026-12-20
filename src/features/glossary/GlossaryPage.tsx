@@ -1,13 +1,14 @@
 import * as React from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, ArrowUpRight, BookOpen, ChevronRight, SearchX } from 'lucide-react'
-import { GLOSSARY, getGlossaryEntry } from '@/content/glossary/entries'
+import { useLocalizedGlossary } from '@/content/glossary/localize'
 import { GLOSSARY_CATEGORIES, type GlossaryCategory, type GlossaryEntry } from '@/content/glossary/types'
 import { GlossaryTerm, linkGlossaryTerms } from '@/components/glossary/GlossaryTerm'
 import { TermDemo } from '@/components/glossary/term-demos'
 import { SearchField } from '@/components/ui/controls'
 import { Badge, EmptyState, SectionLabel } from '@/components/ui/misc'
-import { getPattern } from '@/registry/patterns'
+import { usePatternLookup } from '@/registry/localize'
+import { useT } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 const CATEGORY_DOT: Record<GlossaryCategory, string> = {
@@ -20,8 +21,10 @@ const CATEGORY_DOT: Record<GlossaryCategory, string> = {
 const CATEGORY_IDS = Object.keys(GLOSSARY_CATEGORIES) as GlossaryCategory[]
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
-const letterOf = (entry: GlossaryEntry) => entry.term.charAt(0).toUpperCase()
+/** The index letter of a term; a translated term such as "Übergang" is filed under its base letter (U). */
+const letterOf = (entry: GlossaryEntry) => entry.term.normalize('NFD').charAt(0).toUpperCase()
 
+/** Entries are in the application language; their aliases include the English term, so both languages match. */
 function matches(entry: GlossaryEntry, query: string) {
   if (!query) return true
   const haystack = [entry.term, ...entry.aliases, entry.short, entry.detail, entry.id.replace(/-/g, ' ')].join('\n').toLowerCase()
@@ -29,6 +32,8 @@ function matches(entry: GlossaryEntry, query: string) {
 }
 
 export function GlossaryPage() {
+  const t = useT()
+  const { GLOSSARY, getGlossaryEntry } = useLocalizedGlossary()
   const { termId } = useParams<{ termId?: string }>()
   const navigate = useNavigate()
   const [query, setQuery] = React.useState('')
@@ -41,7 +46,7 @@ export function GlossaryPage() {
 
   const filtered = React.useMemo(
     () => GLOSSARY.filter((item) => (category === 'all' || item.category === category) && matches(item, normalised)),
-    [category, normalised],
+    [GLOSSARY, category, normalised],
   )
   const groups = React.useMemo(() => {
     const map = new Map<string, GlossaryEntry[]>()
@@ -56,7 +61,7 @@ export function GlossaryPage() {
     const result: Record<string, number> = {}
     for (const item of GLOSSARY) result[item.category] = (result[item.category] ?? 0) + 1
     return result
-  }, [])
+  }, [GLOSSARY])
 
   // Keep the selected entry visible in the list; on narrow screens bring the detail view to the top.
   React.useEffect(() => {
@@ -96,38 +101,38 @@ export function GlossaryPage() {
   return (
     <div className="mx-auto w-full max-w-[1280px] px-[var(--page-padding)] py-6">
       <header className="mb-5">
-        <h1 className="text-[20px] font-semibold tracking-tight">Glossary</h1>
+        <h1 className="text-[20px] font-semibold tracking-tight">{t('Glossary')}</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          The technical vocabulary of UI development and motion design: {GLOSSARY.length} terms with plain-language definitions, examples, live demonstrations and links to the patterns that use them.
+          {t('The technical vocabulary of UI development and motion design: {count} terms with plain-language definitions, examples, live demonstrations and links to the patterns that use them.', { count: GLOSSARY.length })}
         </p>
       </header>
 
       <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
         {/* ——— Browser: search, categories, index, list ——— */}
-        <section aria-label="Browse glossary terms" className={cn('flex min-w-0 flex-col gap-3 lg:sticky lg:top-4', showDetailOnNarrow ? 'hidden lg:flex' : 'flex')}>
+        <section aria-label={t('Browse glossary terms')} className={cn('flex min-w-0 flex-col gap-3 lg:sticky lg:top-4', showDetailOnNarrow ? 'hidden lg:flex' : 'flex')}>
           <div className="flex flex-col gap-3 rounded-xl bg-card p-3 ring-card">
             <SearchField
               value={query}
               onValueChange={setQuery}
-              placeholder="Search terms, aliases, definitions"
-              aria-label="Search the glossary"
+              placeholder={t('Search terms, aliases, definitions')}
+              aria-label={t('Search the glossary')}
               autoComplete="off"
               spellCheck={false}
             />
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
-              <CategoryChip active={category === 'all'} onClick={() => setCategory('all')} label="All" count={GLOSSARY.length} />
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Filter by category')}>
+              <CategoryChip active={category === 'all'} onClick={() => setCategory('all')} label={t('All')} count={GLOSSARY.length} />
               {CATEGORY_IDS.map((id) => (
                 <CategoryChip
                   key={id}
                   active={category === id}
                   onClick={() => setCategory(category === id ? 'all' : id)}
-                  label={GLOSSARY_CATEGORIES[id]}
+                  label={t(GLOSSARY_CATEGORIES[id])}
                   count={counts[id] ?? 0}
                   dot={CATEGORY_DOT[id]}
                 />
               ))}
             </div>
-            <nav aria-label="Alphabetical index" className="flex flex-wrap gap-px">
+            <nav aria-label={t('Alphabetical index')} className="flex flex-wrap gap-px">
               {LETTERS.map((letter) => {
                 const enabled = availableLetters.has(letter)
                 return (
@@ -136,7 +141,7 @@ export function GlossaryPage() {
                     type="button"
                     disabled={!enabled}
                     onClick={() => jumpTo(letter)}
-                    aria-label={`Jump to ${letter}`}
+                    aria-label={t('Jump to {letter}', { letter })}
                     className={cn(
                       'inline-flex size-6 items-center justify-center rounded-md text-[11px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                       enabled ? 'text-foreground hover:bg-muted' : 'text-tertiary/50',
@@ -159,8 +164,8 @@ export function GlossaryPage() {
                 <EmptyState
                   className="py-10"
                   icon={<SearchX />}
-                  title="No matching terms"
-                  description={<>Nothing matches “{query}”. Try a shorter word or clear the category filter.</>}
+                  title={t('No matching terms')}
+                  description={t('Nothing matches “{query}”. Try a shorter word or clear the category filter.', { query })}
                 />
               ) : (
                 groups.map(([letter, items]) => (
@@ -198,7 +203,7 @@ export function GlossaryPage() {
               )}
             </div>
             <div className="border-t border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground" aria-live="polite">
-              {filtered.length} of {GLOSSARY.length} terms
+              {t('{count} of {total} terms', { count: filtered.length, total: GLOSSARY.length })}
             </div>
           </div>
         </section>
@@ -206,7 +211,7 @@ export function GlossaryPage() {
         {/* ——— Detail ——— */}
         <article
           ref={detailRef}
-          aria-label={entry ? entry.term : 'Glossary overview'}
+          aria-label={entry ? entry.term : t('Glossary overview')}
           className={cn('min-w-0 scroll-mt-4', showDetailOnNarrow ? 'block' : 'hidden lg:block')}
         >
           {entry ? (
@@ -215,10 +220,10 @@ export function GlossaryPage() {
             <div className="rounded-xl bg-card ring-card">
               <EmptyState
                 icon={<SearchX />}
-                title="Term not found"
-                description={<>There is no glossary entry called “{termId}”.</>}
+                title={t('Term not found')}
+                description={t('There is no glossary entry called “{term}”.', { term: termId })}
               >
-                <Link to="/glossary" className="text-sm font-medium text-accent-blue-text hover:underline">Back to the glossary</Link>
+                <Link to="/glossary" className="text-sm font-medium text-accent-blue-text hover:underline">{t('Back to the glossary')}</Link>
               </EmptyState>
             </div>
           ) : (
@@ -249,16 +254,18 @@ function CategoryChip({ active, onClick, label, count, dot }: { active: boolean;
 }
 
 function Overview({ counts, onCategory }: { counts: Record<string, number>; onCategory: (category: GlossaryCategory) => void }) {
-  const featured = ['easing', 'spring', 'flip', 'layout-thrashing', 'optimistic-ui', 'stagger'].map(getGlossaryEntry).filter(Boolean) as GlossaryEntry[]
+  const t = useT()
+  const { getGlossaryEntry } = useLocalizedGlossary()
+  const featured = ['easing', 'spring', 'flip', 'layout-thrashing', 'optimistic-ui', 'stagger'].map((id) => getGlossaryEntry(id)).filter(Boolean) as GlossaryEntry[]
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-xl bg-card p-5 ring-card">
         <div className="mb-3 flex size-9 items-center justify-center rounded-lg bg-accent-blue/10 text-accent-blue-text">
           <BookOpen className="size-[18px]" aria-hidden />
         </div>
-        <h2 className="text-[15px] font-semibold tracking-tight">Every term, one click away</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">{t('Every term, one click away')}</h2>
         <p className="mt-1.5 max-w-xl text-sm text-pretty text-muted-foreground">
-          Select a term to read its definition, a practical example and a small live demonstration. Terms in pattern documentation show a short definition on hover or focus and link back here.
+          {t('Select a term to read its definition, a practical example and a small live demonstration. Terms in pattern documentation show a short definition on hover or focus and link back here.')}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -271,15 +278,15 @@ function Overview({ counts, onCategory }: { counts: Record<string, number>; onCa
           >
             <span className={cn('size-2 shrink-0 rounded-full', CATEGORY_DOT[id])} aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-semibold">{GLOSSARY_CATEGORIES[id]}</span>
-              <span className="block text-[12px] text-muted-foreground">{counts[id] ?? 0} terms</span>
+              <span className="block text-[13px] font-semibold">{t(GLOSSARY_CATEGORIES[id])}</span>
+              <span className="block text-[12px] text-muted-foreground">{t.n(counts[id] ?? 0, '{count} term', '{count} terms')}</span>
             </span>
             <ChevronRight className="size-4 text-tertiary" aria-hidden />
           </button>
         ))}
       </div>
       <div className="rounded-xl bg-card p-4 ring-card">
-        <SectionLabel className="mb-2">Good places to start</SectionLabel>
+        <SectionLabel className="mb-2">{t('Good places to start')}</SectionLabel>
         <div className="flex flex-wrap gap-1.5">
           {featured.map((item) => (
             <Link key={item.id} to={`/glossary/${item.id}`} className="rounded-full px-2.5 py-1 text-[12px] font-medium ring-1 ring-border transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
@@ -293,9 +300,12 @@ function Overview({ counts, onCategory }: { counts: Record<string, number>; onCa
 }
 
 function EntryDetail({ entry, onBack }: { entry: GlossaryEntry; onBack: () => void }) {
+  const t = useT()
+  const { getGlossaryEntry } = useLocalizedGlossary()
+  const findPattern = usePatternLookup()
   const paragraphs = entry.detail.split(/\n\s*\n/)
-  const related = entry.relatedTerms.map(getGlossaryEntry).filter((item): item is GlossaryEntry => Boolean(item))
-  const patterns = entry.relatedPatterns.map((slug) => ({ slug, pattern: getPattern(slug) })).filter((item) => item.pattern)
+  const related = entry.relatedTerms.map((id) => getGlossaryEntry(id)).filter((item): item is GlossaryEntry => Boolean(item))
+  const patterns = entry.relatedPatterns.map((slug) => ({ slug, pattern: findPattern(slug) })).filter((item) => item.pattern)
   const exclude = [entry.id]
 
   return (
@@ -305,19 +315,19 @@ function EntryDetail({ entry, onBack }: { entry: GlossaryEntry; onBack: () => vo
         onClick={onBack}
         className="inline-flex w-fit items-center gap-1.5 rounded-md py-1 pr-2 text-[12.5px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
       >
-        <ArrowLeft className="size-3.5" aria-hidden /> All terms
+        <ArrowLeft className="size-3.5" aria-hidden /> {t('All terms')}
       </button>
 
       <div className="rounded-xl bg-card p-5 ring-card sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="gap-1.5">
             <span className={cn('size-1.5 rounded-full', CATEGORY_DOT[entry.category])} aria-hidden />
-            {GLOSSARY_CATEGORIES[entry.category]}
+            {t(GLOSSARY_CATEGORIES[entry.category])}
           </Badge>
         </div>
         <h2 className="mt-3 text-[26px] leading-tight font-semibold tracking-tight text-balance">{entry.term}</h2>
         {entry.aliases.length ? (
-          <p className="mt-1 text-[12.5px] text-muted-foreground">Also written as {entry.aliases.map((alias, i) => (
+          <p className="mt-1 text-[12.5px] text-muted-foreground">{t('Also written as')} {entry.aliases.map((alias, i) => (
             <React.Fragment key={alias}>{i > 0 ? ', ' : ''}<span className="font-mono text-[11.5px] text-foreground/80">{alias}</span></React.Fragment>
           ))}</p>
         ) : null}
@@ -325,21 +335,21 @@ function EntryDetail({ entry, onBack }: { entry: GlossaryEntry; onBack: () => vo
       </div>
 
       {entry.demo ? (
-        <section aria-label="Demonstration" className="rounded-xl bg-card p-4 ring-card sm:p-5">
-          <SectionLabel className="mb-3">Demonstration</SectionLabel>
+        <section aria-label={t('Demonstration')} className="rounded-xl bg-card p-4 ring-card sm:p-5">
+          <SectionLabel className="mb-3">{t('Demonstration')}</SectionLabel>
           <TermDemo id={entry.demo} />
         </section>
       ) : null}
 
       <section className="rounded-xl bg-card p-5 ring-card sm:p-6">
-        <SectionLabel className="mb-3">In practice</SectionLabel>
+        <SectionLabel className="mb-3">{t('In practice')}</SectionLabel>
         <div className="flex max-w-[68ch] flex-col gap-3 text-[14px] leading-relaxed text-pretty">
           {paragraphs.map((paragraph, i) => (
             <p key={i}>{linkGlossaryTerms(paragraph, { exclude })}</p>
           ))}
         </div>
         <div className="mt-5 rounded-lg border-l-2 border-accent-blue bg-muted/50 py-2.5 pr-3 pl-3.5">
-          <SectionLabel className="mb-1">Example</SectionLabel>
+          <SectionLabel className="mb-1">{t('Example')}</SectionLabel>
           <p className="text-[13.5px] leading-relaxed text-pretty">{entry.example}</p>
         </div>
       </section>
@@ -348,7 +358,7 @@ function EntryDetail({ entry, onBack }: { entry: GlossaryEntry; onBack: () => vo
         <div className="grid gap-4 md:grid-cols-2">
           {patterns.length ? (
             <section className="rounded-xl bg-card p-4 ring-card sm:p-5">
-              <SectionLabel className="mb-2.5">Related patterns</SectionLabel>
+              <SectionLabel className="mb-2.5">{t('Related patterns')}</SectionLabel>
               <ul className="flex flex-wrap gap-1.5">
                 {patterns.map(({ slug, pattern }) => (
                   <li key={slug}>
@@ -363,7 +373,7 @@ function EntryDetail({ entry, onBack }: { entry: GlossaryEntry; onBack: () => vo
           ) : null}
           {related.length ? (
             <section className="rounded-xl bg-card p-4 ring-card sm:p-5">
-              <SectionLabel className="mb-2.5">Related terms</SectionLabel>
+              <SectionLabel className="mb-2.5">{t('Related terms')}</SectionLabel>
               <ul className="flex flex-wrap gap-1.5">
                 {related.map((item) => (
                   <li key={item.id}>
@@ -380,7 +390,7 @@ function EntryDetail({ entry, onBack }: { entry: GlossaryEntry; onBack: () => vo
 
       {entry.references.length ? (
         <section className="rounded-xl bg-card p-4 ring-card sm:p-5">
-          <SectionLabel className="mb-2.5">References</SectionLabel>
+          <SectionLabel className="mb-2.5">{t('References')}</SectionLabel>
           <ul className="flex flex-col">
             {entry.references.map((ref) => (
               <li key={ref.url}>

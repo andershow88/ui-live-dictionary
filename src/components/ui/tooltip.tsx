@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Tooltip as TooltipPrimitive } from 'radix-ui'
 import { cn } from '@/lib/utils'
+import { ignoreScriptedEscape } from '@/lib/shortcuts'
 
 /** Tooltips appear after a short delay (spec §37), never obscure their target and show shortcuts. */
 export function TooltipProvider({ delayDuration = 450, skipDelayDuration = 250, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
@@ -22,6 +23,7 @@ export function TooltipContent({ className, sideOffset = 6, children, ...props }
           className,
         )}
         {...props}
+        onEscapeKeyDown={ignoreScriptedEscape(props.onEscapeKeyDown)}
       >
         {children}
       </TooltipPrimitive.Content>

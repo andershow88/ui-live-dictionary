@@ -7,6 +7,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { NotificationCenterConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Kind = 'mention' | 'comment' | 'system'
 type Note = { id: number; kind: Kind; who: string; text: string; time: string; unread: boolean; group: 'today' | 'earlier' }
@@ -79,13 +83,13 @@ function Row({ note, fresh, highlight, reduced, compact, onOpen }: { note: Note;
       <span className={cn('mt-0.5 grid shrink-0 place-items-center rounded-full bg-muted text-muted-foreground', compact ? 'size-5' : 'size-7')}><Icon className={compact ? 'size-2.5' : 'size-3.5'} /></span>
       <span className="min-w-0 flex-1">
         <span className={cn('block text-foreground', compact ? 'text-[9px] leading-3' : 'text-[12.5px] leading-[17px]', note.unread ? 'font-medium' : 'text-muted-foreground')}>
-          <span className="font-semibold">{note.who}</span> {note.text}
+          <span className="font-semibold">{t(note.who)}</span> {t(note.text)}
         </span>
-        <span className={cn('block text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{note.time}</span>
+        <span className={cn('block text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{t(note.time)}</span>
       </span>
       {note.unread ? (
         <span className={cn('mt-1.5 shrink-0 rounded-full bg-accent-blue', compact ? 'size-1.5' : 'size-2')} data-demo="dot">
-          <span className="sr-only">Unread</span>
+          <span className="sr-only">{t('Unread')}</span>
         </span>
       ) : null}
     </button>
@@ -122,13 +126,13 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
   const arrive = () => {
     const template = INCOMING[arrivals.current++ % INCOMING.length]
     const id = nextId.current++
-    const text = `${template.who} ${template.text}`
+    const text = `${t(template.who)} ${t(template.text)}`
     if (enhanced) {
       if (listRef.current) snapshot.current = captureLayout(listRef.current)
       setNotes((current) => [{ ...template, id, time: 'Just now', unread: true, group: 'today' }, ...current])
       setFresh(id)
       timers.after(config.highlight + 100, () => setFresh((value) => (value === id ? null : value)))
-      setAnnounce(`New notification: ${text}`)
+      setAnnounce(t('New notification: {text}', { text }))
     } else {
       setToasts((current) => [...current, { id, text }].slice(-2))
       timers.after(2200, () => setToasts((current) => current.filter((t) => t.id !== id)))
@@ -139,7 +143,7 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
   const markRead = (id: number) => setNotes((current) => current.map((n) => (n.id === id ? { ...n, unread: false } : n)))
   const markAll = () => {
     setNotes((current) => current.map((n) => ({ ...n, unread: false })))
-    setAnnounce('All notifications marked as read')
+    setAnnounce(t('All notifications marked as read'))
   }
   const onTabKey = (event: KeyboardEvent) => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
@@ -154,11 +158,11 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
     <div data-demo="root" className="relative size-full overflow-hidden">
       {/* The application */}
       <header className={cn('absolute inset-x-0 top-0 flex items-center justify-between border-b border-border bg-card', compact ? 'h-9 px-3' : 'h-[52px] px-6')}>
-        <span className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[14px]')}>Northwind Workspace</span>
+        <span className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[14px]')}>{'Northwind Workspace'}</span>
         <button
           type="button"
           data-demo="bell"
-          aria-label={enhanced ? `Notifications, ${unread > config.badgeMax ? `${config.badgeMax}+` : unread} unread` : 'Notifications'}
+          aria-label={enhanced ? t('Notifications, {count} unread', { count: unread > config.badgeMax ? `${config.badgeMax}+` : unread }) : t('Notifications')}
           aria-expanded={open}
           aria-controls={`${uid}-panel`}
           onClick={() => setOpen((v) => !v)}
@@ -170,16 +174,16 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
       </header>
       {!compact ? (
         <div className="absolute top-[76px] left-6 w-[min(320px,38%)]">
-          <div className="text-[15px] font-semibold tracking-tight">Product Roadmap</div>
-          <div className="mb-3 text-[12px] text-muted-foreground">Updated by the team today</div>
+          <div className="text-[15px] font-semibold tracking-tight">{t('Product Roadmap')}</div>
+          <div className="mb-3 text-[12px] text-muted-foreground">{t('Updated by the team today')}</div>
           <div className="flex flex-col gap-2">
             {['Q4 roadmap review', 'Onboarding flow', 'Pricing page copy'].map((title) => (
-              <div key={title} className="rounded-xl border border-border bg-card px-3 py-2 text-[12.5px] shadow-xs">{title}</div>
+              <div key={title} className="rounded-xl border border-border bg-card px-3 py-2 text-[12.5px] shadow-xs">{t(title)}</div>
             ))}
           </div>
           <button type="button" data-demo="simulate" onClick={arrive} className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus">
             <PlusIcon className="size-3.5" />
-            Simulate new notification
+            {t('Simulate new notification')}
           </button>
         </div>
       ) : null}
@@ -189,23 +193,23 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
         <section
           id={`${uid}-panel`}
           data-demo="panel"
-          aria-label="Notifications"
+          aria-label={t('Notifications')}
           onKeyDown={(event) => {
             if (event.key === 'Escape') setOpen(false)
           }}
           className={cn('absolute flex flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-popover', compact ? 'top-11 right-2 bottom-2 w-[216px]' : 'top-[60px] right-6 max-h-[calc(100%-72px)] w-[min(360px,92%)]')}
         >
           <div className={cn('flex items-center justify-between', compact ? 'px-2.5 pt-2 pb-1' : 'px-4 pt-3.5 pb-2')}>
-            <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[14px]')}>Notifications</h2>
+            <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[14px]')}>{t('Notifications')}</h2>
             {enhanced ? (
               <button type="button" data-demo="mark-all" onClick={markAll} disabled={unread === 0} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 font-medium text-accent-blue-text outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:text-muted-foreground', compact ? 'h-5 text-[9px]' : 'h-7 text-[12px]')}>
                 <CheckCheckIcon className={compact ? 'size-2.5' : 'size-3.5'} />
-                Mark all as read
+                {t('Mark all as read')}
               </button>
             ) : null}
           </div>
           {enhanced && !compact ? (
-            <div role="tablist" aria-label="Filter notifications" className="mx-4 mb-1 flex gap-1 border-b border-separator" onKeyDown={onTabKey}>
+            <div role="tablist" aria-label={t('Filter notifications')} className="mx-4 mb-1 flex gap-1 border-b border-separator" onKeyDown={onTabKey}>
               {(['all', 'mentions'] as const).map((value) => (
                 <button
                   key={value}
@@ -219,7 +223,7 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
                   onClick={() => setTab(value)}
                   className={cn('-mb-px h-8 rounded-t-md border-b-2 px-2.5 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus', tab === value ? 'border-accent-blue text-foreground' : 'border-transparent text-muted-foreground')}
                 >
-                  {value === 'all' ? 'All' : 'Mentions'}
+                  {value === 'all' ? t('All') : t('Mentions')}
                 </button>
               ))}
             </div>
@@ -228,15 +232,15 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
             {!enhanced ? (
               <div className={cn('flex flex-col items-center justify-center text-center text-muted-foreground', compact ? 'h-24 px-3 text-[9px]' : 'h-44 px-8 text-[12.5px]')} data-demo="empty">
                 <BellIcon className={cn('mb-2 opacity-60', compact ? 'size-4' : 'size-6')} />
-                Nothing here. Earlier messages were shown as toasts and are gone.
+                {t('Nothing here. Earlier messages were shown as toasts and are gone.')}
               </div>
             ) : (
               groups.map(({ key, label }) => {
                 const items = shown.filter((n) => n.group === key)
                 if (items.length === 0) return null
                 return (
-                  <div key={key} role="group" aria-label={label}>
-                    <h3 className={cn('font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'px-1.5 pt-1 pb-0.5 text-[8px]' : 'px-2 pt-2 pb-1 text-[11px]')}>{label}</h3>
+                  <div key={key} role="group" aria-label={t(label)}>
+                    <h3 className={cn('font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'px-1.5 pt-1 pb-0.5 text-[8px]' : 'px-2 pt-2 pb-1 text-[11px]')}>{t(label)}</h3>
                     {items.map((note) => (
                       <div key={note.id} data-flip-id={note.id}>
                         <Row note={note} fresh={fresh === note.id} highlight={config.highlight} reduced={reduced} compact={compact} onOpen={() => markRead(note.id)} />

@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { VonRestorffConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type PlanId = 'starter' | 'pro' | 'team'
 type Cue = 'both' | 'colour' | 'all'
@@ -20,6 +24,9 @@ const CUES: Array<{ id: Cue; label: string }> = [
   { id: 'colour', label: 'Colour only' },
   { id: 'all', label: 'Everything' },
 ]
+
+/** The bold lead-in of each guidance note. */
+const LEAD = { b: (children: React.ReactNode) => <span className="font-semibold text-foreground">{children}</span> }
 
 function Switch({ label, on, onClick, demo }: { label: string; on: boolean; onClick: () => void; demo: string }) {
   return (
@@ -82,19 +89,19 @@ export default function VonRestorffDemo({ config, variant, size }: DemoProps<Von
   const emphasised = variant === 'enhanced' && on
   const isStressed = (id: PlanId) => emphasised && (cue === 'all' || id === plan)
   const badge = (id: PlanId) => isStressed(id) && (cue === 'both' || cue === 'all')
-  const badgeText = (id: PlanId) => (cue === 'all' ? 'Best value' : id === plan ? 'Recommended' : '')
+  const badgeText = (id: PlanId) => (cue === 'all' ? t('Best value') : id === plan ? t('Recommended') : '')
 
   return (
     <div className={cn('relative flex size-full flex-col overflow-hidden', compact ? 'justify-center gap-0 p-3' : 'gap-4 px-5 pt-5 pb-12 @max-[559px]/demo:gap-2.5 [@container_demo_(max-height:440px)]:gap-2.5 @max-[559px]/demo:px-3 [@container_demo_(max-height:440px)]:px-3 @max-[559px]/demo:pt-3 [@container_demo_(max-height:440px)]:pt-3 @max-[559px]/demo:pb-3 [@container_demo_(max-height:440px)]:pb-3')}>
       {!compact && variant === 'enhanced' ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 @max-[559px]/demo:gap-x-3 [@container_demo_(max-height:440px)]:gap-x-3">
-          <Switch label="Emphasis" on={on} onClick={() => setOn((v) => !v)} demo="emphasis" />
-          <Choice label="Stands out" value={plan} options={PLANS.map((p) => ({ id: p.id, label: p.name }))} onChange={setPlan} prefix="plan" />
-          <Choice label="Cue" value={cue} options={CUES} onChange={setCue} prefix="cue" />
-          <Switch label="Greyscale preview" on={grey} onClick={() => setGrey((v) => !v)} demo="grey" />
+          <Switch label={t('Emphasis')} on={on} onClick={() => setOn((v) => !v)} demo="emphasis" />
+          <Choice label={t('Stands out')} value={plan} options={PLANS.map((p) => ({ id: p.id, label: p.name }))} onChange={setPlan} prefix="plan" />
+          <Choice label={t('Cue')} value={cue} options={CUES.map((option) => ({ ...option, label: t(option.label) }))} onChange={setCue} prefix="cue" />
+          <Switch label={t('Greyscale preview')} on={grey} onClick={() => setGrey((v) => !v)} demo="grey" />
         </div>
       ) : null}
-      {!compact && variant === 'baseline' ? <div className="text-[12.5px] text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">Three plans with identical styling: nothing differs from the rest.</div> : null}
+      {!compact && variant === 'baseline' ? <div className="text-[12.5px] text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">{t('Three plans with identical styling: nothing differs from the rest.')}</div> : null}
 
       <div data-demo="plans" className={cn('grid min-h-0 flex-1 grid-cols-3 content-center', compact ? 'gap-2' : 'gap-4')} style={{ filter: grey ? 'grayscale(1)' : undefined }}>
         {PLANS.map((p) => {
@@ -117,15 +124,15 @@ export default function VonRestorffDemo({ config, variant, size }: DemoProps<Von
               ) : null}
               <div className={cn('font-semibold', compact ? 'text-[12px]' : 'text-[15px] @max-[559px]/demo:text-[13px] [@container_demo_(max-height:440px)]:text-[13px]')}>{p.name}</div>
               <div className="mt-0.5 flex items-baseline gap-1">
-                <span className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-[16px]' : 'text-[26px] @max-[559px]/demo:text-[20px] [@container_demo_(max-height:440px)]:text-[20px]')}>{p.price}</span>
-                <span className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12px]')}>{compact ? '/mo' : '/ user / mo'}</span>
+                <span className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-[16px]' : 'text-[26px] @max-[559px]/demo:text-[20px] [@container_demo_(max-height:440px)]:text-[20px]')}>{t(p.price)}</span>
+                <span className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12px]')}>{compact ? t('/mo') : t('/ user / mo')}</span>
               </div>
-              {!compact ? <div className="mt-1 text-[12.5px] text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">{p.blurb}</div> : null}
+              {!compact ? <div className="mt-1 text-[12.5px] text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">{t(p.blurb)}</div> : null}
               <ul className={cn('flex flex-col', compact ? 'mt-1.5 gap-0.5' : 'mt-3 gap-1.5 @max-[559px]/demo:mt-1.5 [@container_demo_(max-height:440px)]:mt-1.5 @max-[559px]/demo:gap-1 [@container_demo_(max-height:440px)]:gap-1')}>
                 {(compact ? p.features.slice(0, 2) : p.features).map((feature) => (
                   <li key={feature} className={cn('flex items-center gap-1.5', compact ? 'text-[10px]' : 'text-[12.5px] @max-[559px]/demo:text-[11px] [@container_demo_(max-height:440px)]:text-[11px]')}>
                     <CheckIcon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3' : 'size-3.5')} aria-hidden />
-                    {feature}
+                    {t(feature)}
                   </li>
                 ))}
               </ul>
@@ -136,9 +143,9 @@ export default function VonRestorffDemo({ config, variant, size }: DemoProps<Von
 
       {!compact ? (
         <div className="grid gap-3 text-[12.5px] leading-snug text-muted-foreground @min-[640px]/demo:grid-cols-3 @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">
-          <div><span className="font-semibold text-foreground">Use restraint.</span> When every item is emphasised (try “Everything”), the cues compete and nothing stands out.</div>
-          <div><span className="font-semibold text-foreground">Do not rely on colour alone.</span> Switch the greyscale preview on: the border and badge still mark the item, a tint alone barely does.</div>
-          <div><span className="font-semibold text-foreground">An illustration, not a test.</span> The principle says the item that differs is the one most likely to be remembered. This page shows what “differs” can look like; it measures nothing.</div>
+          <div>{t.rich('<b>Use restraint.</b> When every item is emphasised (try “Everything”), the cues compete and nothing stands out.', LEAD)}</div>
+          <div>{t.rich('<b>Do not rely on colour alone.</b> Switch the greyscale preview on: the border and badge still mark the item, a tint alone barely does.', LEAD)}</div>
+          <div>{t.rich('<b>An illustration, not a test.</b> The principle says the item that differs is the one most likely to be remembered. This page shows what “differs” can look like; it measures nothing.', LEAD)}</div>
         </div>
       ) : null}
     </div>

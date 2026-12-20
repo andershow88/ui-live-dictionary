@@ -2,6 +2,7 @@
  * The contract every pattern must satisfy. Used by `src/registry/registry.test.ts` for all registered
  * patterns and by the test file that `npm run pattern:create` generates for a new pattern.
  */
+import { StrictMode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { act, cleanup, render } from '@testing-library/react'
 import { getPattern } from '@/registry/patterns'
@@ -40,13 +41,18 @@ export function alternateConfig(pattern: AnyPattern): PatternConfig | null {
   return null
 }
 
-async function mount(pattern: AnyPattern, size: 'stage' | 'card', variant: DemoVariant) {
+/**
+ * Mounts as the application does on the development server: in strict mode, where React runs the effects of a mount
+ * twice. `strict: false` mounts as the production build does.
+ */
+async function mount(pattern: AnyPattern, size: 'stage' | 'card', variant: DemoVariant, strict = true) {
   const controller = new DemoController({ mode: size === 'card' ? 'thumbnail' : 'manual' })
-  const view = render(
+  const stage = (
     <div style={{ width: size === 'card' ? 320 : 880, height: size === 'card' ? 190 : 520 }}>
       <DemoStage pattern={pattern} controller={controller} config={pattern.defaults} variant={variant} size={size} />
-    </div>,
+    </div>
   )
+  const view = render(strict ? <StrictMode>{stage}</StrictMode> : stage)
   // Let the lazy demo module resolve and effects run.
   for (let i = 0; i < 20 && !view.container.querySelector('[data-demo-root]') && !view.container.querySelector('[role="alert"]'); i++) {
     await act(() => new Promise((resolve) => queueMicrotask(() => resolve(undefined))))
@@ -57,10 +63,16 @@ async function mount(pattern: AnyPattern, size: 'stage' | 'card', variant: DemoV
   const failure = view.container.querySelector('[role="alert"]')
   const root = view.container.querySelector('[data-demo-root]')
   const errorText = failure?.textContent ?? ''
+  // A demo at rest has not been asked for anything: the keyboard focus stays where the person has it.
+  const active = document.activeElement
+  const focused = root && active && active !== root && root.contains(active) ? describeElement(active) : root?.querySelector('[data-emulated-focus]') ? `${describeElement(root.querySelector('[data-emulated-focus]')!)} (emulated)` : ''
+  const text = root?.textContent ?? ''
   controller.dispose()
   cleanup()
-  return { errorText, rendered: !!root && !failure, content: root?.innerHTML.length ?? 0 }
+  return { errorText, rendered: !!root && !failure, content: root?.innerHTML.length ?? 0, focused, text }
 }
+
+const describeElement = (element: Element) => `<${element.tagName.toLowerCase()}${element.getAttribute('data-demo') ? ` data-demo="${element.getAttribute('data-demo')}"` : ''}>`
 
 /**
  * Renders a pattern's demo inside a real DemoStage (manual mode) for behaviour tests. jsdom has no
@@ -197,6 +209,11 @@ export function describePatternContract(slug: string) {
         expect(result.errorText, `${size}/${variant}`).toBe('')
         expect(result.rendered, `${size}/${variant} rendered`).toBe(true)
         expect(result.content, `${size}/${variant} has content`).toBeGreaterThan(50)
+        expect(result.focused, `${size}/${variant} takes the focus when it mounts`).toBe('')
+        // An effect that skips its first run with a flag runs once too often in strict mode: the demo would start
+        // with other content on the development server than in the build (a status message nobody caused).
+        const built = await mount(p, size, variant, false)
+        expect(result.text, `${size}/${variant} starts with other content in strict mode than without`).toBe(built.text)
       }
     })
   })

@@ -6,6 +6,11 @@ import type { DemoProps } from '@/registry/types'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { OdometerConfig } from './index'
+import { formatCurrency, formatNumber } from '@/i18n'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /* ———————————————————— Tokenising ———————————————————— */
 
@@ -17,8 +22,9 @@ const isDigit = (c: string) => c >= '0' && c <= '9'
  * Splits formatted text into tokens with keys that stay stable when the number of digits changes:
  * integer digits are keyed by their place counted from the decimal point (i0 = units, i1 = tens …),
  * fraction digits by their position after it, separators by the number of digits to their right.
+ * `decimal` is the decimal separator of the language the text was formatted in ('.' in English, ',' in German).
  */
-export function tokenize(text: string): Token[] {
+export function tokenize(text: string, decimal = '.'): Token[] {
   const chars = [...text]
   const first = chars.findIndex(isDigit)
   let last = -1
@@ -26,7 +32,7 @@ export function tokenize(text: string): Token[] {
     if (isDigit(c)) last = i
   })
   if (first === -1) return chars.map((char, i) => ({ key: `c${i}`, kind: 'char', char }))
-  const decimalAt = chars.findIndex((c, i) => c === '.' && i > first && i < last)
+  const decimalAt = chars.findIndex((c, i) => c === decimal && i > first && i < last)
   const intEnd = decimalAt === -1 ? last + 1 : decimalAt
   const digitsRight = (from: number) => {
     let count = 0
@@ -209,7 +215,7 @@ interface Snapshot {
 }
 
 function OdometerValue({ text, value, config, instant, className }: { text: string; value: number; config: OdometerConfig; instant: boolean; className?: string }) {
-  const tokens = tokenize(text)
+  const tokens = tokenize(text, formatNumber(1.5).charAt(1))
   const [snap, setSnap] = useState<Snapshot>({ text, value, tokens, trend: 'up', delays: {} })
   const [ghosts, setGhosts] = useState<GhostEntry[]>([])
   const ghostId = useRef(0)
@@ -287,9 +293,9 @@ type Metrics = { requests: number; sessions: number; balance: number; storage: n
 const START: Metrics = { requests: 998_420, sessions: 2_418, balance: 1_284.5, storage: 68.4 }
 const BATCH = { requests: 1_250, sessions: 13, balance: 12.4, storage: 0.5 }
 
-const int = (n: number) => n.toLocaleString('en-US')
-const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const gb = (n: number) => `${n.toFixed(1)} GB`
+const int = (n: number) => formatNumber(n)
+const money = (n: number) => formatCurrency(n, 'USD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const gb = (n: number) => `${formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} GB`
 const round = (n: number, digits = 2) => Math.round(n * 10 ** digits) / 10 ** digits
 
 function Tile({ icon, label, children, compact }: { icon: React.ReactNode; label: string; children: React.ReactNode; compact: boolean }) {
@@ -327,35 +333,35 @@ export default function OdometerDemo({ config, variant, size }: DemoProps<Odomet
         className={cn('w-full rounded-2xl border border-border bg-card shadow-md', compact ? 'max-w-[260px] p-3' : 'max-w-[560px] p-6')}
       >
         <div className="flex items-center justify-between">
-          <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">API Requests</div>
+          <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('API Requests')}</div>
           <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-success" /> Dec 1 – Dec 31
+            <span className="size-1.5 rounded-full bg-success" /> {t('Dec 1 – Dec 31')}
           </span>
         </div>
         <div data-demo="primary" className={cn('mt-1 font-semibold tracking-tight', compact ? 'text-[30px]' : 'text-[60px]')}>
           <OdometerValue text={int(m.requests)} value={m.requests} config={config} instant={instant} />
         </div>
         <div className={cn('grid gap-2', compact ? 'mt-1.5 grid-cols-2' : 'mt-5 grid-cols-3 gap-3')}>
-          <Tile compact={compact} icon={<ActivityIcon className="size-3" />} label="Sessions">
+          <Tile compact={compact} icon={<ActivityIcon className="size-3" />} label={t('Sessions')}>
             <OdometerValue text={int(m.sessions)} value={m.sessions} config={config} instant={instant} />
           </Tile>
-          <Tile compact={compact} icon={<WalletIcon className="size-3" />} label="Balance">
+          <Tile compact={compact} icon={<WalletIcon className="size-3" />} label={t('Balance')}>
             <OdometerValue text={money(m.balance)} value={m.balance} config={config} instant={instant} />
           </Tile>
           {!compact ? (
-            <Tile compact={compact} icon={<DatabaseIcon className="size-3" />} label="Storage">
+            <Tile compact={compact} icon={<DatabaseIcon className="size-3" />} label={t('Storage')}>
               <OdometerValue text={gb(m.storage)} value={m.storage} config={config} instant={instant} />
             </Tile>
           ) : null}
         </div>
         {!compact ? (
           <div className="mt-5 flex items-center justify-end gap-2 border-t border-border pt-4">
-            <span className="mr-auto text-[12px] text-muted-foreground">Simulated traffic batch: 1,250 requests</span>
+            <span className="mr-auto text-[12px] text-muted-foreground">{t('Simulated traffic batch: 1,250 requests')}</span>
             <Button variant="outline" data-demo="remove" onClick={() => apply(-1)}>
-              <MinusIcon /> Remove batch
+              <MinusIcon /> {t('Remove batch')}
             </Button>
             <Button variant="default" data-demo="add" onClick={() => apply(1)}>
-              <PlusIcon /> Add batch
+              <PlusIcon /> {t('Add batch')}
             </Button>
           </div>
         ) : null}
@@ -393,7 +399,7 @@ export const script: ScriptFactory<OdometerConfig> = (b, { config, size }) => {
     b.caption('Removing a batch rolls the digits downward'),
     ...b.click('[data-demo="remove"]', { moveDuration: 800 }),
     b.wait(Math.round(config.duration * 0.4)),
-    b.notice(`Each digit starts ${config.stagger} ms after its neighbour`, { target: '[data-demo="primary"]', placement: 'bottom', hold: 2000 }),
+    b.notice(t('Each digit starts {stagger} ms after its neighbour', { stagger: config.stagger }), { target: '[data-demo="primary"]', placement: 'bottom', hold: 2000 }),
     b.wait(settle + 400),
     ...b.click('[data-demo="remove"]', { moveDuration: 300 }),
     b.wait(settle + 600),

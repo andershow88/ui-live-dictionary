@@ -18,12 +18,16 @@ import {
   ChevronRightIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { captureLayout, useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { captureLayout, layoutBox, layoutPoint, screenScale, showsFocus, useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn, MOD } from '@/lib/utils'
 import type { ContextMenuConfig } from './index'
 import { placeContextMenu } from './utils'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type FileItem = { id: string; name: string; meta: string; icon: LucideIcon; tone: 'blue' | 'neutral' }
 
@@ -96,7 +100,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
   const [subOpen, setSubOpen] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [place, setPlace] = useState({ left: 0, top: 0, originX: 0, originY: 0, subSide: 'right' as 'left' | 'right', subShift: 0, subTop: 0 })
-  const [status, setStatus] = useState(IDLE_STATUS)
+  const [status, setStatus] = useState(() => t(IDLE_STATUS))
 
   const menu = useMemo(() => buildMenu(compact), [compact])
   const menuIds = menu.map((entry) => entry.id)
@@ -115,9 +119,11 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
   }, [])
 
   const openAtPoint = (fileId: string, clientX: number, clientY: number, viaKeyboard = false) => {
-    const rect = rootRef.current?.getBoundingClientRect()
-    if (!rect) return
-    openMenu(fileId, clientX - rect.left, clientY - rect.top, viaKeyboard)
+    const root = rootRef.current
+    if (!root) return
+    // The menu is placed in layout pixels; the stage may be shown scaled.
+    const point = layoutPoint({ clientX, clientY }, root)
+    openMenu(fileId, point.x, point.y, viaKeyboard)
   }
 
   const openForTile = (fileId: string) => {
@@ -134,7 +140,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
     const wrap = wrapRef.current
     const menuEl = menuRef.current
     if (!root || !wrap || !menuEl) return
-    const bounds = root.getBoundingClientRect()
+    const bounds = layoutBox(root, root)
     const next = placeContextMenu(
       { x: pending.current.x, y: pending.current.y },
       { width: menuEl.offsetWidth, height: menuEl.offsetHeight },
@@ -195,23 +201,24 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
     if (!file) return
     switch (actionId) {
       case 'open':
-        setStatus(`Opened ${file.name}`)
+        setStatus(t('Opened {name}', { name: file.name }))
         break
       case 'quicklook':
-        setStatus(`Previewing ${file.name}`)
+        setStatus(t('Previewing {name}', { name: file.name }))
         break
       case 'copylink':
-        setStatus(`Link to ${file.name} copied`)
+        setStatus(t('Link to {name} copied', { name: file.name }))
         break
       case 'duplicate': {
         animateList()
-        const copy: FileItem = { ...file, id: `${file.id}-copy`, name: file.name.replace(/(\.[^.]+)?$/, ' copy$1') }
+        const extension = /\.[^.]+$/.exec(file.name)?.[0] ?? ''
+        const copy: FileItem = { ...file, id: `${file.id}-copy`, name: t('{name} copy', { name: file.name.slice(0, file.name.length - extension.length) }) + extension }
         setFiles((list) => {
           if (list.some((entry) => entry.id === copy.id)) return list
           const index = list.findIndex((entry) => entry.id === fileId)
           return [...list.slice(0, index + 1), copy, ...list.slice(index + 1)]
         })
-        setStatus(`Duplicated ${file.name}`)
+        setStatus(t('Duplicated {name}', { name: file.name }))
         break
       }
       case 'move':
@@ -220,7 +227,14 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
         setFiles((list) => list.filter((entry) => entry.id !== fileId))
         setSelectedId(null)
         setRovingId((current) => (current === fileId ? (files.find((entry) => entry.id !== fileId)?.id ?? current) : current))
-        setStatus(actionId === 'trash' ? `Moved ${file.name} to Trash` : `Moved ${file.name} to ${FOLDERS.find((entry) => entry.id === folder)?.label ?? 'folder'}`)
+        const label = FOLDERS.find((entry) => entry.id === folder)?.label
+        setStatus(
+          actionId === 'trash'
+            ? t('Moved {name} to Trash', { name: file.name })
+            : label
+              ? t('Moved {name} to {folder}', { name: file.name, folder: t(label) })
+              : t('Moved {name} to folder', { name: file.name }),
+        )
         break
       }
     }
@@ -415,12 +429,12 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
   const toolbar = enhanced ? (
     <div className={cn('flex shrink-0 items-center justify-between border-b border-separator', compact ? 'h-8 px-3' : 'h-12 px-5')}>
       <div className="flex items-baseline gap-2">
-        <span className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[14px]')}>Project Files</span>
-        <span className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12px]')}>{files.length} items</span>
+        <span className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[14px]')}>{t('Project Files')}</span>
+        <span className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12px]')}>{t.n(files.length, '{count} item', '{count} items')}</span>
       </div>
     </div>
   ) : (
-    <div className={cn('flex shrink-0 items-center gap-1 border-b border-separator', compact ? 'h-8 px-2' : 'h-12 px-4')} role="toolbar" aria-label="File actions">
+    <div className={cn('flex shrink-0 items-center gap-1 border-b border-separator', compact ? 'h-8 px-2' : 'h-12 px-4')} role="toolbar" aria-label={t('File actions')}>
       {[
         { id: 'open', label: 'Open', icon: FolderOpenIcon },
         { id: 'duplicate', label: 'Duplicate', icon: CopyIcon },
@@ -436,7 +450,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
             type="button"
             data-demo={`tool-${action.id}`}
             aria-disabled={disabled}
-            aria-label={compact ? action.label : undefined}
+            aria-label={compact ? t(action.label) : undefined}
             onClick={() => baselineAction(action.id)}
             className={cn(
               'flex items-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus',
@@ -446,7 +460,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
             )}
           >
             <Icon className="size-3.5" aria-hidden />
-            {compact ? null : <span className="@max-[520px]/demo:sr-only">{action.label}</span>}
+            {compact ? null : <span className="@max-[520px]/demo:sr-only">{t(action.label)}</span>}
           </button>
         )
       })}
@@ -460,7 +474,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
         <div
           ref={gridRef}
           role="listbox"
-          aria-label="Files"
+          aria-label={t('Files')}
           aria-orientation="horizontal"
           data-demo="grid"
           className={cn('grid h-full auto-rows-fr', compact ? 'grid-cols-3 gap-1' : 'grid-cols-3 gap-2 @min-[560px]/demo:grid-cols-4 @min-[560px]/demo:gap-3')}
@@ -484,7 +498,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
                 data-flip-id={file.id}
                 onPointerDown={(event) => onTilePointerDown(event, file)}
                 onPointerMove={(event) => {
-                  if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10) endPress()
+                  if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) / screenScale(rootRef.current) > 10) endPress()
                 }}
                 onPointerUp={endPress}
                 onPointerCancel={endPress}
@@ -492,7 +506,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
                 onKeyDown={(event) => onTileKeyDown(event, file)}
                 onFocus={(event) => {
                   setFocusId(file.id)
-                  if (event.nativeEvent.isTrusted && event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+                  if (showsFocus(event.currentTarget)) setKeyboard(true)
                 }}
                 onBlur={() => setFocusId((current) => (current === file.id ? null : current))}
                 className={cn(
@@ -515,7 +529,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
                   <Icon className={compact ? 'size-3.5' : 'size-7 [@container_demo_(max-height:440px)]:size-5'} />
                 </span>
                 <span className={cn('w-full truncate font-medium', compact ? 'text-[10.5px]' : 'text-[13px]')}>{file.name}</span>
-                {compact ? null : <span className="-mt-1 text-[11px] text-muted-foreground">{file.meta}</span>}
+                {compact ? null : <span className="-mt-1 text-[11px] text-muted-foreground">{t(file.meta)}</span>}
               </div>
             )
           })}
@@ -553,7 +567,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
           <div
             ref={menuRef}
             role="menu"
-            aria-label={`Actions for ${target?.name ?? 'file'}`}
+            aria-label={target ? t('Actions for {name}', { name: target.name }) : t('Actions for file')}
             aria-orientation="vertical"
             tabIndex={-1}
             data-demo="menu"
@@ -584,7 +598,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
                     className={itemClass(highlighted, entry.destructive)}
                   >
                     <Icon className={cn('shrink-0', compact ? 'size-3.5' : 'size-4', entry.destructive ? '' : 'text-muted-foreground')} aria-hidden />
-                    <span className="flex-1 truncate">{entry.label}</span>
+                    <span className="flex-1 truncate">{t(entry.label)}</span>
                     {entry.submenu ? <ChevronRightIcon className="size-3.5 text-muted-foreground" aria-hidden /> : null}
                     {entry.hint && !compact ? <span className="text-[12px] text-tertiary">{entry.hint}</span> : null}
                   </div>
@@ -595,7 +609,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
           <div
             id={`${uid}-sub`}
             role="menu"
-            aria-label="Move to"
+            aria-label={t('Move to')}
             aria-orientation="vertical"
             tabIndex={-1}
             data-demo="submenu"
@@ -637,7 +651,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
                   className={itemClass(activeId === id)}
                 >
                   <Icon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
-                  <span className="flex-1 truncate">{folder.label}</span>
+                  <span className="flex-1 truncate">{t(folder.label)}</span>
                 </div>
               )
             })}

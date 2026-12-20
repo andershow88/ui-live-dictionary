@@ -6,6 +6,7 @@ import type { LibraryData } from '@/stores/library'
 import type { LibraryFilters, SupportFilter } from '@/stores/filters'
 import type { SortKey } from '@/stores/settings'
 import { searchPatterns } from '@/features/search/search'
+import { compareText, translate, type Language } from '@/i18n'
 import type { SearchField } from '@/features/search/search'
 
 export type LibraryScope =
@@ -92,9 +93,9 @@ export function sortPatterns(
     case 'relevance':
       return list.sort((a, b) => b.score - a.score || byNumber(a, b))
     case 'name-asc':
-      return list.sort((a, b) => a.pattern.name.localeCompare(b.pattern.name))
+      return list.sort((a, b) => compareText(a.pattern.name, b.pattern.name))
     case 'name-desc':
-      return list.sort((a, b) => b.pattern.name.localeCompare(a.pattern.name))
+      return list.sort((a, b) => compareText(b.pattern.name, a.pattern.name))
     case 'recently-viewed':
       return list.sort((a, b) => (recentIndex.get(a.pattern.slug) ?? 1e6) - (recentIndex.get(b.pattern.slug) ?? 1e6) || byNumber(a, b))
     case 'recently-added':
@@ -105,11 +106,14 @@ export function sortPatterns(
       return list.sort((a, b) => (library.viewCounts[b.pattern.slug] ?? 0) - (library.viewCounts[a.pattern.slug] ?? 0) || byNumber(a, b))
     case 'difficulty':
       return list.sort((a, b) => DIFFICULTY_ORDER.indexOf(a.pattern.difficulty) - DIFFICULTY_ORDER.indexOf(b.pattern.difficulty) || byNumber(a, b))
-    case 'category':
-      return list.sort(
-        (a, b) =>
-          (getCategory(a.pattern.categories[0])?.label ?? '').localeCompare(getCategory(b.pattern.categories[0])?.label ?? '') || byNumber(a, b),
-      )
+    case 'category': {
+      // By the label as it is shown, in the application language.
+      const label = (result: LibraryResult) => {
+        const category = getCategory(result.pattern.categories[0])
+        return category ? translate(category.label) : ''
+      }
+      return list.sort((a, b) => compareText(label(a), label(b)) || byNumber(a, b))
+    }
     case 'favorites-first':
       return list.sort((a, b) => Number(library.favorites[b.pattern.slug] !== undefined) - Number(library.favorites[a.pattern.slug] !== undefined) || byNumber(a, b))
     case 'default':
@@ -128,13 +132,15 @@ export function computeResults(
     filters: LibraryFilters
     sort: SortKey | 'relevance'
     library: Pick<LibraryData, 'favorites' | 'recent' | 'collections' | 'statuses' | 'viewCounts'>
+    /** The language to search in (the application language); by default the language of `patterns`. */
+    language?: Language
   },
 ): LibraryResult[] {
   const scoped = applyFilters(scopePatterns(patterns, options.scope, options.library), options.filters, options.library)
   const query = options.query.trim()
   let results: LibraryResult[]
   if (query) {
-    const matches = searchPatterns(patterns, query)
+    const matches = searchPatterns(patterns, query, { language: options.language })
     const allowed = new Set(scoped.map((p) => p.slug))
     results = matches
       .filter((m) => allowed.has(m.item.slug))

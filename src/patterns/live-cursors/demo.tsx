@@ -4,7 +4,12 @@ import { useDemoApi, useDemoClock, useDemoTimers, useLatest, useReducedMotionAlt
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { LiveCursorsConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Collaborator = 'maya' | 'jonas' | 'aiko'
 type Phase = 'hidden' | 'active' | 'idle'
@@ -203,7 +208,9 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
     const rect = board.getBoundingClientRect()
     const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
     const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
-    youRef.current.textContent = `${x.toFixed(2)}, ${y.toFixed(2)}`
+    // Rounded by toFixed first: Intl would round 0.075 up where toFixed gives 0.07.
+    const coordinate = (value: number) => formatNumber(Number(value.toFixed(2)), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
+    youRef.current.textContent = t('{x}, {y}', { x: coordinate(x), y: coordinate(y) })
   }
 
   const notes = compact ? CARD_NOTES : NOTES
@@ -215,24 +222,24 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
       <div className={cn('flex size-full flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-md ring-card', compact ? '' : 'max-h-[460px] max-w-[780px]')}>
         <div className={cn('flex shrink-0 items-center justify-between border-b border-separator', compact ? 'h-8 px-2.5' : 'h-12 px-4')}>
           <div className="flex min-w-0 items-center gap-2">
-            <span className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-sm')}>Launch plan</span>
-            {compact ? null : <span className="hidden rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground @min-[360px]/demo:inline">Whiteboard</span>}
+            <span className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-sm')}>{t('Launch plan')}</span>
+            {compact ? null : <span className="hidden rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground @min-[360px]/demo:inline">{t('Whiteboard')}</span>}
           </div>
           <div className="flex items-center gap-2">
             {compact ? null : (
               <span className="hidden text-[11px] text-muted-foreground tabular-nums @min-[520px]/demo:inline" data-demo="status">
-                {enhanced && config.interpolate ? `Updates every ${config.updateInterval} ms · smoothed` : `Updates every ${config.updateInterval} ms · raw`}
+                {enhanced && config.interpolate ? t('Updates every {interval} ms · smoothed', { interval: config.updateInterval }) : t('Updates every {interval} ms · raw', { interval: config.updateInterval })}
               </span>
             )}
-            <ul className="flex items-center -space-x-1.5" aria-label={`People on this board, ${activeCount + 1} active`} data-demo="presence">
-              <li className={cn('grid place-items-center rounded-full bg-foreground font-semibold text-background ring-2 ring-card', compact ? 'h-5 min-w-5 px-1 text-[8px]' : 'h-7 min-w-7 px-1.5 text-[10px]')} aria-label="You">
-                You
+            <ul className="flex items-center -space-x-1.5" aria-label={t('People on this board, {count} active', { count: activeCount + 1 })} data-demo="presence">
+              <li className={cn('grid place-items-center rounded-full bg-foreground font-semibold text-background ring-2 ring-card', compact ? 'h-5 min-w-5 px-1 text-[8px]' : 'h-7 min-w-7 px-1.5 text-[10px]')} aria-label={t('You')}>
+                {t('You')}
               </li>
               {people.map((person) => (
                 <li
                   key={person.id}
                   data-demo={`avatar-${person.id}`}
-                  aria-label={`${person.full}, ${phase[person.id] === 'active' ? 'active' : phase[person.id] === 'idle' ? 'idle' : 'not editing'}`}
+                  aria-label={phase[person.id] === 'active' ? t('{name}, active', { name: person.full }) : phase[person.id] === 'idle' ? t('{name}, idle', { name: person.full }) : t('{name}, not editing', { name: person.full })}
                   className={cn('relative grid place-items-center rounded-full font-semibold text-foreground ring-2 ring-card transition-opacity duration-200', compact ? 'size-5 text-[8px]' : 'size-7 text-[10px]', phase[person.id] === 'active' ? 'opacity-100' : 'opacity-55')}
                   style={{ background: `color-mix(in oklab, ${person.color} 30%, var(--card))`, boxShadow: `inset 0 0 0 1.5px ${person.color}` }}
                 >
@@ -276,14 +283,14 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
                   transition: reduced ? 'none' : 'outline-color 160ms ease-out',
                 }}
               >
-                <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px]' : 'text-[13px]')}>{note.title}</div>
-                {compact ? null : <div className="mt-1 text-[12px] text-muted-foreground">{note.body}</div>}
+                <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px]' : 'text-[13px]')}>{t(note.title)}</div>
+                {compact ? null : <div className="mt-1 text-[12px] text-muted-foreground">{t(note.body)}</div>}
                 {chosen ? (
                   <span
                     className={cn('absolute -top-5 -left-0.5 rounded px-1.5 py-px font-medium text-foreground', compact ? 'text-[8px]' : 'text-[10px]')}
                     style={{ background: `color-mix(in oklab, ${chosen.color} 28%, var(--card))`, boxShadow: `0 0 0 1px ${chosen.color}` }}
                   >
-                    {chosen.name} selected
+                    {t('{name} selected', { name: chosen.name })}
                   </span>
                 ) : null}
               </div>
@@ -314,7 +321,7 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
 
           {compact ? null : (
             <div className="pointer-events-none absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full bg-card/90 px-2.5 py-1 text-[11px] text-muted-foreground shadow-sm ring-card">
-              <span>Your pointer</span>
+              <span>{t('Your pointer')}</span>
               <span ref={youRef} className="font-mono text-foreground tabular-nums" data-demo="you">
                 –
               </span>

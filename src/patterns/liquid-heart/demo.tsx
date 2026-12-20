@@ -5,6 +5,11 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { LiquidHeartConfig } from './index'
+import { formatNumber } from '@/i18n'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const HEART = 'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'
 const PERIOD = 12
@@ -37,7 +42,7 @@ function HeartButton({ config, enhanced, size }: { config: LiquidHeartConfig; en
   const direction = useRef<1 | -1>(1)
   const phase = useRef(0)
   const movingRef = useRef(false)
-  const firstCount = useRef(true)
+  const shownCount = useRef<string | null>(null)
   const compact = size === 'card'
   const px = compact ? 30 : 40
 
@@ -82,10 +87,12 @@ function HeartButton({ config, enhanced, size }: { config: LiquidHeartConfig; en
   useEffect(() => paint(), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (firstCount.current) {
-      firstCount.current = false
-      return
-    }
+    // The count moves on a change only: not when the demo mounts, also when React runs the effects of a mount twice
+    // (in development).
+    const now = `${count}/${liked}/${animate}`
+    const before = shownCount.current
+    shownCount.current = now
+    if (before === null || before === now) return
     if (animate) countRef.current?.animate([{ transform: `translateY(${liked ? 9 : -9}px)`, opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
   }, [count, liked, animate])
 
@@ -136,7 +143,7 @@ function HeartButton({ config, enhanced, size }: { config: LiquidHeartConfig; en
       onPointerLeave={pressUp}
       onClick={toggle}
     >
-      <span className="sr-only">Like</span>
+      <span className="sr-only">{t('Like')}</span>
       <span className="relative flex items-center justify-center" style={{ width: px + 8, height: px + 8 }}>
         {Array.from({ length: 14 }, (_, i) => (
           <span
@@ -167,7 +174,7 @@ function HeartButton({ config, enhanced, size }: { config: LiquidHeartConfig; en
         </span>
       </span>
       <span className={cn('overflow-hidden font-medium tabular-nums', compact ? 'text-[13px]' : 'text-[15px]', liked ? 'text-foreground' : 'text-muted-foreground')}>
-        <span ref={countRef} className="inline-block">{count.toLocaleString('en-US')}</span>
+        <span ref={countRef} className="inline-block">{formatNumber(count)}</span>
       </span>
     </button>
   )
@@ -180,14 +187,14 @@ export default function LiquidHeartDemo({ config, variant, size }: DemoProps<Liq
     <div className="relative flex size-full items-center justify-center overflow-hidden px-4">
       <article className={cn('w-full rounded-2xl bg-card shadow-md ring-1 ring-border', compact ? 'max-w-[270px] p-3' : 'max-w-[420px] p-5')}>
         <header className="flex items-center gap-3">
-          <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-accent-blue/15 font-semibold text-accent-blue-text', compact ? 'size-8 text-[11px]' : 'size-10 text-xs')}>ML</span>
+          <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-accent-blue/15 font-semibold text-accent-blue-text', compact ? 'size-8 text-[11px]' : 'size-10 text-xs')}>{'ML'}</span>
           <div className="min-w-0 leading-tight">
-            <div className={cn('font-semibold', compact ? 'text-[13px]' : 'text-sm')}>Maya Lindqvist</div>
-            <div className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>@maya · 2h</div>
+            <div className={cn('font-semibold', compact ? 'text-[13px]' : 'text-sm')}>{'Maya Lindqvist'}</div>
+            <div className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>{t('@maya · 2h')}</div>
           </div>
         </header>
         <p className={cn('text-foreground', compact ? 'mt-2 text-[12.5px] leading-snug' : 'mt-3 text-[14.5px] leading-relaxed')}>
-          {compact ? 'Finally finished the type specimen for our new typeface.' : 'Finally finished the type specimen for our new typeface. Six weights, one very opinionated ampersand.'}
+          {compact ? t('Finally finished the type specimen for our new typeface.') : t('Finally finished the type specimen for our new typeface. Six weights, one very opinionated ampersand.')}
         </p>
         <footer className={cn('flex items-center border-t border-separator', compact ? 'mt-2 gap-3 pt-1.5' : 'mt-4 gap-5 pt-2.5')}>
           <HeartButton config={config} enhanced={enhanced} size={size} />

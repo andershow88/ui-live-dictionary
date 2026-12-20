@@ -1,11 +1,15 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent } from 'react'
 import { BellIcon, ChevronRightIcon, MousePointer2Icon, KeyboardIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { layoutBox, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { FocusVisibleConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const HEADER = 52
 
@@ -46,9 +50,9 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
   const place = (target: HTMLElement) => {
     const scroller = scrollerRef.current
     if (!scroller) return null
-    const s = scroller.getBoundingClientRect()
-    const r = target.getBoundingClientRect()
-    return { x: r.left - s.left + scroller.scrollLeft, y: r.top - s.top + scroller.scrollTop, w: r.width, h: r.height, r: getComputedStyle(target).borderRadius, top: r.top - s.top, bottom: r.bottom - s.top }
+    // In layout pixels, like the ring's transform and the scroll position (the stage may be shown scaled).
+    const r = layoutBox(target, scroller)
+    return { x: r.left + scroller.scrollLeft, y: r.top + scroller.scrollTop, w: r.width, h: r.height, r: getComputedStyle(target).borderRadius, top: r.top, bottom: r.bottom }
   }
 
   const reveal = (target: HTMLElement) => {
@@ -66,7 +70,7 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
     const target = event.target as HTMLElement
     const key = target.dataset.fk
     if (!key) return
-    if (target.matches(':focus-visible')) setModality(false)
+    if (showsFocus(target)) setModality(false)
     const box = place(target)
     if (!box) return
     const isText = target instanceof HTMLInputElement
@@ -117,8 +121,8 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
   const renderSwitch = ({ id, label, description, on, flip, fk }: { id: string; label: string; description: string; on: boolean; flip: () => void; fk: string }) => (
     <div key={id} className="flex items-center justify-between gap-4">
       <div className="min-w-0">
-        <div id={`${uid}-${id}`} className={cn('font-medium text-foreground', compact ? 'text-[10px]' : 'text-[13px]')}>{label}</div>
-        {compact ? null : <div className="text-xs text-muted-foreground">{description}</div>}
+        <div id={`${uid}-${id}`} className={cn('font-medium text-foreground', compact ? 'text-[10px]' : 'text-[13px]')}>{t(label)}</div>
+        {compact ? null : <div className="text-xs text-muted-foreground">{t(description)}</div>}
       </div>
       <button
         type="button"
@@ -152,27 +156,27 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
             className={cn('sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card', compact ? 'h-9 px-3' : 'px-6')}
             style={compact ? undefined : { height: HEADER }}
           >
-            <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[15px]')}>Account settings</h2>
+            <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[15px]')}>{t('Account settings')}</h2>
             <BellIcon className={cn('text-muted-foreground', compact ? 'size-3' : 'size-4')} aria-hidden />
           </header>
 
           <div className={cn('mx-auto flex max-w-[560px] flex-col', compact ? 'gap-2 px-3 py-2.5' : 'gap-5 px-6 py-6')}>
             <section className="flex items-center gap-3">
-              <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-accent-blue font-semibold text-white', compact ? 'size-7 text-[10px]' : 'size-12 text-sm')}>MB</span>
+              <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-accent-blue font-semibold text-white', compact ? 'size-7 text-[10px]' : 'size-12 text-sm')}>{'MB'}</span>
               <div className="flex items-center gap-2">
-                <button type="button" data-fk="change-photo" data-demo="change-photo" className={cn(button, compact && 'px-2 py-1 text-[10px]')}>Change photo</button>
-                {compact ? null : <button type="button" data-fk="remove-photo" data-demo="remove-photo" className={cn(button, 'border-transparent bg-transparent text-muted-foreground')}>Remove</button>}
+                <button type="button" data-fk="change-photo" data-demo="change-photo" className={cn(button, compact && 'px-2 py-1 text-[10px]')}>{t('Change photo')}</button>
+                {compact ? null : <button type="button" data-fk="remove-photo" data-demo="remove-photo" className={cn(button, 'border-transparent bg-transparent text-muted-foreground')}>{t('Remove')}</button>}
               </div>
             </section>
 
             <section className={compact ? 'space-y-1.5' : 'space-y-3'}>
               <div>
-                <label htmlFor={`${uid}-name`} className={cn('mb-1 block font-medium text-foreground', compact ? 'text-[10px]' : 'text-xs')}>Display name</label>
+                <label htmlFor={`${uid}-name`} className={cn('mb-1 block font-medium text-foreground', compact ? 'text-[10px]' : 'text-xs')}>{t('Display name')}</label>
                 <input id={`${uid}-name`} data-fk="name" data-demo="name" defaultValue="Mara Brandt" className={cn(field, compact && 'h-6 px-2 text-[10px]')} />
               </div>
               {compact ? null : (
                 <div>
-                  <label htmlFor={`${uid}-email`} className="mb-1 block text-xs font-medium text-foreground">Email</label>
+                  <label htmlFor={`${uid}-email`} className="mb-1 block text-xs font-medium text-foreground">{t('Email')}</label>
                   <input id={`${uid}-email`} type="email" data-fk="email" data-demo="email" defaultValue="mara@northwind.example" className={field} />
                 </div>
               )}
@@ -186,18 +190,18 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
             {compact ? null : (
               <section className="space-y-2.5">
                 <a href={`#${uid}-privacy`} data-fk="policy" data-demo="policy" onClick={(event) => event.preventDefault()} className="inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-accent-blue-text outline-none">
-                  Privacy policy
+                  {t('Privacy policy')}
                   <ChevronRightIcon className="size-3.5" aria-hidden />
                 </a>
                 <div>
-                  <button type="button" data-fk="export" data-demo="export" className={button}>Export my data</button>
+                  <button type="button" data-fk="export" data-demo="export" className={button}>{t('Export my data')}</button>
                 </div>
               </section>
             )}
 
             <div className={cn('flex items-center justify-end gap-2', compact ? 'pb-1' : 'pt-2 pb-2')}>
-              <button type="button" data-fk="cancel" data-demo="cancel" className={cn(button, compact && 'px-2 py-1 text-[10px]')}>Cancel</button>
-              <button type="button" data-fk="save" data-demo="save" className={cn(button, 'border-transparent bg-foreground text-background', compact && 'px-2 py-1 text-[10px]')}>Save changes</button>
+              <button type="button" data-fk="cancel" data-demo="cancel" className={cn(button, compact && 'px-2 py-1 text-[10px]')}>{t('Cancel')}</button>
+              <button type="button" data-fk="save" data-demo="save" className={cn(button, 'border-transparent bg-foreground text-background', compact && 'px-2 py-1 text-[10px]')}>{t('Save changes')}</button>
             </div>
           </div>
 
@@ -212,14 +216,14 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
         <div className={cn('flex shrink-0 items-center justify-between border-t border-border bg-muted/50 text-muted-foreground', compact ? 'px-2.5 py-1 text-[9px]' : 'px-4 py-2 text-xs')} data-demo="modality">
           <span className="inline-flex items-center gap-1.5">
             {lastInput === 'Keyboard' ? <KeyboardIcon className="size-3.5" aria-hidden /> : <MousePointer2Icon className="size-3.5" aria-hidden />}
-            Last input: <b className="font-semibold text-foreground">{lastInput}</b>
+            {t.rich('Last input: <b>{input}</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> }, { input: t(lastInput) })}
           </span>
           <span>
-            {visible ? (
-              <>:focus-visible · ring <b className="font-semibold text-foreground">{ringShown ? 'shown' : 'hidden'}</b></>
-            ) : (
-              <>outline: none · ring <b className="font-semibold text-foreground">never shown</b></>
-            )}
+            {visible
+              ? ringShown
+                ? t.rich(':focus-visible · ring <b>shown</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> })
+                : t.rich(':focus-visible · ring <b>hidden</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> })
+              : t.rich('outline: none · ring <b>never shown</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> })}
           </span>
         </div>
       </div>

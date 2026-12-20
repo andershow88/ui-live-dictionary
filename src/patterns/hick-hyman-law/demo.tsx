@@ -5,7 +5,12 @@ import { useDemoApi, useDemoClock, useDemoTimers, useReducedMotionAlternative } 
 import type { ScriptFactory, ScriptItem } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { HickConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /* ———————————————————— Data ———————————————————— */
 
@@ -79,7 +84,8 @@ export function targetSequence(items: Item[], count: number, rand: () => number)
 
 function orderFor(layout: Layout, items: Item[], shuffle: boolean, rand: () => number): string[] {
   if (layout === 'cluttered') return shuffled(items, rand).map((i) => i.id)
-  if (layout === 'flat') return (shuffle ? shuffled(items, rand) : items.slice().sort((a, b) => a.id.localeCompare(b.id))).map((i) => i.id)
+  // Alphabetical by the shown label (in English the id itself).
+  if (layout === 'flat') return (shuffle ? shuffled(items, rand) : items.slice().sort((a, b) => t(a.id).localeCompare(t(b.id)))).map((i) => i.id)
   const grouped = groupsOf(items).map((g) => items.filter((i) => i.group === g))
   return grouped.flatMap((g) => (shuffle ? shuffled(g, rand) : g)).map((i) => i.id)
 }
@@ -116,7 +122,8 @@ type RunState = {
 type Summary = { key: number; n: number; layout: Layout; meanRt: number; acc: number; source: Source }
 
 const initialRun = (condKey: string, order: string[]): RunState => ({ condKey, phase: 'ready', trial: 0, targets: [], order, onset: 0, results: [], source: 'human', picked: null })
-const fmt = (v: number, d = 0) => v.toFixed(d)
+/** Fixed digits as toFixed, with the decimal separator of the language (no grouping, as toFixed). */
+const fmt = (v: number, d = 0) => (d === 0 || !Number.isFinite(v) ? v.toFixed(d) : formatNumber(v, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }))
 const isSim = (event: { nativeEvent: Event }) => !event.nativeEvent.isTrusted
 
 /* ———————————————————— Plot ———————————————————— */
@@ -132,7 +139,7 @@ function RtPlot({ runs, simulated }: { runs: Summary[]; simulated: boolean }) {
   const last = runs[runs.length - 1]
   const fit = fitLine(runs.filter((r) => r.layout === last?.layout).map((r) => ({ x: log2n1(r.n), y: r.meanRt })))
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full text-muted-foreground" role="img" aria-label="Scatter plot of mean decision time against log2(n+1)">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full text-muted-foreground" role="img" aria-label={t('Scatter plot of mean decision time against log2(n+1)')}>
       {[0, maxY / 2, maxY].map((t) => (
         <g key={t}>
           <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} stroke="var(--border)" />
@@ -145,8 +152,8 @@ function RtPlot({ runs, simulated }: { runs: Summary[]; simulated: boolean }) {
           <text x={sx(log2n1(n))} y={H - pad.b + 11} textAnchor="middle" fontSize="9" fill="currentColor">{n}</text>
         </g>
       ))}
-      <text x={(pad.l + W - pad.r) / 2} y={H - 2} textAnchor="middle" fontSize="9" fill="currentColor">n choices, spaced by log₂(n + 1)</text>
-      <text x={8} y={(pad.t + H - pad.b) / 2} textAnchor="middle" fontSize="9" fill="currentColor" transform={`rotate(-90 8 ${(pad.t + H - pad.b) / 2})`}>Mean RT (ms)</text>
+      <text x={(pad.l + W - pad.r) / 2} y={H - 2} textAnchor="middle" fontSize="9" fill="currentColor">{t('n choices, spaced by log₂(n + 1)')}</text>
+      <text x={8} y={(pad.t + H - pad.b) / 2} textAnchor="middle" fontSize="9" fill="currentColor" transform={`rotate(-90 8 ${(pad.t + H - pad.b) / 2})`}>{t('Mean RT (ms)')}</text>
       {fit ? <line x1={sx(0.8)} y1={sy(fit.a + fit.b * 0.8)} x2={sx(4.3)} y2={sy(fit.a + fit.b * 4.3)} stroke="var(--chart-1)" strokeWidth="1.5" strokeDasharray="4 3" opacity="0.7" /> : null}
       {runs.map((r) => (
         <circle key={r.key} cx={sx(log2n1(r.n))} cy={sy(r.meanRt)} r="4" fill={simulated ? 'transparent' : 'var(--chart-1)'} stroke="var(--chart-1)" strokeWidth="1.8" />
@@ -332,7 +339,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
           extra,
         )}
       >
-        {item.id}
+        {t(item.id)}
       </button>
     )
   }
@@ -346,7 +353,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
         <div className={cn('grid', compact ? 'gap-2' : 'gap-3 @max-[559px]/demo:gap-1.5')} style={{ gridTemplateColumns: `repeat(${gs.length}, minmax(0, 1fr))` }}>
           {gs.map((g) => (
             <div key={g} data-demo={`group-${g}`} className={cn('flex flex-col', compact ? 'gap-[3px]' : 'gap-1.5')}>
-              {heading(g)}
+              {heading(t(g))}
               {order.filter((i) => i.group === g).map((i) => itemButton(i))}
             </div>
           ))}
@@ -371,7 +378,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
                   openGroup === g ? 'bg-accent-blue text-accent-blue-foreground ring-accent-blue' : 'bg-secondary/70 text-foreground',
                 )}
               >
-                <span className="truncate">{g}</span>
+                <span className="truncate">{t(g)}</span>
                 <ChevronRightIcon className={cn('size-3.5 shrink-0', !reduced && 'transition-transform', openGroup === g && 'rotate-90')} />
               </button>
             ))}
@@ -380,7 +387,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
             <div className={cn('grid grid-cols-2', compact ? 'gap-1' : 'gap-1.5')}>{order.filter((i) => i.group === openGroup).map((i) => itemButton(i))}</div>
           ) : (
             <div className={cn('rounded-md border border-dashed border-border text-center text-muted-foreground', compact ? 'py-1 text-[10px]' : 'py-2 text-[12px]')}>
-              Open a category to see its {items.length > 6 ? 'commands' : 'command'}
+              {t(items.length > 6 ? 'Open a category to see its commands' : 'Open a category to see its command')}
             </div>
           )}
         </div>
@@ -388,7 +395,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
     }
     if (layout === 'searchable') {
       const q = query.trim().toLowerCase()
-      const matches = q ? order.filter((i) => i.id.toLowerCase().includes(q)).slice(0, compact ? 3 : 5) : []
+      const matches = q ? order.filter((i) => t(i.id).toLowerCase().includes(q)).slice(0, compact ? 3 : 5) : []
       const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter' && matches[0]) select(matches[0].id, event)
       }
@@ -403,13 +410,13 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
               disabled={!active}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onKey}
-              placeholder={`Search ${items.length} commands…`}
-              aria-label="Search commands"
+              placeholder={t('Search {count} commands…', { count: items.length })}
+              aria-label={t('Search commands')}
               className={cn('min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground', compact ? 'text-[11px]' : 'text-[13px]')}
             />
           </div>
           <div className={cn('flex flex-col', compact ? 'gap-[3px]' : 'gap-1')}>
-            {matches.length ? matches.map((i) => itemButton(i, 'w-full')) : <div className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'px-1 text-[12px]')}>{q ? 'No matching command' : 'Type part of the command name, then press Enter or click a result.'}</div>}
+            {matches.length ? matches.map((i) => itemButton(i, 'w-full')) : <div className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'px-1 text-[12px]')}>{q ? t('No matching command') : t('Type part of the command name, then press Enter or click a result.')}</div>}
           </div>
         </div>
       )
@@ -426,23 +433,22 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
 
   const cueText =
     current.phase === 'ready' ? (
-      <span className="text-muted-foreground">{compact ? 'Find the named command' : <><span className="@max-[559px]/demo:hidden">You will be asked to find a named command</span><span className="hidden @max-[559px]/demo:inline">Find the named command</span></>}</span>
+      <span className="text-muted-foreground">{compact ? t('Find the named command') : <><span className="@max-[559px]/demo:hidden">{t('You will be asked to find a named command')}</span><span className="hidden @max-[559px]/demo:inline">{t('Find the named command')}</span></>}</span>
     ) : current.phase === 'iti' ? (
-      <span className="text-muted-foreground">Get ready…</span>
+      <span className="text-muted-foreground">{t('Get ready…')}</span>
     ) : current.phase === 'done' ? (
       <span className="text-foreground">
-        Run complete · mean {fmt(meanDone)} ms · {current.results.filter((r) => r.ok).length}/{current.results.length} correct
+        {t('Run complete · mean {mean} ms · {correct}/{total} correct', { mean: fmt(meanDone), correct: current.results.filter((r) => r.ok).length, total: current.results.length })}
       </span>
     ) : current.phase === 'feedback' && lastResult ? (
       lastResult.ok ? (
-        <span className="inline-flex items-center gap-1 text-success"><CheckIcon className="size-3.5" /> {fmt(lastResult.rt)} ms</span>
+        <span className="inline-flex items-center gap-1 text-success"><CheckIcon className="size-3.5" /> {fmt(lastResult.rt)}{' ms'}</span>
       ) : (
-        <span className="inline-flex items-center gap-1 text-destructive"><XIcon className="size-3.5" /> It was “{targetId}”</span>
+        <span className="inline-flex items-center gap-1 text-destructive"><XIcon className="size-3.5" /> {t('It was “{target}”', { target: t(targetId ?? '') })}</span>
       )
     ) : (
       <span>
-        <span className="text-muted-foreground">Find </span>
-        <strong className="font-semibold">{targetId}</strong>
+        {t.rich('<m>Find </m><b>{target}</b>', { m: (children) => <span className="text-muted-foreground">{children}</span>, b: (children) => <strong className="font-semibold">{children}</strong> }, { target: t(targetId ?? '') })}
       </span>
     )
 
@@ -452,16 +458,18 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
         {compact ? null : (
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Find the command</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Find the command')}</div>
               <div data-demo="status" className="mt-0.5 truncate text-[13px] text-muted-foreground tabular-nums">
                 {current.phase === 'ready'
-                  ? sweep && !override ? `Step ${planStep + 1} of ${plan.length} · ${cond.n} choices` : `${cond.n} choices · ${LAYOUT_LABEL[layout]}`
+                  ? sweep && !override ? t('Step {step} of {total} · {n} choices', { step: planStep + 1, total: plan.length, n: cond.n }) : t('{n} choices · {layout}', { n: cond.n, layout: t(LAYOUT_LABEL[layout]) })
                   : current.phase === 'done'
-                    ? 'Done'
-                    : `${sweep && !override ? `${cond.n} choices · ` : ''}Trial ${Math.min(current.trial + 1, cond.trials)} of ${cond.trials}`}
+                    ? t('Done')
+                    : sweep && !override
+                      ? t('{n} choices · Trial {trial} of {trials}', { n: cond.n, trial: Math.min(current.trial + 1, cond.trials), trials: cond.trials })
+                      : t('Trial {trial} of {trials}', { trial: Math.min(current.trial + 1, cond.trials), trials: cond.trials })}
               </div>
             </div>
-            {simulatedView ? <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-foreground ring-1 ring-warning/40">Simulated pointer</span> : null}
+            {simulatedView ? <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-foreground ring-1 ring-warning/40">{t('Simulated pointer')}</span> : null}
           </div>
         )}
 
@@ -475,7 +483,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
                 onClick={(event) => (current.phase === 'done' ? (restart(), undefined) : start(event))}
                 className={cn('inline-flex shrink-0 items-center gap-1 rounded-md bg-accent-blue font-medium text-accent-blue-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]', compact ? 'h-5 px-2 text-[11px]' : 'h-7 px-3 text-[12.5px]')}
               >
-                {current.phase === 'done' ? (<><RotateCcwIcon className="size-3" /> Again</>) : 'Start'}
+                {current.phase === 'done' ? (<><RotateCcwIcon className="size-3" /> {t('Again')}</>) : t('Start')}
               </button>
             ) : (
               <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{Math.min(current.trial + 1, cond.trials)}/{cond.trials}</span>
@@ -486,22 +494,22 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
 
         {compact ? (
           <div data-demo="info" className="flex items-baseline justify-between text-[12px]">
-            <span className="text-muted-foreground">log₂({cond.n} + 1)</span>
-            <span className="font-semibold tabular-nums">{fmt(log2n1(cond.n), 2)} bits</span>
+            <span className="text-muted-foreground">{`log₂(${cond.n} + 1)`}</span>
+            <span className="font-semibold tabular-nums">{t('{value} bits', { value: fmt(log2n1(cond.n), 2) })}</span>
           </div>
         ) : (
           <div className="hidden flex-wrap items-stretch gap-3 @min-[700px]/demo:flex">
             <div data-demo="info" className="min-w-[170px] flex-1 rounded-xl bg-card px-3.5 py-2 ring-1 ring-border">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Decision information</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Decision information')}</div>
               <div className="mt-0.5 flex items-baseline gap-1.5">
                 <span className="text-xl font-semibold tracking-tight tabular-nums">{fmt(log2n1(cond.n), 2)}</span>
-                <span className="text-sm text-muted-foreground">bits · log₂({cond.n} + 1)</span>
+                <span className="text-sm text-muted-foreground">{t('bits · log₂({n} + 1)', { n: cond.n })}</span>
               </div>
             </div>
             <div className="min-w-[200px] flex-[1.5] rounded-xl bg-card px-3.5 py-2 ring-1 ring-border">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Model (equally likely choices)</div>
-              <div className="mt-0.5 text-[15px] font-medium">RT = <i>a</i> + <i>b</i> × log₂(<i>n</i> + 1)</div>
-              <div className="text-[11px] leading-snug text-muted-foreground">Not “fewer is always better” — grouping, familiarity and search change <i>a</i> and <i>b</i>.</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Model (equally likely choices)')}</div>
+              <div className="mt-0.5 text-[15px] font-medium">{'RT = '}<i>a</i> + <i>b</i>{' × log₂('}<i>n</i> + 1)</div>
+              <div className="text-[11px] leading-snug text-muted-foreground">{t.rich('Not “fewer is always better” — grouping, familiarity and search change <i>a</i> and <i>b</i>.', { i: (children) => <i>{children}</i> })}</div>
             </div>
           </div>
         )}
@@ -510,37 +518,37 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
       {compact ? null : (
         <div data-demo="results" className="flex min-h-0 shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 @max-[699px]/demo:p-2.5 ring-1 ring-border @max-[559px]/demo:w-[170px] @max-[559px]/demo:text-[10.5px] @min-[560px]/demo:w-[240px] @min-[700px]/demo:w-[300px]">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{simulatedView ? 'Simulated results' : 'Your results'}</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{simulatedView ? t('Simulated results') : t('Your results')}</div>
             {shownRuns.length ? (
               <button type="button" onClick={() => { setRuns((p) => p.filter((r) => r.source !== shownSource)); restart() }} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus">
-                <RotateCcwIcon className="size-3" /> Clear
+                <RotateCcwIcon className="size-3" /> {t('Clear')}
               </button>
             ) : null}
           </div>
           {simulatedView ? (
             <div className="rounded-md bg-warning/12 px-2 py-1 text-[11px] leading-snug text-foreground ring-1 ring-warning/30">
-              Simulated trials — run it yourself in Manual mode. The pointer’s delay is scripted with a log₂(n + 1) term, so this trend is built in and is not evidence.
+              {t('Simulated trials — run it yourself in Manual mode. The pointer’s delay is scripted with a log₂(n + 1) term, so this trend is built in and is not evidence.')}
             </div>
           ) : null}
           <table className="w-full border-collapse text-[11.5px] tabular-nums @max-[559px]/demo:text-[10.5px]">
             <thead>
               <tr className="text-left text-muted-foreground">
                 <th className="py-1 pr-1 font-medium">n</th>
-                <th className="py-1 pr-1 font-medium">Layout</th>
-                <th className="py-1 pr-1 text-right font-medium">RT ms</th>
-                <th className="py-1 text-right font-medium">Correct</th>
+                <th className="py-1 pr-1 font-medium">{t('Layout')}</th>
+                <th className="py-1 pr-1 text-right font-medium">{'RT ms'}</th>
+                <th className="py-1 text-right font-medium">{t('Correct')}</th>
               </tr>
             </thead>
             <tbody>
               {shownRuns.length === 0 ? (
-                <tr><td colSpan={4} className="py-3 text-center text-muted-foreground">{simulatedView ? 'Waiting for the simulated pointer…' : 'Complete a run to see results.'}</td></tr>
+                <tr><td colSpan={4} className="py-3 text-center text-muted-foreground">{simulatedView ? t('Waiting for the simulated pointer…') : t('Complete a run to see results.')}</td></tr>
               ) : (
                 shownRuns.slice().reverse().map((r, i) => (
                   <tr key={r.key} className={cn('border-t border-border', i >= 2 && 'hidden @min-[700px]/demo:table-row')}>
                     <td className="py-1 pr-1">{r.n}</td>
-                    <td className="py-1 pr-1">{LAYOUT_LABEL[r.layout]}</td>
+                    <td className="py-1 pr-1">{t(LAYOUT_LABEL[r.layout])}</td>
                     <td className="py-1 pr-1 text-right font-medium">{fmt(r.meanRt)}</td>
-                    <td className="py-1 text-right">{fmt(r.acc)}%</td>
+                    <td className="py-1 text-right">{t('{percent}%', { percent: fmt(r.acc) })}</td>
                   </tr>
                 ))
               )}
@@ -548,10 +556,12 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
           </table>
           <div className="hidden @min-[700px]/demo:block"><RtPlot runs={shownRuns} simulated={simulatedView} /></div>
           <div className="hidden text-[11.5px] leading-snug text-muted-foreground tabular-nums @min-[700px]/demo:block">
-            {fit ? <>Fit ({LAYOUT_LABEL[shownRuns[shownRuns.length - 1].layout]}): <i>a</i> ≈ {fmt(fit.a)} ms, <i>b</i> ≈ {fmt(fit.b)} ms/bit. Not a validated estimate.</> : <>Run two or more sizes (try the Sweep protocol) to fit <i>a</i> and <i>b</i>. RT is the mean of correct trials and includes search and pointing.</>}
+            {fit
+              ? t.rich('Fit ({layout}): <i>a</i> ≈ {a} ms, <i>b</i> ≈ {b} ms/bit. Not a validated estimate.', { i: (children) => <i>{children}</i> }, { layout: t(LAYOUT_LABEL[shownRuns[shownRuns.length - 1].layout]), a: fmt(fit.a), b: fmt(fit.b) })
+              : t.rich('Run two or more sizes (try the Sweep protocol) to fit <i>a</i> and <i>b</i>. RT is the mean of correct trials and includes search and pointing.', { i: (children) => <i>{children}</i> })}
           </div>
           <div className="mt-auto border-t border-border pt-1.5 text-[10.5px] leading-snug text-muted-foreground">
-            A personal in-browser experiment is illustrative, not a validated measurement. Practice, familiarity and search strategy all change the result.
+            {t('A personal in-browser experiment is illustrative, not a validated measurement. Practice, familiarity and search strategy all change the result.')}
           </div>
         </div>
       )}
@@ -577,7 +587,7 @@ export const script: ScriptFactory<HickConfig> = (b, { config, variant, size }) 
     const its = itemsFor(c.n)
     const targets = targetSequence(its, c.trials, makeRng(c.seed))
     items.push(
-      b.mark(`${c.n} choices`),
+      b.mark(t('{n} choices', { n: c.n })),
       b.call(({ api }) => (api.setCondition as (n: number, l: string, t: number, s: number) => void)(c.n, c.layout, c.trials, c.seed)),
       b.wait(card ? 150 : 400),
       ...b.click('[data-demo="start"]', { moveDuration: card ? 500 : 650 }),
@@ -591,7 +601,7 @@ export const script: ScriptFactory<HickConfig> = (b, { config, variant, size }) 
       if (c.layout === 'progressive') {
         items.push(...b.click(`[data-group="${item.group}"]`, { moveDuration: 380 }), b.wait(120), ...b.click(sel, { moveDuration: 300 }))
       } else if (c.layout === 'searchable') {
-        items.push(b.type('[data-demo="search"]', item.id.replace('…', '')), b.key('Enter', { target: '[data-demo="search"]' }))
+        items.push(b.type('[data-demo="search"]', t(item.id).replace('…', '')), b.key('Enter', { target: '[data-demo="search"]' }))
       } else {
         items.push(...b.click(sel, { moveDuration: 420 }))
       }

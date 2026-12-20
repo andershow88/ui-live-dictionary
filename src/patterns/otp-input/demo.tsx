@@ -1,11 +1,15 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ClipboardEvent, ChangeEvent, KeyboardEvent } from 'react'
 import { CheckIcon, CircleAlertIcon, LoaderCircleIcon, ShieldCheckIcon } from 'lucide-react'
-import { useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { OtpInputConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Status = 'idle' | 'verifying' | 'success' | 'error'
 
@@ -53,7 +57,7 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
   // Keep the native caret in step with our state (arrow keys, paste and filtered input).
   useLayoutEffect(() => {
     const input = inputRef.current
-    if (input && document.activeElement === input && input.selectionStart !== cursor) input.setSelectionRange(cursor, cursor)
+    if (input && focusWithin(input) === input && input.selectionStart !== cursor) input.setSelectionRange(cursor, cursor)
   }, [cursor, value])
 
   const shake = () => {
@@ -69,20 +73,22 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
     if (status === 'verifying' || status === 'success') return
     setStatus('verifying')
     setMessage('')
-    setAnnounce('Verifying code')
+    setAnnounce(t('Verifying code'))
     timers.after(c.verifyDelay, () => {
       if (code === correctCode(c.length)) {
         setStatus('success')
-        setAnnounce('Code verified. Signing you in.')
+        setAnnounce(t('Code verified. Signing you in.'))
       } else {
         const left = Math.max(0, 2 - attempts)
         const text = baseline
-          ? `That code is not valid. Check the message and try again.`
-          : `That code is incorrect. ${left > 0 ? `${left} ${left === 1 ? 'attempt' : 'attempts'} left.` : 'Request a new code.'}`
+          ? t('That code is not valid. Check the message and try again.')
+          : left > 0
+            ? t.n(left, 'That code is incorrect. {count} attempt left.', 'That code is incorrect. {count} attempts left.')
+            : t('That code is incorrect. Request a new code.')
         setStatus('error')
         setAttempts((n) => (n + 1) % 3)
         setMessage(text)
-        setAnnounce(`Error: ${text}`)
+        setAnnounce(t('Error: {message}', { message: text }))
         shake()
         if (!baseline) {
           // Show the rejected digits briefly, then clear the field and keep focus in it.
@@ -139,8 +145,8 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
   const verifyClick = () => {
     if (baseline && value.replace(/\s/g, '').length !== length) {
       setStatus('error')
-      setMessage(`Enter the ${length}-digit code.`)
-      setAnnounce(`Error: Enter the ${length}-digit code.`)
+      setMessage(t('Enter the {length}-digit code.', { length }))
+      setAnnounce(t('Error: {message}', { message: t('Enter the {length}-digit code.', { length }) }))
       return
     }
     submit(baseline ? value.replace(/\s/g, '') : value)
@@ -196,9 +202,9 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
         <span className={cn('flex items-center justify-center rounded-full bg-accent-blue/12 text-accent-blue-text', compact ? 'mb-1.5 size-8' : 'mb-4 size-12')}>
           {done ? <CheckIcon className={compact ? 'size-4' : 'size-6'} aria-hidden /> : <ShieldCheckIcon className={compact ? 'size-4' : 'size-6'} aria-hidden />}
         </span>
-        <p className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[18px]')}>Verify your identity</p>
+        <p className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[18px]')}>{t('Verify your identity')}</p>
         <p id={labelId} className={cn('text-muted-foreground', compact ? 'mt-0.5 mb-2 text-[11.5px]' : 'mt-1.5 mb-6 text-[13.5px]')}>
-          Enter the {length}-digit code we sent to •••• 4821
+          {t('Enter the {length}-digit code we sent to •••• 4821', { length })}
         </p>
 
         {baseline ? (
@@ -213,7 +219,7 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
             readOnly={busy || done}
             autoComplete="off"
             spellCheck={false}
-            placeholder="Verification code"
+            placeholder={t('Verification code')}
             onChange={onChange}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && canVerify) verifyClick()
@@ -252,7 +258,7 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
               onKeyDown={onKeyDown}
               onSelect={(event) => {
                 const s = event.currentTarget.selectionStart
-                if (s !== null && s !== cursor && document.activeElement === event.currentTarget) setCursor(s)
+                if (s !== null && s !== cursor && focusWithin(event.currentTarget) === event.currentTarget) setCursor(s)
               }}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
@@ -264,11 +270,11 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
         <div className={cn('flex w-full items-center justify-center', compact ? 'mt-1.5 min-h-5' : 'mt-4 min-h-6')}>
           {busy ? (
             <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground" data-demo="status">
-              <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden /> Verifying…
+              <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden /> {t('Verifying…')}
             </p>
           ) : done ? (
             <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-foreground" data-demo="status" data-state="success">
-              <CheckIcon className="size-3.5 text-success" aria-hidden /> Code verified
+              <CheckIcon className="size-3.5 text-success" aria-hidden /> {t('Code verified')}
             </p>
           ) : message ? (
             <p id={errorId} data-demo="error" className={cn('flex items-center gap-1.5 text-[12.5px] text-foreground', !reduced && 'animate-fade-in')}>
@@ -276,12 +282,12 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
             </p>
           ) : (
             <p id={hintId} className="text-[12px] text-tertiary">
-              {baseline ? 'Type the code from the text message.' : compact ? 'Digits only' : 'Digits only · paste a full code to fill every box'}
+              {baseline ? t('Type the code from the text message.') : compact ? t('Digits only') : t('Digits only · paste a full code to fill every box')}
             </p>
           )}
         </div>
         {/* The hint id must exist while another message is shown. */}
-        {busy || done || message ? <span id={hintId} className="sr-only">Enter the code digits.</span> : null}
+        {busy || done || message ? <span id={hintId} className="sr-only">{t('Enter the code digits.')}</span> : null}
 
         {showButton ? (
           <button
@@ -294,7 +300,7 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
               compact ? 'h-7 px-4 text-[12px]' : 'h-9 px-5 text-[13.5px]',
             )}
           >
-            Verify
+            {t('Verify')}
           </button>
         ) : null}
         <div role="status" aria-live="polite" className="sr-only">

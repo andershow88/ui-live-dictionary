@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ErrorShakeConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const CORRECT = 'correct-horse'
 
@@ -70,7 +74,7 @@ export default function ErrorShakeDemo({ config, variant, size }: DemoProps<Erro
     <div data-demo="root" className={cn('relative flex size-full items-center justify-center overflow-hidden', compact ? 'p-3' : 'p-6')}>
       <form
         data-demo="card"
-        aria-label="Sign in"
+        aria-label={t('Sign in')}
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
@@ -78,16 +82,16 @@ export default function ErrorShakeDemo({ config, variant, size }: DemoProps<Erro
         }}
         className={cn('w-full rounded-2xl border border-border bg-card shadow-md', compact ? 'max-w-[250px] p-3' : 'max-w-[380px] p-7')}
       >
-        <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[19px]')}>Sign in to Northwind</h2>
-        {!compact ? <p className="mt-1 mb-5 text-[13px] text-muted-foreground">Welcome back. Enter your details to continue.</p> : <div className="h-1.5" />}
+        <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[19px]')}>{t('Sign in to Northwind')}</h2>
+        {!compact ? <p className="mt-1 mb-5 text-[13px] text-muted-foreground">{t('Welcome back. Enter your details to continue.')}</p> : <div className="h-1.5" />}
         {!compact ? (
           <label className="mb-3.5 block">
-            <span className="mb-1.5 block text-[12px] font-medium">Email</span>
+            <span className="mb-1.5 block text-[12px] font-medium">{t('Email')}</span>
             <input data-demo="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" className={cn(field, fieldSize, 'border-input')} />
           </label>
         ) : null}
         <label className="block" htmlFor={`${uid}-password`}>
-          <span className={cn('block font-medium', compact ? 'mb-0.5 text-[9px]' : 'mb-1.5 text-[12px]')}>Password</span>
+          <span className={cn('block font-medium', compact ? 'mb-0.5 text-[9px]' : 'mb-1.5 text-[12px]')}>{t('Password')}</span>
         </label>
         <div ref={shakeRef} data-demo="shake" className="relative">
           <input
@@ -111,7 +115,7 @@ export default function ErrorShakeDemo({ config, variant, size }: DemoProps<Erro
         <div className={cn('flex flex-col', compact ? 'min-h-[20px]' : 'min-h-[40px]')}>
           {error ? (
             <p id={errorId} role="alert" data-demo="error" className={cn('text-destructive', compact ? 'mt-1 text-[9px] leading-3' : 'mt-1.5 text-[12.5px] leading-4')}>
-              {compact ? 'Incorrect password. Try again.' : 'Incorrect password. Check Caps Lock or reset your password.'}
+              {compact ? t('Incorrect password. Try again.') : t('Incorrect password. Check Caps Lock or reset your password.')}
             </p>
           ) : null}
         </div>
@@ -128,7 +132,7 @@ export default function ErrorShakeDemo({ config, variant, size }: DemoProps<Erro
           )}
         >
           {phase === 'checking' ? <LoaderCircleIcon className="size-4 animate-spin" /> : phase === 'success' ? <CheckIcon className="size-4" /> : null}
-          {phase === 'checking' ? 'Signing in…' : phase === 'success' ? 'Signed in' : 'Sign in'}
+          {phase === 'checking' ? t('Signing in…') : phase === 'success' ? t('Signed in') : t('Sign in')}
         </button>
       </form>
     </div>

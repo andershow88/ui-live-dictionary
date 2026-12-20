@@ -7,6 +7,10 @@ import type { DemoProps } from '@/registry/types'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { AiDiffReviewConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Seg = { t: string } | { id: number; del: string; ins: string }
 type Decision = 'pending' | 'accepted' | 'rejected'
@@ -33,7 +37,15 @@ export const CHANGE_COUNT = changesOf(SEGMENTS).length
 /** Card previews show the first sentence group only, so everything stays legible at 320 × 190. */
 const COMPACT_SEGMENTS: Seg[] = [...SEGMENTS.slice(0, 8), { t: ' it much faster.' }]
 
-const describe = (c: { del: string; ins: string }) => (c.del && c.ins ? `Replace “${c.del.trim()}” with “${c.ins.trim()}”` : c.ins ? `Insert “${c.ins.trim()}”` : `Delete “${c.del.trim()}”`)
+/** The paragraph in the current language: every piece is translated, the structure of the edits stays the same. */
+const localize = (seg: Seg): Seg => ('t' in seg ? { t: t(seg.t) } : { id: seg.id, del: seg.del && t(seg.del), ins: seg.ins && t(seg.ins) })
+
+const describe = (c: { del: string; ins: string }) =>
+  c.del && c.ins
+    ? t('Replace “{removed}” with “{inserted}”', { removed: c.del.trim(), inserted: c.ins.trim() })
+    : c.ins
+      ? t('Insert “{inserted}”', { inserted: c.ins.trim() })
+      : t('Delete “{removed}”', { removed: c.del.trim() })
 
 function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="rounded-[5px] border border-border bg-muted px-1.5 py-px font-mono text-[11px] font-medium text-foreground">{children}</kbd>
@@ -45,7 +57,7 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
   const timers = useDemoTimers()
   const reduced = useReducedMotionAlternative()
   const hintId = useId()
-  const segs = compact ? COMPACT_SEGMENTS : SEGMENTS
+  const segs = (compact ? COMPACT_SEGMENTS : SEGMENTS).map(localize)
   const changes = changesOf(segs)
   const [phase, setPhase] = useState<'idle' | 'thinking' | 'review' | 'done'>('idle')
   const [decisions, setDecisions] = useState<Decision[]>(() => changes.map(() => 'pending'))
@@ -68,7 +80,7 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
     timers.after(config.thinkTime, () => {
       setPhase(enhanced ? 'review' : 'done')
       if (!enhanced) setDecisions(changes.map(() => 'accepted'))
-      else setAnnounce(`${changes.length} suggested edits to review.`)
+      else setAnnounce(t('{count} suggested edits to review.', { count: changes.length }))
       timers.after(30, () => (enhanced ? regionRef.current : undoRef.current)?.focus({ preventScroll: true }))
     })
   }
@@ -80,12 +92,12 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
     if (left.length === 0) {
       setPhase('done')
       const a = next.filter((d) => d === 'accepted').length
-      setAnnounce(`Review complete. ${a} accepted, ${next.length - a} rejected.`)
+      setAnnounce(t('Review complete. {accepted} accepted, {rejected} rejected.', { accepted: a, rejected: next.length - a }))
       timers.after(30, () => undoRef.current?.focus({ preventScroll: true }))
     } else {
       const after = left.find((i) => i > active) ?? left[0]
       setActive(after)
-      setAnnounce(`${decision === 'accepted' ? 'Accepted' : 'Rejected'}. ${left.length} left.`)
+      setAnnounce(decision === 'accepted' ? t('Accepted. {left} left.', { left: left.length }) : t('Rejected. {left} left.', { left: left.length }))
     }
   }
 
@@ -95,13 +107,13 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
     const at = pending.indexOf(active)
     const next = pending[(at + delta + pending.length * 2) % pending.length] ?? pending[0]
     setActive(next)
-    setAnnounce(`Change ${pending.indexOf(next) + 1} of ${pending.length}: ${describe(changes[next])}`)
+    setAnnounce(t('Change {position} of {total}: {change}', { position: pending.indexOf(next) + 1, total: pending.length, change: describe(changes[next]) }))
   }
 
   const undo = () => {
     setPhase('idle')
     setDecisions(changes.map(() => 'pending'))
-    setAnnounce('Edits undone. The original text was restored.')
+    setAnnounce(t('Edits undone. The original text was restored.'))
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -143,13 +155,13 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
           <>
             {seg.del ? (
               <del className="rounded-[3px] bg-destructive/12 px-0.5 text-foreground decoration-destructive decoration-2">
-                <span className="sr-only">deleted: </span>
+                <span className="sr-only">{t('deleted: ')}</span>
                 {seg.del}
               </del>
             ) : null}
             {seg.ins ? (
               <ins className="rounded-[3px] bg-success/18 px-0.5 text-foreground underline decoration-success decoration-2 underline-offset-[3px]">
-                <span className="sr-only">inserted: </span>
+                <span className="sr-only">{t('inserted: ')}</span>
                 {seg.ins}
               </ins>
             ) : null}
@@ -167,31 +179,31 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
   const toolbar = reviewing ? (
     <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1.5', compact ? 'min-h-7' : 'min-h-9')}>
       <div className="flex items-center gap-1">
-        <Button variant="outline" size={compact ? 'icon-xs' : 'icon-sm'} aria-label="Previous change" data-demo="prev" onClick={() => move(-1)}>
+        <Button variant="outline" size={compact ? 'icon-xs' : 'icon-sm'} aria-label={t('Previous change')} data-demo="prev" onClick={() => move(-1)}>
           <ChevronUpIcon />
         </Button>
-        <Button variant="outline" size={compact ? 'icon-xs' : 'icon-sm'} aria-label="Next change" data-demo="next" onClick={() => move(1)}>
+        <Button variant="outline" size={compact ? 'icon-xs' : 'icon-sm'} aria-label={t('Next change')} data-demo="next" onClick={() => move(1)}>
           <ChevronDownIcon />
         </Button>
       </div>
       <span className={cn('tabular-nums text-muted-foreground', compact ? 'text-[10px]' : 'text-[12.5px]')} data-demo="counter">
-        {position} of {pendingCount}
+        {t('{position} of {total}', { position, total: pendingCount })}
       </span>
       <div className="ml-auto flex items-center gap-1.5">
         <Button variant="outline" size={compact ? 'xs' : 'sm'} data-demo="reject" onClick={() => resolve([active], 'rejected')}>
-          <XIcon /> Reject
+          <XIcon /> {t('Reject')}
         </Button>
         <Button variant="accent" size={compact ? 'xs' : 'sm'} data-demo="accept" onClick={() => resolve([active], 'accepted')}>
-          <CheckIcon /> Accept
+          <CheckIcon /> {t('Accept')}
         </Button>
         {!compact ? (
           <>
             <span aria-hidden className="mx-1 h-5 w-px bg-border" />
             <Button variant="ghost" size="sm" data-demo="reject-all" onClick={() => resolve(decisions.map((_, i) => i), 'rejected')}>
-              Reject all
+              {t('Reject all')}
             </Button>
             <Button variant="outline" size="sm" data-demo="accept-all" onClick={() => resolve(decisions.map((_, i) => i), 'accepted')}>
-              Accept all
+              {t('Accept all')}
             </Button>
           </>
         ) : null}
@@ -201,15 +213,21 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
     <div className={cn('flex items-center gap-2', compact ? 'min-h-7' : 'min-h-9')} data-demo="done">
       <CheckIcon className="size-4 text-success" aria-hidden />
       <span className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[13px]')}>
-        {enhanced ? (accepted === 0 ? 'No edits applied' : `${accepted} edit${accepted === 1 ? '' : 's'} applied${rejected ? ` · ${rejected} rejected` : ''}`) : 'Paragraph rewritten'}
+        {enhanced
+          ? accepted === 0
+            ? t('No edits applied')
+            : rejected
+              ? t.n(accepted, '{count} edit applied · {rejected} rejected', '{count} edits applied · {rejected} rejected', { rejected })
+              : t.n(accepted, '{count} edit applied', '{count} edits applied')
+          : t('Paragraph rewritten')}
       </span>
       {enhanced ? (
         <Button ref={undoRef} variant="outline" size={compact ? 'xs' : 'sm'} className="ml-auto" data-demo="undo" onClick={undo}>
-          <Undo2Icon /> Undo
+          <Undo2Icon /> {t('Undo')}
         </Button>
       ) : (
         <Button variant="outline" size={compact ? 'xs' : 'sm'} className="ml-auto" data-demo="improve" onClick={improve}>
-          <SparklesIcon /> Improve writing
+          <SparklesIcon /> {t('Improve writing')}
         </Button>
       )}
     </div>
@@ -217,7 +235,7 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
     <div className={cn('flex items-center gap-2', compact ? 'min-h-7' : 'min-h-9')}>
       <Button variant="accent" size={compact ? 'xs' : 'sm'} data-demo="improve" onClick={improve} aria-busy={phase === 'thinking'}>
         {phase === 'thinking' ? <LoaderCircleIcon className={reduced ? '' : 'animate-spin'} /> : <SparklesIcon />}
-        {phase === 'thinking' ? 'Improving…' : 'Improve writing'}
+        {phase === 'thinking' ? t('Improving…') : t('Improve writing')}
       </Button>
     </div>
   )
@@ -228,15 +246,15 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
         {!compact ? (
           <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
             <FileTextIcon className="size-4" aria-hidden />
-            <span className="font-medium text-foreground">Release notes · Dashboard 3.0</span>
-            <span className="ml-auto">Draft</span>
+            <span className="font-medium text-foreground">{t('Release notes · Dashboard 3.0')}</span>
+            <span className="ml-auto">{t('Draft')}</span>
           </div>
         ) : null}
         <div
           ref={regionRef}
           tabIndex={reviewing ? 0 : -1}
           role="group"
-          aria-label={reviewing ? `Suggested edits, ${pendingCount} to review` : 'Paragraph'}
+          aria-label={reviewing ? t('Suggested edits, {count} to review', { count: pendingCount }) : t('Paragraph')}
           aria-describedby={reviewing ? hintId : undefined}
           aria-busy={phase === 'thinking'}
           data-demo="paragraph"
@@ -250,13 +268,13 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
         {toolbar}
         {reviewing && !compact ? (
           <p id={hintId} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
-            <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> move</span>
-            <span><Kbd>Enter</Kbd> accept</span>
-            <span><Kbd>Del</Kbd> reject</span>
+            <span>{t.rich('<k>↑</k> <k>↓</k> move', { k: (children) => <Kbd>{children}</Kbd> })}</span>
+            <span>{t.rich('<k>Enter</k> accept', { k: (children) => <Kbd>{children}</Kbd> })}</span>
+            <span>{t.rich('<k>Del</k> reject', { k: (children) => <Kbd>{children}</Kbd> })}</span>
             {current ? <span className="ml-auto truncate">{describe(current)}</span> : null}
           </p>
         ) : reviewing ? (
-          <span id={hintId} className="sr-only">Arrow keys move, Enter accepts, Delete rejects.</span>
+          <span id={hintId} className="sr-only">{t('Arrow keys move, Enter accepts, Delete rejects.')}</span>
         ) : null}
       </div>
       <div role="status" className="sr-only">

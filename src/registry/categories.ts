@@ -25,132 +25,134 @@ import {
   UsersIcon,
   WandSparklesIcon,
 } from 'lucide-react'
+import { msg } from '@/i18n/core'
 
 /**
  * Sidebar categories (spec §5). Patterns may belong to several categories. To add a category,
  * append an entry here and add its id to one group in CATEGORY_GROUPS — the sidebar, filters,
  * command palette and routes pick it up automatically. A category without patterns is hidden
- * (spec: no empty categories). The order here is the order of the groups below.
+ * (spec: no empty categories). The order here is the order of the groups below. Labels and descriptions
+ * are English source texts (`msg`), translated where they are shown: `t(category.label)`.
  */
 export const CATEGORIES = [
   /* Interaction */
   {
     id: 'microinteractions',
-    label: 'Microinteractions',
+    label: msg('Microinteractions'),
     icon: SparklesIcon,
-    description: 'Small, focused moments of feedback around a single action.',
+    description: msg('Small, focused moments of feedback around a single action.'),
   },
   {
     id: 'buttons-controls',
-    label: 'Buttons & Controls',
+    label: msg('Buttons & Controls'),
     icon: ToggleRightIcon,
-    description: 'Buttons, switches and other direct-manipulation controls.',
+    description: msg('Buttons, switches and other direct-manipulation controls.'),
   },
   {
     id: 'hover-pointer',
-    label: 'Hover & Pointer Effects',
+    label: msg('Hover & Pointer Effects'),
     icon: MousePointer2Icon,
-    description: 'Effects that respond to pointer position, proximity or velocity.',
+    description: msg('Effects that respond to pointer position, proximity or velocity.'),
   },
   {
     id: 'gestures-dragging',
-    label: 'Gestures & Dragging',
+    label: msg('Gestures & Dragging'),
     icon: HandIcon,
-    description: 'Drag, swipe and other direct-manipulation gestures.',
+    description: msg('Drag, swipe and other direct-manipulation gestures.'),
   },
   /* Motion & Effects */
   {
     id: 'animations-transitions',
-    label: 'Animations & Transitions',
+    label: msg('Animations & Transitions'),
     icon: WandSparklesIcon,
-    description: 'Motion that connects states, values and views.',
+    description: msg('Motion that connects states, values and views.'),
   },
   {
     id: 'scrolling',
-    label: 'Scrolling',
+    label: msg('Scrolling'),
     icon: ArrowDownUpIcon,
-    description: 'Behaviour tied to scroll position and scroll boundaries.',
+    description: msg('Behaviour tied to scroll position and scroll boundaries.'),
   },
   {
     id: 'visual-effects',
-    label: 'Visual Effects',
+    label: msg('Visual Effects'),
     icon: SquareMousePointerIcon,
-    description: 'Masks, depth, light and other visual treatments.',
+    description: msg('Masks, depth, light and other visual treatments.'),
   },
   {
     id: 'loading-states',
-    label: 'Loading States',
+    label: msg('Loading States'),
     icon: LoaderCircleIcon,
-    description: 'Perceived performance while content or results arrive.',
+    description: msg('Perceived performance while content or results arrive.'),
   },
   /* Components */
   {
     id: 'navigation',
-    label: 'Navigation',
+    label: msg('Navigation'),
     icon: CompassIcon,
-    description: 'Menus, tabs, search and wayfinding components.',
+    description: msg('Menus, tabs, search and wayfinding components.'),
   },
   {
     id: 'overlays-popovers',
-    label: 'Overlays & Popovers',
+    label: msg('Overlays & Popovers'),
     icon: LayersIcon,
-    description: 'Dialogs, sheets, popovers, tooltips and menus layered above the page.',
+    description: msg('Dialogs, sheets, popovers, tooltips and menus layered above the page.'),
   },
   {
     id: 'forms-input',
-    label: 'Forms & Input',
+    label: msg('Forms & Input'),
     icon: TextCursorInputIcon,
-    description: 'Fields, validation and input methods that make data entry effortless.',
+    description: msg('Fields, validation and input methods that make data entry effortless.'),
   },
   {
     id: 'data-display',
-    label: 'Data Display',
+    label: msg('Data Display'),
     icon: Table2Icon,
-    description: 'Tables, lists, trees and charts for exploring and acting on data.',
+    description: msg('Tables, lists, trees and charts for exploring and acting on data.'),
   },
   {
     id: 'layout-components',
-    label: 'Layout & Components',
+    label: msg('Layout & Components'),
     icon: LayoutTemplateIcon,
-    description: 'Lists, stacks, carousels and composite components.',
+    description: msg('Lists, stacks, carousels and composite components.'),
   },
   /* Product Patterns */
   {
     id: 'feedback-status',
-    label: 'Feedback & Status',
+    label: msg('Feedback & Status'),
     icon: BellRingIcon,
-    description: 'Confirming actions and communicating system status.',
+    description: msg('Confirming actions and communicating system status.'),
   },
   {
     id: 'onboarding-guidance',
-    label: 'Onboarding & Guidance',
+    label: msg('Onboarding & Guidance'),
     icon: SignpostIcon,
-    description: 'First-run experiences, empty states and contextual guidance.',
+    description: msg('First-run experiences, empty states and contextual guidance.'),
   },
   {
     id: 'collaboration',
-    label: 'Collaboration',
+    label: msg('Collaboration'),
     icon: UsersIcon,
-    description: 'Presence, real-time updates and working together in shared spaces.',
+    description: msg('Presence, real-time updates and working together in shared spaces.'),
   },
   {
     id: 'ai-interfaces',
-    label: 'AI Interfaces',
+    label: msg('AI Interfaces'),
     icon: BotIcon,
-    description: 'Generated content: streaming, inline suggestions, review and sources.',
+    description: msg('Generated content: streaming, inline suggestions, review and sources.'),
   },
   /* Foundations */
   {
     id: 'accessibility',
-    label: 'Accessibility',
+    label: msg('Accessibility'),
     icon: AccessibilityIcon,
-    description: 'Techniques that make interfaces work with keyboards and assistive technologies.',
+    description: msg('Techniques that make interfaces work with keyboards and assistive technologies.'),
   },
   {
     id: 'ux-principles',
-    label: 'UX Principles',
+    label: msg('UX Principles'),
     icon: BrainCircuitIcon,
-    description: 'Research-based laws and principles, demonstrated as interactive experiments.',
+    description: msg('Research-based laws and principles, demonstrated as interactive experiments.'),
   },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; icon: LucideIcon; description: string }>
 
@@ -170,31 +172,31 @@ export function getCategory(id: string): Category | undefined {
 export const CATEGORY_GROUPS = [
   {
     id: 'interaction',
-    label: 'Interaction',
+    label: msg('Interaction'),
     icon: MousePointerClickIcon,
     categories: ['microinteractions', 'buttons-controls', 'hover-pointer', 'gestures-dragging'],
   },
   {
     id: 'motion',
-    label: 'Motion & Effects',
+    label: msg('Motion & Effects'),
     icon: OrbitIcon,
     categories: ['animations-transitions', 'scrolling', 'visual-effects', 'loading-states'],
   },
   {
     id: 'components',
-    label: 'Components',
+    label: msg('Components'),
     icon: ComponentIcon,
     categories: ['navigation', 'overlays-popovers', 'forms-input', 'data-display', 'layout-components'],
   },
   {
     id: 'product',
-    label: 'Product Patterns',
+    label: msg('Product Patterns'),
     icon: AppWindowIcon,
     categories: ['feedback-status', 'onboarding-guidance', 'collaboration', 'ai-interfaces'],
   },
   {
     id: 'foundations',
-    label: 'Foundations',
+    label: msg('Foundations'),
     icon: LandmarkIcon,
     categories: ['accessibility', 'ux-principles'],
   },

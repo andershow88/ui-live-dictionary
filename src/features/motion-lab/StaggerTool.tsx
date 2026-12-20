@@ -6,6 +6,7 @@ import { CodeBlock } from '@/components/ui/code-block'
 import { Select } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { CSS_EASING_OPTIONS, parseCssEasing } from '@/engine/animation/easing'
+import { msg, useT } from '@/i18n'
 import { cn, clamp } from '@/lib/utils'
 import { Panel, PanelTitle, Param, Stat, ToolIntro, TransportBar, fmt, useTimeline } from './shared'
 
@@ -13,13 +14,26 @@ type Direction = 'first' | 'last' | 'center' | 'edges' | 'random' | 'grid'
 type Axis = 'up' | 'down' | 'left' | 'right' | 'none'
 
 const DIRECTIONS: ReadonlyArray<{ value: Direction; label: string }> = [
-  { value: 'first', label: 'First to last' },
-  { value: 'last', label: 'Last to first' },
-  { value: 'center', label: 'Center outward' },
-  { value: 'edges', label: 'Edges inward' },
-  { value: 'random', label: 'Random (seeded)' },
-  { value: 'grid', label: 'Grid-based' },
+  { value: 'first', label: msg('First to last') },
+  { value: 'last', label: msg('Last to first') },
+  { value: 'center', label: msg('Center outward') },
+  { value: 'edges', label: msg('Edges inward') },
+  { value: 'random', label: msg('Random (seeded)') },
+  { value: 'grid', label: msg('Grid-based') },
 ]
+
+/** Names of the origin cells (x, y in 0 / 0.5 / 1) for screen readers. */
+const ORIGIN_LABELS: Record<string, string> = {
+  '0,0': msg('Origin top left'),
+  '0.5,0': msg('Origin top center'),
+  '1,0': msg('Origin top right'),
+  '0,0.5': msg('Origin middle left'),
+  '0.5,0.5': msg('Origin middle center'),
+  '1,0.5': msg('Origin middle right'),
+  '0,1': msg('Origin bottom left'),
+  '0.5,1': msg('Origin bottom center'),
+  '1,1': msg('Origin bottom right'),
+}
 
 /** Deterministic PRNG (mulberry32) so a seed always yields the same order. */
 function mulberry32(seed: number) {
@@ -95,6 +109,7 @@ export function StaggerTool() {
   const [format, setFormat] = React.useState<'css' | 'js'>('css')
   const [loop, setLoop] = React.useState(true)
   const [speed, setSpeed] = React.useState(1)
+  const t = useT()
 
   const cols = layout === 'list' ? 1 : Math.max(1, Math.min(count, Math.round(Math.sqrt(count * 1.7))))
   const steps = React.useMemo(() => staggerSteps(count, direction, cols, origin, seed), [count, direction, cols, origin, seed])
@@ -121,9 +136,10 @@ export function StaggerTool() {
 
   return (
     <div>
-      <ToolIntro title="Stagger animation playground">
-        Staggering offsets the start of each element so a group reads as one coordinated motion instead of a simultaneous flash. Every element runs the same
-        animation; only its delay differs. The timeline below the stage shows each element's start and end.
+      <ToolIntro title={t('Stagger animation playground')}>
+        {t(
+          "Staggering offsets the start of each element so a group reads as one coordinated motion instead of a simultaneous flash. Every element runs the same animation; only its delay differs. The timeline below the stage shows each element's start and end.",
+        )}
       </ToolIntro>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,330px)]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -132,17 +148,17 @@ export function StaggerTool() {
               aside={
                 <SegmentedControl
                   size="xs"
-                  aria-label="Layout"
+                  aria-label={t('Layout')}
                   value={layout}
                   onValueChange={setLayout}
                   options={[
-                    { value: 'grid', label: 'Grid' },
-                    { value: 'list', label: 'List' },
+                    { value: 'grid', label: t('Grid') },
+                    { value: 'list', label: t('List') },
                   ]}
                 />
               }
             >
-              Stage
+              {t('Stage')}
             </PanelTitle>
             <div className="canvas-surface canvas-bg-dots overflow-hidden rounded-lg p-4" style={{ height: 330 }}>
               <div
@@ -168,16 +184,16 @@ export function StaggerTool() {
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Stat label="Elements" value={count} />
-              <Stat label="First starts" value={`${Math.round(Math.min(...delays))} ms`} />
-              <Stat label="Last starts" value={`${Math.round(Math.max(...delays))} ms`} />
-              <Stat label="Total" value={`${Math.round(total)} ms`} tone="accent" />
+              <Stat label={t('Elements')} value={count} />
+              <Stat label={t('First starts')} value={`${Math.round(Math.min(...delays))} ms`} />
+              <Stat label={t('Last starts')} value={`${Math.round(Math.max(...delays))} ms`} />
+              <Stat label={t('Total')} value={`${Math.round(total)} ms`} tone="accent" />
             </div>
             <TransportBar className="mt-3" timeline={timeline} loop={loop} onLoopChange={setLoop} speed={speed} onSpeedChange={setSpeed} />
           </Panel>
 
           <Panel>
-            <PanelTitle>Timeline</PanelTitle>
+            <PanelTitle>{t('Timeline')}</PanelTitle>
             <div className="relative rounded-lg bg-muted/40 p-2">
               <div className="flex flex-col gap-px">
                 {delays.map((delay, i) => (
@@ -192,8 +208,8 @@ export function StaggerTool() {
               <div className="pointer-events-none absolute inset-y-1 w-px bg-foreground/60" style={{ left: `calc(8px + ${(Math.min(timeline.time, total) / total)} * (100% - 16px))` }} />
             </div>
             <div className="mt-1.5 flex justify-between font-mono text-[10px] text-muted-foreground tabular-nums">
-              <span>0 ms</span>
-              <span>{Math.round(total)} ms</span>
+              <span>{'0 ms'}</span>
+              <span>{`${Math.round(total)} ms`}</span>
             </div>
           </Panel>
 
@@ -201,36 +217,41 @@ export function StaggerTool() {
             <PanelTitle
               aside={
                 <div className="flex items-center gap-2">
-                  <SegmentedControl size="xs" aria-label="Code format" value={format} onValueChange={setFormat} options={[{ value: 'css', label: 'CSS' }, { value: 'js', label: 'Web Animations' }]} />
-                  <CopyButton text={code} size="xs" variant="outline" label="Copy" />
+                  <SegmentedControl size="xs" aria-label={t('Code format')} value={format} onValueChange={setFormat} options={[{ value: 'css', label: 'CSS' }, { value: 'js', label: 'Web Animations' }]} />
+                  <CopyButton text={code} size="xs" variant="outline" label={t('Copy')} />
                 </div>
               }
             >
-              Copyable code
+              {t('Copyable code')}
             </PanelTitle>
             <CodeBlock language={format === 'css' ? 'css' : 'js'} code={code} maxHeight={300} />
           </Panel>
         </div>
 
         <Panel className="h-fit">
-          <PanelTitle>Settings</PanelTitle>
+          <PanelTitle>{t('Settings')}</PanelTitle>
           <div className="space-y-4">
-            <Param label="Elements" value={count} min={3} max={48} onChange={setCount} />
+            <Param label={t('Elements')} value={count} min={3} max={48} onChange={setCount} />
             <div className="space-y-1.5">
-              <span className="text-[13px] font-medium">Direction</span>
-              <Select aria-label="Direction" value={direction} onValueChange={(v) => setDirection(v as Direction)} options={DIRECTIONS} />
+              <span className="text-[13px] font-medium">{t('Direction')}</span>
+              <Select
+                aria-label={t('Direction')}
+                value={direction}
+                onValueChange={(v) => setDirection(v as Direction)}
+                options={DIRECTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
+              />
               {direction === 'random' ? (
                 <Button variant="outline" size="sm" onClick={() => setSeed((s) => s + 1)}>
-                  <ShuffleIcon /> Reshuffle <span className="font-mono text-muted-foreground tabular-nums">seed {seed}</span>
+                  <ShuffleIcon /> {t('Reshuffle')} <span className="font-mono text-muted-foreground tabular-nums">{t('seed {seed}', { seed })}</span>
                 </Button>
               ) : null}
             </div>
             <div className={cn('space-y-1.5', gridOnly && 'opacity-50')}>
               <div className="flex items-baseline justify-between">
-                <span className="text-[13px] font-medium">Origin</span>
-                <span className="text-xs text-muted-foreground">{gridOnly ? 'Grid-based only' : 'Delay radiates from here'}</span>
+                <span className="text-[13px] font-medium">{t('Origin')}</span>
+                <span className="text-xs text-muted-foreground">{gridOnly ? t('Grid-based only') : t('Delay radiates from here')}</span>
               </div>
-              <div role="radiogroup" aria-label="Origin cell" className="grid w-[84px] grid-cols-3 gap-1 rounded-lg border p-1.5">
+              <div role="radiogroup" aria-label={t('Origin cell')} className="grid w-[84px] grid-cols-3 gap-1 rounded-lg border p-1.5">
                 {origins.map(([x, y]) => {
                   const on = origin[0] === x && origin[1] === y
                   return (
@@ -239,7 +260,7 @@ export function StaggerTool() {
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      aria-label={`Origin ${y === 0 ? 'top' : y === 1 ? 'bottom' : 'middle'} ${x === 0 ? 'left' : x === 1 ? 'right' : 'center'}`}
+                      aria-label={t(ORIGIN_LABELS[`${x},${y}`])}
                       disabled={gridOnly}
                       onClick={() => setOrigin([x, y])}
                       className={cn('size-5 rounded-[5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]', on ? 'bg-accent-blue' : 'bg-muted hover:bg-border')}
@@ -248,31 +269,31 @@ export function StaggerTool() {
                 })}
               </div>
             </div>
-            <Param label="Duration" value={duration} min={100} max={2000} step={10} unit=" ms" onChange={setDuration} />
-            <Param label="Initial delay" value={initial} min={0} max={1000} step={10} unit=" ms" onChange={setInitial} />
-            <Param label="Stagger delay" value={stagger} min={0} max={300} step={1} unit=" ms" onChange={setStagger} />
+            <Param label={t('Duration')} value={duration} min={100} max={2000} step={10} unit=" ms" onChange={setDuration} />
+            <Param label={t('Initial delay')} value={initial} min={0} max={1000} step={10} unit=" ms" onChange={setInitial} />
+            <Param label={t('Stagger delay')} value={stagger} min={0} max={300} step={1} unit=" ms" onChange={setStagger} />
             <div className="space-y-1.5">
-              <span className="text-[13px] font-medium">Easing</span>
-              <Select aria-label="Easing" value={easing} onValueChange={setEasing} options={CSS_EASING_OPTIONS} />
+              <span className="text-[13px] font-medium">{t('Easing')}</span>
+              <Select aria-label={t('Easing')} value={easing} onValueChange={setEasing} options={CSS_EASING_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))} />
             </div>
             <div className="space-y-1.5">
-              <span className="text-[13px] font-medium">Enter from</span>
+              <span className="text-[13px] font-medium">{t('Enter from')}</span>
               <Select
-                aria-label="Enter direction"
+                aria-label={t('Enter direction')}
                 value={axis}
                 onValueChange={(v) => setAxis(v as Axis)}
                 options={[
-                  { value: 'up', label: 'Below (moves up)' },
-                  { value: 'down', label: 'Above (moves down)' },
-                  { value: 'left', label: 'Left (moves right)' },
-                  { value: 'right', label: 'Right (moves left)' },
-                  { value: 'none', label: 'No movement' },
+                  { value: 'up', label: t('Below (moves up)') },
+                  { value: 'down', label: t('Above (moves down)') },
+                  { value: 'left', label: t('Left (moves right)') },
+                  { value: 'right', label: t('Right (moves left)') },
+                  { value: 'none', label: t('No movement') },
                 ]}
               />
             </div>
-            <Param label="Distance" value={distance} min={0} max={80} unit=" px" onChange={setDistance} />
-            <Param label="Start opacity" value={opacity} min={0} max={1} step={0.05} digits={2} onChange={setOpacity} />
-            <Param label="Start scale" value={scale} min={0} max={1.5} step={0.05} digits={2} onChange={setScale} />
+            <Param label={t('Distance')} value={distance} min={0} max={80} unit=" px" onChange={setDistance} />
+            <Param label={t('Start opacity')} value={opacity} min={0} max={1} step={0.05} digits={2} onChange={setOpacity} />
+            <Param label={t('Start scale')} value={scale} min={0} max={1.5} step={0.05} digits={2} onChange={setScale} />
           </div>
         </Panel>
       </div>

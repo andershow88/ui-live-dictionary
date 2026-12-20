@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { BottomTabBarConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type TabId = 'home' | 'search' | 'inbox' | 'profile'
 
@@ -74,12 +78,12 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
     if (id === active) {
       if (config.resetOnReselect && enhanced) {
         scrollToTop(id)
-        setAnnounce(`${TABS.find((tab) => tab.id === id)!.label}, scrolled to top`)
+        setAnnounce(t('{tab}, scrolled to top', { tab: t(TABS.find((tab) => tab.id === id)!.label) }))
       }
       return
     }
     setActive(id)
-    setAnnounce(`${TABS.find((tab) => tab.id === id)!.label} tab`)
+    setAnnounce(t('{tab} tab', { tab: t(TABS.find((tab) => tab.id === id)!.label) }))
   }
 
   useDemoApi({
@@ -105,8 +109,8 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
           <li key={title} className={cn('flex items-center gap-3', rowH)}>
             {iconBox(Icon)}
             <span className="min-w-0 flex-1">
-              <span className={cn('block truncate font-medium', compact ? 'text-[11px]' : 'text-[13px]')}>{title}</span>
-              <span className={cn('block truncate text-muted-foreground', compact ? 'text-[10px]' : 'text-[11.5px]')}>{meta}</span>
+              <span className={cn('block truncate font-medium', compact ? 'text-[11px]' : 'text-[13px]')}>{t(title)}</span>
+              <span className={cn('block truncate text-muted-foreground', compact ? 'text-[10px]' : 'text-[11.5px]')}>{t(meta)}</span>
             </span>
           </li>
         ))}
@@ -118,19 +122,19 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
           <SearchIcon className="size-4 shrink-0" aria-hidden />
           <input
             type="search"
-            aria-label="Search"
-            placeholder="Search files and people"
+            aria-label={t('Search')}
+            placeholder={t('Search files and people')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-tertiary"
           />
         </label>
-        <div className={cn('font-semibold tracking-[0.06em] text-tertiary uppercase', compact ? 'pt-2 pb-1 text-[9.5px]' : 'pt-4 pb-1 text-[11px]')}>Recent searches</div>
+        <div className={cn('font-semibold tracking-[0.06em] text-tertiary uppercase', compact ? 'pt-2 pb-1 text-[9.5px]' : 'pt-4 pb-1 text-[11px]')}>{t('Recent searches')}</div>
         <ul className="divide-y divide-separator">
-          {RECENT.filter((item) => item.toLowerCase().includes(query.trim().toLowerCase())).map((item) => (
+          {RECENT.filter((item) => t(item).toLowerCase().includes(query.trim().toLowerCase())).map((item) => (
             <li key={item} className={cn('flex items-center gap-3', compact ? 'h-8 text-[11px]' : 'h-11 text-[13px]')}>
               <SearchIcon className="size-3.5 text-muted-foreground" aria-hidden />
-              {item}
+              {t(item)}
             </li>
           ))}
         </ul>
@@ -141,13 +145,13 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
         {MESSAGES.map(([from, subject, time], rowIndex) => (
           <li key={from} className={cn('flex items-center gap-3', rowH)}>
             <span className={cn('grid shrink-0 place-items-center rounded-full bg-muted font-semibold text-muted-foreground', compact ? 'size-6 text-[9px]' : 'size-8 text-[11px]')} aria-hidden>
-              {from.split(' ').map((part) => part[0]).join('').slice(0, 2)}
+              {t(from).split(' ').map((part) => part[0]).join('').slice(0, 2)}
             </span>
             <span className="min-w-0 flex-1">
-              <span className={cn('block truncate', compact ? 'text-[11px]' : 'text-[13px]', rowIndex < 3 ? 'font-semibold' : 'font-medium')}>{from}</span>
-              <span className={cn('block truncate text-muted-foreground', compact ? 'text-[10px]' : 'text-[11.5px]')}>{subject}</span>
+              <span className={cn('block truncate', compact ? 'text-[11px]' : 'text-[13px]', rowIndex < 3 ? 'font-semibold' : 'font-medium')}>{t(from)}</span>
+              <span className={cn('block truncate text-muted-foreground', compact ? 'text-[10px]' : 'text-[11.5px]')}>{t(subject)}</span>
             </span>
-            <span className="text-[10.5px] text-tertiary">{time}</span>
+            <span className="text-[10.5px] text-tertiary">{t(time)}</span>
           </li>
         ))}
       </ul>
@@ -155,17 +159,17 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
     profile: (
       <div className="px-4">
         <div className={cn('flex items-center gap-3', compact ? 'py-2' : 'py-4')}>
-          <span className={cn('grid place-items-center rounded-full bg-foreground font-semibold text-background', compact ? 'size-9 text-[13px]' : 'size-14 text-[20px]')} aria-hidden>MC</span>
+          <span className={cn('grid place-items-center rounded-full bg-foreground font-semibold text-background', compact ? 'size-9 text-[13px]' : 'size-14 text-[20px]')} aria-hidden>{'MC'}</span>
           <span>
-            <span className={cn('block font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[16px]')}>Maya Chen</span>
-            <span className={cn('block text-muted-foreground', compact ? 'text-[10px]' : 'text-[12.5px]')}>Product Designer · Team plan</span>
+            <span className={cn('block font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[16px]')}>{'Maya Chen'}</span>
+            <span className={cn('block text-muted-foreground', compact ? 'text-[10px]' : 'text-[12.5px]')}>{t('Product Designer · Team plan')}</span>
           </span>
         </div>
         <ul className="divide-y divide-separator">
           {SETTINGS.map(([Icon, label]) => (
             <li key={label} className={cn('flex items-center gap-3', rowH)}>
               {iconBox(Icon)}
-              <span className={compact ? 'text-[11px]' : 'text-[13px]'}>{label}</span>
+              <span className={compact ? 'text-[11px]' : 'text-[13px]'}>{t(label)}</span>
             </li>
           ))}
         </ul>
@@ -181,7 +185,7 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
           data-demo="hamburger"
           aria-expanded={menuOpen}
           aria-controls={`${uid}-menu`}
-          aria-label="Menu"
+          aria-label={t('Menu')}
           onClick={() => setMenuOpen((value) => !value)}
           className="-ml-2 grid size-8 place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
@@ -189,7 +193,7 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
         </button>
       )}
       <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[17px]')} data-demo="title">
-        {current.label}
+        {t(current.label)}
       </h2>
       {enhanced ? null : (
         <div
@@ -207,7 +211,7 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
               onClick={() => select(tab.id)}
               className={cn('flex w-full items-center rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-7 px-2 text-[11px]' : 'h-9 px-2.5 text-[13px]', tab.id === active && 'bg-muted font-medium')}
             >
-              {tab.label}
+              {t(tab.label)}
             </button>
           ))}
         </div>
@@ -216,7 +220,7 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
   )
 
   const tabBar = enhanced ? (
-    <nav aria-label="Primary" className={cn('relative shrink-0 border-t border-separator bg-card', compact ? 'h-[46px]' : 'h-[76px] pb-3.5')}>
+    <nav aria-label={t('Primary')} className={cn('relative shrink-0 border-t border-separator bg-card', compact ? 'h-[46px]' : 'h-[76px] pb-3.5')}>
       <div className="relative grid h-full grid-cols-4">
         <span
           aria-hidden
@@ -258,7 +262,7 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
                     >
                       {tab.badge}
                     </span>
-                    <span className="sr-only">{tab.badge} unread</span>
+                    <span className="sr-only">{t('{count} unread', { count: tab.badge })}</span>
                   </>
                 ) : null}
               </span>
@@ -266,7 +270,7 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
                 className={cn('font-medium transition-colors', compact ? 'mt-px text-[9.5px]' : 'mt-0.5 text-[11.5px]', isActive ? 'text-foreground' : 'text-muted-foreground', config.labels === 'active' && !isActive && 'opacity-0')}
                 style={{ transitionDuration: `${reducedMotion ? 0 : 160}ms` }}
               >
-                {tab.label}
+                {t(tab.label)}
               </span>
             </a>
           )
@@ -307,7 +311,7 @@ export default function BottomTabBarDemo({ config, variant, size }: DemoProps<Bo
                 inert={!isActive}
                 tabIndex={0}
                 role="region"
-                aria-label={`${tab.label} content`}
+                aria-label={t('{tab} content', { tab: t(tab.label) })}
                 className="absolute inset-0 overflow-y-auto overscroll-contain py-1 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
                 style={{
                   opacity: isActive ? 1 : 0,

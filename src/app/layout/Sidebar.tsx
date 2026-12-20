@@ -3,6 +3,8 @@ import { Link, NavLink, useLocation, useMatch, useResolvedPath } from 'react-rou
 import type { LucideIcon } from 'lucide-react'
 import {
   BookAIcon,
+  BotMessageSquareIcon,
+  ChartColumnIcon,
   ChevronRightIcon,
   Columns2Icon,
   ContrastIcon,
@@ -26,6 +28,7 @@ import { useUi } from '@/stores/ui'
 import { Tip, Shortcut } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/menu'
 import { cn, decodeSegment, MOD } from '@/lib/utils'
+import { LANGUAGES, changeLanguage, useT } from '@/i18n'
 
 /** Until the user changes them, the sections are open and the category groups closed: the overview. */
 const DEFAULT_OPEN: Record<string, boolean> = { library: true, categories: true, tools: true }
@@ -69,6 +72,7 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
   const { pathname } = useLocation()
   const activeCategory = pathname.startsWith('/categories/') ? decodeSegment(pathname.split('/')[2] ?? '') : undefined
   const activeGroup = activeCategory ? groupOfCategory(activeCategory)?.id : undefined
+  const t = useT()
 
   // Opening a category (from the library, the palette or a link) reveals it in the sidebar once; the user can
   // collapse the group again afterwards.
@@ -86,14 +90,14 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
         <AppMark />
         {!collapsed ? (
           <div className="min-w-0">
-            <div className="truncate text-[17px] leading-tight font-semibold tracking-[-0.025em]">UI Live Dictionary</div>
-            <div className="mt-0.5 truncate text-xs text-muted-foreground">Interaction reference</div>
+            <div className="truncate text-[17px] leading-tight font-semibold tracking-[-0.025em]">{'UI Live Dictionary'}</div>
+            <div className="mt-0.5 truncate text-xs text-muted-foreground">{t('Interaction reference')}</div>
           </div>
         ) : null}
       </div>
 
       <div className={cn('shrink-0 px-3 pb-2', collapsed && 'px-2')}>
-        <Tip label="Search & commands" shortcut={`${MOD} K`} side="right" disabled={!collapsed}>
+        <Tip label={t('Search & commands')} shortcut={`${MOD} K`} side="right" disabled={!collapsed}>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -101,14 +105,15 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
               'flex h-8 w-full items-center gap-2 rounded-lg border bg-background px-2.5 text-[13px] text-muted-foreground shadow-xs transition-colors duration-(--duration-hover) hover:text-foreground',
               collapsed && 'justify-center px-0',
             )}
-            aria-label={collapsed ? 'Search patterns and commands' : undefined}
+            aria-label={collapsed ? t('Search patterns and commands') : undefined}
             aria-keyshortcuts="Meta+K Control+K"
           >
             <SearchIcon className="size-3.5 shrink-0" aria-hidden />
             {!collapsed ? (
               <>
                 <span className="flex-1 text-left">
-                  Search…<span className="sr-only"> patterns and commands</span>
+                  {t('Search…')}
+                  <span className="sr-only"> {t('patterns and commands')}</span>
                 </span>
                 <span aria-hidden>
                   <Shortcut keys={`${MOD} K`} inverted={false} />
@@ -119,15 +124,15 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
         </Tip>
       </div>
 
-      <nav aria-label="Main navigation" className="no-scrollbar flex-1 overflow-y-auto px-2.5 pb-3 [&>section+section]:mt-4" data-collapsed={collapsed || undefined}>
-        <NavSection id="library" title="Library" collapsed={collapsed} open={isOpen('library')} onToggle={setOpen}>
-          <NavItem to="/patterns" icon={LayoutGridIcon} label="All Patterns" count={PATTERNS.length} collapsed={collapsed} onNavigate={onNavigate} end />
-          <NavItem to="/favorites" icon={StarIcon} label="Favorites" count={favorites} collapsed={collapsed} onNavigate={onNavigate} />
-          <NavItem to="/recent" icon={HistoryIcon} label="Recently Viewed" count={recent} collapsed={collapsed} onNavigate={onNavigate} />
-          <NavItem to="/collections" icon={FolderIcon} label="Collections" count={collections} collapsed={collapsed} onNavigate={onNavigate} />
+      <nav aria-label={t('Main navigation')} className="no-scrollbar flex-1 overflow-y-auto px-2.5 pb-3 [&>section+section]:mt-4" data-collapsed={collapsed || undefined}>
+        <NavSection id="library" title={t('Library')} collapsed={collapsed} open={isOpen('library')} onToggle={setOpen}>
+          <NavItem to="/patterns" icon={LayoutGridIcon} label={t('All Patterns')} count={PATTERNS.length} collapsed={collapsed} onNavigate={onNavigate} end />
+          <NavItem to="/favorites" icon={StarIcon} label={t('Favorites')} count={favorites} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem to="/recent" icon={HistoryIcon} label={t('Recently Viewed')} count={recent} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem to="/collections" icon={FolderIcon} label={t('Collections')} count={collections} collapsed={collapsed} onNavigate={onNavigate} />
         </NavSection>
 
-        <NavSection id="categories" title="Categories" collapsed={collapsed} open={isOpen('categories')} onToggle={setOpen}>
+        <NavSection id="categories" title={t('Categories')} collapsed={collapsed} open={isOpen('categories')} onToggle={setOpen}>
           {groups.map(({ group, categories, count }) =>
             collapsed ? (
               <GroupMenu key={group.id} group={group} categories={categories} counts={counts} active={group.id === activeGroup} onNavigate={onNavigate} />
@@ -147,33 +152,93 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
           )}
         </NavSection>
 
-        <NavSection id="tools" title="Tools" collapsed={collapsed} open={isOpen('tools')} onToggle={setOpen}>
-          <NavItem to="/playground" icon={FlaskConicalIcon} label="Motion Lab" collapsed={collapsed} onNavigate={onNavigate} />
-          <NavItem to="/compare" icon={Columns2Icon} label="Compare" collapsed={collapsed} onNavigate={onNavigate} />
-          <NavItem to="/learn" icon={GraduationCapIcon} label="Learning Paths" collapsed={collapsed} onNavigate={onNavigate} />
-          <NavItem to="/glossary" icon={BookAIcon} label="Glossary" collapsed={collapsed} onNavigate={onNavigate} />
-          <NavItem to="/contrast" icon={ContrastIcon} label="Contrast Checker" collapsed={collapsed} onNavigate={onNavigate} />
+        <NavSection id="tools" title={t('Tools')} collapsed={collapsed} open={isOpen('tools')} onToggle={setOpen}>
+          <NavItem to="/assistant" except="/assistant/statistics" icon={BotMessageSquareIcon} label={t('Assistant')} collapsed={collapsed} onNavigate={onNavigate} />
+          {/* A sub-item of the assistant: what its requests used and cost. In the rail it is an icon of its own. */}
+          {collapsed ? (
+            <NavItem to="/assistant/statistics" icon={ChartColumnIcon} label={t('AI statistics')} collapsed onNavigate={onNavigate} />
+          ) : (
+            <div className="relative ml-4 flex flex-col gap-px border-l border-separator py-px pl-1">
+              <NavItem to="/assistant/statistics" icon={ChartColumnIcon} label={t('Statistics')} collapsed={false} onNavigate={onNavigate} />
+            </div>
+          )}
+          <NavItem to="/playground" icon={FlaskConicalIcon} label={t('Motion Lab')} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem to="/compare" icon={Columns2Icon} label={t('Compare')} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem to="/learn" icon={GraduationCapIcon} label={t('Learning Paths')} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem to="/glossary" icon={BookAIcon} label={t('Glossary')} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem to="/contrast" icon={ContrastIcon} label={t('Contrast Checker')} collapsed={collapsed} onNavigate={onNavigate} />
         </NavSection>
       </nav>
 
       <div className={cn('shrink-0 border-t px-3 py-2', collapsed && 'px-2')}>
-        <NavItem to="/settings" icon={SettingsIcon} label="Settings" collapsed={collapsed} onNavigate={onNavigate} />
-        <NavItem to="/about" icon={InfoIcon} label="About" collapsed={collapsed} onNavigate={onNavigate} />
+        <LanguageSwitch collapsed={collapsed} />
+        <NavItem to="/settings" icon={SettingsIcon} label={t('Settings')} collapsed={collapsed} onNavigate={onNavigate} />
+        <NavItem to="/about" icon={InfoIcon} label={t('About')} collapsed={collapsed} onNavigate={onNavigate} />
         {!onNavigate ? (
-          <Tip label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} shortcut={`${MOD} B`} side="right">
+          <Tip label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')} shortcut={`${MOD} B`} side="right">
             <button
               type="button"
               onClick={() => update({ sidebarCollapsed: !collapsed })}
               className={cn(navItemClass, 'w-full text-muted-foreground', collapsed && 'justify-center px-0')}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
               aria-expanded={!collapsed}
             >
               {collapsed ? <PanelLeftOpenIcon className="size-4" /> : <PanelLeftCloseIcon className="size-4" />}
-              {!collapsed ? <span className="flex-1 truncate text-left">Collapse</span> : null}
+              {!collapsed ? <span className="flex-1 truncate text-left">{t('Collapse')}</span> : null}
             </button>
           </Tip>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Language of the whole application, as in MyUsage: two buttons side by side in the open sidebar; in the
+ * collapsed rail one button that shows the current language and switches to the other one.
+ */
+function LanguageSwitch({ collapsed }: { collapsed: boolean }) {
+  const t = useT()
+  const current = LANGUAGES.find((language) => language.id === t.language) ?? LANGUAGES[0]
+  const other = LANGUAGES.find((language) => language.id !== current.id) ?? LANGUAGES[0]
+  if (collapsed) {
+    // Named in the language it switches to, so it can be read by someone who does not understand the current one.
+    const label = other.id === 'de' ? 'Auf Deutsch umschalten' : 'Switch to English'
+    return (
+      <Tip label={label} side="right">
+        <button
+          type="button"
+          lang={other.id}
+          aria-label={label}
+          data-language-switch={current.id}
+          onClick={() => void changeLanguage(other.id)}
+          className={cn(navItemClass, 'w-full justify-center px-0 text-[11.5px] font-semibold tracking-[0.04em] text-foreground/80')}
+        >
+          <span aria-hidden>{current.short}</span>
+        </button>
+      </Tip>
+    )
+  }
+  return (
+    <div role="group" aria-label={t('Language')} data-language-switch={current.id} className="mb-1 grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5">
+      {LANGUAGES.map((language) => {
+        const active = language.id === current.id
+        return (
+          <button
+            key={language.id}
+            type="button"
+            lang={language.id}
+            aria-pressed={active}
+            onClick={() => void changeLanguage(language.id)}
+            className={cn(
+              'h-7 rounded-md text-[12.5px] outline-hidden transition-[background-color,color,box-shadow] duration-(--duration-hover) ease-(--ease-out) focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2',
+              active ? 'bg-background font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {language.label}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -266,6 +331,7 @@ type GroupProps = {
 /** A main category: a disclosure row with the number of patterns, revealing its categories. */
 function GroupItem({ group, categories, count, counts, open, onToggle, containsActive, onNavigate }: GroupProps & { count: number; open: boolean; onToggle: () => void; containsActive: boolean }) {
   const listId = useId()
+  const t = useT()
   const Icon = group.icon
   return (
     <div>
@@ -277,7 +343,7 @@ function GroupItem({ group, categories, count, counts, open, onToggle, containsA
         className={cn(navItemClass, 'w-full', containsActive && !open ? 'font-medium text-foreground' : 'text-foreground/80')}
       >
         <Icon className={cn('size-4 shrink-0', containsActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground')} strokeWidth={1.85} aria-hidden />
-        <span className="flex-1 truncate text-left">{group.label}</span>
+        <span className="flex-1 truncate text-left">{t(group.label)}</span>
         {containsActive && !open ? <span className="size-1.5 shrink-0 rounded-full bg-accent-blue" aria-hidden /> : null}
         <span className="text-[11.5px] text-muted-foreground tabular-nums">{count}</span>
         <ChevronRightIcon aria-hidden className={cn('-mr-0.5 size-3.5 shrink-0 text-muted-foreground transition-[rotate] duration-(--duration-panel) ease-(--ease-out)', open && 'rotate-90')} />
@@ -289,7 +355,7 @@ function GroupItem({ group, categories, count, counts, open, onToggle, containsA
               key={category.id}
               to={`/categories/${category.id}`}
               icon={category.icon}
-              label={category.label}
+              label={t(category.label)}
               count={counts[category.id] ?? 0}
               collapsed={false}
               onNavigate={onNavigate}
@@ -304,13 +370,14 @@ function GroupItem({ group, categories, count, counts, open, onToggle, containsA
 /** In the collapsed rail a main category is an icon that opens a menu of its categories. */
 function GroupMenu({ group, categories, counts, active, onNavigate }: GroupProps & { active: boolean }) {
   const Icon = group.icon
+  const t = useT()
   return (
     <DropdownMenu>
-      <Tip label={group.label} side="right">
+      <Tip label={t(group.label)} side="right">
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label={group.label}
+            aria-label={t(group.label)}
             className={cn(navItemClass, 'w-full justify-center px-0 data-[state=open]:bg-muted', active ? 'bg-secondary text-foreground' : 'text-foreground/80')}
           >
             <Icon className={cn('size-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground')} strokeWidth={1.85} aria-hidden />
@@ -318,14 +385,14 @@ function GroupMenu({ group, categories, counts, active, onNavigate }: GroupProps
         </DropdownMenuTrigger>
       </Tip>
       <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-52">
-        <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+        <DropdownMenuLabel>{t(group.label)}</DropdownMenuLabel>
         {categories.map((category) => {
           const CategoryIcon = category.icon
           return (
             <DropdownMenuItem key={category.id} asChild>
               <Link to={`/categories/${category.id}`} onClick={onNavigate}>
                 <CategoryIcon aria-hidden />
-                <span className="flex-1">{category.label}</span>
+                <span className="flex-1">{t(category.label)}</span>
                 <span className="text-[11.5px] text-muted-foreground tabular-nums">{counts[category.id] ?? 0}</span>
               </Link>
             </DropdownMenuItem>
@@ -346,6 +413,7 @@ function NavItem({
   count,
   collapsed,
   end,
+  except,
   onNavigate,
 }: {
   to: string
@@ -354,13 +422,16 @@ function NavItem({
   count?: number
   collapsed: boolean
   end?: boolean
+  /** An address below this one that has an item of its own: this item is not selected there. */
+  except?: string
   onNavigate?: () => void
 }) {
   const location = useLocation()
   const resolved = useResolvedPath(to)
   const match = useMatch({ path: resolved.pathname, end: Boolean(end) })
+  const elsewhere = except !== undefined && (location.pathname === except || location.pathname.startsWith(`${except}/`))
   // "All Patterns" stays selected while an individual pattern is open from the full library.
-  const active = (to === '/patterns' && location.pathname.startsWith('/patterns/')) || Boolean(match)
+  const active = (to === '/patterns' && location.pathname.startsWith('/patterns/')) || (Boolean(match) && !elsewhere)
   // Plain className and children (not NavLink's render functions): in the collapsed rail the tooltip trigger
   // merges props through a Slot, which would turn a className function into a string.
   return (
@@ -370,6 +441,9 @@ function NavItem({
         end={end}
         onClick={onNavigate}
         aria-label={collapsed ? label : undefined}
+        // The link itself counts every address below its own as its page. Where one of them has an item of its
+        // own (`except`), this item must not be announced as the current page as well.
+        aria-current={active ? 'page' : 'false'}
         className={cn(navItemClass, active ? 'bg-secondary font-medium text-foreground' : 'text-foreground/80', collapsed && 'justify-center px-0')}
       >
         <Icon className={cn('size-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground')} strokeWidth={1.85} aria-hidden />

@@ -1,15 +1,25 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { GripVerticalIcon, HeartIcon, LampDeskIcon, StarIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useReducedMotionAlternative } from '@/engine'
+import { capturePointer, releasePointer, screenScale, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ContainerQueryConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Container breakpoints in px. The stage uses Tailwind's @xs (320 px) and @lg (512 px); the card preview scales them down. */
 const BREAKPOINTS = { stage: { compact: 320, wide: 512 }, card: { compact: 170, wide: 250 } } as const
 type LayoutName = 'Stacked' | 'Compact' | 'Horizontal'
+/** The slider's value text per layout, written out in full so each is one entry of the catalogue. */
+const VALUE_TEXT: Record<LayoutName, string> = {
+  Stacked: '{width} pixels, stacked layout',
+  Compact: '{width} pixels, compact layout',
+  Horizontal: '{width} pixels, horizontal layout',
+}
 
 function layoutFor(width: number, size: 'stage' | 'card'): LayoutName {
   const bp = BREAKPOINTS[size]
@@ -74,7 +84,7 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
   const [dragging, setDragging] = useState(false)
   const [focusRing, setFocusRing] = useState(false)
   const [available, setAvailable] = useState<number>(metrics.max)
-  const drag = useRef<{ startX: number; startWidth: number } | null>(null)
+  const drag = useRef<{ startX: number; startWidth: number; scale: number } | null>(null)
   const classes = variant === 'baseline' ? (compact ? VIEWPORT_CARD : VIEWPORT) : compact ? CARD : STAGE
   const bounds = { min: metrics.min, max: Math.min(metrics.max, available) }
   const shown = clamp(width, bounds.min, bounds.max)
@@ -98,14 +108,15 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     capturePointer(event)
-    drag.current = { startX: event.clientX, startWidth: shown }
+    // clientX is in screen pixels; the stage may be scaled, so the distance is divided by the scale.
+    drag.current = { startX: event.clientX, startWidth: shown, scale: screenScale(trackRef.current) }
     setDragging(true)
     setFocusRing(false)
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d) return
-    setWidth(clamp(Math.round(d.startWidth + event.clientX - d.startX), bounds.min, bounds.max))
+    setWidth(clamp(Math.round(d.startWidth + (event.clientX - d.startX) / d.scale), bounds.min, bounds.max))
   }
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!drag.current) return
@@ -137,10 +148,10 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
       <div className="w-full" style={{ maxWidth: metrics.max + 28 }}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5" data-demo="readout">
           <div className={cn('flex items-center gap-1.5 tabular-nums', compact ? 'text-[10px]' : 'text-xs')}>
-            <span className="text-muted-foreground">Width</span>
-            <span className="rounded-md bg-muted px-1.5 py-0.5 font-semibold text-foreground" data-demo="width">{shown} px</span>
+            <span className="text-muted-foreground">{t('Width')}</span>
+            <span className="rounded-md bg-muted px-1.5 py-0.5 font-semibold text-foreground" data-demo="width">{shown}{' px'}</span>
           </div>
-          <div className="flex items-center gap-1" role="status" aria-label="Active layout">
+          <div className="flex items-center gap-1" role="status" aria-label={t('Active layout')}>
             {(['Stacked', 'Compact', 'Horizontal'] as const).map((name) => (
               <span
                 key={name}
@@ -152,10 +163,10 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
                   baseline && 'hidden',
                 )}
               >
-                {name}
+                {t(name)}
               </span>
             ))}
-            {baseline ? <span className={cn('rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 font-medium text-foreground', compact ? 'text-[9px]' : 'text-[11px]')}>Viewport queries</span> : null}
+            {baseline ? <span className={cn('rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 font-medium text-foreground', compact ? 'text-[9px]' : 'text-[11px]')}>{t('Viewport queries')}</span> : null}
           </div>
         </div>
 
@@ -172,24 +183,24 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
               <div className={classes.body}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h2 className={cn('m-0 font-semibold text-foreground', classes.title)}>Arc Desk Lamp</h2>
+                    <h2 className={cn('m-0 font-semibold text-foreground', classes.title)}>{'Arc Desk Lamp'}</h2>
                     <div className={cn('mt-0.5 flex items-center gap-1 text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[11.5px]')}>
                       <StarIcon className={cn('fill-warning text-warning', compact ? 'size-2.5' : 'size-3')} aria-hidden />
-                      4.8 · 312 reviews
+                      {t('4.8 · 312 reviews')}
                     </div>
                   </div>
                   <span className={cn('size-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground', classes.save)} aria-hidden>
                     <HeartIcon className="size-3.5" />
                   </span>
                 </div>
-                <p className={cn('m-0', classes.desc)}>Warm, dimmable LED light on a weighted base with a fully adjustable arm. Fits any desk without clamps.</p>
+                <p className={cn('m-0', classes.desc)}>{t('Warm, dimmable LED light on a weighted base with a fully adjustable arm. Fits any desk without clamps.')}</p>
                 <div className={cn('flex-wrap', classes.tags)}>
                   {['Dimmable', 'USB-C', 'Aluminium'].map((tag) => (
-                    <span key={tag} className="rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{tag}</span>
+                    <span key={tag} className="rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{t(tag)}</span>
                   ))}
                 </div>
                 <div className={classes.footer}>
-                  <span className={cn('font-semibold text-foreground tabular-nums', compact ? 'text-[12px]' : 'text-[15px]')}>$84.00</span>
+                  <span className={cn('font-semibold text-foreground tabular-nums', compact ? 'text-[12px]' : 'text-[15px]')}>{t('$84.00')}</span>
                   <button
                     type="button"
                     tabIndex={compact ? -1 : 0}
@@ -199,7 +210,7 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
                       classes.button,
                     )}
                   >
-                    Add to cart
+                    {t('Add to cart')}
                   </button>
                 </div>
               </div>
@@ -209,12 +220,12 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
             id={sliderId}
             role="slider"
             tabIndex={0}
-            aria-label="Container width"
+            aria-label={t('Container width')}
             aria-orientation="horizontal"
             aria-valuemin={bounds.min}
             aria-valuemax={bounds.max}
             aria-valuenow={shown}
-            aria-valuetext={`${shown} pixels, ${baseline ? 'viewport queries' : current.toLowerCase() + ' layout'}`}
+            aria-valuetext={baseline ? t('{width} pixels, viewport queries', { width: shown }) : t(VALUE_TEXT[current], { width: shown })}
             data-demo="handle"
             data-dragging={dragging}
             onPointerDown={onPointerDown}
@@ -223,7 +234,7 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
             onPointerCancel={onPointerEnd}
             onKeyDown={onKeyDown}
             onFocus={(event) => {
-              if (event.currentTarget.matches(':focus-visible')) setFocusRing(true)
+              if (showsFocus(event.currentTarget)) setFocusRing(true)
             }}
             onBlur={() => setFocusRing(false)}
             className={cn(
@@ -244,14 +255,14 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
             {[bp.compact, bp.wide].filter((point) => point <= bounds.max).map((point) => (
               <div key={point} className={cn('absolute top-0 flex -translate-x-1/2 flex-col items-center', shown >= point ? 'text-accent-blue-text' : 'text-muted-foreground')} style={{ left: point }}>
                 <span className="h-2 w-px bg-current" />
-                <span className="mt-0.5 tabular-nums">{point} px</span>
+                <span className="mt-0.5 tabular-nums">{point}{' px'}</span>
               </div>
             ))}
           </div>
         ) : null}
         {!compact ? (
           <p className="mt-2 px-0.5 text-xs text-muted-foreground">
-            {baseline ? 'The layout follows the browser window, so the card cannot adapt to the room it is given.' : 'Drag the handle, or focus it and use the arrow keys. The card follows its container, not the window.'}
+            {baseline ? t('The layout follows the browser window, so the card cannot adapt to the room it is given.') : t('Drag the handle, or focus it and use the arrow keys. The card follows its container, not the window.')}
           </p>
         ) : null}
       </div>

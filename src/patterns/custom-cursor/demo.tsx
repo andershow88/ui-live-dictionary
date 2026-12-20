@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { ArrowUpRightIcon, HeartIcon, Share2Icon } from 'lucide-react'
-import { useReducedMotionAlternative, useSprings } from '@/engine'
+import { layoutBox, layoutPoint, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { CustomCursorConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Kind = 'default' | 'link' | 'media' | 'magnetic'
 
@@ -78,9 +82,8 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
     if (!root) return
     let element: { x: number; y: number; w: number; h: number } | null = null
     if (hit.current.element) {
-      const rootRect = root.getBoundingClientRect()
-      const rect = hit.current.element.getBoundingClientRect()
-      element = { x: rect.left - rootRect.left, y: rect.top - rootRect.top, w: rect.width, h: rect.height }
+      const box = layoutBox(hit.current.element, root)
+      element = { x: box.left, y: box.top, w: box.width, h: box.height }
     }
     const g = cursorGeometry(hit.current.kind, pointer.current, element, config, pressed.current, compact)
     if (jump) {
@@ -95,15 +98,14 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
   const track = (event: ReactPointerEvent<HTMLDivElement>) => {
     const root = rootRef.current
     if (!root || !enabled) return
-    const rect = root.getBoundingClientRect()
-    pointer.current = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+    pointer.current = layoutPoint(event, root)
     if (dotRef.current) dotRef.current.style.transform = `translate3d(${pointer.current.x - 2.5}px, ${pointer.current.y - 2.5}px, 0)`
     let target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-cursor]') : null
     if (target?.dataset.cursor !== 'magnetic' && config.magneticStrength > 0) {
       // Magnetic targets attract the cursor from a short distance, not only when it is directly over them.
       for (const candidate of Array.from(root.querySelectorAll<HTMLElement>('[data-cursor="magnetic"]'))) {
-        const box = candidate.getBoundingClientRect()
-        if (Math.hypot(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2)) < box.width / 2 + 26) {
+        const box = layoutBox(candidate, root)
+        if (Math.hypot(pointer.current.x - (box.left + box.width / 2), pointer.current.y - (box.top + box.height / 2)) < box.width / 2 + 26) {
           target = candidate
           break
         }
@@ -157,18 +159,18 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
     >
       <div className={cn('flex w-full flex-col rounded-2xl bg-card text-card-foreground shadow-sm ring-card', compact ? 'max-w-[270px] gap-2 p-2.5' : 'max-w-[680px] gap-4 p-5')}>
         <div className="flex items-center justify-between">
-          <span className={cn('font-semibold tracking-tight', compact ? 'text-xs' : 'text-[15px]')}>Studio Nord</span>
+          <span className={cn('font-semibold tracking-tight', compact ? 'text-xs' : 'text-[15px]')}>{'Studio Nord'}</span>
           {!compact ? (
             <nav className="flex items-center gap-5 text-[13px] text-muted-foreground">
               {['Work', 'About', 'Contact'].map((item) => (
                 <a key={item} href="#" data-cursor="link" data-demo={`nav-${item.toLowerCase()}`} className="cursor-pointer hover:text-foreground" onClick={(event) => event.preventDefault()}>
-                  {item}
+                  {t(item)}
                 </a>
               ))}
             </nav>
           ) : (
             <a href="#" data-cursor="link" data-demo="nav-work" className="cursor-pointer text-[10px] text-muted-foreground" onClick={(event) => event.preventDefault()}>
-              Work
+              {t('Work')}
             </a>
           )}
         </div>
@@ -183,8 +185,8 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,rgb(255_255_255/0.35),transparent_55%)]" />
             <div className={cn('absolute bottom-0 left-0 bg-gradient-to-t from-black/45 to-transparent', compact ? 'w-full p-2' : 'w-full p-4')}>
-              <div className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-lg')}>Aurora</div>
-              <div className={cn('text-white/80', compact ? 'text-[9px]' : 'text-xs')}>Short film · 12 min</div>
+              <div className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-lg')}>{'Aurora'}</div>
+              <div className={cn('text-white/80', compact ? 'text-[9px]' : 'text-xs')}>{t('Short film · 12 min')}</div>
             </div>
           </div>
           {!compact ? (
@@ -194,7 +196,7 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_15%,rgb(255_255_255/0.3),transparent_55%)]" />
                   <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/40 to-transparent p-3">
                     <div className="text-sm font-semibold">{tile.title}</div>
-                    <div className="text-[11px] text-white/80">{tile.meta}</div>
+                    <div className="text-[11px] text-white/80">{t(tile.meta)}</div>
                   </div>
                 </div>
               ))}
@@ -204,7 +206,7 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
 
         <div className="flex items-center justify-between">
           <a href="#" data-cursor="link" data-demo="link-all" className={cn('inline-flex cursor-pointer items-center gap-1 font-medium', compact ? 'text-[10px]' : 'text-[13px]')} onClick={(event) => event.preventDefault()}>
-            View all projects <ArrowUpRightIcon className={compact ? 'size-3' : 'size-3.5'} />
+            {t('View all projects')} <ArrowUpRightIcon className={compact ? 'size-3' : 'size-3.5'} />
           </a>
           <div className="flex items-center gap-2">
             {[
@@ -214,7 +216,7 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
               <button
                 key={item.label}
                 type="button"
-                aria-label={item.label}
+                aria-label={t(item.label)}
                 data-cursor="magnetic"
                 data-demo={`icon-${index + 1}`}
                 className={cn('grid cursor-pointer place-items-center rounded-full border border-border bg-background text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'size-6' : 'size-10')}
@@ -243,7 +245,7 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
             )}
             style={{ width: config.cursorSize, height: config.cursorSize, willChange: 'transform' }}
           >
-            <span className={cn('transition-opacity duration-150', labelShown ? 'opacity-100' : 'opacity-0', compact && 'text-[9px]')}>{ctx.label}</span>
+            <span className={cn('transition-opacity duration-150', labelShown ? 'opacity-100' : 'opacity-0', compact && 'text-[9px]')}>{t(ctx.label)}</span>
           </div>
           <div
             ref={dotRef}

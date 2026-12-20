@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { IconCrossfadeConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type SwapProps = { a: LucideIcon; b: LucideIcon; on: boolean; config: IconCrossfadeConfig; enhanced: boolean; size: number }
 
@@ -102,10 +106,10 @@ export default function IconCrossfadeDemo({ config, variant, size }: DemoProps<I
   const shared = { config, enhanced, compact }
 
   const tiles = [
-    <Tile key="play" demo="icon-play" title="Player" label={playing ? 'Pause' : 'Play'} a={PlayIcon} b={PauseIcon} on={playing} onToggle={() => setPlaying((v) => !v)} context="Product Roadmap — Weekly sync" detail={playing ? 'Playing · 3:42' : 'Paused · 3:42'} {...shared} />,
-    <Tile key="copy" demo="icon-copy" title="Install" label={copied ? 'Copied' : 'Copy command'} a={CopyIcon} b={CheckIcon} on={copied} onToggle={copy} context={<code className="font-mono text-[13px]">npm install ui-dictionary</code>} detail={copied ? 'Copied to clipboard' : 'Click to copy'} {...shared} />,
-    <Tile key="theme" demo="icon-theme" title="Appearance" label={dark ? 'Switch to light theme' : 'Switch to dark theme'} a={SunIcon} b={MoonIcon} on={dark} onToggle={() => setDark((v) => !v)} context={dark ? 'Dark' : 'Light'} detail="Applies to this preview only" dark {...shared} />,
-    <Tile key="menu" demo="icon-menu" title="Navigation" label={open ? 'Close menu' : 'Open menu'} a={MenuIcon} b={XIcon} on={open} onToggle={() => setOpen((v) => !v)} context={open ? 'Menu is open' : 'Menu is closed'} detail="Overview · Activity · Analytics" {...shared} />,
+    <Tile key="play" demo="icon-play" title={t('Player')} label={playing ? t('Pause') : t('Play')} a={PlayIcon} b={PauseIcon} on={playing} onToggle={() => setPlaying((v) => !v)} context={t('Product Roadmap — Weekly sync')} detail={playing ? t('Playing · 3:42') : t('Paused · 3:42')} {...shared} />,
+    <Tile key="copy" demo="icon-copy" title={t('Install')} label={copied ? t('Copied') : t('Copy command')} a={CopyIcon} b={CheckIcon} on={copied} onToggle={copy} context={<code className="font-mono text-[13px]">{'npm install ui-dictionary'}</code>} detail={copied ? t('Copied to clipboard') : t('Click to copy')} {...shared} />,
+    <Tile key="theme" demo="icon-theme" title={t('Appearance')} label={dark ? t('Switch to light theme') : t('Switch to dark theme')} a={SunIcon} b={MoonIcon} on={dark} onToggle={() => setDark((v) => !v)} context={dark ? t('Dark') : t('Light')} detail={t('Applies to this preview only')} dark {...shared} />,
+    <Tile key="menu" demo="icon-menu" title={t('Navigation')} label={open ? t('Close menu') : t('Open menu')} a={MenuIcon} b={XIcon} on={open} onToggle={() => setOpen((v) => !v)} context={open ? t('Menu is open') : t('Menu is closed')} detail={t('Overview · Activity · Analytics')} {...shared} />,
   ]
 
   return (

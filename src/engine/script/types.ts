@@ -3,6 +3,7 @@ import type { OverlayStore, PointerKind } from '../pointer-simulation/overlay-st
 import type { PointerSimulator } from '../pointer-simulation/simulator'
 import type { DemoVariant, PatternConfig } from '@/registry/types'
 
+/** A place in a demo: screen pixels from the top-left corner of the demo root. */
 export type Point = { x: number; y: number }
 
 /**
@@ -11,10 +12,11 @@ export type Point = { x: number; y: number }
  *
  *  - `'[data-demo="save"]'`                        centre of the first match inside the demo root
  *  - `{ selector, anchor: [0.9, 0.5] }`            a point inside the element (fractions of its box)
- *  - `{ selector, offset: [24, -8] }`              centre (or anchor) plus a pixel offset
+ *  - `{ selector, offset: [24, -8] }`              centre (or anchor) plus an offset in layout pixels
  *  - `{ at: [0.5, 0.25] }`                         fractions of the demo root's box
- *  - `{ point: { x: 40, y: 80 } }`                 pixels from the demo root's top-left corner
- *  - `(root) => Element | Point | null`            custom resolution (Point in root pixels)
+ *  - `{ point: { x: 40, y: 80 } }`                 layout pixels from the demo root's top-left corner
+ *  - `(root) => Element | Point | null`            custom resolution (a Point is measured on screen from the
+ *                                                  root's top-left corner, as getBoundingClientRect() reports it)
  */
 export type Target =
   | string
@@ -51,7 +53,7 @@ export interface ScriptRuntime {
   sleep(ms: number): Promise<void>
   /** Drives `onFrame` with eased progress 0→1 over `duration` ms of engine time. */
   animate(duration: number, onFrame: (progress: number) => void, easing?: (t: number) => number): Promise<void>
-  /** Resolves a target to client coordinates. */
+  /** Resolves a target to a place in the demo (relative to the demo root, so it survives a scrolling page). */
   resolve(target: Target): Point | null
   resolveElement(target: Target): Element | null
   throwIfAborted(): void

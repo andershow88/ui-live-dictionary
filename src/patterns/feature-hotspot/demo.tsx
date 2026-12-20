@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { FrameIcon, MessageSquareIcon, MousePointer2Icon, Share2Icon, TypeIcon, WandSparklesIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { FeatureHotspotConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Phase = 'beacon' | 'open' | 'seen'
 
@@ -84,7 +88,7 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
 
   const ring = (id: string) => ({
     onFocus: (event: ReactFocusEvent<HTMLElement>) => {
-      if (keyboardRef.current || event.currentTarget.matches(':focus-visible')) setRinged(id)
+      if (keyboardRef.current || showsFocus(event.currentTarget)) setRinged(id)
     },
     onBlur: () => setRinged((previous) => (previous === id ? null : previous)),
   })
@@ -96,7 +100,7 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
     <button
       key={item.id}
       type="button"
-      aria-label={item.label}
+      aria-label={t(item.label)}
       aria-pressed={tool === item.id}
       onClick={() => setTool(item.id)}
       className={cn('grid place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-focus', buttonSize, tool === item.id ? 'bg-muted text-foreground' : 'text-muted-foreground')}
@@ -117,11 +121,11 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
     >
       <div className={cn('flex size-full flex-col rounded-2xl bg-card text-card-foreground shadow-md ring-card', compact ? '' : 'max-h-[400px] max-w-[640px]')}>
         <div className={cn('flex shrink-0 items-center justify-between border-b border-separator', compact ? 'h-7 px-3' : 'h-10 px-4')}>
-          <span className={cn('font-semibold tracking-tight', compact ? 'text-[10px]' : 'text-[13px]')}>Poster.fig</span>
-          <span className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>Edited just now</span>
+          <span className={cn('font-semibold tracking-tight', compact ? 'text-[10px]' : 'text-[13px]')}>{'Poster.fig'}</span>
+          <span className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{t('Edited just now')}</span>
         </div>
 
-        <div role="group" aria-label="Editor tools" className={cn('relative z-10 flex shrink-0 items-center border-b border-separator', compact ? 'gap-0.5 px-2 py-1.5' : 'gap-1 px-3 py-2')}>
+        <div role="group" aria-label={t('Editor tools')} className={cn('relative z-10 flex shrink-0 items-center border-b border-separator', compact ? 'gap-0.5 px-2 py-1.5' : 'gap-1 px-3 py-2')}>
           {TOOLS.map(toolButton)}
           <span className="mx-1 h-5 w-px bg-border" aria-hidden />
           <div className="relative">
@@ -143,10 +147,10 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
               )}
             >
               <WandSparklesIcon className={iconSize} aria-hidden />
-              Smart align
+              {t('Smart align')}
               {!enhanced ? (
                 <span data-demo="badge" className={cn('rounded-full bg-accent-blue/15 font-semibold tracking-wide text-accent-blue-text uppercase', compact ? 'px-1 text-[8px]' : 'px-1.5 py-px text-[10px]')}>
-                  New
+                  {t('New')}
                 </span>
               ) : null}
             </button>
@@ -156,7 +160,7 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
                 ref={beaconRef}
                 type="button"
                 data-demo="beacon"
-                aria-label="New feature: Smart align"
+                aria-label={t('New feature: Smart align')}
                 aria-haspopup="dialog"
                 aria-expanded={false}
                 onClick={openPopover}
@@ -179,13 +183,13 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
                 className={cn('absolute top-full left-1/2 z-30 -translate-x-1/2 rounded-xl bg-popover text-popover-foreground shadow-[var(--shadow-popover)] ring-card', compact ? 'mt-2 w-[180px] p-2.5' : 'mt-3 w-[270px] p-4')}
               >
                 <div className="flex items-center gap-1.5">
-                  <span className={cn('rounded-full bg-accent-blue/15 font-semibold tracking-wide text-accent-blue-text uppercase', compact ? 'px-1.5 text-[8px]' : 'px-2 py-0.5 text-[10px]')}>New</span>
+                  <span className={cn('rounded-full bg-accent-blue/15 font-semibold tracking-wide text-accent-blue-text uppercase', compact ? 'px-1.5 text-[8px]' : 'px-2 py-0.5 text-[10px]')}>{t('New')}</span>
                   <h2 id={titleId} className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-sm')}>
-                    Smart align
+                    {t('Smart align')}
                   </h2>
                 </div>
                 <p id={bodyId} className={cn('mt-1.5 text-muted-foreground', compact ? 'text-[10px] leading-snug' : 'text-[13px] leading-relaxed')}>
-                  Snap layers to each other while you drag. Hold Alt to turn it off for a moment.
+                  {t('Snap layers to each other while you drag. Hold Alt to turn it off for a moment.')}
                 </p>
                 <button
                   ref={gotItRef}
@@ -195,7 +199,7 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
                   {...ring('gotit')}
                   className={cn('ml-auto flex rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-popover', compact ? 'mt-2 h-6 px-2.5 text-[10px]' : 'mt-3 h-8 px-3.5 text-[13px]', focusRing('gotit'))}
                 >
-                  Got it
+                  {t('Got it')}
                 </button>
               </div>
             ) : null}
@@ -206,7 +210,7 @@ export default function FeatureHotspotDemo({ config, variant, size }: DemoProps<
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-b-2xl bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_14%,transparent)_1px,transparent_1px)] bg-size-[16px_16px]">
           <div className={cn('absolute rounded-lg bg-accent-blue/20 ring-1 ring-accent-blue/50', compact ? 'top-3 left-5 h-8 w-14' : 'top-8 left-12 h-20 w-36')} />
           <div className={cn('absolute rounded-lg bg-card shadow-sm ring-card', compact ? 'top-5 left-28 h-9 w-14' : 'top-16 left-64 h-24 w-40')}>
-            <span className={cn('block text-muted-foreground', compact ? 'p-1 text-[8px]' : 'p-3 text-xs')}>Headline</span>
+            <span className={cn('block text-muted-foreground', compact ? 'p-1 text-[8px]' : 'p-3 text-xs')}>{t('Headline')}</span>
           </div>
           <div className={cn('absolute rounded-lg bg-chart-3/25 ring-1 ring-chart-3/50', compact ? 'top-14 left-12 h-6 w-16' : 'top-40 left-24 h-16 w-44')} />
           {aligned ? (
@@ -247,7 +251,7 @@ export const script: ScriptFactory<FeatureHotspotConfig> = (b, { config, variant
     b.mark('Beacon'),
     b.caption('A beacon pulses a few times on the new feature'),
     b.pointer('mouse', { at: [0.8, 0.85] }),
-    b.notice(`It pulses ${config.pulses} time${config.pulses === 1 ? '' : 's'} and then rests as a steady dot`, { target: BEACON, placement: 'top', hold: 2400 }),
+    b.notice(t.n(config.pulses, 'It pulses {count} time and then rests as a steady dot', 'It pulses {count} times and then rests as a steady dot'), { target: BEACON, placement: 'top', hold: 2400 }),
     b.wait(1800),
     b.mark('Explain'),
     b.caption('Activating the beacon explains the feature in a small popover'),

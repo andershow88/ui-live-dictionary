@@ -1,4 +1,5 @@
 import { EASING_PRESETS, cubicBezier, steps, toLinearCss, type EasingFn } from '@/engine/animation/easing'
+import { msg, type Vars } from '@/i18n'
 
 export type Bez = [number, number, number, number]
 export type StepPosition = 'jump-end' | 'jump-start' | 'jump-none' | 'jump-both'
@@ -80,7 +81,8 @@ export interface ResolvedEasing {
   fitError: number | null
   /** Alternative export as a sampled linear() value (math easings only). */
   linearCss: string | null
-  note: string
+  /** English text (translated where shown: `t(note.text, note.vars)`). */
+  note: { text: string; vars?: Vars }
   mathId: string | null
 }
 
@@ -92,17 +94,17 @@ export function resolveEasing(sel: EasingSelection, custom: Bez, stepCount: numb
   if (sel.kind === 'css') {
     if (sel.id === 'custom') {
       const css = bezierCss(custom)
-      return { fn: cubicBezier(...custom), css, label: 'Custom cubic-bezier', kind: 'css', bez: custom, fit: null, fitError: null, linearCss: null, mathId: null, note: 'Native CSS cubic-bezier(x1, y1, x2, y2). x values must stay within 0–1; y values may overshoot.' }
+      return { fn: cubicBezier(...custom), css, label: msg('Custom cubic-bezier'), kind: 'css', bez: custom, fit: null, fitError: null, linearCss: null, mathId: null, note: { text: msg('Native CSS cubic-bezier(x1, y1, x2, y2). x values must stay within 0–1; y values may overshoot.') } }
     }
     if (sel.id === 'steps') {
       const css = `steps(${stepCount}, ${stepPos})`
-      return { fn: steps(stepCount, stepPos), css, label: 'Steps', kind: 'css', bez: null, fit: null, fitError: null, linearCss: null, mathId: null, note: 'Native CSS steps(): the value jumps between discrete levels instead of interpolating smoothly.' }
+      return { fn: steps(stepCount, stepPos), css, label: msg('Steps'), kind: 'css', bez: null, fit: null, fitError: null, linearCss: null, mathId: null, note: { text: msg('Native CSS steps(): the value jumps between discrete levels instead of interpolating smoothly.') } }
     }
     const keyword = CSS_KEYWORDS.find((k) => k.id === sel.id) ?? CSS_KEYWORDS[0]
     const note =
       keyword.id === 'linear'
-        ? 'Native CSS keyword. Constant velocity; equivalent to cubic-bezier(0, 0, 1, 1).'
-        : `Native CSS keyword. Defined by the CSS specification as ${bezierCss(keyword.bez)}.`
+        ? { text: msg('Native CSS keyword. Constant velocity; equivalent to cubic-bezier(0, 0, 1, 1).') }
+        : { text: msg('Native CSS keyword. Defined by the CSS specification as {value}.'), vars: { value: bezierCss(keyword.bez) } }
     return { fn: cubicBezier(...keyword.bez), css: keyword.css, label: keyword.label, kind: 'css', bez: keyword.bez, fit: null, fitError: null, linearCss: null, mathId: null, note }
   }
   const id = `ease${sel.dir}${sel.family}`
@@ -126,8 +128,8 @@ export function resolveEasing(sel: EasingSelection, custom: Bez, stepCount: numb
     fitError,
     linearCss,
     note: fit
-      ? 'Mathematical function, not a native CSS value. The CSS value is a cubic-bezier() fit of the curve (an approximation), shown dashed.'
-      : `Mathematical function, not a native CSS value. ${sel.family} cannot be expressed as one cubic-bezier(); the CSS value is a 60-segment linear() approximation.`,
+      ? { text: msg('Mathematical function, not a native CSS value. The CSS value is a cubic-bezier() fit of the curve (an approximation), shown dashed.') }
+      : { text: msg('Mathematical function, not a native CSS value. {family} cannot be expressed as one cubic-bezier(); the CSS value is a 60-segment linear() approximation.'), vars: { family: sel.family } },
     mathId: id,
   }
 }

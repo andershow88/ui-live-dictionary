@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { PasswordStrengthConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** A deliberately tiny stand-in for a real list of common or breached passwords. */
 export const COMMON = ['password', '123456', '12345678', 'qwerty', 'letmein', 'welcome', 'iloveyou', 'admin', 'monkey', 'dragon', 'sunshine', 'football']
@@ -20,19 +24,19 @@ export function effectiveLength(value: string) {
 }
 
 export function evaluate(value: string, minLength: number, checkCommon: boolean): Strength {
-  if (!value) return { level: -1, label: '', hint: `Use at least ${minLength} characters. Longer is better.`, common: false }
+  if (!value) return { level: -1, label: '', hint: t('Use at least {minLength} characters. Longer is better.', { minLength }), common: false }
   if (checkCommon && (COMMON.includes(value.toLowerCase()) || COMMON_PATTERN.test(value)))
-    return { level: 0, label: 'Too common', hint: 'This is a well-known password. Try three or four unrelated words.', common: true }
+    return { level: 0, label: t('Too common'), hint: t('This is a well-known password. Try three or four unrelated words.'), common: true }
   const effective = effectiveLength(value)
   if (value.length < minLength) {
     const missing = minLength - value.length
-    return { level: 0, label: 'Too short', hint: `Add ${missing} more ${missing === 1 ? 'character' : 'characters'}.`, common: false }
+    return { level: 0, label: t('Too short'), hint: t.n(missing, 'Add {count} more character.', 'Add {count} more characters.'), common: false }
   }
-  if (effective < minLength) return { level: 0, label: 'Too weak', hint: 'Too many repeated characters. Mix in different ones or more words.', common: false }
-  if (effective < minLength + 3) return { level: 1, label: 'Weak', hint: 'Add another word or two.', common: false }
-  if (effective < minLength + 6) return { level: 2, label: 'Fair', hint: 'Getting there. Add another word or two.', common: false }
-  if (effective < minLength + 10) return { level: 3, label: 'Good', hint: 'Good. A few more characters would make it excellent.', common: false }
-  return { level: 4, label: 'Strong', hint: 'Strong. Long phrases are easy to remember and hard to guess.', common: false }
+  if (effective < minLength) return { level: 0, label: t('Too weak'), hint: t('Too many repeated characters. Mix in different ones or more words.'), common: false }
+  if (effective < minLength + 3) return { level: 1, label: t('Weak'), hint: t('Add another word or two.'), common: false }
+  if (effective < minLength + 6) return { level: 2, label: t('Fair'), hint: t('Getting there. Add another word or two.'), common: false }
+  if (effective < minLength + 10) return { level: 3, label: t('Good'), hint: t('Good. A few more characters would make it excellent.'), common: false }
+  return { level: 4, label: t('Strong'), hint: t('Strong. Long phrases are easy to remember and hard to guess.'), common: false }
 }
 
 const SEGMENT_COLOR = ['bg-destructive', 'bg-destructive', 'bg-warning', 'bg-success', 'bg-success']
@@ -60,20 +64,20 @@ export default function PasswordStrengthDemo({ config, variant, size }: DemoProp
     cancel.current?.()
     cancel.current = timers.after(800, () => {
       const s = evaluate(next, config.minLength, config.checkCommon)
-      setAnnounce(s.level === -1 ? '' : `Password strength: ${s.label}. ${s.hint}`)
+      setAnnounce(s.level === -1 ? '' : t('Password strength: {label}. {hint}', { label: s.label, hint: s.hint }))
     })
   }
 
   const hintId = `${uid}-hint`
-  const rules = [`At least ${config.minLength} characters`, 'One uppercase letter', 'One number', 'One symbol']
+  const rules = [t('At least {minLength} characters', { minLength: config.minLength }), t('One uppercase letter'), t('One number'), t('One symbol')]
 
   return (
     <div data-demo="screen" className="relative flex size-full items-center justify-center overflow-hidden bg-card">
       <div className={cn('w-full', compact ? 'max-w-[290px] px-3' : 'max-w-[400px] px-6')}>
-        <p className={cn('font-semibold tracking-tight', compact ? 'mb-1.5 text-[13px]' : 'text-[18px]')}>Create a password</p>
-        {!compact ? <p className="mt-1 mb-5 text-[13px] text-muted-foreground">You will use it to sign in to Fjord Analytics.</p> : null}
+        <p className={cn('font-semibold tracking-tight', compact ? 'mb-1.5 text-[13px]' : 'text-[18px]')}>{t('Create a password')}</p>
+        {!compact ? <p className="mt-1 mb-5 text-[13px] text-muted-foreground">{t('You will use it to sign in to Fjord Analytics.')}</p> : null}
         <label htmlFor={`${uid}-input`} className={cn('block font-medium', compact ? 'mb-1 text-[11px]' : 'mb-1.5 text-[13px]')}>
-          Password
+          {t('Password')}
         </label>
         <div className="relative">
           <input
@@ -95,7 +99,7 @@ export default function PasswordStrengthDemo({ config, variant, size }: DemoProp
             <button
               type="button"
               data-demo="toggle"
-              aria-label="Show password"
+              aria-label={t('Show password')}
               aria-pressed={shown}
               onClick={() => setShown((s) => !s)}
               className={cn('absolute top-1/2 right-1 flex -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'size-6' : 'size-8')}
@@ -107,7 +111,7 @@ export default function PasswordStrengthDemo({ config, variant, size }: DemoProp
 
         {baseline ? (
           <div data-demo="rules" id={hintId} className={cn('text-muted-foreground', compact ? 'mt-1.5' : 'mt-3')}>
-            <p className={cn('font-medium text-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>Your password must contain:</p>
+            <p className={cn('font-medium text-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>{t('Your password must contain:')}</p>
             <ul className={cn('mt-1 list-disc pl-5', compact ? 'text-[10.5px] leading-4' : 'text-[12.5px] leading-5')}>
               {(compact ? rules.slice(0, 2) : rules).map((rule) => (
                 <li key={rule}>{rule}</li>

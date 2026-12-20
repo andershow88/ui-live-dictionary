@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { OptimisticUiConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Status = 'pending' | 'confirmed' | 'failed'
 type Task = { id: number; title: string; done: boolean; status: Status; kind: 'add' | 'toggle' | null; error: string | null }
@@ -22,7 +26,7 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
   const reduced = useReducedMotionAlternative()
   const timers = useDemoTimers()
   const cfg = useLatest(config)
-  const [tasks, setTasks] = useState<Task[]>(() => (compact ? INITIAL.slice(0, 3) : INITIAL))
+  const [tasks, setTasks] = useState<Task[]>(() => (compact ? INITIAL.slice(0, 3) : INITIAL).map((task) => ({ ...task, title: t(task.title) })))
   const [log, setLog] = useState<LogEntry[]>([])
   const [text, setText] = useState('')
   const [announce, setAnnounce] = useState('')
@@ -53,14 +57,14 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
     const ok = () => {
       patch(id, { status: 'confirmed', kind: null, error: null })
       setServerError(null)
-      setAnnounce(`Saved: ${title}`)
+      setAnnounce(t('Saved: {title}', { title }))
     }
     if (optimistic) {
       if (retry) patch(id, { status: 'pending', error: null })
       else setTasks((current) => [...current, { id, title, done: false, status: 'pending', kind: 'add', error: null }])
       send(label, retry, ok, () => {
-        patch(id, { status: 'failed', error: 'Couldn’t save this task.' })
-        setAnnounce(`Couldn’t save ${title}. Retry available.`)
+        patch(id, { status: 'failed', error: t('Couldn’t save this task.') })
+        setAnnounce(t('Couldn’t save {title}. Retry available.', { title }))
       })
     } else {
       setBusy(`add-${id}`)
@@ -68,12 +72,12 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
         setBusy(null)
         setTasks((current) => [...current, { id, title, done: false, status: 'confirmed', kind: null, error: null }])
         setServerError(null)
-        setAnnounce(`Saved: ${title}`)
+        setAnnounce(t('Saved: {title}', { title }))
       }, () => {
         setBusy(null)
         setText(title)
-        setServerError(`Couldn’t add “${title}”. Try again.`)
-        setAnnounce(`Couldn’t save ${title}.`)
+        setServerError(t('Couldn’t add “{title}”. Try again.', { title }))
+        setAnnounce(t('Couldn’t save {title}.', { title }))
       })
     }
   }
@@ -84,19 +88,19 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
     const ok = () => {
       patch(task.id, { done: target, status: 'confirmed', kind: null, error: null })
       setBusy(null)
-      setAnnounce(`${target ? 'Completed' : 'Reopened'}: ${task.title}`)
+      setAnnounce(target ? t('Completed: {title}', { title: task.title }) : t('Reopened: {title}', { title: task.title }))
     }
     if (optimistic) {
       patch(task.id, { done: target, status: 'pending', kind: 'toggle', error: null })
       send(label, retryFrom !== undefined, ok, () => {
-        patch(task.id, { done: !target, status: 'failed', error: 'Couldn’t update. The change was rolled back.' })
-        setAnnounce(`Couldn’t update ${task.title}. The change was rolled back.`)
+        patch(task.id, { done: !target, status: 'failed', error: t('Couldn’t update. The change was rolled back.') })
+        setAnnounce(t('Couldn’t update {title}. The change was rolled back.', { title: task.title }))
       })
     } else {
       setBusy(`toggle-${task.id}`)
       send(label, false, ok, () => {
         setBusy(null)
-        setServerError(`Couldn’t update “${task.title}”. Try again.`)
+        setServerError(t('Couldn’t update “{title}”. Try again.', { title: task.title }))
       })
     }
   }
@@ -113,11 +117,11 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
   const fade = reduced ? 'duration-100' : 'duration-200'
 
   const taskCard = (
-    <section aria-label="Launch checklist" className={cn('flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-md', compact ? 'p-2.5' : 'p-5')} data-demo="tasks">
+    <section aria-label={t('Launch checklist')} className={cn('flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-md', compact ? 'p-2.5' : 'p-5')} data-demo="tasks">
       <header className={cn('flex items-baseline justify-between', compact ? 'mb-1.5' : 'mb-3')}>
-        <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[15px]')}>Launch checklist</h2>
+        <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[15px]')}>{t('Launch checklist')}</h2>
         <span className={cn('text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12px]')} data-demo="count">
-          {doneCount} of {tasks.length} done{pendingCount > 0 && optimistic ? ' · saving' : ''}
+          {pendingCount > 0 && optimistic ? t('{done} of {total} done · saving', { done: doneCount, total: tasks.length }) : t('{done} of {total} done', { done: doneCount, total: tasks.length })}
         </span>
       </header>
       <form
@@ -131,8 +135,8 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
           data-demo="input"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          aria-label="New task"
-          placeholder="Add a task"
+          aria-label={t('New task')}
+          placeholder={t('Add a task')}
           className={cn('min-w-0 flex-1 rounded-lg border border-input bg-background outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[10px]' : 'h-9 px-3 text-[13px]')}
         />
         <button
@@ -142,7 +146,7 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
           className={cn('inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 disabled:opacity-60', compact ? 'h-6 px-2 text-[10px]' : 'h-9 px-3.5 text-[13px]')}
         >
           {!optimistic && busy?.startsWith('add') ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : <PlusIcon className={compact ? 'size-3' : 'size-3.5'} />}
-          {!optimistic && busy?.startsWith('add') ? 'Adding…' : 'Add'}
+          {!optimistic && busy?.startsWith('add') ? t('Adding…') : t('Add')}
         </button>
       </form>
       {!optimistic && serverError ? (
@@ -179,7 +183,7 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
                 {pending ? (
                   <span className={cn('inline-flex shrink-0 items-center gap-1 text-muted-foreground', compact ? 'text-[9px]' : 'text-[11px]')}>
                     <LoaderCircleIcon className={cn('animate-spin', compact ? 'size-2.5' : 'size-3')} />
-                    {compact ? null : 'Saving…'}
+                    {compact ? null : t('Saving…')}
                   </span>
                 ) : null}
               </div>
@@ -194,10 +198,10 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
                     className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     <RotateCwIcon className="size-3" />
-                    Retry
+                    {t('Retry')}
                   </button>
                   {task.kind === 'add' ? (
-                    <button type="button" aria-label={`Discard ${task.title}`} onClick={() => setTasks((current) => current.filter((t) => t.id !== task.id))} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                    <button type="button" aria-label={t('Discard {title}', { title: task.title })} onClick={() => setTasks((current) => current.filter((t) => t.id !== task.id))} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
                       <XIcon className="size-3.5" />
                     </button>
                   ) : null}
@@ -211,20 +215,20 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
   )
 
   const logPanel = (
-    <section aria-label="Request log" data-demo="log" className="flex min-w-0 flex-col rounded-2xl border border-border bg-card/60 p-4 @max-[559px]/demo:p-3">
-      <h2 className="mb-2.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Request log</h2>
-      <p className="mb-3 text-[12px] leading-4 text-muted-foreground @max-[559px]/demo:mb-2 @max-[559px]/demo:text-[11px]">Simulated server · {config.latency} ms latency</p>
+    <section aria-label={t('Request log')} data-demo="log" className="flex min-w-0 flex-col rounded-2xl border border-border bg-card/60 p-4 @max-[559px]/demo:p-3">
+      <h2 className="mb-2.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Request log')}</h2>
+      <p className="mb-3 text-[12px] leading-4 text-muted-foreground @max-[559px]/demo:mb-2 @max-[559px]/demo:text-[11px]">{t('Simulated server · {latency} ms latency', { latency: config.latency })}</p>
       <ol className="flex flex-col gap-1.5 @max-[559px]/demo:[&>li:nth-child(n+4)]:hidden">
-        {log.length === 0 ? <li className="text-[12px] text-muted-foreground">No requests yet.</li> : null}
+        {log.length === 0 ? <li className="text-[12px] text-muted-foreground">{t('No requests yet.')}</li> : null}
         {[...log].reverse().map((entry) => (
           <li key={entry.n} data-log={entry.n} data-status={entry.status} className="rounded-lg border border-border bg-card px-2.5 py-1.5 @max-[559px]/demo:px-2">
             <div className="flex items-center gap-1.5 text-[11px] whitespace-nowrap @max-[559px]/demo:gap-1">
               <span className="font-mono text-muted-foreground">#{entry.n}</span>
               <span className={cn('size-1.5 shrink-0 rounded-full', entry.status === 'pending' ? 'bg-warning' : entry.status === 'confirmed' ? 'bg-success' : 'bg-destructive')} />
-              <span className="font-medium">{entry.status === 'pending' ? 'pending' : entry.status === 'confirmed' ? 'confirmed' : 'failed'}</span>
+              <span className="font-medium">{entry.status === 'pending' ? t('pending') : entry.status === 'confirmed' ? t('confirmed') : t('failed')}</span>
               <span className="ml-auto tabular-nums text-muted-foreground">{entry.ms === null ? '…' : `${entry.ms} ms`}</span>
             </div>
-            <div className="truncate font-mono text-[11px] leading-4 text-muted-foreground @max-[559px]/demo:whitespace-normal @max-[559px]/demo:[overflow-wrap:anywhere]">{entry.retry ? 'retry · ' : ''}{entry.label}</div>
+            <div className="truncate font-mono text-[11px] leading-4 text-muted-foreground @max-[559px]/demo:whitespace-normal @max-[559px]/demo:[overflow-wrap:anywhere]">{entry.retry ? t('retry · ') : ''}{entry.label}</div>
           </li>
         ))}
       </ol>
@@ -263,7 +267,7 @@ export const script: ScriptFactory<OptimisticUiConfig> = (b, { config, variant, 
     b.mark('Add'),
     b.caption(baseline ? 'Pessimistic: nothing changes until the server answers' : 'The new task appears the moment you press Add'),
     b.pointer('mouse', { at: [0.85, 0.2] }),
-    b.type('[data-demo="input"]', 'Review launch copy', { perChar: 45 }),
+    b.type('[data-demo="input"]', t('Review launch copy'), { perChar: 45 }),
     ...b.click('[data-demo="add"]', { moveDuration: 600 }),
     b.wait(450),
     b.notice(baseline ? 'The button spins and the list stays unchanged while the request is in flight' : 'The row is dimmed with “Saving…”: it is applied locally, not yet confirmed', { target: '[data-demo="tasks"]', placement: 'right', hold: 1500 }),
@@ -280,7 +284,7 @@ export const script: ScriptFactory<OptimisticUiConfig> = (b, { config, variant, 
           : 'When the server rejects a change, the UI rolls back and offers Retry'
         : 'No request is rejected in this configuration',
     ),
-    b.type('[data-demo="input"]', 'Send invitations', { perChar: 45 }),
+    b.type('[data-demo="input"]', t('Send invitations'), { perChar: 45 }),
     ...b.click('[data-demo="add"]', { moveDuration: 500 }),
     b.wait(settle + 250),
     ...(failing

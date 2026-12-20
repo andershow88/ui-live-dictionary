@@ -1,10 +1,15 @@
 import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
-import { capturePointer, releasePointer, useReducedMotionAlternative } from '@/engine'
+import { capturePointer, releasePointer, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatCurrency, formatNumber } from '@/i18n'
 import type { RangeSliderConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 export const RANGE_MIN = 0
 export const RANGE_MAX = 500
@@ -26,7 +31,8 @@ export function moveMax(value: number, low: number, gap: number): number {
   return clamp(value, Math.min(RANGE_MAX, low + gap), RANGE_MAX)
 }
 
-export const formatPrice = (value: number, isMax = false) => `$${value}${isMax && value === RANGE_MAX ? '+' : ''}`
+export const formatPrice = (value: number, isMax = false) =>
+  `${formatCurrency(value, 'USD', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}${isMax && value === RANGE_MAX ? '+' : ''}`
 
 export function countInRange(low: number, high: number): number {
   return BUCKETS.reduce((sum, count, index) => {
@@ -60,7 +66,7 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
   current.current = { low, high }
 
   const count = countInRange(low, high)
-  const summary = (l: number, h: number) => `${formatPrice(l)} to ${formatPrice(h, true)}, ${countInRange(l, h).toLocaleString('en-US')} stays`
+  const summary = (l: number, h: number) => t('Price range {low} to {high}, {count} stays', { low: formatPrice(l), high: formatPrice(h, true), count: formatNumber(countInRange(l, h)) })
 
   const setThumb = (thumb: Thumb, value: number) => {
     const { low: l, high: h } = current.current
@@ -111,7 +117,7 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
     if (!dragging) return
     releasePointer(event)
     setDragging(null)
-    setAnnounce(`Price range ${summary(current.current.low, current.current.high)}`)
+    setAnnounce(summary(current.current.low, current.current.high))
   }
 
   /* ——— Keyboard (APG multi-thumb slider) ——— */
@@ -146,7 +152,8 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
     }
     event.preventDefault()
     setThumb(thumb, next)
-    setAnnounce(`${thumb === 'min' ? 'Minimum' : 'Maximum'} ${formatPrice(thumb === 'min' ? current.current.low : current.current.high, thumb === 'max')}. ${countInRange(current.current.low, current.current.high).toLocaleString('en-US')} stays`)
+    const announced = { price: formatPrice(thumb === 'min' ? current.current.low : current.current.high, thumb === 'max'), count: formatNumber(countInRange(current.current.low, current.current.high)) }
+    setAnnounce(thumb === 'min' ? t('Minimum {price}. {count} stays', announced) : t('Maximum {price}. {count} stays', announced))
   }
 
   /* ——— Number inputs ——— */
@@ -155,7 +162,7 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
     const parsed = Number.parseInt(text.replace(/[^0-9]/g, ''), 10)
     if (Number.isNaN(parsed)) return
     setThumb(thumb, parsed)
-    setAnnounce(`Price range ${summary(current.current.low, current.current.high)}`)
+    setAnnounce(summary(current.current.low, current.current.high))
   }
 
   const input = (thumb: Thumb) => {
@@ -163,7 +170,7 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
     const text = editing?.thumb === thumb ? editing.text : String(value)
     return (
       <label className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={cn('font-medium text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>{thumb === 'min' ? 'Min' : 'Max'}</span>
+        <span className={cn('font-medium text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>{thumb === 'min' ? t('Min') : t('Max')}</span>
         <span
           className={cn(
             'flex items-center rounded-lg border border-border bg-card text-foreground shadow-xs focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/30',
@@ -178,7 +185,7 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            aria-label={thumb === 'min' ? 'Minimum price' : 'Maximum price'}
+            aria-label={thumb === 'min' ? t('Minimum price') : t('Maximum price')}
             value={text}
             onChange={(event) => setEditing({ thumb, text: event.target.value })}
             onFocus={() => setEditing({ thumb, text: String(value) })}
@@ -216,16 +223,16 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
         data-demo={`thumb-${thumb}`}
         role="slider"
         tabIndex={0}
-        aria-label={thumb === 'min' ? 'Minimum price' : 'Maximum price'}
+        aria-label={thumb === 'min' ? t('Minimum price') : t('Maximum price')}
         aria-orientation="horizontal"
         aria-valuemin={thumb === 'min' ? RANGE_MIN : Math.min(RANGE_MAX, low + gap)}
         aria-valuemax={thumb === 'min' ? Math.max(RANGE_MIN, high - gap) : RANGE_MAX}
         aria-valuenow={value}
-        aria-valuetext={thumb === 'max' && value === RANGE_MAX ? '$500 or more' : `$${value}`}
+        aria-valuetext={thumb === 'max' && value === RANGE_MAX ? t('$500 or more') : formatPrice(value)}
         onKeyDown={(event) => onKeyDown(event, thumb)}
         onFocus={(event) => {
           setFocused(thumb)
-          if (event.nativeEvent.isTrusted && event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+          if (showsFocus(event.currentTarget)) setKeyboard(true)
         }}
         onBlur={() => setFocused((current) => (current === thumb ? null : current))}
         className="absolute top-1/2 flex size-6 touch-none items-center justify-center outline-none"
@@ -260,19 +267,19 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
       <div className={cn('flex flex-col', compact ? 'w-full px-4' : 'w-[440px] max-w-full px-6')}>
         <div className={cn('flex items-end justify-between', compact ? 'mb-1' : 'mb-3')}>
           <div>
-            {!compact ? <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">Filters</div> : null}
+            {!compact ? <div className="text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">{t('Filters')}</div> : null}
             <div id={`${uid}-title`} className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[12.5px]' : 'text-[16px]')}>
-              Price per night
+              {t('Price per night')}
             </div>
           </div>
           <div data-demo="count" className={cn('text-muted-foreground tabular-nums', compact ? 'text-[11px]' : 'text-[12.5px]')}>
-            <span className="font-semibold text-foreground">{count.toLocaleString('en-US')}</span> of {TOTAL.toLocaleString('en-US')} stays
+            {t.rich('<b>{count}</b> of {total} stays', { b: (children) => <span className="font-semibold text-foreground">{children}</span> }, { count: formatNumber(count), total: formatNumber(TOTAL) })}
           </div>
         </div>
 
         <div role="group" aria-labelledby={`${uid}-title`} className="relative px-3">
           {config.histogram ? (
-            <div role="img" aria-label="Distribution of nightly prices" data-demo="histogram" className="flex items-end gap-[2px]" style={{ height: barHeight }}>
+            <div role="img" aria-label={t('Distribution of nightly prices')} data-demo="histogram" className="flex items-end gap-[2px]" style={{ height: barHeight }}>
               {BUCKETS.map((bucket, index) => {
                 const centre = RANGE_MIN + (index + 0.5) * BUCKET_WIDTH
                 const inside = centre >= low && centre <= high
@@ -309,7 +316,7 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
           </span>
           {input('max')}
         </div>
-        {!compact ? <p className="mt-3 text-[12px] text-muted-foreground">The average price is $148 a night. Drag a thumb, use the arrow keys, or type a value.</p> : null}
+        {!compact ? <p className="mt-3 text-[12px] text-muted-foreground">{t('The average price is $148 a night. Drag a thumb, use the arrow keys, or type a value.')}</p> : null}
       </div>
       <div className="sr-only" role="status" aria-live="polite">
         {announce}
@@ -329,16 +336,16 @@ function Baseline({ compact }: { compact: boolean }) {
     <div data-demo="window" className="relative flex size-full items-center justify-center overflow-hidden bg-card">
       <div className={cn('flex flex-col', compact ? 'w-full px-4' : 'w-[440px] max-w-full px-6')}>
         <div className={cn('flex items-end justify-between', compact ? 'mb-2' : 'mb-4')}>
-          <div className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[12.5px]' : 'text-[16px]')}>Price per night</div>
+          <div className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[12.5px]' : 'text-[16px]')}>{t('Price per night')}</div>
           <div className={cn('text-muted-foreground tabular-nums', compact ? 'text-[11px]' : 'text-[12.5px]')}>
-            <span className="font-semibold text-foreground">{count.toLocaleString('en-US')}</span> of {TOTAL.toLocaleString('en-US')} stays
+            {t.rich('<b>{count}</b> of {total} stays', { b: (children) => <span className="font-semibold text-foreground">{children}</span> }, { count: formatNumber(count), total: formatNumber(TOTAL) })}
           </div>
         </div>
         <div className="flex gap-3">
           {(['min', 'max'] as const).map((thumb) => (
             <div key={thumb} className="flex min-w-0 flex-1 flex-col gap-1">
               <label htmlFor={`${uid}-${thumb}`} className={cn('font-medium text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>
-                {thumb === 'min' ? 'Minimum price' : 'Maximum price'}
+                {thumb === 'min' ? t('Minimum price') : t('Maximum price')}
               </label>
               <input
                 id={`${uid}-${thumb}`}
@@ -353,7 +360,7 @@ function Baseline({ compact }: { compact: boolean }) {
         </div>
         {!compact ? (
           <p className="mt-3 text-[12px] text-muted-foreground">
-            {!Number.isNaN(l) && !Number.isNaN(h) && l > h ? 'The minimum is above the maximum — nothing stops you.' : 'Numbers only: no distribution, no preview of the range, no limits while typing.'}
+            {!Number.isNaN(l) && !Number.isNaN(h) && l > h ? t('The minimum is above the maximum — nothing stops you.') : t('Numbers only: no distribution, no preview of the range, no limits while typing.')}
           </p>
         ) : null}
       </div>

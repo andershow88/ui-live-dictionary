@@ -2,11 +2,15 @@ import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import type { FocusEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { FileSpreadsheetIcon, FileTextIcon, ImageIcon, SearchIcon, VideoIcon, XIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, showsFocus, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ExpandableSearchConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type FileEntry = { name: string; kind: string; edited: string; icon: LucideIcon }
 
@@ -137,7 +141,7 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
     setActive(-1)
     setFocused(false)
     if (returnFocus) triggerRef.current?.focus({ preventScroll: true })
-    else if (fieldRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+    else focusWithin(fieldRef.current)?.blur()
   }
 
   const choose = (file: FileEntry) => {
@@ -179,7 +183,7 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
     setKeyboard(false)
     if (!expanded) return
     if (fieldRef.current?.contains(event.target as Node)) return
-    if (fieldRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+    focusWithin(fieldRef.current)?.blur()
   }
 
   // Card previews are inert (no hit-testing, no focus), so their script drives the same state through this API.
@@ -208,8 +212,8 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
       <div className="flex size-full flex-col">
         <div className={cn('flex shrink-0 items-center justify-between border-b border-separator', compact ? 'h-[46px] px-3' : 'h-[64px] px-6')}>
           <div className="min-w-0">
-            <div className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[16px]')}>Documents</div>
-            {!compact ? <div className="text-[12px] text-muted-foreground">{FILES.length} files · Updated today</div> : null}
+            <div className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[16px]')}>{t('Documents')}</div>
+            {!compact ? <div className="text-[12px] text-muted-foreground">{t('{count} files · Updated today', { count: FILES.length })}</div> : null}
           </div>
 
           <div className="flex items-center gap-2">
@@ -233,7 +237,7 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
                   data-demo="input"
                   type="text"
                   role="combobox"
-                  aria-label="Search files"
+                  aria-label={t('Search files')}
                   aria-expanded={panelOpen}
                   aria-controls={`${uid}-results`}
                   aria-autocomplete="list"
@@ -242,7 +246,7 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
                   tabIndex={expanded ? 0 : -1}
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="Search files"
+                  placeholder={t('Search files')}
                   value={query}
                   onChange={(event) => {
                     setQuery(event.target.value)
@@ -261,7 +265,7 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
                   <button
                     type="button"
                     data-demo="clear"
-                    aria-label="Clear search"
+                    aria-label={t('Clear search')}
                     onMouseDown={keepFocus}
                     onPointerEnter={() => setHover('clear')}
                     onPointerLeave={() => setHover(null)}
@@ -283,14 +287,14 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
                   ref={triggerRef}
                   type="button"
                   data-demo="trigger"
-                  aria-label={expanded ? 'Search' : 'Open search'}
+                  aria-label={expanded ? t('Search') : t('Open search')}
                   aria-expanded={expanded}
                   onMouseDown={expanded ? keepFocus : undefined}
                   onPointerEnter={() => setHover('trigger')}
                   onPointerLeave={() => setHover(null)}
                   onClick={() => (expanded ? inputRef.current?.focus({ preventScroll: true }) : expand())}
                   onFocus={(event) => {
-                    if (event.nativeEvent.isTrusted && event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+                    if (showsFocus(event.currentTarget)) setKeyboard(true)
                   }}
                   className={cn(
                     'flex shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150',
@@ -311,9 +315,9 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
                   style={{ top: triggerSize + 6, width: fieldWidth + (compact ? 24 : 40), animationDelay: `${Math.round(duration * 0.55)}ms` }}
                 >
                   <div className="flex items-center justify-between px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase" aria-live="polite">
-                    <span>{showingRecent ? 'Recent' : results.length === 0 ? 'No results' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}</span>
+                    <span>{showingRecent ? t('Recent') : results.length === 0 ? t('No results') : t.n(results.length, '{count} result', '{count} results')}</span>
                   </div>
-                  <ul id={`${uid}-results`} role="listbox" aria-label="Search results">
+                  <ul id={`${uid}-results`} role="listbox" aria-label={t('Search results')}>
                     {results.map((file, index) => {
                       const Icon = file.icon
                       const isActive = index === active
@@ -334,14 +338,14 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
                             <span className={cn('block truncate', compact ? 'text-[12px]' : 'text-[13px]')}>
                               <Highlighted name={file.name} tokens={tokens} enabled={config.highlightMatches} />
                             </span>
-                            {!compact ? <span className="block truncate text-[11.5px] text-muted-foreground">{file.kind} · {file.edited}</span> : null}
+                            {!compact ? <span className="block truncate text-[11.5px] text-muted-foreground">{t(file.kind)} · {t(file.edited)}</span> : null}
                           </span>
                         </li>
                       )
                     })}
                     {results.length === 0 ? (
                       <li className="px-2.5 py-3 text-[12.5px] text-muted-foreground" role="presentation">
-                        Nothing matches “{query}”. Try a shorter word.
+                        {t('Nothing matches “{query}”. Try a shorter word.', { query })}
                       </li>
                     ) : null}
                   </ul>
@@ -349,7 +353,7 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
               ) : null}
             </div>
             <span aria-hidden className={cn('flex shrink-0 items-center justify-center rounded-full bg-accent-blue/15 font-semibold text-accent-blue-text', compact ? 'size-6 text-[10px]' : 'size-8 text-[11px]')}>
-              MK
+              {'MK'}
             </span>
           </div>
         </div>
@@ -370,7 +374,7 @@ export default function ExpandableSearchDemo({ config, variant, size }: DemoProp
               >
                 <Icon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
                 <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
-                {isOpened ? <span className="text-[11.5px] font-medium text-accent-blue-text">Opened</span> : <span className="text-[12px] text-tertiary">{compact ? '' : file.edited}</span>}
+                {isOpened ? <span className="text-[11.5px] font-medium text-accent-blue-text">{t('Opened')}</span> : <span className="text-[12px] text-tertiary">{compact ? '' : t(file.edited)}</span>}
               </li>
             )
           })}

@@ -5,7 +5,12 @@ import { useDemoApi, useDemoClock, useDemoTimers, useReducedMotionAlternative } 
 import type { ScriptFactory, ScriptItem } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { DohertyConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /* ———————————————————— Data ———————————————————— */
 
@@ -26,7 +31,7 @@ const FEEDBACKS = Object.keys(FEEDBACK_LABEL) as Feedback[]
 const TITLES = ['Review roadmap', 'Update API docs', 'Prepare release notes', 'Fix login redirect', 'Schedule design review', 'Archive old sprints']
 const INITIAL = ['Design system audit', 'Write changelog', 'Review pull requests']
 
-const label = (ms: number) => (ms >= 1000 ? `${ms / 1000} s`.replace('1.5 s', '1.5 s') : `${ms} ms`)
+const label = (ms: number) => (ms >= 1000 ? `${formatNumber(ms / 1000, { useGrouping: false })} s`.replace('1.5 s', '1.5 s') : `${ms} ms`)
 
 /**
  * Rough, descriptive wording only. These are not thresholds measured in this app; see the notes in the documentation.
@@ -171,7 +176,7 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
             ) : (
               <Loader2Icon className={cn('shrink-0 animate-spin text-accent-blue-text', compact ? 'size-3.5' : 'size-4')} />
             )}
-            <span className="truncate text-muted-foreground">Adding “{title}”…</span>
+            <span className="truncate text-muted-foreground">{t('Adding “{title}”…', { title: t(title) })}</span>
           </RowShell>
         )
       case 'skeleton':
@@ -186,15 +191,15 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
         return (
           <RowShell key={`p${pending.id}`} compact={compact} data-demo="pending-row" data-kind="optimistic">
             <Check ok={false} compact={compact} />
-            <span className="truncate text-foreground/80">{title}</span>
-            <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">Saving…</span>
+            <span className="truncate text-foreground/80">{t(title)}</span>
+            <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{t('Saving…')}</span>
           </RowShell>
         )
       case 'progress':
         return (
           <RowShell key={`p${pending.id}`} compact={compact} data-demo="pending-row" data-kind="progress" className="flex-col items-stretch justify-center gap-1 py-1.5">
             <div className="flex items-center justify-between gap-2 text-muted-foreground">
-              <span className="truncate">Adding “{title}”{reduced ? '…' : ''}</span>
+              <span className="truncate">{t(reduced ? 'Adding “{title}”…' : 'Adding “{title}”', { title: t(title) })}</span>
             </div>
             <ProgressBar rt={pending.rt} />
           </RowShell>
@@ -204,10 +209,10 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
     }
   })() : null
 
-  const rows = [pendingRow, ...tasks.map((t) => (
-    <RowShell key={t.id} compact={compact} data-demo="task-row" className={cn(t.fresh && 'bg-success/10 ring-success/30')}>
+  const rows = [pendingRow, ...tasks.map((task) => (
+    <RowShell key={task.id} compact={compact} data-demo="task-row" className={cn(task.fresh && 'bg-success/10 ring-success/30')}>
       <Check ok compact={compact} />
-      <span className="truncate">{t.title}</span>
+      <span className="truncate">{t(task.title)}</span>
     </RowShell>
   ))].filter(Boolean).slice(0, shownRows + (pendingRow ? 1 : 0)).map((row, i) => {
     const el = row as ReactElement<{ className?: string }>
@@ -215,7 +220,7 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
   })
 
   const immediate = pending?.fb === 'immediate'
-  const statusLine = `${label(rt)} · ${FEEDBACK_SHORT[fb]}`
+  const statusLine = t('{time} · {strategy}', { time: label(rt), strategy: t(FEEDBACK_SHORT[fb]) })
 
   const chip = (active: boolean, onClick: () => void, text: string, testId: string) => (
     <button
@@ -239,19 +244,19 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
         {compact ? null : (
           <div className="hidden flex-col gap-2 @min-[700px]/demo:flex" data-demo="controls">
             <div className="flex items-center gap-1.5">
-              <span className="w-[74px] shrink-0 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Response</span>
-              <div className="flex flex-wrap gap-1">{RESPONSE_TIMES.map((t) => chip(rt === t, () => setLocal({ key: cfgKey, fb: picked.fb, rt: t }), label(t), `rt-${t}`))}</div>
+              <span className="w-[74px] shrink-0 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Response')}</span>
+              <div className="flex flex-wrap gap-1">{RESPONSE_TIMES.map((ms) => chip(rt === ms, () => setLocal({ key: cfgKey, fb: picked.fb, rt: ms }), label(ms), `rt-${ms}`))}</div>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-[74px] shrink-0 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Feedback</span>
-              <div className="flex flex-wrap gap-1">{FEEDBACKS.map((f) => chip(configuredFb === f, () => setLocal({ key: cfgKey, rt: picked.rt, fb: f }), FEEDBACK_SHORT[f], `fb-${f}`))}</div>
+              <span className="w-[74px] shrink-0 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Feedback')}</span>
+              <div className="flex flex-wrap gap-1">{FEEDBACKS.map((f) => chip(configuredFb === f, () => setLocal({ key: cfgKey, rt: picked.rt, fb: f }), t(FEEDBACK_SHORT[f]), `fb-${f}`))}</div>
             </div>
           </div>
         )}
         {compact ? null : (
           <div className="flex items-center justify-between gap-2 @min-[700px]/demo:hidden">
             <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{statusLine}</div>
-            {simulated ? <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium ring-1 ring-warning/40">Simulated pointer</span> : null}
+            {simulated ? <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium ring-1 ring-warning/40">{t('Simulated pointer')}</span> : null}
           </div>
         )}
 
@@ -259,8 +264,8 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
         <div className={cn('flex flex-col rounded-xl bg-card ring-1 ring-border', compact ? 'gap-1.5 p-2.5' : 'gap-3 p-3.5 @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @max-[559px]/demo:p-2.5 [@container_demo_(max-height:440px)]:p-2.5')}>
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[15px]')}>Project tasks</div>
-              {compact ? <div className="text-[11px] text-muted-foreground tabular-nums">{statusLine}</div> : <div className="text-[12px] text-muted-foreground">Roadmap Q1 · {tasks.length} tasks</div>}
+              <div className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[15px]')}>{t('Project tasks')}</div>
+              {compact ? <div className="text-[11px] text-muted-foreground tabular-nums">{statusLine}</div> : <div className="text-[12px] text-muted-foreground">{t('Roadmap Q1 · {count} tasks', { count: tasks.length })}</div>}
             </div>
             <button
               type="button"
@@ -275,7 +280,7 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
               )}
             >
               <PlusIcon className="size-3.5" />
-              {immediate ? 'Adding…' : 'Add task'}
+              {immediate ? t('Adding…') : t('Add task')}
             </button>
           </div>
           <div data-demo="list" className={cn('flex flex-col', compact ? 'gap-1' : 'gap-1.5')}>
@@ -287,8 +292,8 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
       {compact ? null : (
         <div data-demo="results" className="flex min-h-0 w-full shrink-0 flex-col gap-2.5 @max-[559px]/demo:gap-1.5 [@container_demo_(max-height:440px)]:gap-1.5 rounded-xl bg-card p-3.5 @max-[559px]/demo:p-2.5 [@container_demo_(max-height:440px)]:p-2.5 ring-1 ring-border @min-[700px]/demo:w-[300px]">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Response timeline</div>
-            {simulated ? <span className="hidden shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium ring-1 ring-warning/40 @min-[700px]/demo:inline">Simulated pointer</span> : null}
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Response timeline')}</div>
+            {simulated ? <span className="hidden shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium ring-1 ring-warning/40 @min-[700px]/demo:inline">{t('Simulated pointer')}</span> : null}
           </div>
 
           <div data-demo="timeline">
@@ -296,48 +301,50 @@ export default function DohertyDemo({ config, mode, variant, size }: DemoProps<D
               <TimelineFill rt={pending?.rt ?? lastDone?.rt ?? rt} running={busy} done={!!lastDone} />
               {[100, 400].map((m) => (
                 <div key={m} className="absolute -top-1.5 -bottom-1.5 w-px bg-foreground/40" style={{ left: `${pos(m) * 100}%` }}>
-                  <span className="absolute top-[26px] -translate-x-1/2 text-[10px] whitespace-nowrap text-muted-foreground tabular-nums">{m === 100 ? '0.1 s' : '≈400 ms'}</span>
+                  <span className="absolute top-[26px] -translate-x-1/2 text-[10px] whitespace-nowrap text-muted-foreground tabular-nums">{m === 100 ? t('0.1 s') : '≈400 ms'}</span>
                 </div>
               ))}
-              <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card ring-2 ring-foreground" style={{ left: `${pos(rt) * 100}%` }} title={`Configured response: ${label(rt)}`} />
+              <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card ring-2 ring-foreground" style={{ left: `${pos(rt) * 100}%` }} title={t('Configured response: {time}', { time: label(rt) })} />
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground"><span>click</span><span>3 s (square-root scale)</span></div>
+            <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground"><span>{t('click')}</span><span>{t('3 s (square-root scale)')}</span></div>
           </div>
 
           <div className="hidden rounded-lg bg-secondary/60 px-2.5 py-1.5 ring-1 ring-border @min-[700px]/demo:block">
-            <div className="text-[13px] font-semibold tabular-nums">{label(rt)} · {describeResponse(rt)}</div>
-            <div className="text-[11px] leading-snug text-muted-foreground">Descriptive wording only — not a measured threshold. {FEEDBACK_LABEL[fb]}{busy ? ' is showing now.' : '.'}</div>
+            <div className="text-[13px] font-semibold tabular-nums">{label(rt)} · {t(describeResponse(rt))}</div>
+            <div className="text-[11px] leading-snug text-muted-foreground">
+              {t('Descriptive wording only — not a measured threshold.')} {busy ? t('{strategy} is showing now.', { strategy: t(FEEDBACK_LABEL[fb]) }) : t('{strategy}.', { strategy: t(FEEDBACK_LABEL[fb]) })}
+            </div>
           </div>
 
           <table className="hidden w-full border-collapse text-[11.5px] tabular-nums @min-[700px]/demo:table">
             <thead>
               <tr className="text-left text-muted-foreground">
-                <th className="py-1 pr-1 font-medium">Response</th>
-                <th className="py-1 pr-1 font-medium">Feedback</th>
-                <th className="py-1 text-right font-medium">Re-clicks</th>
+                <th className="py-1 pr-1 font-medium">{t('Response')}</th>
+                <th className="py-1 pr-1 font-medium">{t('Feedback')}</th>
+                <th className="py-1 text-right font-medium">{t('Re-clicks')}</th>
               </tr>
             </thead>
             <tbody>
               {log.length === 0 ? (
-                <tr><td colSpan={3} className="py-2 text-center text-muted-foreground">Click “Add task” to start.</td></tr>
+                <tr><td colSpan={3} className="py-2 text-center text-muted-foreground">{t('Click “Add task” to start.')}</td></tr>
               ) : (
                 log.slice().reverse().slice(0, 4).map((l, i) => (
                   <tr key={l.key} className={cn('border-t border-border', i >= 2 && 'hidden @min-[700px]/demo:table-row')}>
-                    <td className="py-1 pr-1">{label(l.rt)}{l.speed !== 1 ? <span className="text-muted-foreground"> ×{l.speed}</span> : null}</td>
-                    <td className="py-1 pr-1">{FEEDBACK_SHORT[l.fb]}</td>
+                    <td className="py-1 pr-1">{label(l.rt)}{l.speed !== 1 ? <span className="text-muted-foreground"> ×{formatNumber(l.speed)}</span> : null}</td>
+                    <td className="py-1 pr-1">{t(FEEDBACK_SHORT[l.fb])}</td>
                     <td className="py-1 text-right">{l.repeats}</td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
-          {busy && repeats > 0 ? <div className="hidden text-[11px] @min-[700px]/demo:block text-muted-foreground">{repeats} repeat click{repeats === 1 ? '' : 's'} ignored while waiting.</div> : null}
+          {busy && repeats > 0 ? <div className="hidden text-[11px] @min-[700px]/demo:block text-muted-foreground">{t.n(repeats, '{count} repeat click ignored while waiting.', '{count} repeat clicks ignored while waiting.')}</div> : null}
 
           <div className="hidden text-[11px] leading-snug text-muted-foreground @min-[700px]/demo:block">
-            The ≈400 ms marker is the figure historically associated with Doherty and Thadani (1982), shown as a reference — not a hard boundary. Delays are simulated; at 1× speed they run in real time, and the playback speed scales them.
+            {t('The ≈400 ms marker is the figure historically associated with Doherty and Thadani (1982), shown as a reference — not a hard boundary. Delays are simulated; at 1× speed they run in real time, and the playback speed scales them.')}
           </div>
           <div className="mt-auto border-t border-border pt-1.5 text-[10.5px] leading-snug text-muted-foreground">
-            Your impression of these delays is subjective; nothing here is a validated measurement.
+            {t('Your impression of these delays is subjective; nothing here is a validated measurement.')}
           </div>
         </div>
       )}

@@ -1,11 +1,16 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { MapPinIcon } from 'lucide-react'
-import { useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { layoutBox, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { HoverCardConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type User = { id: string; name: string; handle: string; role: string; place: string; bio: string; followers: number; following: number; tone: string }
 
@@ -15,7 +20,7 @@ const USERS: Record<string, User> = {
   priyan: { id: 'priyan', name: 'Priya Nair', handle: 'priyan', role: 'Frontend engineer', place: 'Pune', bio: 'Builds design-system components and keeps the keyboard shortcuts honest.', followers: 931, following: 188, tone: 'bg-chart-3/25 text-foreground' },
 }
 
-type Comment = { id: string; author: string; time: string; body: ReactNode[] }
+type Comment = { id: string; author: string; time: string; body: ReactNode }
 
 const RING = 'outline-2 outline-offset-2 outline-solid outline-focus'
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus'
@@ -99,16 +104,17 @@ export default function HoverCardDemo({ config, variant, size }: DemoProps<Hover
     const anchor = anchors.current.get(card.key)
     const el = cardRef.current
     if (!root || !anchor || !el) return
-    const r = root.getBoundingClientRect()
-    const a = anchor.getBoundingClientRect()
+    // Layout pixels, like offsetWidth and the translate (the stage may be shown scaled).
+    const r = layoutBox(root, root)
+    const a = layoutBox(anchor, root)
     const w = el.offsetWidth
     const h = el.offsetHeight
     // `h` already contains the transparent gap/bridge padding, so no extra offset is needed.
-    const below = a.bottom - r.top
+    const below = a.bottom
     let side: 'bottom' | 'top' = 'bottom'
-    if (below + h > r.height - 6 && a.top - r.top - h > 6) side = 'top'
-    const x = Math.min(Math.max(a.left - r.left, 8), r.width - w - 8)
-    setPos({ x, y: side === 'bottom' ? below : a.top - r.top - h, side })
+    if (below + h > r.height - 6 && a.top - h > 6) side = 'top'
+    const x = Math.min(Math.max(a.left, 8), r.width - w - 8)
+    setPos({ x, y: side === 'bottom' ? below : a.top - h, side })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card?.key, card?.user])
 
@@ -118,7 +124,7 @@ export default function HoverCardDemo({ config, variant, size }: DemoProps<Hover
   const toggleFollow = () => {
     if (!user) return
     setFollowing((current) => ({ ...current, [user.id]: !current[user.id] }))
-    setAnnounce(isFollowing ? `Unfollowed ${user.name}` : `Following ${user.name}`)
+    setAnnounce(isFollowing ? t('Unfollowed {name}', { name: user.name }) : t('Following {name}', { name: user.name }))
   }
 
   const triggers = () => Array.from(rootRef.current?.querySelectorAll<HTMLElement>('a[data-trigger]') ?? [])
@@ -178,9 +184,9 @@ export default function HoverCardDemo({ config, variant, size }: DemoProps<Hover
   )
 
   const comments: Comment[] = [
-    { id: 'c1', author: 'mayac', time: '10:42', body: ['Thanks everyone for the quick turnaround. ', mention('jonasw', 'c1-m'), ', can you confirm the empty-state copy before Friday?'] },
-    { id: 'c2', author: 'jonasw', time: '11:05', body: ['Confirmed, the copy is final. ', mention('priyan', 'c2-m'), ' flagged a contrast issue on step three.'] },
-    { id: 'c3', author: 'priyan', time: '11:31', body: ['Fixed in the latest build. Thanks for catching it, ', mention('mayac', 'c3-m'), '!'] },
+    { id: 'c1', author: 'mayac', time: '10:42', body: t.rich('Thanks everyone for the quick turnaround. <mention/>, can you confirm the empty-state copy before Friday?', { mention: () => mention('jonasw', 'c1-m') }) },
+    { id: 'c2', author: 'jonasw', time: '11:05', body: t.rich('Confirmed, the copy is final. <mention/> flagged a contrast issue on step three.', { mention: () => mention('priyan', 'c2-m') }) },
+    { id: 'c3', author: 'priyan', time: '11:31', body: t.rich('Fixed in the latest build. Thanks for catching it, <mention/>!', { mention: () => mention('mayac', 'c3-m') }) },
   ]
   const shownComments = compact ? comments.slice(0, 2) : comments
 
@@ -203,10 +209,10 @@ export default function HoverCardDemo({ config, variant, size }: DemoProps<Hover
     >
       <div className={cn('mx-auto flex size-full max-w-[560px] flex-col', compact ? 'px-3 pt-2.5' : 'px-8 pt-6')}>
         <div className="shrink-0">
-          <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[16px]')}>Onboarding v2 · Design review</h2>
-          <p className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'mt-0.5 text-[12.5px]')}>{comments.length} comments</p>
+          <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[16px]')}>{t('Onboarding v2 · Design review')}</h2>
+          <p className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'mt-0.5 text-[12.5px]')}>{t.n(comments.length, '{count} comment', '{count} comments')}</p>
         </div>
-        <ul className={cn('flex flex-col', compact ? 'mt-2' : 'mt-4')} aria-label="Comments">
+        <ul className={cn('flex flex-col', compact ? 'mt-2' : 'mt-4')} aria-label={t('Comments')}>
           {shownComments.map((comment) => {
             const author = USERS[comment.author]
             return (
@@ -308,24 +314,24 @@ export default function HoverCardDemo({ config, variant, size }: DemoProps<Hover
                       isFollowing ? 'border border-border bg-card text-foreground' : 'bg-primary text-primary-foreground',
                     )}
                   >
-                    {isFollowing ? 'Following' : 'Follow'}
+                    {isFollowing ? t('Following') : t('Follow')}
                   </button>
                 </div>
                 {!compact ? (
-                  <p className="mt-3 text-[13px] leading-snug text-pretty">{user.bio}</p>
+                  <p className="mt-3 text-[13px] leading-snug text-pretty">{t(user.bio)}</p>
                 ) : null}
                 <div className={cn('flex items-center gap-3 text-muted-foreground', compact ? 'mt-2 text-[9.5px]' : 'mt-3 text-[12.5px]')}>
                   <span>
-                    <strong className="font-semibold text-foreground tabular-nums">{(user.followers + (isFollowing ? 1 : 0)).toLocaleString('en-US')}</strong> followers
+                    {t.rich('<count>{followers}</count> followers', { count: (children) => <strong className="font-semibold text-foreground tabular-nums">{children}</strong> }, { followers: formatNumber(user.followers + (isFollowing ? 1 : 0)) })}
                   </span>
                   <span>
-                    <strong className="font-semibold text-foreground tabular-nums">{user.following.toLocaleString('en-US')}</strong> following
+                    {t.rich('<count>{following}</count> following', { count: (children) => <strong className="font-semibold text-foreground tabular-nums">{children}</strong> }, { following: formatNumber(user.following) })}
                   </span>
                 </div>
                 {!compact ? (
                   <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                     <MapPinIcon className="size-3.5" aria-hidden />
-                    {user.role} · {user.place}
+                    {t(user.role)} · {user.place}
                   </p>
                 ) : null}
               </>

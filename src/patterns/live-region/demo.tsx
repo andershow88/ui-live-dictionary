@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { LiveRegionConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const PRODUCTS = [
   { name: 'Ceramic Pour-Over Set', price: '$48' },
@@ -59,7 +63,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
   const errorRole = config.errorMode === 'status' ? 'status' : 'alert'
 
   const isStep = mode === 'step'
-  const entries = isStep ? STEP_LOG[Math.min(step, STEP_LOG.length - 1)] : log
+  const entries = isStep ? STEP_LOG[Math.min(step, STEP_LOG.length - 1)].map((entry) => ({ ...entry, text: t(entry.text) })) : log
   const shownCart = isStep ? 1 : cart
   const shownQuery = isStep && step >= 2 ? 'ceram' : query
   const shownError = isStep ? step >= 3 : alertText !== ''
@@ -85,7 +89,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
     const next = cart + 1
     setCart(next)
     setCounts((current) => ({ ...current, updates: current.updates + 1 }))
-    announcePolite(`${name} added to cart. ${next} ${next === 1 ? 'item' : 'items'} in cart.`)
+    announcePolite(t.n(next, '{name} added to cart. {count} item in cart.', '{name} added to cart. {count} items in cart.', { name }))
   }
 
   const onFilter = (value: string) => {
@@ -93,7 +97,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
     setCounts((current) => ({ ...current, updates: current.updates + 1 }))
     pending.current?.()
     const count = PRODUCTS.filter((product) => product.name.toLowerCase().includes(value.trim().toLowerCase())).length
-    const text = count === 0 ? 'No results' : `${count} ${count === 1 ? 'result' : 'results'}`
+    const text = count === 0 ? t('No results') : t.n(count, '{count} result', '{count} results')
     const run = () => {
       pending.current = null
       announcePolite(text)
@@ -112,14 +116,14 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
     setCounts((current) => ({ ...current, updates: current.updates + 1 }))
     timers.after(600, () => {
       setSaving(false)
-      const text = 'Couldn’t save changes. Check your connection.'
+      const text = t('Couldn’t save changes. Check your connection.')
       setAlertText(text)
       record(text, 'assertive')
     })
   }
 
-  const countLabel = shownQuery.trim() ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : `${PRODUCTS.length} products`
-  const errorMessage = 'Couldn’t save changes. Check your connection.'
+  const countLabel = shownQuery.trim() ? t.n(results.length, '{count} result', '{count} results') : t('{count} products', { count: PRODUCTS.length })
+  const errorMessage = t('Couldn’t save changes. Check your connection.')
 
   return (
     <div className={cn('relative size-full', compact ? 'p-2' : 'p-4')}>
@@ -129,13 +133,13 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
             <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[15px] whitespace-nowrap')}>{compact ? 'Market' : 'Northwind Market'}</h2>
             <span data-demo="cart" className={cn('inline-flex items-center gap-1.5 rounded-lg bg-muted font-medium text-foreground', compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2.5 py-1.5 text-xs')}>
               <ShoppingBagIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-              Cart
+              {t('Cart')}
               <span className={cn('inline-flex items-center justify-center rounded-full bg-foreground font-semibold text-background tabular-nums', compact ? 'min-w-3.5 px-1 text-[8px]' : 'min-w-5 px-1.5 text-[11px]')}>{shownCart}</span>
             </span>
           </div>
 
           <div data-demo="filter">
-            <label htmlFor={`${uid}-filter`} className="sr-only">Filter products</label>
+            <label htmlFor={`${uid}-filter`} className="sr-only">{t('Filter products')}</label>
             <div className={cn('flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus', compact ? 'h-6' : 'h-9')}>
               <SearchIcon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3' : 'size-4')} aria-hidden />
               <input
@@ -144,7 +148,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
                 value={shownQuery}
                 readOnly={isStep}
                 onChange={(event) => onFilter(event.target.value)}
-                placeholder="Filter products"
+                placeholder={t('Filter products')}
                 autoComplete="off"
                 className={cn('min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground', compact ? 'text-[10px]' : 'text-[13px]')}
               />
@@ -157,7 +161,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
               <li key={product.name} className={cn('flex items-center justify-between gap-2', compact ? 'px-2 py-1' : 'px-3.5 py-2')}>
                 <div className="min-w-0">
                   <div className={cn('truncate font-medium text-foreground', compact ? 'text-[10px]' : 'text-[13px]')}>{product.name}</div>
-                  {compact ? null : <div className="text-xs text-muted-foreground tabular-nums">{product.price}</div>}
+                  {compact ? null : <div className="text-xs text-muted-foreground tabular-nums">{t(product.price)}</div>}
                 </div>
                 <button
                   type="button"
@@ -165,11 +169,11 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
                   onClick={() => add(product.name)}
                   className={cn('shrink-0 rounded-md border border-border bg-card font-medium text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus', compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-3 py-1 text-xs')}
                 >
-                  Add
+                  {t('Add')}
                 </button>
               </li>
             ))}
-            {rows.length === 0 ? <li className={cn('text-muted-foreground', compact ? 'px-2 py-2 text-[10px]' : 'px-3.5 py-4 text-[13px]')}>No products match your filter.</li> : null}
+            {rows.length === 0 ? <li className={cn('text-muted-foreground', compact ? 'px-2 py-2 text-[10px]' : 'px-3.5 py-4 text-[13px]')}>{t('No products match your filter.')}</li> : null}
           </ul>
 
           <div className="mt-auto flex flex-col gap-2">
@@ -190,7 +194,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
               className={cn('inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-foreground font-semibold text-background outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus', compact ? 'px-2 py-1 text-[10px]' : 'px-3.5 py-2 text-[13px]')}
             >
               {saving && !reduced ? <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden /> : null}
-              {saving ? 'Saving…' : 'Save changes'}
+              {saving ? t('Saving…') : t('Save changes')}
             </button>
           </div>
 
@@ -201,32 +205,32 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
 
         <aside
           data-demo="log"
-          aria-label="Simulated announcement log"
+          aria-label={t('Simulated announcement log')}
           className={cn('flex shrink-0 flex-col border-l border-border bg-muted/50', compact ? 'w-[44%] gap-1 p-2' : 'w-[300px] gap-2.5 p-4 @max-[559px]/demo:w-[190px] @max-[559px]/demo:gap-2 @max-[559px]/demo:p-3')}
         >
           <div>
-            <div className={cn('font-semibold text-foreground', compact ? 'text-[10px] leading-tight' : 'text-[13px]')}>{compact ? 'Simulated announcements' : 'Simulated announcement log'}</div>
-            {compact ? null : <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground @max-[559px]/demo:hidden">A simulation of what the live regions announce. Real screen reader output varies.</p>}
+            <div className={cn('font-semibold text-foreground', compact ? 'text-[10px] leading-tight' : 'text-[13px]')}>{compact ? t('Simulated announcements') : t('Simulated announcement log')}</div>
+            {compact ? null : <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground @max-[559px]/demo:hidden">{t('A simulation of what the live regions announce. Real screen reader output varies.')}</p>}
           </div>
           <ol className={cn('flex min-h-0 flex-1 flex-col', compact ? 'gap-1' : 'gap-1.5 @max-[559px]/demo:[&>li:nth-child(n+4)]:hidden')} aria-hidden>
             {entries.map((entry) => (
               <li key={entry.id} className={cn('rounded-lg bg-card shadow-[var(--ring-card)]', compact ? 'px-1.5 py-1' : 'px-2.5 py-2')}>
                 <div className={cn('flex items-center gap-1.5 font-medium text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>
                   <span className={cn('size-1.5 rounded-full', DOT[entry.kind])} />
-                  {entry.kind === 'silent' ? 'Silent' : entry.kind === 'assertive' ? 'Assertive' : 'Polite'}
-                  {entry.role ? <span className="font-mono">· role=“{entry.role}”</span> : null}
+                  {entry.kind === 'silent' ? t('Silent') : entry.kind === 'assertive' ? t('Assertive') : t('Polite')}
+                  {entry.role ? <span className="font-mono">{`· role=“${entry.role}”`}</span> : null}
                 </div>
                 <div className={cn('mt-0.5 leading-snug text-foreground', compact ? 'line-clamp-2 text-[9px]' : 'text-xs')}>
-                  {entry.kind === 'silent' ? <span className="text-muted-foreground">Nothing announced · {entry.text}</span> : <>“{entry.text}”</>}
+                  {entry.kind === 'silent' ? <span className="text-muted-foreground">{t('Nothing announced · {text}', { text: entry.text })}</span> : t('“{text}”', { text: entry.text })}
                 </div>
               </li>
             ))}
-            {entries.length === 0 ? <li className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>Nothing has been announced yet.</li> : null}
+            {entries.length === 0 ? <li className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{t('Nothing has been announced yet.')}</li> : null}
           </ol>
           {compact ? null : (
             <div className="flex items-center justify-between rounded-lg bg-card px-2.5 py-1.5 @max-[559px]/demo:flex-col @max-[559px]/demo:items-start @max-[559px]/demo:gap-0.5 text-[11px] text-muted-foreground tabular-nums shadow-[var(--ring-card)]" data-demo="counts">
-              <span>Visual updates <b className="font-semibold text-foreground">{isStep ? STEP_COUNTS[Math.min(step, 3)].updates : counts.updates}</b></span>
-              <span>Announcements <b className="font-semibold text-foreground">{isStep ? STEP_COUNTS[Math.min(step, 3)].spoken : counts.spoken}</b></span>
+              <span>{t.rich('Visual updates <b>{count}</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> }, { count: isStep ? STEP_COUNTS[Math.min(step, 3)].updates : counts.updates })}</span>
+              <span>{t.rich('Announcements <b>{count}</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> }, { count: isStep ? STEP_COUNTS[Math.min(step, 3)].spoken : counts.spoken })}</span>
             </div>
           )}
         </aside>

@@ -1,11 +1,15 @@
 import { useId, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react'
 import { ArrowRightIcon, HexagonIcon, SearchIcon } from 'lucide-react'
-import { useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SkipLinkConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const NAV = ['Products', 'Solutions', 'Pricing', 'Customers', 'Docs', 'Blog', 'Changelog', 'Support', 'Company', 'Contact']
 
@@ -63,7 +67,7 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
     const target = event.target as HTMLElement
     const key = target.dataset.fk
     if (!key) return
-    if (target.matches(':focus-visible')) setModality(true)
+    if (showsFocus(target)) setModality(true)
     if (focusedRef.current === key) return
     focusedRef.current = key
     setFocused(key)
@@ -140,7 +144,7 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
               ring('skip'),
             )}
           >
-            Skip to main content
+            {t('Skip to main content')}
             <ArrowRightIcon className="size-3.5 rotate-90" aria-hidden />
           </a>
         ) : null}
@@ -152,14 +156,14 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
                 <span className={cn('flex items-center justify-center rounded-lg bg-foreground text-background', compact ? 'size-5' : 'size-7')}>
                   <HexagonIcon className={compact ? 'size-3' : 'size-4'} aria-hidden />
                 </span>
-                Northwind
+                {'Northwind'}
               </a>
               <button type="button" data-fk="search" className={cn('flex items-center gap-1.5 rounded-md bg-muted px-2.5 text-muted-foreground', compact ? 'h-6 text-[10px]' : 'h-8 text-xs', ring('search'))}>
                 <SearchIcon className="size-3.5" aria-hidden />
-                Search
+                {t('Search')}
               </button>
             </div>
-            <nav aria-label="Primary" data-demo="nav" className={cn('flex flex-wrap items-center', compact ? 'mt-1.5 gap-x-2' : 'mt-3 gap-x-1 gap-y-0.5')}>
+            <nav aria-label={t('Primary')} data-demo="nav" className={cn('flex flex-wrap items-center', compact ? 'mt-1.5 gap-x-2' : 'mt-3 gap-x-1 gap-y-0.5')}>
               {nav.map((link, index) => (
                 <a
                   key={link}
@@ -169,13 +173,13 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
                   onClick={stop}
                   className={cn('rounded-md font-medium text-muted-foreground', compact ? 'px-0.5 py-0.5 text-[10px]' : 'px-2.5 py-1.5 text-[13px]', ring(`nav-${index}`), focusedNow === `nav-${index}` && 'bg-muted text-foreground')}
                 >
-                  {link}
+                  {t(link)}
                 </a>
               ))}
             </nav>
           </header>
 
-          <div ref={mainRef} id={`${uid}-main`} role="region" aria-label="Main content" className={cn('mx-auto', compact ? 'min-h-[170px] px-3 py-3' : 'max-w-[760px] px-8 py-8')}>
+          <div ref={mainRef} id={`${uid}-main`} role="region" aria-label={t('Main content')} className={cn('mx-auto', compact ? 'min-h-[170px] px-3 py-3' : 'max-w-[760px] px-8 py-8')}>
             <h1
               ref={headingRef}
               tabIndex={-1}
@@ -189,17 +193,17 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
               )}
               style={{ transitionDuration: `${reduced ? 100 : 240}ms` }}
             >
-              See how your team is really doing
+              {t('See how your team is really doing')}
             </h1>
             <p className={cn('mt-2 max-w-[52ch] leading-relaxed text-muted-foreground', compact ? 'text-[10px]' : 'text-sm')}>
-              Northwind turns usage, sessions and requests into one calm overview, so you can spot trends before your customers do.
+              {t('Northwind turns usage, sessions and requests into one calm overview, so you can spot trends before your customers do.')}
             </p>
             <div className={cn('flex items-center gap-2', compact ? 'mt-2' : 'mt-5 gap-3')}>
               <button type="button" data-demo="cta" data-fk="cta" className={cn('rounded-lg bg-accent-blue font-semibold text-white', compact ? 'px-2.5 py-1 text-[10px]' : 'px-4 py-2 text-[13px]', ring('cta'))}>
-                Start free trial
+                {t('Start free trial')}
               </button>
               <a href={`#${uid}-demo`} data-fk="demo-link" onClick={stop} className={cn('rounded-md font-medium text-accent-blue-text', compact ? 'text-[10px]' : 'px-1 py-1 text-[13px]', ring('demo-link'))}>
-                Book a demo
+                {t('Book a demo')}
               </a>
             </div>
             {compact ? null : (
@@ -207,15 +211,15 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
                 {FEATURES.map((feature) => (
                   <div key={feature.title} className="rounded-xl bg-background p-4 shadow-[var(--ring-card)]">
                     <div className="mb-3 h-1.5 w-8 rounded-full bg-accent-blue" />
-                    <h2 className="text-[13px] font-semibold text-foreground">{feature.title}</h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{feature.text}</p>
+                    <h2 className="text-[13px] font-semibold text-foreground">{t(feature.title)}</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(feature.text)}</p>
                   </div>
                 ))}
               </div>
             )}
             {compact ? null : (
               <p className="mt-8 max-w-[56ch] text-sm leading-relaxed text-muted-foreground">
-                Every chart has a table view, every report can be exported, and every workspace keeps its own history. Plans start free and scale with your team.
+                {t('Every chart has a table view, every report can be exported, and every workspace keeps its own history. Plans start free and scale with your team.')}
               </p>
             )}
           </div>
@@ -224,17 +228,17 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
         <div
           data-demo="counter"
           role="group"
-          aria-label="Tab press counter"
+          aria-label={t('Tab press counter')}
           className={cn(compact ? 'pointer-events-none absolute right-2 bottom-2 z-20 rounded-xl bg-foreground/90 px-2 py-1 text-[9px] text-background shadow-md' : 'flex shrink-0 items-center justify-between gap-4 border-t border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground')}
         >
           {compact ? (
-            <span className="font-medium tabular-nums">Tab presses: {stats.presses}</span>
+            <span className="font-medium tabular-nums">{t('Tab presses: {count}', { count: stats.presses })}</span>
           ) : (
             <>
-              <span className="whitespace-nowrap">Without skip link <b className="font-semibold text-foreground tabular-nums">{tabs} Tab presses</b></span>
-              <span className="whitespace-nowrap @max-[559px]/demo:hidden">With skip link <b className="font-semibold text-foreground tabular-nums">1 Tab + Enter</b></span>
+              <span className="whitespace-nowrap">{t.rich('Without skip link <b>{count} Tab presses</b>', { b: (children) => <b className="font-semibold text-foreground tabular-nums">{children}</b> }, { count: tabs })}</span>
+              <span className="whitespace-nowrap @max-[559px]/demo:hidden">{t.rich('With skip link <b>1 Tab + Enter</b>', { b: (children) => <b className="font-semibold text-foreground tabular-nums">{children}</b> })}</span>
               <span className="rounded-full bg-card px-2.5 py-1 whitespace-nowrap shadow-[var(--ring-card)]">
-                {withSkip ? 'This run (with link)' : 'This run (no link)'} <b className="font-semibold text-foreground tabular-nums" data-demo="presses">{stats.presses} {stats.presses === 1 ? 'press' : 'presses'}</b>
+                {withSkip ? t('This run (with link)') : t('This run (no link)')} <b className="font-semibold text-foreground tabular-nums" data-demo="presses">{t.n(stats.presses, '{count} press', '{count} presses')}</b>
               </span>
             </>
           )}

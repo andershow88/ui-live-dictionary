@@ -1,11 +1,15 @@
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent, SyntheticEvent } from 'react'
 import { SendIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { layoutBox, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { MentionAutocompleteConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 export type Teammate = { id: string; name: string; role: string; tone: string }
 export type Mention = { id: string; start: number; end: number }
@@ -136,9 +140,9 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
   const nextId = useRef(10)
   const pendingCaret = useRef<number | null>(null)
 
-  const [text, setText] = useState(compact && enhanced ? 'Thanks @' : '')
+  const [text, setText] = useState(compact && enhanced ? t('Thanks @') : '')
   const [mentions, setMentions] = useState<Mention[]>([])
-  const [caret, setCaret] = useState(compact && enhanced ? 8 : 0)
+  const [caret, setCaret] = useState(compact && enhanced ? t('Thanks @').length : 0)
   const [focused, setFocused] = useState(compact && enhanced)
   const [highlight, setHighlight] = useState<string | null>(null)
   const [dismissedAt, setDismissedAt] = useState<number | null>(null)
@@ -179,7 +183,8 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
     const wanted = compact ? 96 : Math.min(matches.length, 4) * 44 + 8
     const left = Math.max(4, Math.min(marker.offsetLeft + mirror.offsetLeft - 2, box.clientWidth - width - 4))
     const lineTop = marker.offsetTop + mirror.offsetTop
-    const boxTop = box.getBoundingClientRect().top - root.getBoundingClientRect().top
+    // Layout pixels, like clientHeight and the offsets above (the stage may be shown scaled).
+    const boxTop = layoutBox(box, root).top
     const below = root.clientHeight - (boxTop + lineTop + lineHeight + 4) - 8
     if (below >= wanted || below >= boxTop + lineTop - 8) setPlace({ left, top: lineTop + lineHeight + 4, maxHeight: Math.max(60, Math.min(wanted, below)) })
     else setPlace({ left, top: lineTop - Math.min(wanted, boxTop + lineTop - 8) - 4, maxHeight: Math.min(wanted, boxTop + lineTop - 8) })
@@ -211,7 +216,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
     const found = enhanced && focused ? findTrigger(next, position, applyEdit(mentions, text, next)) : null
     if (found) {
       const list = matchTeammates(found.query).slice(0, config.maxResults)
-      setAnnounce(list.length === 0 ? 'No teammates match' : `${list.length} ${list.length === 1 ? 'teammate' : 'teammates'} found`)
+      setAnnounce(list.length === 0 ? t('No teammates match') : t.n(list.length, '{count} teammate found', '{count} teammates found'))
     }
   }
 
@@ -226,7 +231,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
     commitText(next, trigger.at + label.length + suffix.length, [...shifted, { id: member.id, start: trigger.at, end: trigger.at + label.length }])
     setHighlight(null)
     setDismissedAt(null)
-    setAnnounce(`${member.name} mentioned`)
+    setAnnounce(t('{name} mentioned', { name: member.name }))
   }
 
   const mentionAt = (position: number) => mentions.find((mention) => position > mention.start && position <= mention.end)
@@ -248,7 +253,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
       if (event.key === 'Escape') {
         event.preventDefault()
         if (trigger) setDismissedAt(trigger.at)
-        setAnnounce('Suggestions closed')
+        setAnnounce(t('Suggestions closed'))
         return
       }
     }
@@ -264,7 +269,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
       const to = token ? token.end : start
       const next = text.slice(0, from) + text.slice(to)
       commitText(next, from, applyEdit(mentions, text, next))
-      if (token) setAnnounce(`${TEAM.find((member) => member.id === token.id)?.name} mention removed`)
+      if (token) setAnnounce(t('{name} mention removed', { name: TEAM.find((member) => member.id === token.id)?.name ?? '' }))
     } else if (event.key === 'Delete') {
       const token = mentions.find((mention) => start >= mention.start && start < mention.end)
       if (token) {
@@ -307,14 +312,15 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
 
   const submit = () => {
     if (text.trim() === '') return
-    setPosted((current) => [...current, { id: nextId.current++, author: TEAM[7], text: text.trim(), mentions: mentions.map((mention) => ({ ...mention })), time: 'Now' }])
+    setPosted((current) => [...current, { id: nextId.current++, author: TEAM[7], text: text.trim(), mentions: mentions.map((mention) => ({ ...mention })), time: t('Now') }])
     setText('')
     setMentions([])
     setCaret(0)
-    setAnnounce('Comment posted')
+    setAnnounce(t('Comment posted'))
   }
 
-  const thread = compact ? [] : [...THREAD, ...posted].slice(-3)
+  // The sample thread is translated; posted comments are shown as typed.
+  const thread = compact ? [] : [...THREAD.map((comment) => ({ ...comment, text: t(comment.text) })), ...posted].slice(-3)
 
   const mirrorPieces = useMemo(() => {
     const pieces: React.ReactNode[] = []
@@ -348,12 +354,12 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
       <div className={cn('mx-auto flex min-h-0 w-full flex-1 flex-col', compact ? 'justify-center px-3 py-2' : 'max-w-[520px] justify-start px-6 pt-8 pb-6 @max-[519px]/demo:px-4 @max-[519px]/demo:pt-10')}>
         {!compact ? (
           <div className="mb-3 flex items-baseline justify-between">
-            <div className="text-[15px] font-semibold tracking-tight text-foreground">Checkout redesign</div>
-            <div className="text-[12px] text-muted-foreground">{THREAD.length + posted.length} comments</div>
+            <div className="text-[15px] font-semibold tracking-tight text-foreground">{t('Checkout redesign')}</div>
+            <div className="text-[12px] text-muted-foreground">{t.n(THREAD.length + posted.length, '{count} comment', '{count} comments')}</div>
           </div>
         ) : null}
         {thread.length > 0 ? (
-          <ul data-demo="thread" aria-label="Comments" className="mb-3 flex flex-col gap-3">
+          <ul data-demo="thread" aria-label={t('Comments')} className="mb-3 flex flex-col gap-3">
             {thread.map((comment) => (
               <li key={comment.id} data-demo={`comment-${comment.id}`} className="flex gap-2.5">
                 <Avatar member={comment.author} size="md" />
@@ -384,11 +390,11 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
             <textarea
               ref={areaRef}
               data-demo="input"
-              aria-label="Add a comment"
+              aria-label={t('Add a comment')}
               aria-autocomplete={enhanced ? 'list' : undefined}
               aria-controls={enhanced && open ? listId : undefined}
               aria-activedescendant={enhanced && open && active ? optionId(active.id) : undefined}
-              placeholder={enhanced ? 'Write a comment. Type @ to mention a teammate' : 'Write a comment…'}
+              placeholder={enhanced ? t('Write a comment. Type @ to mention a teammate') : t('Write a comment…')}
               spellCheck={false}
               value={text}
               onChange={onChange}
@@ -403,7 +409,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
             />
           </div>
           <div className={cn('flex items-center justify-between border-t border-separator', compact ? 'px-2 py-1' : 'px-3 py-2')}>
-            <span className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>{enhanced ? 'Mentions notify teammates' : 'Names are plain text'}</span>
+            <span className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>{enhanced ? t('Mentions notify teammates') : t('Names are plain text')}</span>
             <button
               type="button"
               data-demo="submit"
@@ -412,7 +418,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
               className={cn('inline-flex items-center gap-1.5 rounded-lg bg-primary font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2 text-[11px]' : 'h-8 px-3 text-[12.5px]')}
             >
               <SendIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-              Comment
+              {t('Comment')}
             </button>
           </div>
 
@@ -421,7 +427,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
               ref={menuRef}
               id={listId}
               role="listbox"
-              aria-label="Teammates"
+              aria-label={t('Teammates')}
               data-demo="menu"
               hidden={!open || matches.length === 0}
               onMouseDown={(event) => event.preventDefault()}
@@ -449,7 +455,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
                       <span className={cn('block truncate font-medium text-foreground', compact ? 'text-[11.5px]' : 'text-[13px]')}>
                         <MatchedName name={member.name} query={trigger?.query ?? ''} enabled={config.highlightMatches} />
                       </span>
-                      {!compact ? <span className="block truncate text-[11.5px] text-muted-foreground">{member.role}</span> : null}
+                      {!compact ? <span className="block truncate text-[11.5px] text-muted-foreground">{t(member.role)}</span> : null}
                     </span>
                   </div>
                 )
@@ -462,7 +468,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
               className="absolute z-20 rounded-xl bg-popover px-3 py-2 text-[12px] text-muted-foreground shadow-popover ring-1 ring-border"
               style={{ left: place.left, top: place.top }}
             >
-              No teammates match “{trigger?.query}”
+              {t('No teammates match “{query}”', { query: trigger?.query ?? '' })}
             </div>
           ) : null}
         </div>
@@ -481,7 +487,7 @@ export const script: ScriptFactory<MentionAutocompleteConfig> = (b, { size, vari
     return [
       b.pointer('mouse', { at: [0.75, 0.9] }),
       ...b.click(INPUT, { moveDuration: 650 }),
-      b.type(INPUT, size === 'card' ? 'Thanks @Marcus Oyelaran' : 'Thanks @Marcus Oyelaran, please confirm the fallback', { perChar: size === 'card' ? 70 : 55 }),
+      b.type(INPUT, size === 'card' ? t('Thanks @Marcus Oyelaran') : t('Thanks @Marcus Oyelaran, please confirm the fallback'), { perChar: size === 'card' ? 70 : 55 }),
       b.wait(500),
       ...(size === 'card' ? [] : b.click('[data-demo="submit"]', { moveDuration: 700 })),
       b.wait(1100),
@@ -506,7 +512,7 @@ export const script: ScriptFactory<MentionAutocompleteConfig> = (b, { size, vari
     b.caption('Typing “@” and a few letters lists matching teammates'),
     b.pointer('mouse', { at: [0.8, 0.9] }),
     ...b.click(INPUT, { moveDuration: 800 }),
-    b.type(INPUT, 'Thanks @', { perChar: 60 }),
+    b.type(INPUT, t('Thanks @'), { perChar: 60 }),
     b.notice('The list opens under the line being typed; its length is announced politely', { target: '[data-demo="menu"]', placement: 'right', hold: 1800 }),
     b.wait(450),
     b.type(INPUT, 'ma', { perChar: 130 }),
@@ -528,9 +534,9 @@ export const script: ScriptFactory<MentionAutocompleteConfig> = (b, { size, vari
     b.type(INPUT, ' ', { perChar: 100 }),
     b.wait(450),
     b.clear(INPUT),
-    b.type(INPUT, 'Thanks @pr', { perChar: 55 }),
+    b.type(INPUT, t('Thanks @pr'), { perChar: 55 }),
     b.key('Tab'),
-    b.type(INPUT, 'please confirm the fallback.', { perChar: 32 }),
+    b.type(INPUT, t('please confirm the fallback.'), { perChar: 32 }),
     b.wait(300),
     ...b.click('[data-demo="submit"]', { moveDuration: 700 }),
     b.notice('The posted comment keeps the mention as a styled token', { target: '[data-demo="comment-10"]', placement: 'left', hold: 1800 }),

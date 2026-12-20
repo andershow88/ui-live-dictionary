@@ -1,26 +1,34 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { CheckIcon, CircleAlertIcon, FolderKanbanIcon, PencilIcon } from 'lucide-react'
-import { useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { InlineEditingConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Key = 'title' | 'owner' | 'team'
 type Field = { key: Key; label: string; error: (draft: string) => string; format?: (value: string) => string; inputMode?: 'numeric' }
 
 export const FIELDS: Field[] = [
-  { key: 'title', label: 'Title', error: (v) => (!v.trim() ? 'Title can’t be empty.' : v.trim().length > 40 ? 'Use 40 characters or fewer.' : '') },
-  { key: 'owner', label: 'Owner', error: (v) => (!v.trim() ? 'Enter a name.' : '') },
+  { key: 'title', label: 'Title', error: (v) => (!v.trim() ? t('Title can’t be empty.') : v.trim().length > 40 ? t('Use 40 characters or fewer.') : '') },
+  { key: 'owner', label: 'Owner', error: (v) => (!v.trim() ? t('Enter a name.') : '') },
   {
     key: 'team',
     label: 'Team size',
     inputMode: 'numeric',
-    error: (v) => (!/^\d+$/.test(v.trim()) || Number(v) < 1 || Number(v) > 50 ? 'Enter a number from 1 to 50.' : ''),
-    format: (v) => `${v} people`,
+    error: (v) => (!/^\d+$/.test(v.trim()) || Number(v) < 1 || Number(v) > 50 ? t('Enter a number from 1 to 50.') : ''),
+    // English says “people” for every count; the separate one-form key lets German use the singular.
+    format: (v) => t.n(Number(v), '{n} people', '{count} people', { n: v, count: v }),
   },
 ]
+
+/** Screen-reader suffix of each value button: “Q1 Roadmap Review, edit title”. */
+const EDIT_NAME: Record<Key, string> = { title: ', edit title', owner: ', edit owner', team: ', edit team size' }
 
 const INITIAL: Record<Key, string> = { title: 'Q1 Roadmap Review', owner: 'Priya Nair', team: '8' }
 
@@ -76,12 +84,12 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
         if (refocus) {
           // Enter with an invalid value: stay in the field and explain.
           setError(problem)
-          setAnnounce(`${field.label}: ${problem}`)
+          setAnnounce(`${t(field.label)}: ${problem}`)
           return
         }
         // Blur with an invalid value: restore the previous value.
         mode = 'cancel'
-        setAnnounce(`${field.label} unchanged. ${problem}`)
+        setAnnounce(t('{field} unchanged. {problem}', { field: t(field.label), problem }))
       }
     }
     closing.current = true
@@ -91,12 +99,15 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
       setValues((v) => ({ ...v, [key]: next }))
       if (changed) {
         setSaved(key)
-        setAnnounce(`${field.label} saved.`)
+        setAnnounce(t('{field} saved.', { field: t(field.label) }))
         cancelSaved.current?.()
         cancelSaved.current = timers.after(cfg.current.savedDuration, () => setSaved(null))
       }
-    } else if (refocus) setAnnounce(`${field.label} change cancelled.`)
+    } else if (refocus) setAnnounce(t('{field} change cancelled.', { field: t(field.label) }))
     returnFocus.current = refocus ? key : null
+    // Enter and Escape return the focus to the value, and a focus moved by a key is shown. (A browser shows it
+    // only after a key of the person: the keys of a script would leave it invisible.)
+    if (refocus) setFocusKey(key)
     setEditing(null)
     setError('')
   }
@@ -129,12 +140,12 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
     }
     setErrors(next)
     if (Object.keys(next).length) {
-      setAnnounce('Fix the highlighted fields before saving.')
+      setAnnounce(t('Fix the highlighted fields before saving.'))
       return
     }
     setValues({ title: drafts.title.trim(), owner: drafts.owner.trim(), team: drafts.team.trim() })
     setEditAll(false)
-    setAnnounce('Project details saved.')
+    setAnnounce(t('Project details saved.'))
   }
 
   const rowH = compact ? 'h-[38px]' : 'h-[60px]'
@@ -148,7 +159,7 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
             <span className={cn('flex items-center justify-center rounded-md bg-accent-blue/12 text-accent-blue-text', compact ? 'size-6' : 'size-8')}>
               <FolderKanbanIcon className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
             </span>
-            <p className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[16px]')}>Project details</p>
+            <p className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[16px]')}>{t('Project details')}</p>
           </div>
           {baseline && !editAll ? (
             <button
@@ -161,7 +172,7 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
               }}
               className={cn('flex items-center gap-1.5 rounded-md px-2.5 font-medium ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 text-[11px]' : 'h-8 text-[13px]')}
             >
-              <PencilIcon className="size-3" aria-hidden /> Edit
+              <PencilIcon className="size-3" aria-hidden /> {t('Edit')}
             </button>
           ) : null}
         </div>
@@ -182,7 +193,7 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
                 className={cn('grid items-center gap-3', compact ? 'grid-cols-[62px_1fr] px-3' : 'grid-cols-[88px_1fr] px-4', baseline && editAll ? (compact ? 'min-h-[58px]' : 'min-h-[76px]') : rowH)}
               >
                 <dt className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[13px]')}>
-                  {baseline && editAll ? <label htmlFor={`${uid}-b-${key}`}>{field.label}</label> : field.label}
+                  {baseline && editAll ? <label htmlFor={`${uid}-b-${key}`}>{t(field.label)}</label> : t(field.label)}
                 </dt>
                 <dd className="flex min-w-0 items-center gap-3">
                   <div className="relative min-w-0 flex-1">
@@ -217,7 +228,7 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
                         inputMode={field.inputMode}
                         autoComplete="off"
                         spellCheck={false}
-                        aria-label={field.label}
+                        aria-label={t(field.label)}
                         aria-invalid={!!error}
                         aria-describedby={error ? msgId : undefined}
                         onChange={(event) => {
@@ -247,25 +258,26 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
                       data-demo={`value-${key}`}
                       onClick={() => begin(key)}
                       onFocus={(event) => {
-                        if (event.currentTarget.matches(':focus-visible') || !event.nativeEvent.isTrusted) setFocusKey(key)
+                        if (showsFocus(event.currentTarget)) setFocusKey(key)
                       }}
                       onBlur={() => setFocusKey((f) => (f === key ? null : f))}
                       className={cn(
                         '-mx-2 flex w-[calc(100%+16px)] items-center gap-2 rounded-md px-2 text-left font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus',
                         compact ? 'h-7 text-[12px]' : 'h-8 text-[14px]',
                         showPencil ? 'bg-muted' : 'bg-transparent',
+                        focusKey === key && 'ring-2 ring-focus',
                       )}
                     >
                       <span className="min-w-0 flex-1 truncate">{field.format ? field.format(shown) : shown}</span>
                       <PencilIcon className={cn('size-3.5 shrink-0 text-muted-foreground transition-opacity duration-150', showPencil ? 'opacity-100' : 'opacity-0')} aria-hidden />
-                      <span className="sr-only">, edit {field.label.toLowerCase()}</span>
+                      <span className="sr-only">{t(EDIT_NAME[key])}</span>
                     </button>
                   )}
                   </div>
                   <div className={cn('flex items-center justify-end', compact ? 'hidden' : 'w-[58px] text-[12px]')}>
                   {saved === key && !baseline ? (
                     <span data-demo="saved" className={cn('flex items-center gap-1 font-medium text-foreground', !reduced && 'animate-fade-in')}>
-                      <CheckIcon className="size-3.5 text-success" aria-hidden /> Saved
+                      <CheckIcon className="size-3.5 text-success" aria-hidden /> {t('Saved')}
                     </span>
                   ) : null}
                   </div>
@@ -280,16 +292,16 @@ export default function InlineEditingDemo({ config, variant, size }: DemoProps<I
             {editAll ? (
               <>
                 <button type="button" data-demo="cancel-all" onClick={() => setEditAll(false)} className={cn('rounded-md px-3 font-medium ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'text-[11px]' : 'text-[13px]')}>
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button type="button" data-demo="save-all" onClick={saveAll} className={cn('rounded-md bg-primary px-3 font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'text-[11px]' : 'text-[13px]')}>
-                  Save
+                  {t('Save')}
                 </button>
               </>
             ) : null}
           </div>
         ) : !compact ? (
-          <p className="mt-3 text-[12.5px] text-tertiary">Select a value to edit it. Enter or clicking away saves; Escape cancels.</p>
+          <p className="mt-3 text-[12.5px] text-tertiary">{t('Select a value to edit it. Enter or clicking away saves; Escape cancels.')}</p>
         ) : null}
       </div>
       <div role="status" aria-live="polite" className="sr-only">

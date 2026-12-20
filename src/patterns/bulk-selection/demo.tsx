@@ -1,11 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { ArchiveIcon, CheckIcon, MinusIcon, RotateCcwIcon, TagIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { captureLayout, useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { captureLayout, showsFocus, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { BulkSelectionConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Conversation = { id: string; from: string; subject: string; preview: string; time: string; unread?: boolean }
 
@@ -66,7 +71,7 @@ function Checkbox({
         tabIndex={tabIndex}
         onClick={onToggle}
         onChange={() => {}}
-        onFocus={(event) => onFocus?.(event.currentTarget.matches(':focus-visible'))}
+        onFocus={(event) => onFocus?.(showsFocus(event.currentTarget))}
         className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded-md outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"
       />
       <span
@@ -115,7 +120,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
   }, [rows, reduced])
 
   const announce = (text: string) => setAnnouncement(text)
-  const plural = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'conversation' : 'conversations'}`
+  const allSelected = (n: number) => t.n(n, 'All {count} conversation selected', 'All {count} conversations selected', { count: formatNumber(n) })
 
   const toggleRow = (index: number, shift: boolean) => {
     const id = rows[index].id
@@ -127,7 +132,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
         for (let i = from; i <= to; i++) next.add(rows[i].id)
       } else if (next.has(id)) next.delete(id)
       else next.add(id)
-      announce(next.size ? `${plural(next.size)} selected` : 'Selection cleared')
+      announce(next.size ? t.n(next.size, '{count} conversation selected', '{count} conversations selected', { count: formatNumber(next.size) }) : t('Selection cleared'))
       return next
     })
     if (!shift || anchor.current === null) anchor.current = index
@@ -140,10 +145,10 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
     setAll(false)
     if (pageSelected || all) {
       setSelected(new Set())
-      announce('Selection cleared')
+      announce(t('Selection cleared'))
     } else {
       setSelected(new Set(rows.map((row) => row.id)))
-      announce(`${plural(rows.length)} on this page selected`)
+      announce(t.n(rows.length, '{count} conversation on this page selected', '{count} conversations on this page selected', { count: formatNumber(rows.length) }))
     }
   }
 
@@ -151,7 +156,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
     setSelected(new Set())
     setAll(false)
     anchor.current = null
-    announce('Selection cleared')
+    announce(t('Selection cleared'))
   }
 
   const remove = (kind: 'archived' | 'deleted') => {
@@ -164,27 +169,32 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
     setSelected(new Set())
     setAll(false)
     anchor.current = null
-    announce(`${plural(n)} ${kind}`)
+    announce(
+      kind === 'archived'
+        ? t.n(n, '{count} conversation archived', '{count} conversations archived', { count: formatNumber(n) })
+        : t.n(n, '{count} conversation deleted', '{count} conversations deleted', { count: formatNumber(n) }),
+    )
   }
 
   const addLabel = () => {
     const ids = all ? rows.map((row) => row.id) : [...selected]
     setLabelled((current) => new Set([...current, ...ids]))
-    announce(`Label “Follow-up” added to ${plural(all ? total : ids.length)}`)
+    const n = all ? total : ids.length
+    announce(t.n(n, 'Label “Follow-up” added to {count} conversation', 'Label “Follow-up” added to {count} conversations', { count: formatNumber(n) }))
   }
 
   const restore = () => {
     setRows(CONVERSATIONS.slice(0, compact ? 4 : 8))
     setTotal(TOTAL)
     setLabelled(new Set())
-    announce('Conversations restored')
+    announce(t('Conversations restored'))
   }
 
   useDemoApi({
     rangeSelect: (index: number) => toggleRow(index, true),
     selectAllConversations: () => {
       setAll(true)
-      announce(`All ${plural(total)} selected`)
+      announce(allSelected(total))
     },
   })
 
@@ -216,7 +226,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
         setSelected((current) => {
           const out = new Set(current)
           for (let i = from; i <= to; i++) out.add(rows[i].id)
-          announce(`${plural(out.size)} selected`)
+          announce(t.n(out.size, '{count} conversation selected', '{count} conversations selected', { count: formatNumber(out.size) }))
           return out
         })
       }
@@ -251,7 +261,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
       )}
     >
       <Icon aria-hidden className={cn(compact ? 'size-3' : 'size-3.5', iconClass)} />
-      {label}
+      {t(label)}
     </button>
   )
 
@@ -263,7 +273,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
             <Checkbox
               demo="select-page"
               rowId="header"
-              label={pageSelected || all ? 'Deselect all conversations on this page' : 'Select all conversations on this page'}
+              label={pageSelected || all ? t('Deselect all conversations on this page') : t('Select all conversations on this page')}
               checked={pageSelected || all}
               indeterminate={some && !pageSelected && !all}
               ring={ringId === 'header'}
@@ -275,12 +285,12 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
           )}
           <div className="relative h-full min-w-0 flex-1">
             <div className={cn('absolute inset-0 flex items-center justify-between gap-2', move, barVisible ? 'pointer-events-none opacity-0' : 'opacity-100')} aria-hidden={barVisible} inert={barVisible}>
-              <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[14px]')}>Inbox</h2>
-              <span className={cn('text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12px]')}>{total.toLocaleString('en-US')} conversations</span>
+              <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[14px]')}>{t('Inbox')}</h2>
+              <span className={cn('text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12px]')}>{t('{count} conversations', { count: formatNumber(total) })}</span>
             </div>
-            <div data-demo="action-bar" role="toolbar" aria-label="Selection actions" aria-hidden={!barVisible} inert={!barVisible} className={barClass}>
+            <div data-demo="action-bar" role="toolbar" aria-label={t('Selection actions')} aria-hidden={!barVisible} inert={!barVisible} className={barClass}>
               <span data-demo="count" className={cn('mr-1 font-semibold whitespace-nowrap text-foreground tabular-nums', compact ? 'text-[10px]' : 'text-[13px]')}>
-                {count.toLocaleString('en-US')} selected
+                {t('{count} selected', { count: formatNumber(count) })}
               </span>
               <span aria-hidden className="mr-0.5 text-muted-foreground @max-[559px]/demo:hidden">
                 ·
@@ -303,17 +313,20 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
               {all ? (
                 <>
                   <span>
-                    All <strong className="tabular-nums">{total.toLocaleString('en-US')}</strong> conversations are selected.
+                    {t.rich('All <b>{count}</b> conversations are selected.', { b: (children) => <strong className="tabular-nums">{children}</strong> }, { count: formatNumber(total) })}
                   </span>
                   <button type="button" data-demo="clear-all" inert={!all} onClick={clear} className="rounded-md px-1.5 py-0.5 font-medium text-accent-blue-text underline outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                    Clear selection
+                    {t('Clear selection')}
                   </button>
                 </>
               ) : (
                 <>
                   <span>
-                    All <strong className="tabular-nums">{rows.length}</strong>
-                    <span className="@max-[559px]/demo:hidden"> conversations</span> on this page are selected.
+                    {t.rich(
+                      'All <b>{count}</b><wide> conversations</wide> on this page are selected.',
+                      { b: (children) => <strong className="tabular-nums">{children}</strong>, wide: (children) => <span className="@max-[559px]/demo:hidden">{children}</span> },
+                      { count: rows.length },
+                    )}
                   </span>
                   <button
                     type="button"
@@ -321,12 +334,11 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
                     inert={!showBanner}
                     onClick={() => {
                       setAll(true)
-                      announce(`All ${plural(total)} selected`)
+                      announce(allSelected(total))
                     }}
                     className="rounded-md px-1.5 py-0.5 font-medium text-accent-blue-text underline outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
-                    Select all {total.toLocaleString('en-US')}
-                    <span className="@max-[559px]/demo:sr-only"> conversations</span>
+                    {t.rich('Select all {count}<wide> conversations</wide>', { wide: (children) => <span className="@max-[559px]/demo:sr-only">{children}</span> }, { count: formatNumber(total) })}
                   </button>
                 </>
               )}
@@ -334,7 +346,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
           </div>
         ) : null}
 
-        <div ref={listRef} role="group" aria-label="Conversations" data-demo="list" className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={listRef} role="group" aria-label={t('Conversations')} data-demo="list" className="min-h-0 flex-1 overflow-y-auto">
           {rows.map((row, index) => {
             const isSelected = selected.has(row.id) || all
             return (
@@ -349,7 +361,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
                   <Checkbox
                     demo={`check-${index}`}
                     rowId={`row-${index}`}
-                    label={`Select conversation: ${row.subject}`}
+                    label={t('Select conversation: {subject}', { subject: t(row.subject) })}
                     checked={isSelected}
                     tabIndex={focusIndex === index ? 0 : -1}
                     ring={ringId === `row-${index}`}
@@ -365,22 +377,22 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className={cn('truncate text-foreground', compact ? 'text-[10px]' : 'text-[13px]', row.unread ? 'font-semibold' : 'font-medium')}>{row.subject}</span>
+                    <span className={cn('truncate text-foreground', compact ? 'text-[10px]' : 'text-[13px]', row.unread ? 'font-semibold' : 'font-medium')}>{t(row.subject)}</span>
                     {labelled.has(row.id) ? (
-                      <span className={cn('shrink-0 rounded-full bg-accent-blue/12 font-medium text-accent-blue-text', compact ? 'px-1.5 text-[8px]' : 'px-2 py-px text-[11px]')}>Follow-up</span>
+                      <span className={cn('shrink-0 rounded-full bg-accent-blue/12 font-medium text-accent-blue-text', compact ? 'px-1.5 text-[8px]' : 'px-2 py-px text-[11px]')}>{t('Follow-up')}</span>
                     ) : null}
                   </div>
                   {compact ? null : (
                     <div className="truncate text-[12px] text-muted-foreground">
-                      <span className="text-foreground/80">{row.from}</span> — {row.preview}
+                      <span className="text-foreground/80">{t(row.from)}</span> — {t(row.preview)}
                     </div>
                   )}
                 </div>
                 {enhanced ? (
-                  <span className={cn('shrink-0 text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12px]')}>{row.time}</span>
+                  <span className={cn('shrink-0 text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12px]')}>{t(row.time)}</span>
                 ) : (
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <span className={cn('mr-2 text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12px]')}>{row.time}</span>
+                    <span className={cn('mr-2 text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12px]')}>{t(row.time)}</span>
                     {(
                       [
                         ['archive', ArchiveIcon, 'Archive'],
@@ -391,12 +403,16 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
                         key={kind}
                         type="button"
                         data-demo={`${kind}-${index}`}
-                        aria-label={`${name}: ${row.subject}`}
+                        aria-label={t('{action}: {subject}', { action: t(name), subject: t(row.subject) })}
                         onClick={() => {
                           if (listRef.current) snapshot.current = captureLayout(listRef.current)
                           setRows((current) => current.filter((r) => r.id !== row.id))
                           setTotal((current) => current - 1)
-                          announce(`1 conversation ${kind === 'archive' ? 'archived' : 'deleted'}`)
+                          announce(
+                            kind === 'archive'
+                              ? t.n(1, '{count} conversation archived', '{count} conversations archived')
+                              : t.n(1, '{count} conversation deleted', '{count} conversations deleted'),
+                          )
                         }}
                         className={cn('flex items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'size-6' : 'size-7')}
                       >
@@ -410,10 +426,10 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
           })}
           {rows.length === 0 ? (
             <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 text-center">
-              <span className="text-[13px] text-muted-foreground">Nothing left in this view.</span>
+              <span className="text-[13px] text-muted-foreground">{t('Nothing left in this view.')}</span>
               <button type="button" onClick={restore} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <RotateCcwIcon className="size-3.5" />
-                Restore conversations
+                {t('Restore conversations')}
               </button>
             </div>
           ) : null}

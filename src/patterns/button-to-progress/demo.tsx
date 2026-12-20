@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ButtonToProgressConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Phase = 'idle' | 'contracted' | 'loading' | 'progress' | 'success' | 'error'
 
@@ -131,17 +135,17 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
 
   const caption = baseline
     ? phase === 'success'
-      ? 'Saved to Downloads'
+      ? t('Saved to Downloads')
       : phase === 'error'
-        ? 'Export failed. Try again.'
-        : 'Monthly Report.pdf · 2.4 MB'
+        ? t('Export failed. Try again.')
+        : t('Monthly Report.pdf · 2.4 MB')
     : {
-        idle: 'Monthly Report.pdf · 2.4 MB',
-        contracted: 'Starting export…',
-        loading: 'Preparing export…',
-        progress: `Exporting… ${percent}%`,
-        success: 'Saved to Downloads',
-        error: 'Export failed. Try again.',
+        idle: t('Monthly Report.pdf · 2.4 MB'),
+        contracted: t('Starting export…'),
+        loading: t('Preparing export…'),
+        progress: t('Exporting… {percent}%', { percent }),
+        success: t('Saved to Downloads'),
+        error: t('Export failed. Try again.'),
       }[phase]
 
   const tone = shown === 'success' ? 'success' : shown === 'error' ? 'error' : 'neutral'
@@ -155,8 +159,8 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
               <FileTextIcon className="size-4.5" />
             </span>
             <div className="min-w-0">
-              <div className="truncate text-[13.5px] font-medium">Monthly Report.pdf</div>
-              <div className="text-[12px] text-muted-foreground">Generated today · 2.4 MB</div>
+              <div className="truncate text-[13.5px] font-medium">{'Monthly Report.pdf'}</div>
+              <div className="text-[12px] text-muted-foreground">{t('Generated today · 2.4 MB')}</div>
             </div>
           </div>
         ) : null}
@@ -168,7 +172,7 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
           data-phase={shown}
           aria-busy={busy}
           aria-disabled={phase !== 'idle'}
-          aria-label={busy ? `Exporting, ${percent} percent` : shown === 'success' ? 'Export complete' : shown === 'error' ? 'Export failed' : 'Export report'}
+          aria-label={busy ? t('Exporting, {percent} percent', { percent }) : shown === 'success' ? t('Export complete') : shown === 'error' ? t('Export failed') : t('Export report')}
           onClick={start}
           onPointerEnter={() => setHover(true)}
           onPointerLeave={() => {
@@ -194,7 +198,7 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
           }}
         >
           <span className={cn('absolute inset-0 flex items-center justify-center gap-2 whitespace-nowrap transition-opacity duration-150', shown === 'idle' ? 'opacity-100' : 'opacity-0')}>
-            <DownloadIcon className="size-4" /> Export report
+            <DownloadIcon className="size-4" /> {t('Export report')}
           </span>
           <span className={cn('absolute inset-0 flex items-center justify-center transition-opacity duration-150', shown === 'loading' ? 'opacity-100' : 'opacity-0')}>
             <svg data-demo="spinner" viewBox="0 0 32 32" className="size-7 animate-spin" aria-hidden>
@@ -209,10 +213,10 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
             </svg>
           </span>
           <span className={cn('absolute inset-0 flex items-center justify-center gap-1.5 whitespace-nowrap transition-opacity duration-200', shown === 'success' ? 'opacity-100' : 'opacity-0')}>
-            <CheckIcon className="size-4" strokeWidth={2.5} /> Done
+            <CheckIcon className="size-4" strokeWidth={2.5} /> {t('Done')}
           </span>
           <span className={cn('absolute inset-0 flex items-center justify-center gap-1.5 whitespace-nowrap transition-opacity duration-200', shown === 'error' ? 'opacity-100' : 'opacity-0')}>
-            <XIcon className="size-4" strokeWidth={2.5} /> Failed
+            <XIcon className="size-4" strokeWidth={2.5} /> {t('Failed')}
           </span>
         </button>
 
@@ -241,7 +245,7 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
             className={cn('inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', mode === 'step' && 'invisible')}
             tabIndex={mode === 'step' ? -1 : 0}
           >
-            <RotateCcwIcon className="size-3" /> Reset button
+            <RotateCcwIcon className="size-3" /> {t('Reset button')}
           </button>
         ) : null}
       </div>
@@ -288,7 +292,7 @@ export const script: ScriptFactory<ButtonToProgressConfig> = (b, { config, size 
     b.caption('The original state is restored'),
     b.wait(Math.round(back * 0.5)),
     b.mark(other === 'error' ? 'Error path' : 'Success path'),
-    b.caption(`The ${other} path with the same component`),
+    b.caption(other === 'error' ? 'The error path with the same component' : 'The success path with the same component'),
     b.call(({ api }) => (api.setOutcome as (o: string) => void)(other)),
     ...b.click(BUTTON, { moveDuration: 300 }),
     b.wait(run(other) - 150),

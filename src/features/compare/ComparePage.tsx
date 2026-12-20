@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ArrowLeftRightIcon, Columns2Icon, LinkIcon, PauseIcon, PlayIcon, RotateCcwIcon, SlidersHorizontalIcon, UnlinkIcon } from 'lucide-react'
 import type { AnyPattern, PatternConfig } from '@/registry/types'
-import { PATTERNS, getPattern } from '@/registry/patterns'
+import { usePatternLookup, usePatterns } from '@/registry/localize'
 import { DIFFICULTIES, ENVIRONMENTS, PERFORMANCE_CLASSES, TRIGGERS, MOTION_TYPES } from '@/registry/taxonomy'
 import { DemoStage, useController, useControllerSnapshot } from '@/components/preview/DemoStage'
 import { useDocsModule } from '@/components/preview/demo-module'
@@ -17,24 +17,32 @@ import { ParameterPanel } from '@/features/inspector/ParameterPanel'
 import { loadDocs } from '@/components/preview/demo-module'
 import { SPEEDS } from '@/stores/settings'
 import { cn } from '@/lib/utils'
+import { formatNumber, msg, useT } from '@/i18n'
 
-/** Suggested comparisons (spec §29C). Same-pattern comparisons open the inspector's Compare mode. */
+/**
+ * Suggested comparisons (spec §29C). Same-pattern comparisons open the inspector's Compare mode. Labels and notes
+ * are English source texts, translated where they are shown.
+ */
 const SUGGESTIONS: Array<{ label: string; a: string; b?: string; note?: string }> = [
-  { label: 'Magnetic Button vs. 3D Tilt Card', a: 'magnetic-button', b: 'tilt-card' },
-  { label: 'Position-Based vs. Velocity-Based Tilt', a: 'tilt-card', b: 'velocity-tilt' },
-  { label: 'Skeleton Loading vs. Progress Indication', a: 'skeleton-to-content', b: 'button-to-progress' },
-  { label: 'Shared Element vs. Standard Page Transition', a: 'shared-element-transition', note: 'Opens the before/after comparison inside the pattern.' },
-  { label: 'CSS Transitions vs. Spring Animations', a: 'sliding-indicator', b: 'magnetic-button', note: 'Duration-based easing vs. physics — see also Motion Lab → Curves.' },
-  { label: 'Smooth vs. Instant Scrolling', a: 'smooth-scrolling', note: 'Opens the before/after comparison inside the pattern.' },
-  { label: 'Fitts’s Law vs. Hick–Hyman Law', a: 'fitts-law', b: 'hick-hyman-law' },
-  { label: 'Dropdown Menu vs. Origin-Aware Menu', a: 'dropdown-menu', b: 'origin-aware-menu' },
+  { label: msg('Magnetic Button vs. 3D Tilt Card'), a: 'magnetic-button', b: 'tilt-card' },
+  { label: msg('Position-Based vs. Velocity-Based Tilt'), a: 'tilt-card', b: 'velocity-tilt' },
+  { label: msg('Skeleton Loading vs. Progress Indication'), a: 'skeleton-to-content', b: 'button-to-progress' },
+  { label: msg('Shared Element vs. Standard Page Transition'), a: 'shared-element-transition', note: msg('Opens the before/after comparison inside the pattern.') },
+  { label: msg('CSS Transitions vs. Spring Animations'), a: 'sliding-indicator', b: 'magnetic-button', note: msg('Duration-based easing vs. physics — see also Motion Lab → Curves.') },
+  { label: msg('Smooth vs. Instant Scrolling'), a: 'smooth-scrolling', note: msg('Opens the before/after comparison inside the pattern.') },
+  { label: msg('Fitts’s Law vs. Hick–Hyman Law'), a: 'fitts-law', b: 'hick-hyman-law' },
+  { label: msg('Dropdown Menu vs. Origin-Aware Menu'), a: 'dropdown-menu', b: 'origin-aware-menu' },
 ]
 
 export function ComparePage() {
   const [params, setParams] = useSearchParams()
-  const a = getPattern(params.get('a') ?? '') ?? getPattern('magnetic-button') ?? PATTERNS[0]
-  const bCandidate = getPattern(params.get('b') ?? '')
-  const b = bCandidate && bCandidate.slug !== a.slug ? bCandidate : (getPattern(a.relatedPatterns[0]?.slug) ?? PATTERNS.find((p) => p.slug !== a.slug)!)
+  const t = useT()
+  // Names, descriptions and techniques in the application language.
+  const patterns = usePatterns()
+  const find = usePatternLookup()
+  const a = find(params.get('a') ?? '') ?? find('magnetic-button') ?? patterns[0]
+  const bCandidate = find(params.get('b') ?? '')
+  const b = bCandidate && bCandidate.slug !== a.slug ? bCandidate : (find(a.relatedPatterns[0]?.slug) ?? patterns.find((p) => p.slug !== a.slug)!)
   const defaultSpeed = useSettings((s) => s.defaultSpeed)
   const left = useController({ mode: 'automatic', speed: defaultSpeed })
   const right = useController({ mode: 'automatic', speed: defaultSpeed })
@@ -54,7 +62,7 @@ export function ComparePage() {
     setConfigB({ ...b.defaults })
   }
 
-  const options = useMemo(() => PATTERNS.map((p) => ({ value: p.slug, label: p.name })), [])
+  const options = useMemo(() => patterns.map((p) => ({ value: p.slug, label: p.name })), [patterns])
   const setPair = (nextA: string, nextB: string) => setParams({ a: nextA, b: nextB }, { replace: true })
   const both = [left, right]
   const playing = leftSnap.status === 'playing' || rightSnap.status === 'playing'
@@ -63,35 +71,35 @@ export function ComparePage() {
   return (
     <Page wide>
       <PageHeader
-        title="Compare Patterns"
+        title={t('Compare Patterns')}
         icon={<Columns2Icon />}
-        description="Two live canvases side by side — play them in sync or independently, tune each one, and compare implementation, use cases, accessibility and performance."
+        description={t('Two live canvases side by side — play them in sync or independently, tune each one, and compare implementation, use cases, accessibility and performance.')}
       />
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">Suggested:</span>
+        <span className="text-xs text-muted-foreground">{t('Suggested:')}</span>
         {SUGGESTIONS.map((suggestion) =>
           suggestion.b ? (
             <button
               key={suggestion.label}
               type="button"
               onClick={() => setPair(suggestion.a, suggestion.b!)}
-              title={suggestion.note}
+              title={suggestion.note ? t(suggestion.note) : undefined}
               className={cn(
                 'inline-flex h-7 items-center rounded-full border px-2.5 text-[12.5px] transition-colors hover:bg-secondary',
                 a.slug === suggestion.a && b.slug === suggestion.b ? 'border-(--chip-on-border) bg-(--chip-on) font-semibold' : 'bg-secondary/60',
               )}
             >
-              {suggestion.label}
+              {t(suggestion.label)}
             </button>
           ) : (
             <Link
               key={suggestion.label}
               to={`/patterns/${suggestion.a}?mode=compare`}
-              title={suggestion.note}
+              title={suggestion.note ? t(suggestion.note) : undefined}
               className="inline-flex h-7 items-center rounded-full border bg-secondary/60 px-2.5 text-[12.5px] transition-colors hover:bg-secondary"
             >
-              {suggestion.label}
+              {t(suggestion.label)}
             </Link>
           ),
         )}
@@ -127,26 +135,26 @@ export function ComparePage() {
           }}
         >
           {playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="fill-current" />}
-          {playing ? 'Pause Both' : paused ? 'Resume Both' : 'Play Both'}
+          {playing ? t('Pause Both') : paused ? t('Resume Both') : t('Play Both')}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => both.forEach((c) => c.replay())}>
-          <RotateCcwIcon /> Replay Both
+          <RotateCcwIcon /> {t('Replay Both')}
         </Button>
-        <Tip label={synced ? 'Both canvases start together' : 'Each canvas has its own play button'}>
+        <Tip label={synced ? t('Both canvases start together') : t('Each canvas has its own play button')}>
           <Button variant="ghost" size="sm" aria-pressed={synced} onClick={() => setSynced(!synced)}>
-            {synced ? <LinkIcon /> : <UnlinkIcon />} {synced ? 'Synchronized' : 'Independent'}
+            {synced ? <LinkIcon /> : <UnlinkIcon />} {synced ? t('Synchronized') : t('Independent')}
           </Button>
         </Tip>
         <Button variant="ghost" size="sm" onClick={() => setPair(b.slug, a.slug)}>
-          <ArrowLeftRightIcon /> Swap
+          <ArrowLeftRightIcon /> {t('Swap')}
         </Button>
         <div className="flex-1" />
-        <span className="text-xs text-muted-foreground">Shared speed</span>
+        <span className="text-xs text-muted-foreground">{t('Shared speed')}</span>
         <SegmentedControl
           value={String(leftSnap.speed)}
           onValueChange={(value) => both.forEach((c) => c.setSpeed(Number(value)))}
-          options={SPEEDS.map((s) => ({ value: String(s), label: `${s}×` }))}
-          aria-label="Shared playback speed"
+          options={SPEEDS.map((s) => ({ value: String(s), label: `${formatNumber(s)}×` }))}
+          aria-label={t('Shared playback speed')}
           size="sm"
         />
       </div>
@@ -177,14 +185,15 @@ function CompareColumn({
   isolateFocus: boolean
 }) {
   const snapshot = useControllerSnapshot(controller)
+  const t = useT()
   return (
     <div className="min-w-0">
       <div className="mb-2 flex items-center gap-2">
-        <Select value={pattern.slug} onValueChange={onPatternChange} options={options} aria-label="Pattern" triggerClassName="h-8 font-medium" className="max-h-80" />
+        <Select value={pattern.slug} onValueChange={onPatternChange} options={options} aria-label={t('Pattern')} triggerClassName="h-8 font-medium" className="max-h-80" />
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" aria-label={`Configure ${pattern.name}`}>
-              <SlidersHorizontalIcon /> Configure
+            <Button variant="outline" size="sm" aria-label={t('Configure {name}', { name: pattern.name })}>
+              <SlidersHorizontalIcon /> {t('Configure')}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="max-h-[70vh] w-[300px] overflow-y-auto">
@@ -192,10 +201,11 @@ function CompareColumn({
           </PopoverContent>
         </Popover>
         <Button asChild variant="ghost" size="sm">
-          <Link to={`/patterns/${pattern.slug}`}>Open</Link>
+          <Link to={`/patterns/${pattern.slug}`}>{t('Open')}</Link>
         </Button>
       </div>
-      <div className="relative h-[clamp(300px,46vh,460px)] overflow-hidden rounded-xl ring-1 ring-canvas-border">
+      {/* Never below 400 px, the height every stage layout is written for (docs/PATTERN_AUTHORING.md). */}
+      <div className="relative h-[clamp(400px,46vh,460px)] overflow-hidden rounded-xl ring-1 ring-canvas-border">
         <DemoStage
           key={pattern.slug}
           pattern={pattern}
@@ -203,14 +213,14 @@ function CompareColumn({
           config={config}
           size="stage"
           className="size-full"
-          label={`${pattern.name} preview`}
+          label={t('{name} preview', { name: pattern.name })}
           onTakeOver={pattern.supports.manual ? () => controller.setMode('manual') : undefined}
           isolateFocus={isolateFocus}
         />
         {!synced ? (
           <div className="absolute bottom-2.5 left-2.5 z-30">
             <Button variant="outline" size="xs" className="bg-card/90 backdrop-blur-md" onClick={() => controller.togglePlay()}>
-              {snapshot.status === 'playing' ? 'Pause' : snapshot.status === 'paused' ? 'Resume' : 'Play'}
+              {snapshot.status === 'playing' ? t('Pause') : snapshot.status === 'paused' ? t('Resume') : t('Play')}
             </Button>
           </div>
         ) : null}
@@ -225,30 +235,31 @@ function CompareColumn({
 function ComparisonTable({ a, b }: { a: AnyPattern; b: AnyPattern }) {
   const docsA = useDocsModule(a).module?.documentation
   const docsB = useDocsModule(b).module?.documentation
+  const t = useT()
   const rows: Array<{ label: string; render: (p: AnyPattern, d: typeof docsA) => React.ReactNode }> = [
-    { label: 'What it is', render: (p) => p.description },
-    { label: 'Trigger', render: (p) => `${p.trigger} (${p.classification.triggers.map((t) => TRIGGERS[t]).join(', ')})` },
-    { label: 'Motion', render: (p) => p.classification.motion.map((m) => MOTION_TYPES[m]).join(', ') || '—' },
-    { label: 'Implementation', render: (p) => <List items={p.techniques} /> },
-    { label: 'Technology', render: (p) => p.classification.environments.map((e) => ENVIRONMENTS[e]).join(', ') },
-    { label: 'CSS & APIs', render: (p) => <Mono items={[...p.cssProperties, ...p.jsApis]} /> },
-    { label: 'Use cases', render: (_p, d) => (d ? <List items={d.useCases.map((u) => `${u.context}: ${u.example}`)} /> : <Loading />) },
-    { label: 'Accessibility', render: (_p, d) => (d ? <List items={d.technical.accessibility} /> : <Loading />) },
+    { label: t('What it is'), render: (p) => p.description },
+    { label: t('Trigger'), render: (p) => `${p.trigger} (${p.classification.triggers.map((trigger) => t(TRIGGERS[trigger])).join(', ')})` },
+    { label: t('Motion'), render: (p) => p.classification.motion.map((m) => t(MOTION_TYPES[m])).join(', ') || '—' },
+    { label: t('Implementation'), render: (p) => <List items={p.techniques} /> },
+    { label: t('Technology'), render: (p) => p.classification.environments.map((e) => t(ENVIRONMENTS[e])).join(', ') },
+    { label: t('CSS & APIs'), render: (p) => <Mono items={[...p.cssProperties, ...p.jsApis]} /> },
+    { label: t('Use cases'), render: (_p, d) => (d ? <List items={d.useCases.map((u) => `${u.context}: ${u.example}`)} /> : <Loading />) },
+    { label: t('Accessibility'), render: (_p, d) => (d ? <List items={d.technical.accessibility} /> : <Loading />) },
     {
-      label: 'Performance',
+      label: t('Performance'),
       render: (p, d) => (
         <>
-          <div className="font-medium">{PERFORMANCE_CLASSES[p.classification.performance]}</div>
+          <div className="font-medium">{t(PERFORMANCE_CLASSES[p.classification.performance])}</div>
           <div className="text-muted-foreground">{p.classification.performanceNote}</div>
           {d ? <List items={d.technical.performance} /> : null}
         </>
       ),
     },
-    { label: 'Difficulty', render: (p) => DIFFICULTIES[p.difficulty] },
+    { label: t('Difficulty'), render: (p) => t(DIFFICULTIES[p.difficulty]) },
   ]
   return (
-    <section className="mt-8" aria-label="Side-by-side comparison">
-      <SectionLabel className="mb-3">Side by side</SectionLabel>
+    <section className="mt-8" aria-label={t('Side-by-side comparison')}>
+      <SectionLabel className="mb-3">{t('Side by side')}</SectionLabel>
       <div className="overflow-x-auto rounded-xl bg-card ring-card">
         <table className="w-full min-w-[720px] table-fixed text-left text-[13px]">
           <thead className="border-b">

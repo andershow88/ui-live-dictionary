@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ModalDialogConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Member = { id: string; name: string; initials: string; role: string; tone: string; pending?: boolean }
 
@@ -67,7 +71,7 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
     const address = email.trim()
     if (address) {
       setMembers((list) => [...list, { id: 'pending', name: address, initials: address.slice(0, 2).toUpperCase(), role: 'Invited', tone: 'bg-muted text-muted-foreground', pending: true }])
-      setAnnounce(`Invitation sent to ${address}`)
+      setAnnounce(t('Invitation sent to {address}', { address }))
     }
     setEmail('')
     close()
@@ -111,8 +115,8 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
       <div data-demo="page" inert={open && !baseline} className={cn('flex size-full flex-col', compact ? 'px-3 pt-2.5' : 'px-8 pt-6')}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1 basis-36">
-            <h2 className={cn('truncate font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[17px]')}>Team members</h2>
-            {!compact ? <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">Northwind workspace · {members.length} people</p> : null}
+            <h2 className={cn('truncate font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[17px]')}>{t('Team members')}</h2>
+            {!compact ? <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">{t('Northwind workspace · {count} people', { count: members.length })}</p> : null}
           </div>
           <button
             ref={triggerRef}
@@ -126,14 +130,14 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
             className={cn(buttonBase, 'shrink-0 bg-primary text-primary-foreground', compact ? 'h-7 px-2.5 text-[12px]' : 'h-9 px-3.5 text-[13px]', ring('trigger'))}
           >
             <UserPlusIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-            Invite teammates
+            {t('Invite teammates')}
           </button>
         </div>
 
         {!compact ? (
           <div className="mt-5">
             <label htmlFor={filterId} className="sr-only">
-              Filter members
+              {t('Filter members')}
             </label>
             <input
               id={filterId}
@@ -141,21 +145,21 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
               type="search"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              placeholder="Filter members"
+              placeholder={t('Filter members')}
               {...track('filter')}
               className={cn('h-9 w-full max-w-[280px] rounded-lg border border-border bg-background px-3 text-[13px] outline-none placeholder:text-muted-foreground', ring('filter'), 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-focus')}
             />
           </div>
         ) : null}
 
-        <ul className={cn('flex flex-col', compact ? 'mt-2' : 'mt-4')} aria-label="Members">
+        <ul className={cn('flex flex-col', compact ? 'mt-2' : 'mt-4')} aria-label={t('Members')}>
           {shown.map((member) => (
             <li key={member.id} className={cn('flex items-center gap-3 border-b border-separator', compact ? 'h-9' : 'h-[52px]')}>
               <span className={cn('flex shrink-0 items-center justify-center rounded-full font-semibold', member.tone, compact ? 'size-6 text-[10px]' : 'size-8 text-[11px]')} aria-hidden>
                 {member.initials}
               </span>
               <span className={cn('min-w-0 flex-1 truncate font-medium', compact ? 'text-[12px]' : 'text-[13.5px]')}>{member.name}</span>
-              <span className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]', member.pending && 'italic')}>{member.role}</span>
+              <span className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]', member.pending && 'italic')}>{t(member.role)}</span>
             </li>
           ))}
         </ul>
@@ -202,16 +206,16 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
             </span>
             <div className="min-w-0 flex-1">
               <h3 id={titleId} className={cn('font-semibold tracking-tight', compact ? 'text-[12.5px] leading-6' : 'text-[16px] leading-9')}>
-                Invite teammates
+                {t('Invite teammates')}
               </h3>
               <p id={descId} className={cn('text-muted-foreground', compact ? 'text-[10.5px] leading-tight' : 'mt-0.5 text-[13px] leading-snug')}>
-                They get an email with a link to join Northwind.
+                {t('They get an email with a link to join Northwind.')}
               </p>
             </div>
             <button
               type="button"
               data-demo="close"
-              aria-label="Close dialog"
+              aria-label={t('Close dialog')}
               onClick={close}
               {...track('close')}
               className={cn(buttonBase, 'size-7 shrink-0 text-muted-foreground', ring('close'))}
@@ -222,7 +226,7 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
 
           <div className={compact ? 'mt-2.5' : 'mt-5'}>
             <label htmlFor={emailId} className={cn('block font-medium', compact ? 'mb-1 text-[11px]' : 'mb-1.5 text-[12.5px]')}>
-              Email address
+              {t('Email address')}
             </label>
             <input
               ref={emailRef}
@@ -232,7 +236,7 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
               autoComplete="off"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="name@company.com"
+              placeholder={t('name@company.com')}
               {...track('email')}
               className={cn('w-full rounded-lg border border-border bg-background px-3 outline-none placeholder:text-muted-foreground', compact ? 'h-7 text-[11.5px]' : 'h-9 text-[13px]', ring('email'), 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-focus')}
             />
@@ -248,7 +252,7 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
                 {...track('welcome')}
                 className={cn('size-4 accent-[var(--accent-blue)]', ring('welcome'), 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus')}
               />
-              Send a welcome message
+              {t('Send a welcome message')}
             </label>
           ) : null}
 
@@ -261,7 +265,7 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
               {...track('cancel')}
               className={cn(buttonBase, 'border border-border bg-card', compact ? 'h-7 px-2.5 text-[11.5px]' : 'h-9 px-3.5 text-[13px]', ring('cancel'))}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -270,7 +274,7 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
               {...track('send')}
               className={cn(buttonBase, 'bg-primary text-primary-foreground', compact ? 'h-7 px-2.5 text-[11.5px]' : 'h-9 px-3.5 text-[13px]', ring('send'))}
             >
-              Send invite
+              {t('Send invite')}
             </button>
           </div>
         </div>

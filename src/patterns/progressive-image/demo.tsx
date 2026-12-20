@@ -4,6 +4,10 @@ import { useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import type { ProgressiveImageConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type SceneKind = 'coast' | 'forest' | 'city' | 'dunes' | 'lake'
 type ImageDef = { id: string; kind: SceneKind; alt: string; ratio: string; factor: number; colors: [string, string, string] }
@@ -89,7 +93,7 @@ function Picture({ def, state, enhanced, config, reduced, compact, lazyIdle }: {
   if (!enhanced) {
     // Baseline: no reserved box, no placeholder. The picture appears abruptly and pushes the content below it.
     return loaded ? (
-      <div data-demo="picture" role="img" aria-label={def.alt} className="overflow-hidden rounded-xl" style={{ aspectRatio: ratio }}>
+      <div data-demo="picture" role="img" aria-label={t(def.alt)} className="overflow-hidden rounded-xl" style={{ aspectRatio: ratio }}>
         <Scene kind={def.kind} />
       </div>
     ) : null
@@ -107,11 +111,11 @@ function Picture({ def, state, enhanced, config, reduced, compact, lazyIdle }: {
           transition: `opacity ${fade}ms ease-out`,
         }}
       />
-      <div role="img" aria-label={def.alt} className="absolute inset-0" style={{ opacity: loaded ? 1 : 0, transition: `opacity ${fade}ms ease-out` }}>
+      <div role="img" aria-label={t(def.alt)} className="absolute inset-0" style={{ opacity: loaded ? 1 : 0, transition: `opacity ${fade}ms ease-out` }}>
         <Scene kind={def.kind} />
       </div>
       {!loaded && !compact ? (
-        <span className="absolute bottom-2 left-2 rounded-full bg-card/85 px-2 py-0.5 text-[10px] font-medium text-foreground">{lazyIdle ? 'Not requested yet · below the fold' : 'Loading…'}</span>
+        <span className="absolute bottom-2 left-2 rounded-full bg-card/85 px-2 py-0.5 text-[10px] font-medium text-foreground">{lazyIdle ? t('Not requested yet · below the fold') : t('Loading…')}</span>
       ) : null}
     </div>
   )
@@ -139,7 +143,7 @@ export default function ProgressiveImageDemo({ config, variant, size }: DemoProp
     const wait = Math.round(cfg.current.loadTime * def.factor)
     timers.after(wait, () => {
       setStates((current) => ({ ...current, [def.id]: 'loaded' }))
-      setAnnounce(`Image loaded: ${def.alt}`)
+      setAnnounce(t('Image loaded: {name}', { name: t(def.alt) }))
     })
   }
 
@@ -198,8 +202,8 @@ export default function ProgressiveImageDemo({ config, variant, size }: DemoProp
           <div className="grid grid-cols-[1.25fr_1fr] items-center gap-2.5">
             {picture(items[0])}
             <div className="min-w-0">
-              <div className="text-[8px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">Field notes</div>
-              <div className="mb-1 text-[11px] leading-[14px] font-semibold tracking-tight">A slow week along the northern coast</div>
+              <div className="text-[8px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">{t('Field notes')}</div>
+              <div className="mb-1 text-[11px] leading-[14px] font-semibold tracking-tight">{t('A slow week along the northern coast')}</div>
               {lines(3, ['100%', '92%', '60%'])}
             </div>
           </div>
@@ -209,23 +213,23 @@ export default function ProgressiveImageDemo({ config, variant, size }: DemoProp
         <div className="flex size-full flex-col">
           <div className="flex shrink-0 justify-end px-4 pt-3 pb-1">
             <div data-demo="shift" className="rounded-full border border-border bg-card/95 px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-xs">
-              Content moved: {Math.round(shift)} px
+              {t('Content moved: {distance} px', { distance: Math.round(shift) })}
             </div>
           </div>
-          <div ref={scrollerRef} data-demo="scroller" role="region" tabIndex={0} aria-label="Article" className="min-h-0 w-full flex-1 overflow-y-auto px-6 pt-2 pb-6 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset">
+          <div ref={scrollerRef} data-demo="scroller" role="region" tabIndex={0} aria-label={t('Article')} className="min-h-0 w-full flex-1 overflow-y-auto px-6 pt-2 pb-6 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset">
             <article className="mx-auto max-w-[540px]">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">Field notes</div>
-              <h2 className="mt-1 text-[22px] leading-7 font-semibold tracking-tight">A slow week along the northern coast</h2>
-              <p className="mt-1 text-[12px] text-muted-foreground">By Elena Marsh · 6 min read</p>
-              <p className="mt-4 text-[14px] leading-6">We left before sunrise, when the road was still empty and the harbour lights were reflected in the water. The plan was simple: follow the coast for a week and stop wherever the light was good.</p>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">{t('Field notes')}</div>
+              <h2 className="mt-1 text-[22px] leading-7 font-semibold tracking-tight">{t('A slow week along the northern coast')}</h2>
+              <p className="mt-1 text-[12px] text-muted-foreground">{t('By Elena Marsh · 6 min read')}</p>
+              <p className="mt-4 text-[14px] leading-6">{t('We left before sunrise, when the road was still empty and the harbour lights were reflected in the water. The plan was simple: follow the coast for a week and stop wherever the light was good.')}</p>
               <figure className="mt-4" data-demo="hero">
                 {picture(IMAGES[0])}
-                <figcaption className="mt-1.5 text-[11px] text-muted-foreground">The first morning, looking east from the cliff path.</figcaption>
+                <figcaption className="mt-1.5 text-[11px] text-muted-foreground">{t('The first morning, looking east from the cliff path.')}</figcaption>
               </figure>
-              <p className="mt-4 text-[14px] leading-6" data-demo="below-hero">By the third day the landscape had changed completely. The cliffs gave way to dunes, and the dunes to pine forest, and every stop asked for a slower pace than the one before.</p>
-              <h3 className="mt-6 mb-2 text-[15px] font-semibold tracking-tight">Gallery</h3>
+              <p className="mt-4 text-[14px] leading-6" data-demo="below-hero">{t('By the third day the landscape had changed completely. The cliffs gave way to dunes, and the dunes to pine forest, and every stop asked for a slower pace than the one before.')}</p>
+              <h3 className="mt-6 mb-2 text-[15px] font-semibold tracking-tight">{t('Gallery')}</h3>
               <div className="grid grid-cols-2 gap-3" data-demo="gallery">{IMAGES.slice(1).map(picture)}</div>
-              <p ref={footerRef} className="mt-5 text-[14px] leading-6">Next week: the inland route, and what we would pack differently.</p>
+              <p ref={footerRef} className="mt-5 text-[14px] leading-6">{t('Next week: the inland route, and what we would pack differently.')}</p>
             </article>
           </div>
         </div>

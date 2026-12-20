@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 /** "Add to Collection" — toggles membership and creates collections inline (spec §14). */
 export function AddToCollectionMenu({ slug, name, variant = 'button' }: { slug: string; name: string; variant?: 'button' | 'icon' | 'inline' }) {
@@ -19,26 +20,31 @@ export function AddToCollectionMenu({ slug, name, variant = 'button' }: { slug: 
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const memberOf = collections.filter((c) => c.slugs.includes(slug))
+  const t = useT()
 
   const toggle = (id: string, collectionName: string, member: boolean) => {
     if (member) {
       removeFromCollection(id, slug)
-      toast(`Removed from “${collectionName}”`)
+      toast(t('Removed from “{collection}”', { collection: collectionName }))
     } else {
       addToCollection(id, slug)
-      toast.success(`Added to “${collectionName}”`)
+      toast.success(t('Added to “{collection}”', { collection: collectionName }))
     }
   }
 
   const trigger =
     variant === 'icon' ? (
-      <Button variant="ghost" size="icon-sm" aria-label="Add to collection" className={cn(memberOf.length && 'text-accent-blue-text')}>
+      <Button variant="ghost" size="icon-sm" aria-label={t('Add to collection')} className={cn(memberOf.length && 'text-accent-blue-text')}>
         <FolderPlusIcon />
       </Button>
     ) : (
       <Button variant="outline" size="sm" className={cn(variant === 'inline' && 'w-full justify-start')}>
         <FolderPlusIcon />
-        {memberOf.length ? `In ${memberOf.length === 1 ? `“${memberOf[0].name}”` : `${memberOf.length} collections`}` : 'Add to Collection'}
+        {memberOf.length
+          ? memberOf.length === 1
+            ? t('In “{collection}”', { collection: memberOf[0].name })
+            : t('In {count} collections', { count: memberOf.length })
+          : t('Add to Collection')}
       </Button>
     )
 
@@ -46,15 +52,15 @@ export function AddToCollectionMenu({ slug, name, variant = 'button' }: { slug: 
     <>
       <DropdownMenu>
         {variant === 'icon' ? (
-          <Tip label="Add to collection">
+          <Tip label={t('Add to collection')}>
             <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
           </Tip>
         ) : (
           <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
         )}
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuLabel>Collections</DropdownMenuLabel>
-          {collections.length === 0 ? <div className="px-2 pb-1.5 text-[13px] text-muted-foreground">No collections yet.</div> : null}
+          <DropdownMenuLabel>{t('Collections')}</DropdownMenuLabel>
+          {collections.length === 0 ? <div className="px-2 pb-1.5 text-[13px] text-muted-foreground">{t('No collections yet.')}</div> : null}
           {collections.map((collection) => {
             const member = collection.slugs.includes(slug)
             return (
@@ -67,11 +73,11 @@ export function AddToCollectionMenu({ slug, name, variant = 'button' }: { slug: 
           })}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => (setNewName(''), setCreating(true))}>
-            <PlusIcon /> New Collection…
+            <PlusIcon /> {t('New Collection…')}
           </DropdownMenuItem>
           {collections.length ? (
             <DropdownMenuItem asChild>
-              <Link to="/collections">Manage Collections</Link>
+              <Link to="/collections">{t('Manage Collections')}</Link>
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuContent>
@@ -79,7 +85,7 @@ export function AddToCollectionMenu({ slug, name, variant = 'button' }: { slug: 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>New collection</DialogTitle>
+            <DialogTitle>{t('New collection')}</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(event) => {
@@ -88,18 +94,18 @@ export function AddToCollectionMenu({ slug, name, variant = 'button' }: { slug: 
               if (!trimmed) return
               createCollection(trimmed, [slug])
               setCreating(false)
-              toast.success(`Created “${trimmed}” with ${name}`)
+              toast.success(t('Created “{collection}” with {name}', { collection: trimmed, name }))
             }}
           >
             <DialogBody>
-              <Input autoFocus value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="e.g. MyUsage Enhancements" aria-label="Collection name" maxLength={80} />
+              <Input autoFocus value={newName} onChange={(event) => setNewName(event.target.value)} placeholder={t('e.g. MyUsage Enhancements')} aria-label={t('Collection name')} maxLength={80} />
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setCreating(false)}>
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button type="submit" disabled={!newName.trim()}>
-                Create
+                {t('Create')}
               </Button>
             </DialogFooter>
           </form>

@@ -2,11 +2,16 @@ import { useId, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { CheckCircle2Icon, FileIcon, FileTextIcon, ImageIcon, RotateCcwIcon, UploadCloudIcon, XCircleIcon, XIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoFrame, useReducedMotionAlternative } from '@/engine'
+import { capturePointer, releasePointer, screenScale, useDemoFrame, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber, formatPercent } from '@/i18n'
 import type { FileDropzoneConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Only these three values of a File are ever read: name, type and size. */
 export type FileSpec = { name: string; type: string; size: number }
@@ -16,7 +21,8 @@ const ACCEPT_TYPES = ['application/pdf', 'image/png', 'image/jpeg']
 const MB = 1024 * 1024
 
 export function formatSize(bytes: number): string {
-  if (bytes >= MB) return `${(bytes / MB).toFixed(bytes >= 10 * MB ? 0 : 1)} MB`
+  const digits = bytes >= 10 * MB ? 0 : 1
+  if (bytes >= MB) return `${formatNumber(bytes / MB, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })} MB`
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
@@ -29,8 +35,8 @@ export function extensionOf(name: string): string {
 export function validateFile(file: FileSpec, maxSizeMb: number): string | null {
   const extension = extensionOf(file.name)
   const typeOk = file.type ? ACCEPT_TYPES.includes(file.type) : ACCEPT_EXTENSIONS.includes(extension)
-  if (!typeOk) return `${extension ? extension.slice(1).toUpperCase() : 'This'} files aren’t supported`
-  if (file.size > maxSizeMb * MB) return `${formatSize(file.size)} is over the ${maxSizeMb} MB limit`
+  if (!typeOk) return extension ? t('{type} files aren’t supported', { type: extension.slice(1).toUpperCase() }) : t('This files aren’t supported')
+  if (file.size > maxSizeMb * MB) return t('{size} is over the {limit} MB limit', { size: formatSize(file.size), limit: maxSizeMb })
   return null
 }
 
@@ -52,7 +58,7 @@ function iconFor(spec: FileSpec): LucideIcon {
   return FileIcon
 }
 
-type Drag = { id: string; originX: number; originY: number; dx: number; dy: number; rejectReason: string | null }
+type Drag = { id: string; originX: number; originY: number; dx: number; dy: number; scale: number; rejectReason: string | null }
 
 export default function FileDropzoneDemo({ config, variant, size }: DemoProps<FileDropzoneConfig>) {
   const uid = useId()
@@ -90,11 +96,11 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
         const duration = Math.max(1100, (item.spec.size / MB / config.speed) * 1000)
         const progress = Math.min(100, item.progress + (dt / duration) * 100)
         if (item.failAt !== undefined && progress >= item.failAt) {
-          events.push(`${item.spec.name} failed at ${item.failAt} percent`)
+          events.push(t('{name} failed at {percent} percent', { name: item.spec.name, percent: item.failAt }))
           return { ...item, progress: item.failAt, status: 'error' as const }
         }
         if (progress >= 100) {
-          events.push(`${item.spec.name} uploaded`)
+          events.push(t('{name} uploaded', { name: item.spec.name }))
           return { ...item, progress: 100, status: 'done' as const }
         }
         return { ...item, progress }
@@ -114,17 +120,17 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
     const rejected = added.filter((item) => item.status === 'rejected')
     const accepted = added.length - rejected.length
     setAnnounce(
-      [accepted ? `${accepted} ${accepted === 1 ? 'file' : 'files'} uploading` : '', ...rejected.map((item) => `${item.spec.name} rejected: ${item.reason}`)].filter(Boolean).join('. '),
+      [accepted ? t.n(accepted, '{count} file uploading', '{count} files uploading') : '', ...rejected.map((item) => t('{name} rejected: {reason}', { name: item.spec.name, reason: item.reason ?? '' }))].filter(Boolean).join('. '),
     )
   }
 
   const retry = (id: number) => {
     update((current) => current.map((item) => (item.id === id ? { ...item, status: 'uploading', progress: 0, attempt: item.attempt + 1, failAt: undefined } : item)))
-    setAnnounce('Retrying upload')
+    setAnnounce(t('Retrying upload'))
   }
   const cancel = (id: number) => {
     update((current) => current.map((item) => (item.id === id ? { ...item, status: 'canceled' } : item)))
-    setAnnounce('Upload canceled')
+    setAnnounce(t('Upload canceled'))
   }
   const remove = (id: number) => update((current) => current.filter((item) => item.id !== id))
 
@@ -138,7 +144,9 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
     if (event.button !== 0 || dragRef.current) return
     capturePointer(event)
     const spec = TRAY.find((file) => file.id === id)!
-    const next: Drag = { id, originX: event.clientX, originY: event.clientY, dx: 0, dy: 0, rejectReason: validateFile(spec, config.maxSizeMb) }
+    // The tray is never transformed itself, so it gives the stage's scale (screen pixels per layout pixel).
+    const scale = screenScale(event.currentTarget.parentElement)
+    const next: Drag = { id, originX: event.clientX, originY: event.clientY, dx: 0, dy: 0, scale, rejectReason: validateFile(spec, config.maxSizeMb) }
     dragRef.current = next
     setReturning(null)
     setDrag(next)
@@ -147,7 +155,8 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
   const onCardMove = (event: ReactPointerEvent<HTMLElement>) => {
     const current = dragRef.current
     if (!current) return
-    const next = { ...current, dx: event.clientX - current.originX, dy: event.clientY - current.originY }
+    // The card follows the pointer: the screen distance becomes a translate in layout pixels.
+    const next = { ...current, dx: (event.clientX - current.originX) / current.scale, dy: (event.clientY - current.originY) / current.scale }
     dragRef.current = next
     setDrag(next)
     if (enhanced) {
@@ -177,7 +186,7 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
     // Types are readable during the drag; names and sizes only after the drop.
     const allWrong = items.length > 0 && items.every((item) => item.type !== '' && !ACCEPT_TYPES.includes(item.type))
     setOver(allWrong ? 'reject' : 'accept')
-    setOverHint(allWrong ? 'Only PDF, PNG and JPG files are accepted' : '')
+    setOverHint(allWrong ? t('Only PDF, PNG and JPG files are accepted') : '')
   }
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
     if (!event.dataTransfer?.types.includes('Files')) return
@@ -206,7 +215,7 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
 
   const trayPanel = (
     <div data-demo="tray" className={cn('shrink-0', compact ? 'flex w-[118px] flex-col gap-1.5' : 'grid grid-cols-2 gap-2 @max-[519px]/demo:[@container_demo_(max-height:440px)]:grid-cols-4 @min-[520px]/demo:flex @min-[520px]/demo:w-[210px] @min-[520px]/demo:flex-col')}>
-      <div className={cn('px-0.5 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase', !compact && 'col-span-2 @max-[519px]/demo:[@container_demo_(max-height:440px)]:col-span-4')}>Downloads</div>
+      <div className={cn('px-0.5 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase', !compact && 'col-span-2 @max-[519px]/demo:[@container_demo_(max-height:440px)]:col-span-4')}>{t('Downloads')}</div>
       {tray.map((spec) => {
         const Icon = iconFor(spec)
         const dragging = drag?.id === spec.id
@@ -244,7 +253,7 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
   )
 
   const list = visibleItems.length > 0 ? (
-    <ul data-demo="list" aria-label="Uploads" className={cn('flex flex-col', compact ? 'gap-1' : 'gap-1.5 @max-[519px]/demo:[&>li:nth-last-child(n+4)]:hidden [@container_demo_(max-height:440px)]:[&>li:nth-last-child(n+4)]:hidden')}>
+    <ul data-demo="list" aria-label={t('Uploads')} className={cn('flex flex-col', compact ? 'gap-1' : 'gap-1.5 @max-[519px]/demo:[&>li:nth-last-child(n+4)]:hidden [@container_demo_(max-height:440px)]:[&>li:nth-last-child(n+4)]:hidden')}>
       {visibleItems.map((item) => {
         const Icon = iconFor(item.spec)
         const bad = item.status === 'error' || item.status === 'rejected'
@@ -268,7 +277,7 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
                 <div className="mt-1 flex items-center gap-2">
                   <div
                     role="progressbar"
-                    aria-label={`Uploading ${item.spec.name}`}
+                    aria-label={t('Uploading {name}', { name: item.spec.name })}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(item.progress)}
@@ -276,31 +285,31 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
                   >
                     <div className="h-full rounded-full bg-accent-blue" style={{ width: `${item.progress}%` }} />
                   </div>
-                  <span className="w-8 text-right text-[11px] text-muted-foreground tabular-nums">{Math.round(item.progress)}%</span>
+                  <span className="w-8 text-right text-[11px] text-muted-foreground tabular-nums">{formatPercent(Math.round(item.progress) / 100)}</span>
                 </div>
               ) : (
                 <div className={cn('truncate', compact ? 'text-[10.5px] leading-tight' : 'text-[11.5px]', bad ? 'font-medium text-error' : 'text-muted-foreground')}>
-                  {item.status === 'done' && `Uploaded · ${formatSize(item.spec.size)}`}
+                  {item.status === 'done' && t('Uploaded · {size}', { size: formatSize(item.spec.size) })}
                   {item.status === 'rejected' && item.reason}
-                  {item.status === 'error' && `Upload interrupted at ${Math.round(item.progress)}%`}
-                  {item.status === 'canceled' && 'Canceled'}
+                  {item.status === 'error' && t('Upload interrupted at {percent}', { percent: formatPercent(Math.round(item.progress) / 100) })}
+                  {item.status === 'canceled' && t('Canceled')}
                 </div>
               )}
             </div>
             {item.status === 'uploading' ? (
               <RowButton onClick={() => cancel(item.id)} data-demo="cancel" compact={compact}>
-                Cancel
+                {t('Cancel')}
               </RowButton>
             ) : null}
             {item.status === 'error' || item.status === 'canceled' ? (
               <RowButton onClick={() => retry(item.id)} data-demo="retry" compact={compact} icon={<RotateCcwIcon className="size-3" aria-hidden />}>
-                Retry
+                {t('Retry')}
               </RowButton>
             ) : null}
             {item.status === 'rejected' ? (
               <button
                 type="button"
-                aria-label={`Remove ${item.spec.name}`}
+                aria-label={t('Remove {name}', { name: item.spec.name })}
                 onClick={() => remove(item.id)}
                 className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
@@ -341,14 +350,14 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
         {over === 'reject' ? <XCircleIcon className={compact ? 'size-3.5' : 'size-5'} aria-hidden /> : <UploadCloudIcon className={compact ? 'size-3' : 'size-5'} aria-hidden />}
       </span>
       <div id={`${uid}-title`} className={cn('font-semibold text-foreground', compact ? 'text-[11.5px]' : 'text-[13.5px]')}>
-        {over === 'accept' ? 'Release to upload' : over === 'reject' ? 'Can’t upload this file' : 'Drop files to upload'}
+        {over === 'accept' ? t('Release to upload') : over === 'reject' ? t('Can’t upload this file') : t('Drop files to upload')}
       </div>
       <div
         id={`${uid}-hint`}
         data-demo="hint"
         className={cn(compact ? 'text-[10.5px] leading-tight' : 'text-[12px]', over === 'reject' ? 'font-medium text-error' : 'text-muted-foreground')}
       >
-        {over === 'reject' && overHint ? overHint : compact ? `PDF, PNG, JPG · ${config.maxSizeMb} MB max` : `PDF, PNG or JPG · up to ${config.maxSizeMb} MB`}
+        {over === 'reject' && overHint ? overHint : compact ? t('PDF, PNG, JPG · {max} MB max', { max: config.maxSizeMb }) : t('PDF, PNG or JPG · up to {max} MB', { max: config.maxSizeMb })}
       </div>
       <div className="relative mt-0.5">
         <input id={`${uid}-file`} type="file" multiple accept={ACCEPT_EXTENSIONS.join(',')} onChange={onBrowse} className="peer sr-only" />
@@ -360,7 +369,7 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
             compact ? 'h-6 px-2 text-[11px]' : 'h-8 px-3 text-[12.5px]',
           )}
         >
-          Browse files
+          {t('Browse files')}
         </label>
       </div>
     </div>
@@ -369,10 +378,10 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
   const baselineZone = (
     <div data-demo="zone" className={cn('rounded-lg border border-border bg-card', compact ? 'p-2' : 'p-4')}>
       <label htmlFor={`${uid}-plain`} className={cn('mb-1.5 block font-medium text-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>
-        Attachment
+        {t('Attachment')}
       </label>
       <input id={`${uid}-plain`} data-demo="browse" type="file" className={cn('w-full text-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')} />
-      {!compact ? <p className="mt-2 text-[11.5px] text-muted-foreground">Dropping a file here gives no feedback: no preview of what will happen, no validation, no progress.</p> : null}
+      {!compact ? <p className="mt-2 text-[11.5px] text-muted-foreground">{t('Dropping a file here gives no feedback: no preview of what will happen, no validation, no progress.')}</p> : null}
     </div>
   )
 
@@ -381,11 +390,11 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
       <div className={cn('flex size-full', compact ? 'gap-3 p-3' : 'flex-col gap-4 p-4 pt-10 [@container_demo_(max-height:440px)]:gap-3 [@container_demo_(max-height:440px)]:pt-8 @min-[520px]/demo:flex-row @min-[520px]/demo:gap-6 @min-[520px]/demo:p-6')}>
         {trayPanel}
         <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-1.5' : 'gap-3')}>
-          {!compact ? <div className="px-0.5 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase [@container_demo_(max-height:440px)]:hidden">Upload to Project Assets</div> : <div className="h-[14px] px-0.5 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">Upload</div>}
+          {!compact ? <div className="px-0.5 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase [@container_demo_(max-height:440px)]:hidden">{t('Upload to Project Assets')}</div> : <div className="h-[14px] px-0.5 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">{t('Upload')}</div>}
           {enhanced ? enhancedZone : baselineZone}
           {enhanced ? list : null}
           {!compact && enhanced ? (
-            <p className="mt-auto hidden px-0.5 text-[11px] text-tertiary @min-[520px]/demo:block">Simulated upload: only file names, types and sizes are read. Nothing leaves your browser.</p>
+            <p className="mt-auto hidden px-0.5 text-[11px] text-tertiary @min-[520px]/demo:block">{t('Simulated upload: only file names, types and sizes are read. Nothing leaves your browser.')}</p>
           ) : null}
         </div>
       </div>

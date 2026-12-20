@@ -6,9 +6,12 @@ import type { LearningState, PersonalStatus } from '@/registry/taxonomy'
 import { STORAGE_PREFIX, asNumber, asString, asStringArray, createId, isRecord, safeStorage } from '@/lib/storage'
 import type { LibraryFilters } from './filters'
 import { sanitizeFilters } from './filters'
+import { translate } from '@/i18n/core'
 
 /**
- * Personal, locally persisted data (spec §14, §29G, §29I, §29J, §33). No account required.
+ * Personal, locally persisted data (spec §14, §29G, §29I, §29J, §33). No account required. Names are the user's
+ * and never translated; a name the application makes up (an untitled collection, a copy) is written in the
+ * language that is active when it is created.
  */
 
 export interface Collection {
@@ -231,7 +234,7 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
       setLearning: (slug, learningState) => set((state) => ({ learning: { ...state.learning, [slug]: learningState } })),
       createCollection: (name, slugs = []) => {
         const now = Date.now()
-        const collection: Collection = { id: createId('col'), name: name.trim().slice(0, 80) || 'Untitled Collection', slugs: Array.from(new Set(slugs)), createdAt: now, updatedAt: now }
+        const collection: Collection = { id: createId('col'), name: name.trim().slice(0, 80) || translate('Untitled Collection'), slugs: Array.from(new Set(slugs)), createdAt: now, updatedAt: now }
         set((state) => ({ collections: [...state.collections, collection] }))
         return collection
       },
@@ -257,7 +260,7 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
         })),
       savePreset: (slug, name, values) => {
         const now = Date.now()
-        const preset: SavedPreset = { id: createId('preset'), name: name.trim().slice(0, 80) || 'Untitled Preset', values: sanitizeValues(values), createdAt: now, updatedAt: now }
+        const preset: SavedPreset = { id: createId('preset'), name: name.trim().slice(0, 80) || translate('Untitled Preset'), values: sanitizeValues(values), createdAt: now, updatedAt: now }
         set((state) => ({ presets: { ...state.presets, [slug]: [...(state.presets[slug] ?? []), preset] } }))
         return preset
       },
@@ -271,7 +274,7 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
       duplicatePreset: (slug, id) => {
         const source = (get().presets[slug] ?? []).find((p) => p.id === id)
         if (!source) return null
-        return get().savePreset(slug, `${source.name} Copy`, source.values)
+        return get().savePreset(slug, translate('{name} Copy', { name: source.name }), source.values)
       },
       deletePreset: (slug, id) =>
         set((state) => ({ presets: { ...state.presets, [slug]: (state.presets[slug] ?? []).filter((p) => p.id !== id) } })),
@@ -280,7 +283,7 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
         const names = new Set(existing.map((p) => p.name))
         const added = presets.map((p) => {
           let name = p.name
-          while (names.has(name)) name = `${name} (Imported)`
+          while (names.has(name)) name = translate('{name} (Imported)', { name })
           names.add(name)
           return { ...p, id: createId('preset'), name }
         })
@@ -288,7 +291,7 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
         return added.length
       },
       saveFilter: (name, filters, query) => {
-        const saved: SavedFilter = { id: createId('filter'), name: name.trim().slice(0, 80) || 'Saved Filter', filters, query, createdAt: Date.now() }
+        const saved: SavedFilter = { id: createId('filter'), name: name.trim().slice(0, 80) || translate('Saved Filter'), filters, query, createdAt: Date.now() }
         set((state) => ({ savedFilters: [...state.savedFilters, saved] }))
         return saved
       },
@@ -314,7 +317,7 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
           const notes = { ...state.notes }
           for (const [slug, note] of Object.entries(data.notes ?? {})) {
             if (!notes[slug]) notes[slug] = note
-            else if (notes[slug].text !== note.text) notes[slug] = { text: `${notes[slug].text}\n\n— Imported —\n${note.text}`, updatedAt: Date.now() }
+            else if (notes[slug].text !== note.text) notes[slug] = { text: `${notes[slug].text}\n\n${translate('— Imported —')}\n${note.text}`, updatedAt: Date.now() }
           }
           const presets = { ...state.presets }
           for (const [slug, list] of Object.entries(data.presets ?? {})) {

@@ -1,0 +1,123 @@
+import type { Dictionary } from '@/i18n'
+import type { Keep } from '@/i18n/demo'
+
+export default {
+  // Month and weekday names; the two-letter weekdays are the German calendar abbreviations.
+  January: 'Januar',
+  February: 'Februar',
+  March: 'März',
+  April: 'April',
+  May: 'Mai',
+  June: 'Juni',
+  July: 'Juli',
+  August: 'August',
+  September: 'September',
+  October: 'Oktober',
+  November: 'November',
+  December: 'Dezember',
+  Sunday: 'Sonntag',
+  Monday: 'Montag',
+  Tuesday: 'Dienstag',
+  Wednesday: 'Mittwoch',
+  Thursday: 'Donnerstag',
+  Friday: 'Freitag',
+  Saturday: 'Samstag',
+  Su: 'So',
+  Mo: 'Mo',
+  Tu: 'Di',
+  We: 'Mi',
+  Th: 'Do',
+  Fr: 'Fr',
+  Sa: 'Sa',
+
+  // Field formats: German writes the day-first date with dots (22.12.2026) and spells the hint TT.MM.JJJJ.
+  'DD/MM/YYYY': 'TT.MM.JJJJ',
+  'MM/DD/YYYY': 'MM/TT/JJJJ',
+  'YYYY-MM-DD': 'JJJJ-MM-TT',
+  '{day}/{month}/{year}': '{day}.{month}.{year}',
+  '{month}/{day}/{year}': '{month}/{day}/{year}',
+
+  // Dates in words: “Tuesday, 22 December 2026” → „Dienstag, 22. Dezember 2026“
+  '{weekday}, {day} {month} {year}': '{weekday}, {day}. {month} {year}',
+  '{day} {month} {year}': '{day}. {month} {year}',
+  '{month} {year}': '{month} {year}',
+  today: 'heute',
+  tomorrow: 'morgen',
+  'in {count} day': 'in {count} Tag',
+  'in {count} days': 'in {count} Tagen',
+  '{count} day ago': 'vor {count} Tag',
+  '{count} days ago': 'vor {count} Tagen',
+
+  // Unavailable days and messages
+  'in the past': 'in der Vergangenheit',
+  'no deliveries on Sundays': 'sonntags keine Lieferung',
+  'Enter the date as {format}, for example {example}.': 'Gib das Datum als {format} ein, zum Beispiel {example}.',
+  'There is no month {month}. Use a number from 1 to 12.': 'Einen Monat {month} gibt es nicht. Verwende eine Zahl von 1 bis 12.',
+  '{month} {year} has only {count} days.': '{month} {year} hat nur {count} Tage.',
+  '{date} is in the past. Choose today or a later day.': 'Der {date} liegt in der Vergangenheit. Wähle heute oder einen späteren Tag.',
+  '{date} is a Sunday. We deliver Monday to Saturday.': 'Der {date} ist ein Sonntag. Wir liefern montags bis samstags.',
+  '{date} is unavailable: {reason}.': '{date} ist nicht verfügbar: {reason}.',
+  'Delivery date: {date}': 'Liefertermin: {date}',
+  'Delivery date cleared': 'Liefertermin geleert',
+
+  // Calendar
+  '{date}, today': '{date}, heute',
+  '{date}, selected': '{date}, ausgewählt',
+  '{date}, unavailable: {reason}': '{date}, nicht verfügbar: {reason}',
+  'Choose a delivery date': 'Liefertermin auswählen',
+  'Previous month': 'Vorheriger Monat',
+  'Next month': 'Nächster Monat',
+  Wk: 'KW',
+  Week: 'Kalenderwoche',
+  'Week {week}': 'Kalenderwoche {week}',
+  Today: 'Heute',
+  Clear: 'Leeren',
+  Done: 'Fertig',
+
+  // Checkout form
+  Delivery: 'Lieferung',
+  'Choose the day your order should arrive.': 'Wähle den Tag, an dem deine Bestellung ankommen soll.',
+  'Delivery date': 'Liefertermin',
+  'Choose date': 'Datum wählen',
+  'Format {format}. We deliver Monday to Saturday.': 'Format {format}. Wir liefern montags bis samstags.',
+  'Delivery scheduled': 'Lieferung eingeplant',
+  Arrives: 'Ankunft',
+  'Arrives {when}': 'Ankunft {when}',
+  'Earliest available day': 'Frühestmöglicher Tag',
+  'Delivery scheduled for the earliest available day': 'Lieferung für den frühestmöglichen Tag eingeplant',
+  'Delivery scheduled for {date}': 'Lieferung eingeplant für {date}',
+  Continue: 'Weiter',
+  'Order summary': 'Bestellübersicht',
+  'Oak Desk Lamp': 'Schreibtischlampe Eiche',
+  'Linen Lampshade': 'Lampenschirm Leinen',
+  '$89.00': '89,00 $',
+  '$34.00': '34,00 $',
+  Free: 'Kostenlos',
+  Total: 'Gesamt',
+  '$123.00': '123,00 $',
+
+  // Baseline
+  'Enter a delivery date.': 'Gib einen Liefertermin ein.',
+  'Enter a valid date as {format}.': 'Gib ein gültiges Datum als {format} ein.',
+  'We can’t deliver on this date. Choose another day.': 'An diesem Tag können wir nicht liefern. Wähle einen anderen Tag.',
+  'Not scheduled yet': 'Noch nicht eingeplant',
+
+  // Script
+  Open: 'Öffnen',
+  'The calendar button opens a month grid': 'Der Kalender-Button öffnet ein Monatsraster',
+  'Past days and Sundays are unavailable, and each says why to screen readers': 'Vergangene Tage und Sonntage sind nicht verfügbar, und jeder Tag nennt Screenreadern den Grund',
+  'Sundays are unavailable, and each says why to screen readers': 'Sonntage sind nicht verfügbar, und jeder nennt Screenreadern den Grund',
+  Choose: 'Auswählen',
+  'Clicking a day fills the field and closes the calendar': 'Ein Klick auf einen Tag füllt das Feld und schließt den Kalender',
+  'Clicking a day fills the field; the calendar stays open': 'Ein Klick auf einen Tag füllt das Feld; der Kalender bleibt offen',
+  Keyboard: 'Tastatur',
+  'Arrow keys move by day and week, Page Down by month, Enter chooses': 'Pfeiltasten springen tage- und wochenweise, Bild ab monatsweise, Enter wählt aus',
+  'Page Down shows the next month on the same day': 'Bild ab zeigt den nächsten Monat am selben Tag',
+  Type: 'Eintippen',
+  'A typed date is checked on Enter': 'Ein eingetipptes Datum wird bei Enter geprüft',
+  'The message says what is wrong, not just “invalid date”': 'Die Meldung sagt, was falsch ist, statt nur „ungültiges Datum“',
+  'The calendar opens at the typed date': 'Der Kalender öffnet sich beim eingetippten Datum',
+} satisfies Dictionary
+
+/** Field values (22.12.2026, 2026-12-22) and week numbers are computed and contain no words. */
+export const keep: Keep = []

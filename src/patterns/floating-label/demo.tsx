@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { FloatingLabelConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type FieldKey = 'name' | 'email' | 'company'
 type Values = Record<FieldKey, string>
@@ -104,7 +108,7 @@ function Field({
         type={field.type}
         value={value}
         required={field.required}
-        placeholder={baseline ? field.label : undefined}
+        placeholder={baseline ? t(field.label) : undefined}
         // The demo opts out of browser autofill; the documented implementation keeps autocomplete tokens and handles :autofill.
         autoComplete="off"
         spellCheck={false}
@@ -132,7 +136,7 @@ function Field({
           )}
           style={labelStyle}
         >
-          {field.label}
+          {t(field.label)}
         </label>
       )}
     </div>
@@ -167,9 +171,9 @@ export default function FloatingLabelDemo({ config, variant, size }: DemoProps<F
       >
         <div className={compact ? '' : 'mb-1'}>
           <h2 id={titleId} className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[13px]' : 'text-[18px] [@container_demo_(max-height:440px)]:text-[16px]')}>
-            Create your account
+            {t('Create your account')}
           </h2>
-          {compact ? null : <p className="mt-0.5 text-[13px] text-muted-foreground [@container_demo_(max-height:440px)]:text-[12.5px]">We use these details to set up your workspace.</p>}
+          {compact ? null : <p className="mt-0.5 text-[13px] text-muted-foreground [@container_demo_(max-height:440px)]:text-[12.5px]">{t('We use these details to set up your workspace.')}</p>}
         </div>
         {fields.map((field) => (
           <Field
@@ -197,18 +201,18 @@ export default function FloatingLabelDemo({ config, variant, size }: DemoProps<F
               data-demo="submit"
               className="h-9 shrink-0 rounded-lg bg-primary px-4 text-[13.5px] font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card [@container_demo_(max-height:440px)]:h-8"
             >
-              Create account
+              {t('Create account')}
             </button>
             <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-foreground">
               {status === 'complete' ? (
                 <>
                   <CheckIcon aria-hidden className="size-3.5 shrink-0 text-success" />
-                  Details complete
+                  {t('Details complete')}
                 </>
               ) : status === 'missing' ? (
                 <>
                   <CircleAlertIcon aria-hidden className="size-3.5 shrink-0 text-destructive" />
-                  Add your name and email
+                  {t('Add your name and email')}
                 </>
               ) : null}
             </p>
@@ -235,7 +239,6 @@ export const script: ScriptFactory<FloatingLabelConfig> = (b, { config, variant,
       b.hidePointer(),
     ]
   }
-  const where = config.fieldStyle === 'outlined' ? 'onto the border' : 'to the top of the field'
   return [
     b.mark('Rest'),
     b.caption(on ? 'Each empty field shows its label inside, where the value will go' : 'Each empty field shows its name as placeholder text'),
@@ -246,7 +249,7 @@ export const script: ScriptFactory<FloatingLabelConfig> = (b, { config, variant,
     ...b.click(INPUT('name'), { moveDuration: 900 }),
     // Point at the label once it has arrived.
     b.wait(config.duration + 80),
-    on ? b.notice(`The label moves ${where} and stays visible`, { target: LABEL('name'), placement: 'top', hold: 1900 }) : null,
+    on ? b.notice(config.fieldStyle === 'outlined' ? 'The label moves onto the border and stays visible' : 'The label moves to the top of the field and stays visible', { target: LABEL('name'), placement: 'top', hold: 1900 }) : null,
     b.wait(400),
     b.mark('Type'),
     b.caption(on ? 'While typing, the label stays above the value' : 'The first character removes the placeholder'),

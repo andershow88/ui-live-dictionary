@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { TypingIndicatorConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type PersonId = 'maya' | 'jonas' | 'aiko' | 'you'
 type Message = { id: number; from: PersonId; text: string; time: string }
@@ -35,10 +39,10 @@ const HEARTBEAT = 600
 /** Pure: the label for the people who are typing, in the order they started. */
 export function typingLabel(names: string[], collapseAt: number) {
   if (names.length === 0) return ''
-  if (names.length === 1) return `${names[0]} is typing`
-  if (names.length >= collapseAt) return 'Several people are typing'
-  if (names.length === 2) return `${names[0]} and ${names[1]} are typing`
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} are typing`
+  if (names.length === 1) return t('{name} is typing', { name: names[0] })
+  if (names.length >= collapseAt) return t('Several people are typing')
+  if (names.length === 2) return t('{first} and {second} are typing', { first: names[0], second: names[1] })
+  return t('{names} and {last} are typing', { names: names.slice(0, -1).join(', '), last: names[names.length - 1] })
 }
 
 function Avatar({ id, compact }: { id: PersonId; compact: boolean }) {
@@ -49,7 +53,7 @@ function Avatar({ id, compact }: { id: PersonId; compact: boolean }) {
       className={cn('grid shrink-0 place-items-center rounded-full font-semibold text-foreground', compact ? 'size-5 text-[8px]' : 'size-7 text-[11px]')}
       style={{ background: `color-mix(in oklab, ${person.color} 28%, var(--card))`, boxShadow: `inset 0 0 0 1.5px ${person.color}` }}
     >
-      {person.name.slice(0, 1)}
+      {t(person.name).slice(0, 1)}
     </span>
   )
 }
@@ -67,7 +71,7 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
   const nextId = useRef(10)
   const replyIndex = useRef({ maya: 0, jonas: 0, aiko: 0 })
   const cfg = useRef(config)
-  const [messages, setMessages] = useState<Message[]>(compact ? INITIAL.slice(-2) : INITIAL)
+  const [messages, setMessages] = useState<Message[]>(() => (compact ? INITIAL.slice(-2) : INITIAL).map((message) => ({ ...message, text: t(message.text) })))
   const [typers, setTypers] = useState<PersonId[]>(compact && enhanced ? ['maya'] : [])
   // The inert card preview rests on a static "Maya is typing" frame; nothing animates until a script or user acts.
   const [frozen, setFrozen] = useState(compact)
@@ -136,7 +140,7 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
   }
 
   const deliver = (id: PersonId, body?: string) => {
-    const reply = id === 'you' ? body : REPLIES[id][replyIndex.current[id]++ % REPLIES[id].length]
+    const reply = id === 'you' ? body : t(REPLIES[id][replyIndex.current[id]++ % REPLIES[id].length])
     if (!reply) return
     if (listRef.current) snapshot.current = captureLayout(listRef.current)
     drop(id)
@@ -183,8 +187,8 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
       <div className={cn('flex size-full flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-md ring-card', compact ? '' : 'max-h-[470px] max-w-[560px]')}>
         <div className={cn('flex shrink-0 items-center justify-between border-b border-separator', compact ? 'h-8 px-3' : 'h-12 px-4')}>
           <div className="flex items-baseline gap-2">
-            <span className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-sm')}># design-team</span>
-            {compact ? null : <span className="text-xs text-muted-foreground">4 members</span>}
+            <span className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-sm')}>{'# design-team'}</span>
+            {compact ? null : <span className="text-xs text-muted-foreground">{t('4 members')}</span>}
           </div>
           <div className="flex -space-x-1.5" aria-hidden>
             {(['maya', 'jonas', 'aiko'] as const).map((id) => (
@@ -196,7 +200,7 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
         </div>
 
         <div className={cn('flex min-h-0 flex-1 flex-col justify-end overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_20px)]', compact ? 'px-3 pt-2' : 'px-4 pt-4')}>
-          <div role="log" aria-label="Design team messages">
+          <div role="log" aria-label={t('Design team messages')}>
           <ol ref={listRef} data-demo="thread" className={cn('flex flex-col', compact ? 'gap-2' : 'gap-3.5')}>
             {messages.map((message) => {
               const mine = message.from === 'you'
@@ -206,7 +210,7 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
                   <Avatar id={message.from} compact={compact} />
                   <div className={cn('flex min-w-0 flex-col', mine && 'items-end')}>
                     <div className={cn('flex items-baseline gap-1.5', compact ? 'text-[9px]' : 'text-[11px]')}>
-                      <span className="font-semibold text-foreground">{person.full}</span>
+                      <span className="font-semibold text-foreground">{t(person.full)}</span>
                       <span className="text-muted-foreground tabular-nums">{message.time}</span>
                     </div>
                     <p
@@ -256,17 +260,17 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') send()
                 }}
-                aria-label="Message #design-team"
-                placeholder="Message #design-team"
+                aria-label={t('Message #design-team')}
+                placeholder={t('Message #design-team')}
                 data-demo="composer"
                 className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-focus"
               />
-              <button type="button" aria-label="Send message" onClick={send} className="grid size-9 place-items-center rounded-lg bg-muted text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              <button type="button" aria-label={t('Send message')} onClick={send} className="grid size-9 place-items-center rounded-lg bg-muted text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <SendIcon className="size-4" />
               </button>
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Simulate collaborators">
-              <span className="mr-1 text-[11px] text-muted-foreground">Simulate</span>
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Simulate collaborators')}>
+              <span className="mr-1 text-[11px] text-muted-foreground">{t('Simulate')}</span>
               {simulate.map((item) => (
                 <button
                   key={item.id}
@@ -275,7 +279,7 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
                   onClick={() => burst(item.id, item.duration, item.send)}
                   className="h-7 rounded-full border border-border bg-background px-2.5 text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  {item.label}
+                  {t(item.label)}
                 </button>
               ))}
             </div>

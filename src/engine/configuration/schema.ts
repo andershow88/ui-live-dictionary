@@ -1,4 +1,6 @@
 import type { ConfigValue, ParameterDefinition, PatternConfig } from '@/registry/types'
+import { translate } from '@/i18n/core'
+import { formatNumber } from '@/i18n/format'
 
 /**
  * Configuration schema utilities: validation (clamping, option membership), formatting and the
@@ -94,10 +96,12 @@ export function formatValue(parameter: ParameterDefinition, value: ConfigValue |
   switch (parameter.type) {
     case 'number': {
       const n = Number(value)
-      const text = n.toFixed(precisionOf(parameter))
+      const digits = precisionOf(parameter)
+      // The decimal separator of the application language; otherwise exactly what toFixed() writes (no grouping, no "-0").
+      const text = formatNumber(n === 0 ? 0 : n, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })
       const unit = parameter.unit ?? ''
       if (unit === '' || unit === '×') return unit === '×' ? `${text}×` : text
-      if (unit === '%') return `${text}%`
+      if (unit === '%') return translate('{value}%', { value: text })
       if (unit === 'deg') return `${text}°`
       if (unit === 'items') return text
       return `${text} ${unit}`
@@ -106,7 +110,7 @@ export function formatValue(parameter: ParameterDefinition, value: ConfigValue |
     case 'segmented':
       return parameter.options.find((option) => option.value === value)?.label ?? String(value)
     case 'boolean':
-      return value ? 'On' : 'Off'
+      return value ? translate('On') : translate('Off')
     default:
       return String(value)
   }

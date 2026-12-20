@@ -7,6 +7,10 @@ import type { DemoProps, StepDefinition } from '@/registry/types'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { StreamingResponseConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Phase = 'waiting' | 'streaming' | 'done' | 'stopped'
 type Block = { kind: 'p' | 'ul' | 'code'; parts: string[] }
@@ -36,9 +40,23 @@ export const BLOCKS: Block[] = [
 ]
 
 const tokenize = (block: Block, text: string) => (block.kind === 'code' ? (text.match(/[ \t]*\S+[ \t]*\n?/g) ?? []) : (text.match(/\S+\s*/g) ?? []))
-const UNITS: Array<{ b: number; j: number; t: string }> = BLOCKS.flatMap((block, b) => block.parts.flatMap((text, j) => tokenize(block, text).map((t) => ({ b, j, t }))))
-export const TOTAL_UNITS = UNITS.length
-const FULL_TEXT = BLOCKS.map((block) => (block.kind === 'ul' ? block.parts.map((p) => `- ${p}`).join('\n') : block.kind === 'code' ? '```\n' + block.parts[0] + '\n```' : block.parts[0])).join('\n\n')
+type Unit = { b: number; j: number; t: string }
+type Answer = { units: Unit[]; total: number; fullText: string; starts: number[] }
+
+const answers = new Map<string, Answer>()
+/** The answer in the current language (the stage remounts the demo when the language changes); the code stays as it is. */
+function answer(): Answer {
+  const blocks: Block[] = BLOCKS.map((block) => (block.kind === 'code' ? block : { ...block, parts: block.parts.map((part) => t(part)) }))
+  const key = blocks.map((block) => block.parts.join('\n')).join('\n\n')
+  const cached = answers.get(key)
+  if (cached) return cached
+  const units: Unit[] = blocks.flatMap((block, b) => block.parts.flatMap((text, j) => tokenize(block, text).map((unit) => ({ b, j, t: unit }))))
+  const fullText = blocks.map((block) => (block.kind === 'ul' ? block.parts.map((p) => `- ${p}`).join('\n') : block.kind === 'code' ? '```\n' + block.parts[0] + '\n```' : block.parts[0])).join('\n\n')
+  const starts = blocks.map((_, b) => units.findIndex((unit) => unit.b === b))
+  const result = { units, total: units.length, fullText, starts }
+  answers.set(key, result)
+  return result
+}
 
 /** Distance to the end (px) below which the reader counts as being at the end. */
 const AT_END = 32
@@ -47,9 +65,10 @@ const chunkSize = (config: StreamingResponseConfig, tick: number) => config.chun
 export const intervalFor = (config: StreamingResponseConfig, compact: boolean) => Math.round(config.chunkInterval * (compact ? 0.55 : 1))
 /** Nominal time the whole answer needs to stream in. */
 export function streamDuration(config: StreamingResponseConfig, compact: boolean) {
+  const total = answer().total
   let count = 0
   let ticks = 0
-  while (count < TOTAL_UNITS) count += chunkSize(config, ticks++)
+  while (count < total) count += chunkSize(config, ticks++)
   return ticks * intervalFor(config, compact)
 }
 
@@ -61,12 +80,13 @@ export const steps: StepDefinition[] = [
   { title: 'Complete', description: 'Copy and Regenerate appear. Assistive technology gets one polite announcement for the whole answer, not one per chunk.', highlight: '[data-demo="actions"]', property: 'role="status" · one message' },
 ]
 
-function stepView(step: number): { count: number; phase: Phase; away: boolean } {
+/** Counted from the start of a block, so the steps show the same moments in every language. */
+function stepView(step: number, { total, starts }: Answer): { count: number; phase: Phase; away: boolean } {
   if (step <= 0) return { count: 16, phase: 'streaming', away: false }
-  if (step === 1) return { count: 78, phase: 'streaming', away: false }
-  if (step === 2) return { count: 92, phase: 'streaming', away: true }
-  if (step === 3) return { count: 70, phase: 'stopped', away: false }
-  return { count: TOTAL_UNITS, phase: 'done', away: false }
+  if (step === 1) return { count: starts[3] + 2, phase: 'streaming', away: false }
+  if (step === 2) return { count: starts[3] + 16, phase: 'streaming', away: true }
+  if (step === 3) return { count: starts[2] + 4, phase: 'stopped', away: false }
+  return { count: total, phase: 'done', away: false }
 }
 
 export default function StreamingResponseDemo({ config, mode, variant, step, size }: DemoProps<StreamingResponseConfig>) {
@@ -77,21 +97,23 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   /** A repeat restarts the highlight instead of inheriting the earlier timer, which would end it early. */
   const cancelFlash = useRef<(() => void) | null>(null)
   const reduced = useReducedMotionAlternative()
+  const [content] = useState(answer)
+  const { units, total: totalUnits } = content
   const [phase, setPhase] = useState<Phase>('done')
-  const [count, setCount] = useState(TOTAL_UNITS)
+  const [count, setCount] = useState(totalUnits)
   const [away, setAway] = useState(false)
   const [announce, setAnnounce] = useState('')
   const [copied, setCopied] = useState(false)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const opened = useRef(false)
-  const countRef = useRef(TOTAL_UNITS)
+  const countRef = useRef(totalUnits)
   const tickRef = useRef(0)
   const cancelRef = useRef<(() => void) | null>(null)
   const configRef = useRef(config)
   configRef.current = config
 
-  const view = isStep ? stepView(step) : { count, phase, away }
+  const view = isStep ? stepView(step, content) : { count, phase, away }
   const streaming = view.phase === 'streaming'
   const finished = view.phase === 'done' || view.phase === 'stopped'
 
@@ -103,7 +125,7 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   const finish = (next: 'done' | 'stopped') => {
     halt()
     setPhase(next)
-    setAnnounce(next === 'done' ? 'Answer complete.' : 'Generation stopped. The partial answer was kept.')
+    setAnnounce(next === 'done' ? t('Answer complete.') : t('Generation stopped. The partial answer was kept.'))
   }
 
   const start = () => {
@@ -119,18 +141,18 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
       // Baseline: nothing is shown until the whole answer exists.
       setPhase('waiting')
       cancelRef.current = timers.after(streamDuration(configRef.current, compact), () => {
-        countRef.current = TOTAL_UNITS
-        setCount(TOTAL_UNITS)
+        countRef.current = totalUnits
+        setCount(totalUnits)
         finish('done')
       })
       return
     }
     setPhase('streaming')
     cancelRef.current = timers.every(intervalFor(configRef.current, compact), () => {
-      const next = Math.min(TOTAL_UNITS, countRef.current + chunkSize(configRef.current, tickRef.current++))
+      const next = Math.min(totalUnits, countRef.current + chunkSize(configRef.current, tickRef.current++))
       countRef.current = next
       setCount(next)
-      if (next >= TOTAL_UNITS) finish('done')
+      if (next >= totalUnits) finish('done')
     })
   }
 
@@ -146,7 +168,7 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   }
 
   const copy = () => {
-    void navigator.clipboard?.writeText(FULL_TEXT.split('\n\n').slice(0, countToBlocks(view.count)).join('\n\n')).catch(() => undefined)
+    void navigator.clipboard?.writeText(content.fullText.split('\n\n').slice(0, countToBlocks(view.count, content)).join('\n\n')).catch(() => undefined)
     setCopied(true)
     cancelFlash.current?.()
     cancelFlash.current = timers.after(1600, () => setCopied(false))
@@ -179,8 +201,8 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
 
   // Revealed text per part.
   const shown: string[][] = BLOCKS.map((block) => block.parts.map(() => ''))
-  for (let i = 0; i < Math.min(view.count, TOTAL_UNITS); i++) shown[UNITS[i].b][UNITS[i].j] += UNITS[i].t
-  const last = view.count > 0 ? UNITS[Math.min(view.count, TOTAL_UNITS) - 1] : null
+  for (let i = 0; i < Math.min(view.count, totalUnits); i++) shown[units[i].b][units[i].j] += units[i].t
+  const last = view.count > 0 ? units[Math.min(view.count, totalUnits) - 1] : null
   const caret = (b: number, j: number) =>
     streaming && config.caret && last && last.b === b && last.j === j ? (
       <span
@@ -230,15 +252,15 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
     <div data-demo="actions" className={cn('flex items-center gap-1.5', compact ? 'pt-0.5' : 'pt-1')}>
       <Button variant="outline" size={compact ? 'xs' : 'sm'} data-demo="copy" onClick={copy} disabled={isStep}>
         {copied ? <CheckIcon /> : <CopyIcon />}
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? t('Copied') : t('Copy')}
       </Button>
       <Button variant="outline" size={compact ? 'xs' : 'sm'} data-demo="regenerate" onClick={start} disabled={isStep}>
         <RefreshCwIcon />
-        Regenerate
+        {t('Regenerate')}
       </Button>
       {view.phase === 'stopped' ? (
         <span data-demo="stopped" className={cn('ml-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground', compact ? 'text-[9px]' : 'text-[11.5px]')}>
-          <SquareIcon className="size-2.5 fill-current" /> Stopped
+          <SquareIcon className="size-2.5 fill-current" /> {t('Stopped')}
         </span>
       ) : null}
     </div>
@@ -252,8 +274,8 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
             <span className="grid size-6 place-items-center rounded-md bg-accent-blue/15 text-accent-blue-text">
               <SparklesIcon className="size-3.5" />
             </span>
-            <span className="text-[13px] font-semibold tracking-tight">Assistant</span>
-            <span className="ml-auto text-[11.5px] text-muted-foreground">Scripted demo · no model</span>
+            <span className="text-[13px] font-semibold tracking-tight">{t('Assistant')}</span>
+            <span className="ml-auto text-[11.5px] text-muted-foreground">{t('Scripted demo · no model')}</span>
           </div>
         ) : null}
 
@@ -263,12 +285,12 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
             onScroll={onScroll}
             tabIndex={0}
             role="region"
-            aria-label="Conversation"
+            aria-label={t('Conversation')}
             data-demo="scroller"
             className={cn('size-full overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset', compact ? 'space-y-2 p-2.5' : 'space-y-4 p-4')}
           >
             <div className="flex justify-end">
-              <p className={cn('max-w-[85%] rounded-2xl rounded-br-md bg-muted text-foreground', compact ? 'px-2.5 py-1 text-[10px] leading-[1.4]' : 'px-3.5 py-2 text-[13px] leading-[1.5]')}>{QUESTION}</p>
+              <p className={cn('max-w-[85%] rounded-2xl rounded-br-md bg-muted text-foreground', compact ? 'px-2.5 py-1 text-[10px] leading-[1.4]' : 'px-3.5 py-2 text-[13px] leading-[1.5]')}>{t(QUESTION)}</p>
             </div>
             <div className="flex items-start gap-2.5">
               {!compact ? (
@@ -280,7 +302,7 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
                 {view.phase === 'waiting' ? (
                   <div className={cn('flex items-center gap-2 text-muted-foreground', compact ? 'text-[10px]' : 'text-[13px]')}>
                     <LoaderCircleIcon className={cn('size-4', !reduced && 'animate-spin')} aria-hidden />
-                    Generating…
+                    {t('Generating…')}
                   </div>
                 ) : null}
                 {body}
@@ -297,7 +319,7 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
               className="absolute bottom-2.5 left-1/2 inline-flex h-7 -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[12px] font-medium shadow-md outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <ArrowDownIcon className="size-3.5" />
-              Jump to latest
+              {t('Jump to latest')}
             </button>
           ) : null}
         </div>
@@ -307,22 +329,22 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
             <span aria-hidden className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
               {streaming ? (
                 <>
-                  <span className="size-1.5 rounded-full bg-accent-blue" /> Writing…
+                  <span className="size-1.5 rounded-full bg-accent-blue" /> {t('Writing…')}
                 </>
               ) : view.phase === 'waiting' ? (
-                'Waiting for the full answer…'
+                t('Waiting for the full answer…')
               ) : view.phase === 'stopped' ? (
-                'Stopped · partial answer kept'
+                t('Stopped · partial answer kept')
               ) : (
                 <>
-                  <CheckIcon className="size-3.5 text-success" /> Answer complete
+                  <CheckIcon className="size-3.5 text-success" /> {t('Answer complete')}
                 </>
               )}
             </span>
             {streaming ? (
               <Button variant="default" size="sm" className="ml-auto" data-demo="stop" onClick={stop} disabled={isStep}>
                 <SquareIcon className="fill-current" />
-                Stop generating
+                {t('Stop generating')}
               </Button>
             ) : null}
           </div>
@@ -335,8 +357,8 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   )
 }
 
-function countToBlocks(count: number) {
-  const lastUnit = UNITS[Math.min(count, TOTAL_UNITS) - 1]
+function countToBlocks(count: number, { units, total }: Answer) {
+  const lastUnit = units[Math.min(count, total) - 1]
   return lastUnit ? lastUnit.b + 1 : 0
 }
 

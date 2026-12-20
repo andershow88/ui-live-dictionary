@@ -2,6 +2,7 @@ import * as React from 'react'
 import { DropdownMenu as Menu } from 'radix-ui'
 import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ignoreScriptedEscape } from '@/lib/shortcuts'
 
 /** Dropdown menus (Radix) styled like MyUsage's dropdown-menu with natural, origin-aware motion. */
 export const DropdownMenu = Menu.Root
@@ -16,7 +17,7 @@ const contentClass =
 export function DropdownMenuContent({ className, sideOffset = 6, align = 'start', ...props }: React.ComponentProps<typeof Menu.Content>) {
   return (
     <Menu.Portal>
-      <Menu.Content sideOffset={sideOffset} align={align} collisionPadding={8} className={cn(contentClass, 'max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto', className)} {...props} />
+      <Menu.Content sideOffset={sideOffset} align={align} collisionPadding={8} className={cn(contentClass, 'max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto', className)} {...props} onEscapeKeyDown={ignoreScriptedEscape(props.onEscapeKeyDown)} />
     </Menu.Portal>
   )
 }
@@ -74,7 +75,7 @@ export function DropdownMenuSubTrigger({ className, children, ...props }: React.
 export function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<typeof Menu.SubContent>) {
   return (
     <Menu.Portal>
-      <Menu.SubContent collisionPadding={8} className={cn(contentClass, 'origin-(--radix-dropdown-menu-content-transform-origin) max-h-80 overflow-y-auto', className)} {...props} />
+      <Menu.SubContent collisionPadding={8} className={cn(contentClass, 'origin-(--radix-dropdown-menu-content-transform-origin) max-h-80 overflow-y-auto', className)} {...props} onEscapeKeyDown={ignoreScriptedEscape(props.onEscapeKeyDown)} />
     </Menu.Portal>
   )
 }

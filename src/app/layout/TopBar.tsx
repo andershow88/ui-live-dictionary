@@ -1,10 +1,11 @@
 import { Link, useLocation } from 'react-router'
 import { ChevronRightIcon } from 'lucide-react'
-import { getPattern } from '@/registry/patterns'
 import { getCategory, groupOfCategory } from '@/registry/categories'
+import { usePattern } from '@/registry/localize'
 import { LEARNING_PATHS } from '@/features/learn/paths'
 import { useLibrary } from '@/stores/library'
 import { decodeSegment } from '@/lib/utils'
+import { useT } from '@/i18n'
 import { ThemeToggle } from './ThemeToggle'
 
 interface Crumb {
@@ -12,63 +13,65 @@ interface Crumb {
   to?: string
 }
 
-const LIBRARY: Crumb = { label: 'Library', to: '/patterns' }
-const TOOLS: Crumb = { label: 'Tools' }
-
 /** Where the current page sits in the hierarchy: section › group › category › page (not the history). */
 function useCrumbs(): Crumb[] {
+  const t = useT()
   const { pathname } = useLocation()
   const collections = useLibrary((s) => s.collections)
   const [section, id] = pathname.split('/').filter(Boolean).map(decodeSegment)
+  const pattern = usePattern(section === 'patterns' ? id : undefined)
+  const library: Crumb = { label: t('Library'), to: '/patterns' }
+  const tools: Crumb = { label: t('Tools') }
   switch (section) {
     case 'patterns': {
-      if (!id) return [LIBRARY, { label: 'All Patterns' }]
-      const pattern = getPattern(id)
+      if (!id) return [library, { label: t('All Patterns') }]
       const category = pattern ? getCategory(pattern.categories[0] ?? '') : undefined
       const group = category ? groupOfCategory(category.id) : undefined
-      if (!pattern || !category) return [LIBRARY, { label: 'Pattern not found' }]
-      return [...(group ? [{ label: group.label }] : []), { label: category.label, to: `/categories/${category.id}` }, { label: pattern.name }]
+      if (!pattern || !category) return [library, { label: t('Pattern not found') }]
+      return [...(group ? [{ label: t(group.label) }] : []), { label: t(category.label), to: `/categories/${category.id}` }, { label: pattern.name }]
     }
     case 'categories': {
       const category = getCategory(id ?? '')
       const group = category ? groupOfCategory(category.id) : undefined
-      return category ? [...(group ? [{ label: group.label }] : []), { label: category.label }] : [LIBRARY, { label: 'Category not found' }]
+      return category ? [...(group ? [{ label: t(group.label) }] : []), { label: t(category.label) }] : [library, { label: t('Category not found') }]
     }
     case 'favorites':
-      return [LIBRARY, { label: 'Favorites' }]
+      return [library, { label: t('Favorites') }]
     case 'recent':
-      return [LIBRARY, { label: 'Recently Viewed' }]
+      return [library, { label: t('Recently Viewed') }]
     case 'collections': {
-      if (!id) return [LIBRARY, { label: 'Collections' }]
+      if (!id) return [library, { label: t('Collections') }]
       const collection = collections.find((c) => c.id === id)
-      return [LIBRARY, { label: 'Collections', to: '/collections' }, { label: collection?.name ?? 'Collection not found' }]
+      // A collection's name is the user's own text: shown as written.
+      return [library, { label: t('Collections'), to: '/collections' }, { label: collection?.name ?? t('Collection not found') }]
     }
     case 'playground':
-      return [TOOLS, { label: 'Motion Lab' }]
+      return [tools, { label: t('Motion Lab') }]
     case 'compare':
-      return [TOOLS, { label: 'Compare' }]
+      return [tools, { label: t('Compare') }]
     case 'contrast':
-      return [TOOLS, { label: 'Contrast Checker' }]
+      return [tools, { label: t('Contrast Checker') }]
     case 'learn': {
       const path = id ? LEARNING_PATHS.find((p) => p.id === id) : undefined
-      return path ? [TOOLS, { label: 'Learning Paths', to: '/learn' }, { label: path.title }] : [TOOLS, { label: 'Learning Paths' }]
+      return path ? [tools, { label: t('Learning Paths'), to: '/learn' }, { label: t(path.title) }] : [tools, { label: t('Learning Paths') }]
     }
     case 'glossary':
-      return [TOOLS, { label: 'Glossary' }]
+      return [tools, { label: t('Glossary') }]
     case 'settings':
-      return [{ label: 'Settings' }]
+      return [{ label: t('Settings') }]
     case 'about':
-      return [{ label: 'About' }]
+      return [{ label: t('About') }]
     default:
       return []
   }
 }
 
 function Breadcrumbs() {
+  const t = useT()
   const crumbs = useCrumbs()
   if (!crumbs.length) return <div className="min-w-0 flex-1" />
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+    <nav aria-label={t('Breadcrumb')} className="min-w-0 flex-1">
       <ol className="flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground">
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1

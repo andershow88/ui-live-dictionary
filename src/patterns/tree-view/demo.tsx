@@ -2,11 +2,15 @@ import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { ChevronRightIcon, FileCodeIcon, FileJsonIcon, FileTextIcon, FolderIcon, FolderOpenIcon, ImageIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { TreeViewConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type FileKind = 'code' | 'text' | 'json' | 'image'
 type TreeNode = { key: string; name: string; kind?: FileKind; children?: TreeNode[] }
@@ -283,7 +287,7 @@ export default function TreeViewDemo({ config, variant, size }: DemoProps<TreeVi
     <div className={cn('flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-md', compact ? 'h-full w-full' : 'h-full w-[270px] shrink-0 @max-[559px]/demo:w-[220px]')}>
       <div className={cn('flex shrink-0 items-center border-b border-separator', compact ? 'h-6 px-2.5' : 'h-10 px-3')}>
         <span id={labelId} className={cn('font-semibold tracking-[0.04em] text-muted-foreground uppercase', compact ? 'text-[8.5px]' : 'text-[11px]')}>
-          Explorer · atlas-web
+          {t('Explorer · atlas-web')}
         </span>
       </div>
       <div
@@ -307,7 +311,7 @@ export default function TreeViewDemo({ config, variant, size }: DemoProps<TreeVi
               const li = (event.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')
               if (li?.dataset.key) {
                 setFocusKey(li.dataset.key)
-                if ((event.target as HTMLElement).matches(':focus-visible')) {
+                if (showsFocus(event.target)) {
                   modality.current = 'keyboard'
                   setRing(true)
                 }
@@ -332,28 +336,28 @@ export default function TreeViewDemo({ config, variant, size }: DemoProps<TreeVi
     <div className="relative flex size-full items-center justify-center overflow-hidden p-5 @max-[559px]/demo:p-3">
       <div className="flex h-full max-h-[420px] w-[min(720px,100%)] gap-3">
         {treeBox}
-        <section aria-label="Tree state" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-md @max-[559px]/demo:p-3">
+        <section aria-label={t('Tree state')} className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-md @max-[559px]/demo:p-3">
           {enhanced ? (
             <>
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Focused item</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Focused item')}</div>
               <div data-demo="state" className="mt-2 rounded-xl bg-muted/60 p-3">
                 <div className="truncate text-[14px] font-semibold text-foreground">{info.node.name}</div>
                 <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[12px]">
-                  <dt className="text-muted-foreground">aria-level</dt>
+                  <dt className="text-muted-foreground">{'aria-level'}</dt>
                   <dd className="m-0 font-medium text-foreground tabular-nums">{info.level}</dd>
-                  <dt className="text-muted-foreground">aria-posinset</dt>
+                  <dt className="text-muted-foreground">{'aria-posinset'}</dt>
                   <dd className="m-0 font-medium text-foreground tabular-nums">
-                    {info.pos} of {info.setsize}
+                    {t('{pos} of {size}', { pos: info.pos, size: info.setsize })}
                   </dd>
-                  <dt className="text-muted-foreground">aria-expanded</dt>
-                  <dd className="m-0 font-medium text-foreground">{info.node.children ? String(expanded.has(info.node.key)) : 'not a parent'}</dd>
+                  <dt className="text-muted-foreground">{'aria-expanded'}</dt>
+                  <dd className="m-0 font-medium text-foreground">{info.node.children ? String(expanded.has(info.node.key)) : t('not a parent')}</dd>
                 </dl>
               </div>
               <div className="mt-2 flex h-5 items-center gap-1.5 text-[12px] text-muted-foreground">
-                Type-ahead
+                {t('Type-ahead')}
                 <kbd className="rounded bg-muted px-1.5 py-px font-mono text-[11px] text-foreground">{typed || '—'}</kbd>
               </div>
-              <div className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Opened</div>
+              <div className="mt-4 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Opened')}</div>
               <div data-demo="opened" className="mt-2 rounded-xl border border-border p-3">
                 {selectedNode && selectedPath ? (
                   <>
@@ -361,18 +365,18 @@ export default function TreeViewDemo({ config, variant, size }: DemoProps<TreeVi
                     <div className="mt-0.5 text-[14px] font-semibold text-foreground">{selectedNode.name}</div>
                   </>
                 ) : (
-                  <div className="text-[12.5px] text-muted-foreground">Press Enter on a file or click it.</div>
+                  <div className="text-[12.5px] text-muted-foreground">{t('Press Enter on a file or click it.')}</div>
                 )}
               </div>
               <ul className="m-0 mt-auto list-none space-y-1 p-0 pt-3 text-[11.5px] text-muted-foreground [@container_demo_(max-height:440px)]:hidden">
-                <li>↑ ↓ move · → expand or enter · ← collapse or parent</li>
-                <li>Home / End · type a letter to jump · Enter activates</li>
+                <li>{t('↑ ↓ move · → expand or enter · ← collapse or parent')}</li>
+                <li>{t('Home / End · type a letter to jump · Enter activates')}</li>
               </ul>
             </>
           ) : (
             <>
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Nested lists</div>
-              <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">Every folder is always expanded, so the list grows with the project. The rows are not focusable and no keys do anything.</p>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Nested lists')}</div>
+              <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{t('Every folder is always expanded, so the list grows with the project. The rows are not focusable and no keys do anything.')}</p>
             </>
           )}
         </section>

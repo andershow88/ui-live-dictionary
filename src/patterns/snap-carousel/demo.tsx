@@ -1,11 +1,15 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon, ClockIcon, MountainIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { capturePointer, releasePointer, screenScale, showsFocus, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SnapCarouselConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Trail = { id: string; title: string; area: string; length: string; time: string; hue: number }
 
@@ -34,7 +38,7 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
   const pages = Math.ceil(trails.length / perPage)
 
   const scrollerRef = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ startX: number; startLeft: number; moved: boolean } | null>(null)
+  const drag = useRef<{ startX: number; startLeft: number; scale: number; moved: boolean } | null>(null)
   const [state, setState] = useState({ page: 0, atStart: true, atEnd: false })
   const [dragging, setDragging] = useState(false)
   const [focusRing, setFocusRing] = useState(false)
@@ -92,7 +96,7 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
     const el = scrollerRef.current
     if (!el) return
     capturePointer(event)
-    drag.current = { startX: event.clientX, startLeft: el.scrollLeft, moved: false }
+    drag.current = { startX: event.clientX, startLeft: el.scrollLeft, scale: screenScale(el), moved: false }
     setDragging(true)
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -100,7 +104,8 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
     const el = scrollerRef.current
     if (!d || !el) return
     d.moved = true
-    el.scrollLeft = d.startLeft - (event.clientX - d.startX)
+    // clientX is in screen pixels, scrollLeft in layout pixels (the stage may be shown scaled).
+    el.scrollLeft = d.startLeft - (event.clientX - d.startX) / d.scale
   }
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!drag.current) return
@@ -141,19 +146,19 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
       <div className="w-full" style={{ maxWidth }}>
         <div className={cn('flex items-end justify-between px-0.5', compact ? 'mb-1.5' : 'mb-3')}>
           <div>
-            {!compact ? <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Recommended for you</div> : null}
+            {!compact ? <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Recommended for you')}</div> : null}
             <h2 id={`${regionId}-title`} className={cn('m-0 font-semibold text-foreground', compact ? 'text-[12px]' : 'text-[15px]')}>
-              Featured trails
+              {t('Featured trails')}
             </h2>
           </div>
           <div className="flex items-center gap-1.5">
             <span className={cn('mr-1 text-muted-foreground tabular-nums', compact ? 'text-[10px]' : 'text-xs')} aria-live="polite" data-demo="counter">
-              Page {state.page + 1} of {pages}
+              {t('Page {page} of {pages}', { page: state.page + 1, pages })}
             </span>
-            <button type="button" data-demo="prev" aria-label="Previous page" aria-disabled={state.atStart} tabIndex={compact ? -1 : 0} onClick={() => !state.atStart && step(-1)} className={cn(iconButton, state.atStart && 'opacity-40')}>
+            <button type="button" data-demo="prev" aria-label={t('Previous page')} aria-disabled={state.atStart} tabIndex={compact ? -1 : 0} onClick={() => !state.atStart && step(-1)} className={cn(iconButton, state.atStart && 'opacity-40')}>
               <ChevronLeftIcon className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
             </button>
-            <button type="button" data-demo="next" aria-label="Next page" aria-disabled={state.atEnd} tabIndex={compact ? -1 : 0} onClick={() => !state.atEnd && step(1)} className={cn(iconButton, state.atEnd && 'opacity-40')}>
+            <button type="button" data-demo="next" aria-label={t('Next page')} aria-disabled={state.atEnd} tabIndex={compact ? -1 : 0} onClick={() => !state.atEnd && step(1)} className={cn(iconButton, state.atEnd && 'opacity-40')}>
               <ChevronRightIcon className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
             </button>
           </div>
@@ -164,7 +169,7 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
           data-demo="scroller"
           data-snap={snapping ? config.strictness : 'none'}
           role="region"
-          aria-roledescription="carousel"
+          aria-roledescription={t('carousel')}
           aria-labelledby={`${regionId}-title`}
           tabIndex={compact ? -1 : 0}
           onScroll={read}
@@ -174,7 +179,7 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
           onFocus={(event) => {
-            if (event.currentTarget === event.target && event.currentTarget.matches(':focus-visible')) setFocusRing(true)
+            if (event.currentTarget === event.target && showsFocus(event.currentTarget)) setFocusRing(true)
           }}
           onBlur={() => setFocusRing(false)}
           className={cn(
@@ -194,8 +199,8 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
             <div
               key={trail.id}
               role="group"
-              aria-roledescription="slide"
-              aria-label={`${index + 1} of ${trails.length}`}
+              aria-roledescription={t('slide')}
+              aria-label={t('{index} of {total}', { index: index + 1, total: trails.length })}
               data-demo={`slide-${index}`}
               className="shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm"
               style={{ flexBasis: cardBasis, scrollSnapAlign: snapping ? 'start' : undefined }}
@@ -212,7 +217,7 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
                 <div className={cn('truncate text-muted-foreground', compact ? 'text-[9.5px]' : 'text-xs')}>{trail.area}</div>
                 <div className={cn('flex items-center gap-1.5 text-muted-foreground tabular-nums', compact ? 'mt-1 text-[9.5px]' : 'mt-2.5 text-xs')}>
                   <ClockIcon className={compact ? 'size-2.5' : 'size-3'} aria-hidden />
-                  {trail.time} · {trail.length}
+                  {t(trail.time)} · {t(trail.length)}
                 </div>
               </div>
             </div>
@@ -224,7 +229,7 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
             <button
               key={index}
               type="button"
-              aria-label={`Go to page ${index + 1}`}
+              aria-label={t('Go to page {page}', { page: index + 1 })}
               aria-current={state.page === index ? 'true' : undefined}
               tabIndex={compact ? -1 : 0}
               onClick={() => goToPage(index)}
@@ -236,7 +241,7 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
         </div>
         {!compact ? (
           <p className="mt-1 px-0.5 text-center text-xs text-muted-foreground">
-            {snapping ? 'Drag, use the arrows or press Left and Right: the row always settles on a card.' : 'Without snapping the row stops wherever the gesture ends, often between two cards.'}
+            {snapping ? t('Drag, use the arrows or press Left and Right: the row always settles on a card.') : t('Without snapping the row stops wherever the gesture ends, often between two cards.')}
           </p>
         ) : null}
       </div>

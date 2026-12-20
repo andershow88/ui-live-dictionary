@@ -6,6 +6,7 @@ import { Slider, Switch } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { SectionLabel } from '@/components/ui/misc'
 import { Tip } from '@/components/ui/tooltip'
+import { formatNumber, formatPercent, useT } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 /* ——— Formatting ——— */
@@ -14,6 +15,20 @@ export function fmt(value: number, digits = 2): string {
   if (!Number.isFinite(value)) return '0'
   const rounded = Number(value.toFixed(digits))
   return String(Object.is(rounded, -0) ? 0 : rounded)
+}
+
+/**
+ * `fmt` for read-outs in the interface language (decimal comma in German; English unchanged). Generated code
+ * and CSS always use `fmt`. The calling component re-renders on a language change through `useT()`.
+ */
+export function fmtDisplay(value: number, digits = 2): string {
+  return formatNumber(Number(fmt(value, digits)), { maximumFractionDigits: digits, useGrouping: false })
+}
+
+/** A read-out with its unit: `120 ms`; a percentage follows the language (`50%`, German `50 %`). */
+export function fmtUnit(value: number, digits: number, unit: string): string {
+  if (unit === '%') return formatPercent(Number(fmt(value, digits)) / 100, { maximumFractionDigits: digits, useGrouping: false })
+  return `${fmtDisplay(value, digits)}${unit}`
 }
 
 export const SERIES_COLORS = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--foreground)', 'var(--chart-2)']
@@ -124,6 +139,7 @@ export function TransportBar({
   className?: string
 }) {
   const { time, duration, playing, setInView } = timeline
+  const t = useT()
   // The transport bar closes the panel that holds its preview: when that panel leaves the viewport,
   // the preview's frame loop pauses (and resumes when it scrolls back).
   const ref = React.useRef<HTMLDivElement>(null)
@@ -140,20 +156,20 @@ export function TransportBar({
   return (
     <div ref={ref} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', className)}>
       <div className="flex items-center gap-1">
-        <Tip label={playing ? 'Pause' : 'Play'}>
-          <Button variant="accent" size="icon-sm" onClick={timeline.toggle} aria-label={playing ? 'Pause' : 'Play'}>
+        <Tip label={playing ? t('Pause') : t('Play')}>
+          <Button variant="accent" size="icon-sm" onClick={timeline.toggle} aria-label={playing ? t('Pause') : t('Play')}>
             {playing ? <PauseIcon fill="currentColor" /> : <PlayIcon fill="currentColor" />}
           </Button>
         </Tip>
-        <Tip label="Restart">
-          <Button variant="ghost" size="icon-sm" onClick={timeline.restart} aria-label="Restart">
+        <Tip label={t('Restart')}>
+          <Button variant="ghost" size="icon-sm" onClick={timeline.restart} aria-label={t('Restart')}>
             <RotateCcwIcon />
           </Button>
         </Tip>
       </div>
       <Slider
         className="min-w-32 flex-1"
-        aria-label="Playback position"
+        aria-label={t('Playback position')}
         min={0}
         max={duration}
         step={1}
@@ -164,18 +180,18 @@ export function TransportBar({
         }}
       />
       <span className="w-[112px] shrink-0 text-right font-mono whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-        {Math.round(Math.min(time, duration))} / {Math.round(duration)} ms
+        {`${Math.round(Math.min(time, duration))} / ${Math.round(duration)} ms`}
       </span>
       <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Switch size="sm" checked={loop} onCheckedChange={onLoopChange} aria-label="Loop" />
-        Loop
+        <Switch size="sm" checked={loop} onCheckedChange={onLoopChange} aria-label={t('Loop')} />
+        {t('Loop')}
       </label>
       <SegmentedControl
         size="xs"
-        aria-label="Playback speed"
+        aria-label={t('Playback speed')}
         value={String(speed)}
         onValueChange={(v) => onSpeedChange(Number(v))}
-        options={SPEEDS}
+        options={SPEEDS.map((option) => ({ value: option.value, label: `${formatNumber(Number(option.value))}×` }))}
       />
     </div>
   )
@@ -250,10 +266,7 @@ export function Param({
     <div className={cn('space-y-1', className)}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[13px] font-medium">{label}</span>
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-          {fmt(value, digits)}
-          {unit}
-        </span>
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">{fmtUnit(value, digits, unit)}</span>
       </div>
       <Slider aria-label={label} min={min} max={max} step={step} value={[value]} onValueChange={([v]) => onChange(v)} />
       {hint ? <p className="text-xs leading-snug text-muted-foreground">{hint}</p> : null}
@@ -308,8 +321,8 @@ export function Plot({
   y,
   xTicks,
   yTicks,
-  xFormat = (v) => fmt(v, 2),
-  yFormat = (v) => fmt(v, 2),
+  xFormat = (v) => fmtDisplay(v, 2),
+  yFormat = (v) => fmtDisplay(v, 2),
   xLabel,
   yLabel,
   series,

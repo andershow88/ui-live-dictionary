@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { RotateCcwIcon } from 'lucide-react'
-import { isSimulatedPointer, useDemoApi, useDemoClock, useLatest, useReducedMotionAlternative } from '@/engine'
+import { isSimulatedPointer, layoutPoint, useDemoApi, useDemoClock, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory, ScriptItem } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { FittsConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /* ———————————————————— Model helpers ———————————————————— */
 
@@ -51,7 +56,11 @@ const SIM_B = 160
 
 const initialRun = (condKey: string): RunState => ({ condKey, phase: 'ready', side: 'b', trials: [], marks: [], source: 'human', last: 0 })
 
-const fmt = (value: number, digits = 0) => value.toFixed(digits)
+/**
+ * Fixed digits as toFixed, with the decimal separator of the language (no grouping, as toFixed). Rounded by toFixed
+ * first: Intl would round 3.525 (1 + 101 / 40) up where toFixed gives 3.52.
+ */
+const fmt = (value: number, digits = 0) => (digits === 0 || !Number.isFinite(value) ? value.toFixed(digits) : formatNumber(Number(value.toFixed(digits)), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }))
 
 /* ———————————————————— Result plot ———————————————————— */
 
@@ -66,7 +75,7 @@ function ScatterPlot({ runs, simulated }: { runs: Run[]; simulated: boolean }) {
   const fit = fitLine(runs.map((r) => ({ x: r.id, y: r.meanMt })))
   const yTicks = [0, maxY / 2, maxY]
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full text-muted-foreground" role="img" aria-label="Scatter plot of mean movement time against index of difficulty">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full text-muted-foreground" role="img" aria-label={t('Scatter plot of mean movement time against index of difficulty')}>
       {yTicks.map((t) => (
         <g key={t}>
           <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} stroke="var(--border)" strokeWidth="1" />
@@ -76,8 +85,8 @@ function ScatterPlot({ runs, simulated }: { runs: Run[]; simulated: boolean }) {
       {Array.from({ length: maxX + 1 }, (_, i) => (
         <text key={i} x={sx(i)} y={H - pad.b + 11} textAnchor="middle" fontSize="9" fill="currentColor">{i}</text>
       ))}
-      <text x={(pad.l + W - pad.r) / 2} y={H - 2} textAnchor="middle" fontSize="9" fill="currentColor">Index of difficulty (bits)</text>
-      <text x={8} y={(pad.t + H - pad.b) / 2} textAnchor="middle" fontSize="9" fill="currentColor" transform={`rotate(-90 8 ${(pad.t + H - pad.b) / 2})`}>Mean MT (ms)</text>
+      <text x={(pad.l + W - pad.r) / 2} y={H - 2} textAnchor="middle" fontSize="9" fill="currentColor">{t('Index of difficulty (bits)')}</text>
+      <text x={8} y={(pad.t + H - pad.b) / 2} textAnchor="middle" fontSize="9" fill="currentColor" transform={`rotate(-90 8 ${(pad.t + H - pad.b) / 2})`}>{t('Mean MT (ms)')}</text>
       {fit ? (
         <line x1={sx(0)} y1={sy(Math.max(0, fit.a))} x2={sx(maxX)} y2={sy(Math.min(maxY, fit.a + fit.b * maxX))} stroke="var(--chart-1)" strokeWidth="1.5" strokeDasharray="4 3" opacity="0.7" />
       ) : null}
@@ -157,10 +166,9 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
       return
     }
     if (cur.source !== (sim ? 'simulated' : 'human')) return
-    const rect = arena.getBoundingClientRect()
     const hit = inside(cur.side)
     const trials = [...cur.trials, { mt: now - cur.last, hit }]
-    const marks = [...cur.marks, { x: event.clientX - rect.left, y: event.clientY - rect.top, hit }]
+    const marks = [...cur.marks, { ...layoutPoint(event, arena), hit }]
     if (trials.length < c.n) {
       setRun({ ...cur, trials, marks, side: cur.side === 'a' ? 'b' : 'a', last: now })
       return
@@ -194,11 +202,13 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
   const status =
     current.phase === 'ready'
       ? matrix && !override
-        ? `Condition ${planStep + 1} of ${plan.length} · click the blue bar to start`
-        : 'Ready · click the blue bar to start'
+        ? t('Condition {step} of {total} · click the blue bar to start', { step: planStep + 1, total: plan.length })
+        : t('Ready · click the blue bar to start')
       : current.phase === 'running'
-        ? `${matrix && !override ? `Condition ${planStep + 1}/${plan.length} · ` : ''}Trial ${trialNo} of ${cond.n}`
-        : 'Run complete · click the blue bar to run again'
+        ? matrix && !override
+          ? t('Condition {step}/{total} · Trial {trial} of {trials}', { step: planStep + 1, total: plan.length, trial: trialNo, trials: cond.n })
+          : t('Trial {trial} of {trials}', { trial: trialNo, trials: cond.n })
+        : t('Run complete · click the blue bar to run again')
   const center = arenaW / 2
   const ax = center - dEff / 2
   const bx = center + dEff / 2
@@ -227,12 +237,12 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
       <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-1.5' : 'gap-3 @max-[699px]/demo:gap-1.5')}>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            {compact ? null : <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase @max-[699px]/demo:hidden">Reciprocal tapping task</div>}
+            {compact ? null : <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase @max-[699px]/demo:hidden">{t('Reciprocal tapping task')}</div>}
             <div data-demo="status" className={cn('truncate text-muted-foreground tabular-nums', compact ? 'text-[11px]' : 'mt-0.5 text-[13px]')}>
-              {compact && current.phase === 'done' ? `Mean ${fmt(lastMean)} ms · ${current.trials.filter((t) => !t.hit).length} miss` : status}
+              {compact && current.phase === 'done' ? t('Mean {mean} ms · {misses} miss', { mean: fmt(lastMean), misses: current.trials.filter((trial) => !trial.hit).length }) : status}
             </div>
           </div>
-          {simulatedView && !compact ? <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-foreground ring-1 ring-warning/40">Simulated pointer</span> : null}
+          {simulatedView && !compact ? <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-foreground ring-1 ring-warning/40">{t('Simulated pointer')}</span> : null}
         </div>
 
         <div
@@ -247,7 +257,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
               {bar('b', bx)}
               {current.phase === 'ready' && !compact ? (
                 <span className="pointer-events-none absolute top-2 rounded-full bg-accent-blue px-2 py-0.5 text-[10px] font-semibold text-accent-blue-foreground" style={{ left: ax + cond.w / 2 + 8 }}>
-                  Start
+                  {t('Start')}
                 </span>
               ) : null}
               {config.showMarks
@@ -267,11 +277,11 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
               <div className="absolute top-0.5 h-2 w-px bg-muted-foreground/50" style={{ left: ax }} />
               <div className="absolute top-0.5 h-2 w-px bg-muted-foreground/50" style={{ left: bx }} />
               <div className="absolute top-2.5 -translate-x-1/2 whitespace-nowrap" style={{ left: center }}>
-                D = {fmt(dEff)} px{clamped ? ' (fitted)' : ''}
+                {t(clamped ? 'D = {distance} px (fitted)' : 'D = {distance} px', { distance: fmt(dEff) })}
               </div>
               {compact ? null : (
                 <div className="absolute top-2.5 whitespace-nowrap" style={{ left: Math.min(arenaW - 60, bx + cond.w / 2 + 8) }}>
-                  W = {cond.w} px
+                  W = {cond.w}{' px'}
                 </div>
               )}
             </>
@@ -280,28 +290,28 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
 
         {compact ? (
           <div data-demo="id" className="flex items-baseline justify-between text-[12px]">
-            <span className="text-muted-foreground">Index of difficulty</span>
-            <span className="font-semibold tabular-nums">{fmt(idBits, 2)} bits</span>
+            <span className="text-muted-foreground">{t('Index of difficulty')}</span>
+            <span className="font-semibold tabular-nums">{t('{value} bits', { value: fmt(idBits, 2) })}</span>
           </div>
         ) : (
           <div className="flex items-stretch gap-3">
             <div data-demo="id" className="flex min-w-[200px] flex-1 items-baseline justify-between rounded-xl bg-card px-3.5 py-2 @max-[699px]/demo:py-1 ring-1 ring-border @min-[700px]/demo:block @min-[700px]/demo:py-2.5">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Index of difficulty</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Index of difficulty')}</div>
               <div className="mt-0.5 flex items-baseline gap-1.5 @max-[699px]/demo:mt-0">
                 <span className="text-2xl @max-[699px]/demo:text-xl font-semibold tracking-tight tabular-nums">{fmt(idBits, 2)}</span>
-                <span className="text-sm text-muted-foreground">bits</span>
+                <span className="text-sm text-muted-foreground">{t('bits')}</span>
               </div>
               <div className="mt-0.5 hidden text-[12px] text-muted-foreground tabular-nums @min-[700px]/demo:block">
-                log₂(1 + {fmt(dEff)} / {cond.w}) = log₂({fmt(1 + dEff / cond.w, 2)})
+                {`log₂(1 + ${fmt(dEff)} / ${cond.w}) = log₂(${fmt(1 + dEff / cond.w, 2)})`}
               </div>
             </div>
             <div className="hidden min-w-[200px] flex-[1.3] rounded-xl bg-card px-3.5 py-2.5 ring-1 ring-border @min-[700px]/demo:block">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Model</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Model')}</div>
               <div className="mt-0.5 text-[15px] font-medium">
-                MT = <i>a</i> + <i>b</i> × log₂(1 + <i>D</i>/<i>W</i>)
+                {'MT = '}<i>a</i> + <i>b</i>{' × log₂(1 + '}<i>D</i>/<i>W</i>)
               </div>
               <div className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground">
-                MT movement time · <i>a</i>, <i>b</i> empirical constants (device, person) · <i>D</i> distance · <i>W</i> target width
+                {t.rich('MT movement time · <i>a</i>, <i>b</i> empirical constants (device, person) · <i>D</i> distance · <i>W</i> target width', { i: (children) => <i>{children}</i> })}
               </div>
             </div>
           </div>
@@ -312,33 +322,33 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
       {compact ? null : (
         <div data-demo="results" className="flex min-h-0 w-full shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 @max-[699px]/demo:gap-1.5 @max-[699px]/demo:p-2.5 ring-1 ring-border @min-[700px]/demo:w-[300px]">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{simulatedView ? 'Simulated results' : 'Your results'}</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{simulatedView ? t('Simulated results') : t('Your results')}</div>
             {shownRuns.length ? (
               <button type="button" data-demo="reset-runs" onClick={resetRuns} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus">
-                <RotateCcwIcon className="size-3" /> Clear
+                <RotateCcwIcon className="size-3" /> {t('Clear')}
               </button>
             ) : null}
           </div>
           {simulatedView ? (
             <div className="rounded-md bg-warning/12 px-2 py-1 @max-[699px]/demo:hidden text-[11px] leading-snug text-foreground ring-1 ring-warning/30">
-              Simulated trials — run it yourself in Manual mode.<span className="hidden @min-[700px]/demo:inline"> Times are scripted from an illustrative model, not measured.</span>
+              {t('Simulated trials — run it yourself in Manual mode.')}<span className="hidden @min-[700px]/demo:inline"> {t('Times are scripted from an illustrative model, not measured.')}</span>
             </div>
           ) : null}
           <table className="w-full border-collapse text-[11.5px] tabular-nums">
             <thead>
               <tr className="text-left text-muted-foreground">
                 <th className="py-1 pr-1 font-medium">W×D</th>
-                <th className="py-1 pr-1 text-right font-medium">ID</th>
-                <th className="py-1 pr-1 text-right font-medium">MT ms</th>
-                <th className="py-1 pr-1 text-right font-medium">Err</th>
-                <th className="py-1 text-right font-medium">TP</th>
+                <th className="py-1 pr-1 text-right font-medium">{'ID'}</th>
+                <th className="py-1 pr-1 text-right font-medium">{'MT ms'}</th>
+                <th className="py-1 pr-1 text-right font-medium">{t('Err')}</th>
+                <th className="py-1 text-right font-medium">{'TP'}</th>
               </tr>
             </thead>
             <tbody>
               {shownRuns.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-3 text-center text-muted-foreground">
-                    {simulatedView ? 'Waiting for the simulated pointer…' : 'Complete a run to see results.'}
+                    {simulatedView ? t('Waiting for the simulated pointer…') : t('Complete a run to see results.')}
                   </td>
                 </tr>
               ) : (
@@ -350,7 +360,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
                       <td className="py-1 pr-1">{r.w}×{r.d}</td>
                       <td className="py-1 pr-1 text-right">{fmt(r.id, 2)}</td>
                       <td className="py-1 pr-1 text-right font-medium">{fmt(r.meanMt)}</td>
-                      <td className="py-1 pr-1 text-right">{fmt(r.errPct)}%</td>
+                      <td className="py-1 pr-1 text-right">{t('{percent}%', { percent: fmt(r.errPct) })}</td>
                       <td className="py-1 text-right">{fmt(r.tp, 1)}</td>
                     </tr>
                   ))
@@ -362,15 +372,13 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
           </div>
           <div className="text-[11.5px] leading-snug text-muted-foreground tabular-nums @max-[699px]/demo:hidden">
             {fit ? (
-              <>
-                Fit over {shownRuns.length} runs: <i>a</i> ≈ {fmt(fit.a)} ms, <i>b</i> ≈ {fmt(fit.b)} ms/bit. Not a validated estimate.
-              </>
+              t.rich('Fit over {runs} runs: <i>a</i> ≈ {a} ms, <i>b</i> ≈ {b} ms/bit. Not a validated estimate.', { i: (children) => <i>{children}</i> }, { runs: shownRuns.length, a: fmt(fit.a), b: fmt(fit.b) })
             ) : (
-              <>Run at least two different difficulties to fit <i>a</i> and <i>b</i>. TP = throughput in bits/s.</>
+              t.rich('Run at least two different difficulties to fit <i>a</i> and <i>b</i>. TP = throughput in bits/s.', { i: (children) => <i>{children}</i> })
             )}
           </div>
           <div className="mt-auto border-t border-border pt-1.5 text-[10.5px] leading-snug text-muted-foreground">
-            A personal in-browser experiment is illustrative, not a validated measurement.<span className="hidden @min-[700px]/demo:inline"> Results depend on device, input and practice.</span>
+            {t('A personal in-browser experiment is illustrative, not a validated measurement.')}<span className="hidden @min-[700px]/demo:inline"> {t('Results depend on device, input and practice.')}</span>
           </div>
         </div>
       )}

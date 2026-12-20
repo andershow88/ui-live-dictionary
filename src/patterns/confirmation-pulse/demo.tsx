@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ConfirmationPulseConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const TONES = {
   success: 'var(--success)',
@@ -101,15 +105,15 @@ export default function ConfirmationPulseDemo({ config, variant, size }: DemoPro
               <FileTextIcon className="size-5" />
             </span>
             <div>
-              <div className="text-[15px] font-semibold">Monthly Report.pdf</div>
-              <div className="text-[12.5px] text-muted-foreground">Edited just now · 2.4 MB</div>
+              <div className="text-[15px] font-semibold">{'Monthly Report.pdf'}</div>
+              <div className="text-[12.5px] text-muted-foreground">{t('Edited just now · 2.4 MB')}</div>
             </div>
           </div>
         ) : null}
         <div className={cn('flex justify-around', compact ? 'px-3 py-4' : 'px-5 py-6')}>
-          <PulseButton icon={SaveIcon} label="Save" demo="pulse-save" {...shared} />
-          <PulseButton icon={LinkIcon} label="Copy link" demo="pulse-copy" {...shared} />
-          <PulseButton icon={BookmarkIcon} label="Bookmark" demo="pulse-bookmark" {...shared} />
+          <PulseButton icon={SaveIcon} label={t('Save')} demo="pulse-save" {...shared} />
+          <PulseButton icon={LinkIcon} label={t('Copy link')} demo="pulse-copy" {...shared} />
+          <PulseButton icon={BookmarkIcon} label={t('Bookmark')} demo="pulse-bookmark" {...shared} />
         </div>
       </div>
     </div>

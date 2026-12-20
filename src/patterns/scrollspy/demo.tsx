@@ -4,6 +4,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ScrollspyConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 interface Section {
   id: string
@@ -166,18 +170,18 @@ export default function ScrollspyDemo({ config, variant, mode, step, size }: Dem
           ref={scrollerRef}
           data-demo="scroller"
           role="region"
-          aria-label="Developer guide"
+          aria-label={t('Developer guide')}
           tabIndex={0}
           onWheel={() => { running.current?.cancel(); finish() }}
           className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         >
           <div className={cn('flex items-start', compact ? 'gap-2 px-2' : 'gap-8 px-6')}>
             <nav
-              aria-label="On this page"
+              aria-label={t('On this page')}
               data-demo="toc"
               className={cn('sticky top-0 shrink-0 self-start', compact ? 'w-[86px] py-2' : 'w-[200px] py-8')}
             >
-              {compact ? null : <div className="mb-2 px-3 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">On this page</div>}
+              {compact ? null : <div className="mb-2 px-3 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('On this page')}</div>}
               <ul ref={listRef} className="relative">
                 {spy && indicator ? (
                   <span
@@ -214,7 +218,7 @@ export default function ScrollspyDemo({ config, variant, mode, step, size }: Dem
                           isActive ? (indicator ? 'text-accent-blue-text' : 'bg-accent-blue/10 text-accent-blue-text') : 'text-muted-foreground',
                         )}
                       >
-                        {section.title}
+                        {t(section.title)}
                       </a>
                     </li>
                   )
@@ -225,8 +229,8 @@ export default function ScrollspyDemo({ config, variant, mode, step, size }: Dem
             <article className={cn('min-w-0 flex-1', compact ? 'py-2' : 'max-w-[560px] py-8')}>
               {compact ? null : (
                 <header className="mb-4">
-                  <p className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">Developer guide</p>
-                  <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">Atlas API</h1>
+                  <p className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">{t('Developer guide')}</p>
+                  <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">{'Atlas API'}</h1>
                 </header>
               )}
               {sections.map((section, index) => (
@@ -237,11 +241,11 @@ export default function ScrollspyDemo({ config, variant, mode, step, size }: Dem
                   className={cn('border-b border-border/60', compact ? 'min-h-[120px] py-2' : 'min-h-[300px] py-7', index === sections.length - 1 && (compact ? 'min-h-[150px] border-b-0' : 'min-h-[360px] border-b-0'))}
                 >
                   <h2 tabIndex={-1} className={cn('rounded-sm font-semibold tracking-tight text-foreground outline-none focus:underline focus:decoration-accent-blue focus:decoration-2 focus:underline-offset-4', compact ? 'text-[11px]' : 'text-xl')}>
-                    {section.title}
+                    {t(section.title)}
                   </h2>
                   <div className={cn('space-y-3', compact ? 'mt-1 space-y-1' : 'mt-3')}>
                     {section.paragraphs.map((text) => (
-                      <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'text-[8px]' : 'text-sm')}>{text}</p>
+                      <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'text-[8px]' : 'text-sm')}>{t(text)}</p>
                     ))}
                     {section.code ? <pre className={cn('overflow-hidden rounded-lg bg-muted font-mono text-foreground', compact ? 'p-1 text-[8px]' : 'p-3 text-[13px]')}>{section.code}</pre> : null}
                   </div>

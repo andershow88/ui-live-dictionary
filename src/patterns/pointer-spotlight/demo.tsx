@@ -2,11 +2,15 @@ import { useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { BarChart3Icon, HistoryIcon, KeyRoundIcon, ScrollTextIcon, ShieldCheckIcon, ZapIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { layoutPoint, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { PointerSpotlightConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const FEATURES: Array<{ icon: LucideIcon; title: string; text: string }> = [
   { icon: ZapIcon, title: 'Real-time sync', text: 'Changes appear for everyone within milliseconds.' },
@@ -63,13 +67,14 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
       return
     }
     for (const card of Array.from(grid.querySelectorAll<HTMLElement>('[data-spot]'))) {
-      const rect = card.getBoundingClientRect()
-      card.style.setProperty('--x', `${Math.round(clientX - rect.left)}px`)
-      card.style.setProperty('--y', `${Math.round(clientY - rect.top)}px`)
+      // --x / --y position a gradient inside the card, so they are layout pixels, not screen pixels.
+      const point = layoutPoint({ clientX, clientY }, card)
+      card.style.setProperty('--x', `${Math.round(point.x)}px`)
+      card.style.setProperty('--y', `${Math.round(point.y)}px`)
     }
     if (readoutRef.current) {
       const card = target instanceof Element ? target.closest<HTMLElement>('[data-spot]') : null
-      readoutRef.current.textContent = card ? `--x: ${card.style.getPropertyValue('--x')}   --y: ${card.style.getPropertyValue('--y')}` : '--x / --y relative to the nearest card'
+      readoutRef.current.textContent = card ? `--x: ${card.style.getPropertyValue('--x')}   --y: ${card.style.getPropertyValue('--y')}` : t('--x / --y relative to the nearest card')
     }
   }
 
@@ -80,8 +85,8 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
     <div className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'gap-0 p-3' : 'gap-4 p-6 @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3')}>
       {!compact ? (
         <div className="text-center @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">
-          <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Platform</div>
-          <div className="mt-0.5 text-lg font-semibold tracking-tight">Everything your team needs</div>
+          <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Platform')}</div>
+          <div className="mt-0.5 text-lg font-semibold tracking-tight">{t('Everything your team needs')}</div>
         </div>
       ) : null}
       <div
@@ -128,15 +133,15 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
               <div className={cn('grid place-items-center rounded-lg bg-muted text-accent-blue-text', compact ? 'mb-1.5 size-5' : 'mb-4 size-9 @max-[559px]/demo:mb-2 [@container_demo_(max-height:440px)]:mb-2 @max-[559px]/demo:size-7 [@container_demo_(max-height:440px)]:size-7')}>
                 <feature.icon className={compact ? 'size-3' : 'size-[18px]'} />
               </div>
-              <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm @max-[559px]/demo:text-[13px] [@container_demo_(max-height:440px)]:text-[13px]')}>{feature.title}</div>
-              {!compact ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground @max-[559px]/demo:text-[12px] [@container_demo_(max-height:440px)]:text-[12px]">{feature.text}</p> : null}
+              <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm @max-[559px]/demo:text-[13px] [@container_demo_(max-height:440px)]:text-[13px]')}>{t(feature.title)}</div>
+              {!compact ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground @max-[559px]/demo:text-[12px] [@container_demo_(max-height:440px)]:text-[12px]">{t(feature.text)}</p> : null}
             </div>
           </div>
         ))}
       </div>
       {!compact ? (
         <div className="rounded-full bg-muted px-3 py-1 font-mono text-[11px] text-muted-foreground">
-          {enabled && reduced ? 'Reduced motion: the card under the pointer is highlighted, no moving light' : enabled ? <span ref={readoutRef}>--x / --y relative to the nearest card</span> : 'No pointer-reactive light — cards stay static'}
+          {enabled && reduced ? t('Reduced motion: the card under the pointer is highlighted, no moving light') : enabled ? <span ref={readoutRef}>{t('--x / --y relative to the nearest card')}</span> : t('No pointer-reactive light — cards stay static')}
         </div>
       ) : null}
     </div>

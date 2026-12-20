@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { CoffeeIcon, MapPinIcon, SearchIcon, StarIcon, XIcon } from 'lucide-react'
-import { capturePointer, isSimulatedPointer, releasePointer, useDemoClock, useReducedMotionAlternative, useSprings } from '@/engine'
+import { capturePointer, isSimulatedPointer, releasePointer, screenScale, useDemoClock, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn, clamp } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { BottomSheetConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const DETENTS = ['peek', 'half', 'full'] as const
 type Detent = (typeof DETENTS)[number]
@@ -68,12 +73,12 @@ function MapLayer({ compact }: { compact: boolean }) {
       {!compact ? (
         <div className="absolute inset-x-3 top-3 flex h-10 items-center gap-2 rounded-full bg-card px-3.5 text-[13px] text-muted-foreground shadow-md">
           <SearchIcon className="size-4" />
-          Search places
+          {t('Search places')}
         </div>
       ) : (
         <div className="absolute inset-x-2 top-2 flex h-6 items-center gap-1.5 rounded-full bg-card px-2.5 text-[10px] text-muted-foreground shadow-sm">
           <SearchIcon className="size-3" />
-          Search places
+          {t('Search places')}
         </div>
       )}
     </div>
@@ -90,11 +95,11 @@ function PlaceRows({ compact, limit }: { compact: boolean; limit?: number }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className={cn('block truncate font-medium', compact ? 'text-[10.5px]' : 'text-[13.5px]')}>{place.name}</span>
-            <span className={cn('block truncate text-muted-foreground', compact ? 'text-[9px]' : 'text-[12px]')}>{place.meta}</span>
+            <span className={cn('block truncate text-muted-foreground', compact ? 'text-[9px]' : 'text-[12px]')}>{t(place.meta)}</span>
           </span>
           <span className={cn('flex shrink-0 items-center gap-0.5 text-muted-foreground tabular-nums', compact ? 'text-[9.5px]' : 'text-[12px]')}>
             <StarIcon className={cn('fill-chart-4 text-chart-4', compact ? 'size-2.5' : 'size-3')} aria-hidden />
-            {place.rating}
+            {formatNumber(Number(place.rating), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
           </span>
         </li>
       ))}
@@ -121,7 +126,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
   const scrimRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const suppressClick = useRef(false)
-  const drag = useRef<null | { startY: number; startV: number; moved: boolean; samples: Array<{ t: number; v: number }> }>(null)
+  const drag = useRef<null | { startY: number; scale: number; startV: number; moved: boolean; samples: Array<{ t: number; v: number }> }>(null)
 
   const [detent, setDetent] = useState<Detent>('peek')
   const [announce, setAnnounce] = useState('')
@@ -170,7 +175,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
   const goTo = useCallback(
     (name: Detent, velocity?: number) => {
       setDetent(name)
-      setAnnounce(`Places sheet ${name === 'peek' ? 'peeking' : name === 'half' ? 'half open' : 'fully open'}`)
+      setAnnounce(name === 'peek' ? t('Places sheet peeking') : name === 'half' ? t('Places sheet half open') : t('Places sheet fully open'))
       animateTo(pxRef.current[name], velocity)
     },
     [animateTo],
@@ -190,12 +195,13 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
     capturePointer(event)
     const v = spring.get().v
     spring.jump({ v })
-    drag.current = { startY: event.clientY, startV: v, moved: false, samples: [{ t: timeOf(event), v }] }
+    drag.current = { startY: event.clientY, scale: screenScale(frameRef.current), startV: v, moved: false, samples: [{ t: timeOf(event), v }] }
   }
   const onMove = (event: ReactPointerEvent<HTMLElement>) => {
     const d = drag.current
     if (!d) return
-    const delta = d.startY - event.clientY
+    // clientY is in screen pixels; the sheet height is in layout pixels (the stage may be shown scaled).
+    const delta = (d.startY - event.clientY) / d.scale
     const raw = d.startV + delta
     if (Math.abs(delta) > 4) d.moved = true
     const t = timeOf(event)
@@ -210,7 +216,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
     drag.current = null
     releasePointer(event)
     const t = timeOf(event)
-    const raw = d.startV + (d.startY - event.clientY)
+    const raw = d.startV + (d.startY - event.clientY) / d.scale
     const recent = d.samples.filter((sample) => t - sample.t <= 100)
     let velocity = 0
     if (!cancelled && recent.length >= 2) {
@@ -285,7 +291,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
           data-demo="sheet"
           data-detent={active}
           role="region"
-          aria-label="Nearby places"
+          aria-label={t('Nearby places')}
           className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[22px] bg-popover text-popover-foreground shadow-popover ring-1 ring-border will-change-transform"
           style={{ height: sheetH, transform: `translate3d(0, ${sheetH - px.peek}px, 0)` }}
         >
@@ -293,7 +299,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
             <button
               type="button"
               data-demo="handle"
-              aria-label="Resize places sheet"
+              aria-label={t('Resize places sheet')}
               aria-describedby={hintId}
               aria-controls={sheetId}
               onClick={onHandleClick}
@@ -309,18 +315,18 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
               <span className={cn('rounded-full bg-muted-foreground/70', compact ? 'h-[3px] w-7' : 'h-1 w-9')} aria-hidden />
             </button>
             <span id={hintId} className="sr-only">
-              {`Currently ${LABEL[active].toLowerCase()}. Arrow Up and Arrow Down change the height; Enter cycles through the heights.`}
+              {t('Currently {detent}. Arrow Up and Arrow Down change the height; Enter cycles through the heights.', { detent: t(LABEL[active]).toLowerCase() })}
             </span>
             <div className={cn('flex items-baseline justify-between', compact ? 'px-3 pb-1.5' : 'px-5 pb-3')}>
-              <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[11.5px]' : 'text-[17px]')}>Coffee nearby</h2>
-              <span className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12.5px]')}>{PLACES.length} places</span>
+              <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[11.5px]' : 'text-[17px]')}>{t('Coffee nearby')}</h2>
+              <span className={cn('text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12.5px]')}>{t.n(PLACES.length, '{count} place', '{count} places')}</span>
             </div>
           </div>
           <div
             ref={scrollRef}
             data-demo="scroller"
             role="region"
-            aria-label="Places list"
+            aria-label={t('Places list')}
             tabIndex={isFull ? 0 : -1}
             {...dragZone}
             className={cn(
@@ -343,7 +349,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
               <div key={name} className="absolute left-0 flex items-center gap-2 text-[12px]" style={{ top: H - px[name] }}>
                 <span className={cn('h-px w-6', active === name ? 'bg-foreground' : 'bg-border')} />
                 <span className={cn(active === name ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-                  {LABEL[name]} · {Math.round(px[name] / H * 100)}%
+                  {t('{detent} · {percent}%', { detent: t(LABEL[name]), percent: Math.round(px[name] / H * 100) })}
                 </span>
               </div>
             ))}
@@ -394,7 +400,7 @@ function ModalSheet({ size }: DemoProps<BottomSheetConfig>) {
               compact ? 'bottom-3 h-6 px-3 text-[10px]' : 'bottom-6 h-10 px-5 text-[13px]',
             )}
           >
-            Show places
+            {t('Show places')}
           </button>
         </div>
         <div
@@ -424,19 +430,19 @@ function ModalSheet({ size }: DemoProps<BottomSheetConfig>) {
         >
           <div className={cn('flex shrink-0 items-center justify-between', compact ? 'px-3 pt-2 pb-1.5' : 'px-5 pt-4 pb-3')}>
             <h2 id={titleId} className={cn('font-semibold tracking-tight', compact ? 'text-[11.5px]' : 'text-[17px]')}>
-              Coffee nearby
+              {t('Coffee nearby')}
             </h2>
             <button
               type="button"
               data-demo="close"
-              aria-label="Close places"
+              aria-label={t('Close places')}
               onClick={() => setOpen(false)}
               className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"
             >
               <XIcon className="size-4" aria-hidden />
             </button>
           </div>
-          <div data-demo="scroller" role="region" aria-label="Places list" tabIndex={open ? 0 : -1} className={cn('min-h-0 flex-1 overflow-y-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus', compact ? 'px-3' : 'px-5')}>
+          <div data-demo="scroller" role="region" aria-label={t('Places list')} tabIndex={open ? 0 : -1} className={cn('min-h-0 flex-1 overflow-y-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus', compact ? 'px-3' : 'px-5')}>
             <PlaceRows compact={compact} limit={compact ? 4 : undefined} />
           </div>
         </div>
@@ -449,14 +455,18 @@ function ModalSheet({ size }: DemoProps<BottomSheetConfig>) {
 
 const HANDLE = '[data-demo="handle"]'
 
-/** A point (relative to the demo) where the handle sits when the sheet shows `fraction` of the frame. */
+/**
+ * A point (relative to the demo, in screen pixels like every measured target) where the handle sits when the sheet
+ * shows `fraction` of the frame. The handle offset and `lift` are layout pixels and are scaled to the screen.
+ */
 const handleAt = (fraction: number, lift = 0) => (root: HTMLElement) => {
-  const frame = root.querySelector('[data-demo="frame"]')
+  const frame = root.querySelector<HTMLElement>('[data-demo="frame"]')
   if (!frame) return root
   const f = frame.getBoundingClientRect()
   const r = root.getBoundingClientRect()
-  const handleHeight = f.width < 200 ? 10 : 14
-  return { x: f.left - r.left + f.width / 2, y: f.bottom - r.top - f.height * fraction + handleHeight - lift }
+  const k = screenScale(frame)
+  const handleHeight = f.width / k < 200 ? 10 : 14
+  return { x: f.left - r.left + f.width / 2, y: f.bottom - r.top - f.height * fraction + (handleHeight - lift) * k }
 }
 
 export const script: ScriptFactory<BottomSheetConfig> = (b, { size, variant, config }) => {

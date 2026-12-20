@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { FolderIcon, FolderPlusIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
-import { getPattern } from '@/registry/patterns'
+import { usePatternLookup } from '@/registry/localize'
 import { useLibrary } from '@/stores/library'
 import type { Collection } from '@/stores/library'
 import { Page, PageHeader } from '@/app/layout/PageHeader'
@@ -11,9 +11,22 @@ import { Input } from '@/components/ui/controls'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/misc'
 import { EditPatternsDialog } from './EditPatternsDialog'
-import { formatRelativeTime, plural } from '@/lib/utils'
+import { formatDate, msg, useT, type Translator } from '@/i18n'
 
-const SUGGESTED_NAMES = ['Ideas for MyUsage', 'Dashboard Improvements', 'Navigation Ideas', 'Button Animations', 'Mobile Interactions', 'Premium Microinteractions', 'Favorite UX Principles', 'Future Projects']
+/**
+ * Names the page suggests for a new collection. A collection's name is the user's own: a suggestion is written
+ * in the application language when it is taken, and never translated afterwards.
+ */
+const SUGGESTED_NAMES = [
+  msg('Ideas for MyUsage'),
+  msg('Dashboard Improvements'),
+  msg('Navigation Ideas'),
+  msg('Button Animations'),
+  msg('Mobile Interactions'),
+  msg('Premium Microinteractions'),
+  msg('Favorite UX Principles'),
+  msg('Future Projects'),
+]
 
 export function CollectionsPage() {
   const collections = useLibrary((s) => s.collections)
@@ -22,25 +35,26 @@ export function CollectionsPage() {
   const [name, setName] = useState('')
   const [renaming, setRenaming] = useState<Collection | null>(null)
   const [deleting, setDeleting] = useState<Collection | null>(null)
-  const unusedSuggestions = SUGGESTED_NAMES.filter((n) => !collections.some((c) => c.name === n))
+  const t = useT()
+  const unusedSuggestions = SUGGESTED_NAMES.map((suggestion) => t(suggestion)).filter((n) => !collections.some((c) => c.name === n))
 
   return (
     <Page wide>
       <PageHeader
-        title="Collections"
+        title={t('Collections')}
         icon={<FolderIcon />}
-        description="Group patterns for projects and ideas. A pattern can belong to several collections. Collections are stored on this device."
+        description={t('Group patterns for projects and ideas. A pattern can belong to several collections. Collections are stored on this device.')}
         actions={
           <Button size="sm" onClick={() => (setName(''), setCreating(true))}>
-            <PlusIcon /> New Collection
+            <PlusIcon /> {t('New Collection')}
           </Button>
         }
       />
 
       {collections.length === 0 ? (
-        <EmptyState icon={<FolderPlusIcon />} title="No collections yet" description="Create one for a project — then add patterns from the inspector or from here.">
+        <EmptyState icon={<FolderPlusIcon />} title={t('No collections yet')} description={t('Create one for a project — then add patterns from the inspector or from here.')}>
           {unusedSuggestions.slice(0, 4).map((suggestion) => (
-            <Button key={suggestion} variant="outline" size="sm" onClick={() => (createCollection(suggestion), toast.success(`Created “${suggestion}”`))}>
+            <Button key={suggestion} variant="outline" size="sm" onClick={() => (createCollection(suggestion), toast.success(t('Created “{name}”', { name: suggestion })))}>
               <PlusIcon /> {suggestion}
             </Button>
           ))}
@@ -56,7 +70,7 @@ export function CollectionsPage() {
       <Dialog open={creating || renaming !== null} onOpenChange={(open) => !open && (setCreating(false), setRenaming(null))}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{renaming ? 'Rename collection' : 'New collection'}</DialogTitle>
+            <DialogTitle>{renaming ? t('Rename collection') : t('New collection')}</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(event) => {
@@ -66,14 +80,14 @@ export function CollectionsPage() {
               if (renaming) useLibrary.getState().renameCollection(renaming.id, trimmed)
               else {
                 createCollection(trimmed)
-                toast.success(`Created “${trimmed}”`)
+                toast.success(t('Created “{name}”', { name: trimmed }))
               }
               setCreating(false)
               setRenaming(null)
             }}
           >
             <DialogBody>
-              <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Ideas for MyUsage" aria-label="Collection name" maxLength={80} />
+              <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={t('e.g. Ideas for MyUsage')} aria-label={t('Collection name')} maxLength={80} />
               {!renaming && unusedSuggestions.length ? (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {unusedSuggestions.slice(0, 5).map((suggestion) => (
@@ -86,10 +100,10 @@ export function CollectionsPage() {
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => (setCreating(false), setRenaming(null))}>
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button type="submit" disabled={!name.trim()}>
-                {renaming ? 'Rename' : 'Create'}
+                {renaming ? t('Rename') : t('Create')}
               </Button>
             </DialogFooter>
           </form>
@@ -99,15 +113,15 @@ export function CollectionsPage() {
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title={`Delete “${deleting?.name ?? ''}”?`}
-        description="The collection is removed. The patterns themselves are not affected. You can undo this right after."
-        confirmLabel="Delete collection"
+        title={t('Delete “{name}”?', { name: deleting?.name ?? '' })}
+        description={t('The collection is removed. The patterns themselves are not affected. You can undo this right after.')}
+        confirmLabel={t('Delete collection')}
         onConfirm={() => {
           if (!deleting) return
           const snapshot = deleting
           const index = useLibrary.getState().collections.findIndex((c) => c.id === snapshot.id)
           useLibrary.getState().deleteCollection(snapshot.id)
-          toast(`Deleted “${snapshot.name}”`, { action: { label: 'Undo', onClick: () => useLibrary.getState().restoreCollection(snapshot, index) } })
+          toast(t('Deleted “{name}”', { name: snapshot.name }), { action: { label: t('Undo'), onClick: () => useLibrary.getState().restoreCollection(snapshot, index) } })
         }}
       />
     </Page>
@@ -115,7 +129,9 @@ export function CollectionsPage() {
 }
 
 function CollectionCard({ collection, onRename, onDelete }: { collection: Collection; onRename: () => void; onDelete: () => void }) {
-  const patterns = collection.slugs.map((slug) => getPattern(slug)).filter((p): p is NonNullable<typeof p> => !!p)
+  const t = useT()
+  const find = usePatternLookup()
+  const patterns = collection.slugs.map((slug) => find(slug)).filter((p): p is NonNullable<typeof p> => !!p)
   return (
     <article className="group relative flex flex-col rounded-xl bg-card p-4 ring-card transition-shadow duration-(--duration-small) hover:shadow-md">
       <div className="flex items-start gap-3">
@@ -129,7 +145,7 @@ function CollectionCard({ collection, onRename, onDelete }: { collection: Collec
             </Link>
           </h2>
           <p className="text-xs text-muted-foreground">
-            {plural(patterns.length, 'pattern')} · updated {formatRelativeTime(collection.updatedAt)}
+            {t.n(patterns.length, '{count} pattern · updated {time}', '{count} patterns · updated {time}', { time: relativeTime(collection.updatedAt, t) })}
           </p>
         </div>
       </div>
@@ -139,21 +155,37 @@ function CollectionCard({ collection, onRename, onDelete }: { collection: Collec
             {pattern.name}
           </li>
         ))}
-        {patterns.length > 3 ? <li className="text-xs text-muted-foreground">+{patterns.length - 3} more</li> : null}
-        {patterns.length === 0 ? <li className="text-xs text-muted-foreground">Empty — add patterns from the inspector or with “Edit Patterns”.</li> : null}
+        {patterns.length > 3 ? <li className="text-xs text-muted-foreground">{t('+{count} more', { count: patterns.length - 3 })}</li> : null}
+        {patterns.length === 0 ? <li className="text-xs text-muted-foreground">{t('Empty — add patterns from the inspector or with “Edit Patterns”.')}</li> : null}
       </ul>
       <div className="relative z-10 mt-3 flex items-center gap-1 border-t border-separator pt-2.5">
         <EditPatternsDialog collection={collection} />
         <div className="flex-1" />
-        <Button variant="ghost" size="icon-xs" aria-label={`Rename ${collection.name}`} onClick={onRename}>
+        <Button variant="ghost" size="icon-xs" aria-label={t('Rename {name}', { name: collection.name })} onClick={onRename}>
           <PencilIcon />
         </Button>
-        <Button variant="ghost" size="icon-xs" aria-label={`Delete ${collection.name}`} onClick={onDelete}>
+        <Button variant="ghost" size="icon-xs" aria-label={t('Delete {name}', { name: collection.name })} onClick={onDelete}>
           <Trash2Icon />
         </Button>
       </div>
     </article>
   )
+}
+
+/**
+ * "just now", "5 min ago", "Dec 12": `formatRelativeTime` of `@/lib/utils` in the application language (the same
+ * English output).
+ */
+function relativeTime(timestamp: number, t: Translator, now = Date.now()) {
+  const seconds = Math.round((now - timestamp) / 1000)
+  if (seconds < 45) return t('just now')
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return t('{count} min ago', { count: minutes })
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return t('{count} h ago', { count: hours })
+  const days = Math.round(hours / 24)
+  if (days < 7) return t('{count} d ago', { count: days })
+  return formatDate(timestamp, { month: 'short', day: 'numeric' })
 }
 
 /** Add or remove patterns of a collection from one searchable checklist (spec §14). */

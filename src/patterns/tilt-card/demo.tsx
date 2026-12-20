@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { TiltCardConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Rotation for a pointer at fractions (px, py) of the card (0–1). The hovered edge is pushed away. */
 export function tiltFor(px: number, py: number, maxTilt: number) {
@@ -91,7 +95,7 @@ export default function TiltCardDemo({ config, variant, size }: DemoProps<TiltCa
           <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-white/25 ring-inset" />
           <div className="relative flex h-full flex-col justify-between" style={{ transformStyle: 'preserve-3d' }}>
             <div className="flex items-start justify-between" style={{ transform: z(34) }}>
-              <span className={cn('font-semibold tracking-[0.04em]', compact ? 'text-xs' : 'text-lg')}>Meridian</span>
+              <span className={cn('font-semibold tracking-[0.04em]', compact ? 'text-xs' : 'text-lg')}>{'Meridian'}</span>
               <NfcIcon className={compact ? 'size-3.5' : 'size-5'} />
             </div>
             <div style={{ transform: z(18) }}>
@@ -102,7 +106,7 @@ export default function TiltCardDemo({ config, variant, size }: DemoProps<TiltCa
               <div className={cn('font-mono tracking-[0.14em] tabular-nums', compact ? 'text-[10px]' : 'text-[17px]')}>•••• •••• •••• 4821</div>
             </div>
             <div className={cn('flex items-end justify-between uppercase', compact ? 'text-[8px]' : 'text-[11px]')} style={{ transform: z(26) }}>
-              <span className="tracking-[0.08em] opacity-90">Alex Morgan</span>
+              <span className="tracking-[0.08em] opacity-90">{'Alex Morgan'}</span>
               <span className="tracking-[0.08em] opacity-90">12 / 29</span>
             </div>
           </div>
@@ -111,7 +115,7 @@ export default function TiltCardDemo({ config, variant, size }: DemoProps<TiltCa
       </div>
       {!compact ? (
         <div className="rounded-full bg-muted px-3 py-1 font-mono text-[11px] whitespace-pre text-muted-foreground">
-          {enabled ? <span ref={readoutRef}>{'rotateX   0.0°   rotateY   0.0°'}</span> : reduced ? 'Reduced motion: the card stays flat' : 'No tilt — the card does not react to the pointer'}
+          {enabled ? <span ref={readoutRef}>{'rotateX   0.0°   rotateY   0.0°'}</span> : reduced ? t('Reduced motion: the card stays flat') : t('No tilt — the card does not react to the pointer')}
         </div>
       ) : null}
     </div>

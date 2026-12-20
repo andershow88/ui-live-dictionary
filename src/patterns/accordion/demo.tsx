@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ChevronDownIcon, CreditCardIcon, DatabaseIcon, RotateCcwIcon, UsersIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { AccordionConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Item = { id: string; title: string; short: string; shortTitle: string; body: string; icon: typeof UsersIcon }
 
@@ -62,8 +66,8 @@ export default function AccordionDemo({ config, variant, size }: DemoProps<Accor
       <div className={cn('w-full', compact ? 'max-w-[270px]' : 'max-w-[460px]')}>
         {!compact ? (
           <div className="mb-3 px-1">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Billing</div>
-            <div className="text-[15px] font-semibold text-foreground">Frequently asked questions</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Billing')}</div>
+            <div className="text-[15px] font-semibold text-foreground">{t('Frequently asked questions')}</div>
           </div>
         ) : null}
         <div data-demo="accordion" className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -89,7 +93,7 @@ export default function AccordionDemo({ config, variant, size }: DemoProps<Accor
                     onKeyDown={(event) => onKeyDown(event, index)}
                     onFocus={(event) => {
                       setFocused(item.id)
-                      if (event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+                      if (showsFocus(event.currentTarget)) setKeyboard(true)
                     }}
                     onBlur={() => setFocused((current) => (current === item.id ? null : current))}
                     className={cn(
@@ -99,7 +103,7 @@ export default function AccordionDemo({ config, variant, size }: DemoProps<Accor
                     )}
                   >
                     <Icon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
-                    <span className="min-w-0 flex-1">{compact ? item.shortTitle : item.title}</span>
+                    <span className="min-w-0 flex-1">{compact ? t(item.shortTitle) : t(item.title)}</span>
                     <ChevronDownIcon
                       aria-hidden
                       className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')}
@@ -130,7 +134,7 @@ export default function AccordionDemo({ config, variant, size }: DemoProps<Accor
                       className={cn('text-muted-foreground', compact ? 'px-3 pb-2.5 pl-[34px] text-[11px] leading-snug' : 'px-4 pb-4 pl-[42px] text-[13px] leading-relaxed')}
                       style={reduced ? { opacity: isOpen ? 1 : 0, transition: 'opacity 120ms linear' } : undefined}
                     >
-                      {compact ? item.short : item.body}
+                      {compact ? t(item.short) : t(item.body)}
                     </p>
                   </div>
                 </div>
@@ -140,7 +144,7 @@ export default function AccordionDemo({ config, variant, size }: DemoProps<Accor
         </div>
         {!compact ? (
           <p className="mt-3 px-1 text-xs text-muted-foreground" data-demo="hint">
-            {config.selection === 'single' ? 'One section open at a time.' : 'Any number of sections can stay open.'} Arrow keys move between headers.
+            {config.selection === 'single' ? t('One section open at a time.') : t('Any number of sections can stay open.')} {t('Arrow keys move between headers.')}
           </p>
         ) : null}
       </div>

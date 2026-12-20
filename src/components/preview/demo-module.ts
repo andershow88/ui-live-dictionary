@@ -24,23 +24,28 @@ export function loadDemo(pattern: AnyPattern): Promise<DemoModule<PatternConfig>
   return promise
 }
 
+/** Documentation exists once per language; a translated pattern carries its `language` (registry/localize.ts). */
+const docsKey = (pattern: AnyPattern) => `${pattern.slug}:${pattern.language ?? 'en'}`
+const demoKey = (pattern: AnyPattern) => pattern.slug
+
 export function loadDocs(pattern: AnyPattern): Promise<DocsModule<PatternConfig>> {
-  let promise = docsCache.get(pattern.slug)
+  const key = docsKey(pattern)
+  let promise = docsCache.get(key)
   if (!promise) {
     promise = pattern.docs().then((module) => {
-      resolvedDocs.set(pattern.slug, module)
+      resolvedDocs.set(key, module)
       return module
     })
-    promise.catch(() => docsCache.delete(pattern.slug))
-    docsCache.set(pattern.slug, promise)
+    promise.catch(() => docsCache.delete(key))
+    docsCache.set(key, promise)
   }
   return promise
 }
 
-function useModule<M>(pattern: AnyPattern | undefined, resolved: Map<string, M>, load: (pattern: AnyPattern) => Promise<M>) {
+function useModule<M>(pattern: AnyPattern | undefined, resolved: Map<string, M>, load: (pattern: AnyPattern) => Promise<M>, keyOf: (pattern: AnyPattern) => string) {
   const [state, setState] = useState<{ slug: string | null; module: M | null; error: Error | null }>(() => ({
-    slug: pattern?.slug ?? null,
-    module: pattern ? (resolved.get(pattern.slug) ?? null) : null,
+    slug: pattern ? keyOf(pattern) : null,
+    module: pattern ? (resolved.get(keyOf(pattern)) ?? null) : null,
     error: null,
   }))
   const [attempt, setAttempt] = useState(0)
@@ -48,30 +53,31 @@ function useModule<M>(pattern: AnyPattern | undefined, resolved: Map<string, M>,
   useEffect(() => {
     if (!pattern) return
     let cancelled = false
-    const cached = resolved.get(pattern.slug)
+    const key = keyOf(pattern)
+    const cached = resolved.get(key)
     if (cached) {
-      setState({ slug: pattern.slug, module: cached, error: null })
+      setState({ slug: key, module: cached, error: null })
       return
     }
-    setState({ slug: pattern.slug, module: null, error: null })
+    setState({ slug: key, module: null, error: null })
     load(pattern).then(
-      (module) => !cancelled && setState({ slug: pattern.slug, module, error: null }),
-      (error: unknown) => !cancelled && setState({ slug: pattern.slug, module: null, error: error instanceof Error ? error : new Error(String(error)) }),
+      (module) => !cancelled && setState({ slug: key, module, error: null }),
+      (error: unknown) => !cancelled && setState({ slug: key, module: null, error: error instanceof Error ? error : new Error(String(error)) }),
     )
     return () => {
       cancelled = true
     }
-  }, [pattern, resolved, load, attempt])
+  }, [pattern, resolved, load, keyOf, attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  const matches = state.slug === pattern?.slug
+  const matches = !!pattern && state.slug === keyOf(pattern)
   return { module: matches ? state.module : null, error: matches ? state.error : null, retry }
 }
 
 export function useDemoModule(pattern: AnyPattern | undefined) {
-  return useModule(pattern, resolvedDemos, loadDemo)
+  return useModule(pattern, resolvedDemos, loadDemo, demoKey)
 }
 
 export function useDocsModule(pattern: AnyPattern | undefined) {
-  return useModule(pattern, resolvedDocs, loadDocs)
+  return useModule(pattern, resolvedDocs, loadDocs, docsKey)
 }

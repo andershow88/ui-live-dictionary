@@ -2,41 +2,46 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronRightIcon, EllipsisIcon, FileImageIcon, FileVideoIcon, FolderIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoApi, useReducedMotionAlternative, useTween } from '@/engine'
+import { capturePointer, releasePointer, screenScale, useDemoApi, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { BreadcrumbsConfig } from './index'
 import { computeCollapse } from './utils'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const PATH = ['Workspace', 'Marketing', '2026', 'Campaigns', 'Q4 Launch', 'Assets']
 
-type Entry = { name: string; meta: string; icon: LucideIcon; open?: boolean }
+/** `meta`: the number of items of a folder, or the size of a file. */
+type Entry = { name: string; meta: number | string; icon: LucideIcon; open?: boolean }
 const CHILDREN: Record<string, Entry[]> = {
   Workspace: [
-    { name: 'Marketing', meta: '14 items', icon: FolderIcon, open: true },
-    { name: 'Product', meta: '22 items', icon: FolderIcon },
-    { name: 'Finance', meta: '9 items', icon: FolderIcon },
+    { name: 'Marketing', meta: 14, icon: FolderIcon, open: true },
+    { name: 'Product', meta: 22, icon: FolderIcon },
+    { name: 'Finance', meta: 9, icon: FolderIcon },
   ],
   Marketing: [
-    { name: '2026', meta: '6 items', icon: FolderIcon, open: true },
-    { name: '2025', meta: '31 items', icon: FolderIcon },
-    { name: 'Brand Library', meta: '48 items', icon: FolderIcon },
+    { name: '2026', meta: 6, icon: FolderIcon, open: true },
+    { name: '2025', meta: 31, icon: FolderIcon },
+    { name: 'Brand Library', meta: 48, icon: FolderIcon },
   ],
   '2026': [
-    { name: 'Campaigns', meta: '4 items', icon: FolderIcon, open: true },
-    { name: 'Events', meta: '7 items', icon: FolderIcon },
-    { name: 'Reports', meta: '12 items', icon: FolderIcon },
+    { name: 'Campaigns', meta: 4, icon: FolderIcon, open: true },
+    { name: 'Events', meta: 7, icon: FolderIcon },
+    { name: 'Reports', meta: 12, icon: FolderIcon },
   ],
   Campaigns: [
-    { name: 'Q4 Launch', meta: '3 items', icon: FolderIcon, open: true },
-    { name: 'Spring Sale', meta: '18 items', icon: FolderIcon },
-    { name: 'Partner Webinars', meta: '5 items', icon: FolderIcon },
+    { name: 'Q4 Launch', meta: 3, icon: FolderIcon, open: true },
+    { name: 'Spring Sale', meta: 18, icon: FolderIcon },
+    { name: 'Partner Webinars', meta: 5, icon: FolderIcon },
   ],
   'Q4 Launch': [
-    { name: 'Assets', meta: '3 items', icon: FolderIcon, open: true },
-    { name: 'Copy', meta: '8 items', icon: FolderIcon },
-    { name: 'Schedule', meta: '1 item', icon: FolderIcon },
+    { name: 'Assets', meta: 3, icon: FolderIcon, open: true },
+    { name: 'Copy', meta: 8, icon: FolderIcon },
+    { name: 'Schedule', meta: 1, icon: FolderIcon },
   ],
   Assets: [
     { name: 'Hero Banner.png', meta: '1.8 MB', icon: FileImageIcon },
@@ -61,7 +66,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
   const measureRef = useRef<HTMLOListElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const ellipsisRef = useRef<HTMLButtonElement>(null)
-  const drag = useRef<{ startX: number; startWidth: number } | null>(null)
+  const drag = useRef<{ startX: number; startWidth: number; scale: number } | null>(null)
 
   const [depth, setDepth] = useState(PATH.length - 1)
   const [maxWidth, setMaxWidth] = useState(640)
@@ -120,7 +125,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
     if (index === depth) return
     setDepth(index)
     setMenuOpen(false)
-    setAnnounce(`Navigated to ${PATH[index]}`)
+    setAnnounce(t('Navigated to {name}', { name: t(PATH[index]) }))
     headingRef.current?.focus({ preventScroll: true })
   }
 
@@ -130,12 +135,13 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
   const clampWidth = useCallback((value: number) => Math.max(minWidth, Math.min(maxWidth, value)), [minWidth, maxWidth])
   const onHandleDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     capturePointer(event)
-    drag.current = { startX: event.clientX, startWidth: boxWidth }
+    // clientX is in screen pixels; the stage may be scaled, so the distance is divided by the scale.
+    drag.current = { startX: event.clientX, startWidth: boxWidth, scale: screenScale(boxRef.current) }
     setDragging(true)
   }
   const onHandleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!drag.current) return
-    setWidth(clampWidth(drag.current.startWidth + (event.clientX - drag.current.startX)))
+    setWidth(clampWidth(drag.current.startWidth + (event.clientX - drag.current.startX) / drag.current.scale))
   }
   const onHandleUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!drag.current) return
@@ -212,7 +218,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
           {...hoverProps(`crumb-${index}`)}
           className={cn(linkClass, last ? 'min-w-0 font-medium text-foreground' : hoverKey === `crumb-${index}` && 'bg-muted text-foreground')}
         >
-          <span className={cn(last && truncate && 'truncate')}>{name}</span>
+          <span className={cn(last && truncate && 'truncate')}>{t(name)}</span>
         </a>
         {last ? null : separator}
       </li>
@@ -225,7 +231,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
 
   const trail = !enhanced ? (
     // Baseline: the same links in a plain flex-wrap (or clipped) row.
-    <nav aria-label="Breadcrumb" data-demo="trail" className={cn(config.baselineStyle === 'clip' ? 'overflow-hidden' : '')}>
+    <nav aria-label={t('Breadcrumb')} data-demo="trail" className={cn(config.baselineStyle === 'clip' ? 'overflow-hidden' : '')}>
       <ol className={cn('flex items-center', config.baselineStyle === 'clip' ? 'flex-nowrap whitespace-nowrap' : 'flex-wrap gap-y-0.5')}>
         {path.map((name, index) => {
           const last = index === lastIndex
@@ -241,7 +247,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
                 }}
                 className={cn(linkClass, last && 'font-medium text-foreground')}
               >
-                {name}
+                {t(name)}
               </a>
               {last ? null : separator}
             </li>
@@ -250,7 +256,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
       </ol>
     </nav>
   ) : (
-    <nav aria-label="Breadcrumb" data-demo="trail" className="min-w-0" onKeyDown={onMenuKeyDown}>
+    <nav aria-label={t('Breadcrumb')} data-demo="trail" className="min-w-0" onKeyDown={onMenuKeyDown}>
       <ol className="flex min-w-0 items-center">
         {renderItem(0, lastIndex === 0, hidden >= 0)}
         {collapsed ? (
@@ -259,7 +265,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
               ref={ellipsisRef}
               type="button"
               data-demo="ellipsis"
-              aria-label={`Show ${hidden} hidden ${hidden === 1 ? 'level' : 'levels'}`}
+              aria-label={t.n(hidden, 'Show {count} hidden level', 'Show {count} hidden levels')}
               aria-expanded={menuOpen}
               aria-controls={`${uid}-hidden`}
               onClick={() => setMenuOpen((value) => !value)}
@@ -295,7 +301,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
                       {...hoverProps(`hidden-${index}`)}
                       className={cn('flex h-8 items-center rounded-lg px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-focus', hoverKey === `hidden-${index}` && 'bg-muted')}
                     >
-                      {name}
+                      {t(name)}
                     </a>
                   </li>
                 )
@@ -312,12 +318,12 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
     <div
       role="slider"
       tabIndex={0}
-      aria-label="Container width"
+      aria-label={t('Container width')}
       aria-orientation="horizontal"
       aria-valuemin={minWidth}
       aria-valuemax={maxWidth}
       aria-valuenow={Math.round(boxWidth)}
-      aria-valuetext={`${Math.round(boxWidth)} pixels`}
+      aria-valuetext={t('{width} pixels', { width: Math.round(boxWidth) })}
       data-demo="handle"
       onPointerDown={onHandleDown}
       onPointerMove={onHandleMove}
@@ -333,7 +339,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
   return (
     <div ref={areaRef} data-demo="area" onPointerDown={onRootPointerDown} className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'px-3' : 'px-8')}>
       <div className="mb-2 flex items-center gap-1.5 self-center text-[11px] font-medium text-tertiary" aria-hidden>
-        <span>{compact ? '' : 'Container width · '}{Math.round(boxWidth)} px</span>
+        <span>{compact ? `${Math.round(boxWidth)} px` : t('Container width · {width} px', { width: Math.round(boxWidth) })}</span>
       </div>
       <div
         ref={boxRef}
@@ -346,17 +352,17 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
         </div>
         <div className={cn(compact ? 'p-3' : 'p-5')}>
           <h2 ref={headingRef} tabIndex={-1} data-demo="heading" className={cn('font-semibold tracking-tight outline-none', compact ? 'text-[13px]' : 'text-[17px]')}>
-            {PATH[depth]}
+            {t(PATH[depth])}
           </h2>
-          <p className={cn('truncate text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>{path.join(' / ')}</p>
+          <p className={cn('truncate text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>{path.map((name) => t(name)).join(' / ')}</p>
           <ul className={cn('divide-y divide-separator', compact ? 'mt-1.5' : 'mt-3')}>
             {entries.slice(0, compact ? 2 : 3).map((entry) => {
               const Icon = entry.icon
               const row = (
                 <>
                   <Icon className={cn('shrink-0', compact ? 'size-3.5' : 'size-4', entry.icon === FolderIcon ? 'text-accent-blue-text' : 'text-muted-foreground')} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate font-medium">{entry.name}</span>
-                  <span className="text-muted-foreground">{entry.meta}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{t(entry.name)}</span>
+                  <span className="text-muted-foreground">{typeof entry.meta === 'number' ? t.n(entry.meta, '{count} item', '{count} items') : t(entry.meta)}</span>
                 </>
               )
               const rowClass = cn('flex w-full items-center gap-2.5 text-left', compact ? 'h-7 text-[11.5px]' : 'h-10 text-[13px]')
@@ -389,7 +395,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
       <ol ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex w-max">
         {path.map((name) => (
           <li key={name} className={cn('shrink-0 px-1.5 font-medium whitespace-nowrap', textClass)} style={{ boxSizing: 'content-box' }}>
-            <span className="inline-block">{name}</span>
+            <span className="inline-block">{t(name)}</span>
           </li>
         ))}
       </ol>

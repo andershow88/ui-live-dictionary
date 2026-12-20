@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { dampingRatio, overshoot, settlingTime, solveSpring, stepSpring } from './animation/spring'
 import { cubicBezier, parseCssEasing, PENNER, steps, toLinearCss } from './animation/easing'
 import { decodeConfigFromSearch, encodeConfigToSearch, formatValue, sanitizeConfig, validateValue } from './configuration/schema'
-import { captureLayout, screenScale } from './animation/flip'
+import { captureLayout, layoutBox, layoutPoint, screenScale } from './animation/flip'
 import { DemoClock } from './clock'
 import { nextTabbable, tabbablesIn } from './pointer-simulation/simulator'
+import { resolveTargetPoint } from './playback/controller'
 import { flattenScript, ScriptBuilder } from './script/builder'
 import type { ScriptRuntime } from './script/types'
 import type { ParameterDefinition } from '@/registry/types'
@@ -326,6 +327,79 @@ describe('notices', () => {
     ])
     root.remove()
     vi.restoreAllMocks()
+  })
+})
+
+describe('a stage that is shown scaled', () => {
+  const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+
+  /** A demo root 400 × 300 layout pixels at (50, 20) in the window, shown at `scale`, with a part at (100, 60) of 80 × 40. */
+  function setup(scale: number) {
+    const root = document.createElement('div')
+    root.innerHTML = '<button id="part">Part</button>'
+    document.body.append(root)
+    const part = root.querySelector<HTMLElement>('#part')!
+    Object.defineProperty(root, 'offsetWidth', { configurable: true, value: 400 })
+    const boxes = new Map<Element, DOMRect>([
+      [root, box(50, 20, 400 * scale, 300 * scale)],
+      [part, box(50 + 100 * scale, 20 + 60 * scale, 80 * scale, 40 * scale)],
+    ])
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return boxes.get(this) ?? box(0, 0, 0, 0)
+    })
+    return { root, part }
+  }
+
+  it('measures boxes and pointer positions in layout pixels', () => {
+    for (const scale of [1, 0.6, 1.5]) {
+      const { root, part } = setup(scale)
+      const measured = layoutBox(part, root)
+      for (const [key, value] of Object.entries({ left: 100, top: 60, width: 80, height: 40, right: 180, bottom: 100 })) expect(measured[key as keyof typeof measured], `${key} at ${scale}`).toBeCloseTo(value, 6)
+      const point = layoutPoint({ clientX: 50 + 140 * scale, clientY: 20 + 80 * scale }, root)
+      expect(point.x, `x at ${scale}`).toBeCloseTo(140, 6)
+      expect(point.y, `y at ${scale}`).toBeCloseTo(80, 6)
+      root.remove()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('reads the pixel values of a script as layout pixels', () => {
+    for (const scale of [1, 0.6, 1.5]) {
+      const { root } = setup(scale)
+      const at = (target: Parameters<typeof resolveTargetPoint>[1]) => {
+        const point = resolveTargetPoint(root, target)!
+        // Screen pixels from the root's corner, shown here as layout pixels.
+        return [point.x / scale, point.y / scale].map((value) => Math.round(value * 1000) / 1000)
+      }
+      expect(at('#part'), `centre at ${scale}`).toEqual([140, 80])
+      expect(at({ selector: '#part', anchor: [0, 1] }), `anchor at ${scale}`).toEqual([100, 100])
+      expect(at({ selector: '#part', offset: [24, -8] }), `offset at ${scale}`).toEqual([164, 72])
+      expect(at({ at: [0.5, 0.5], offset: [10, 10] }), `fraction and offset at ${scale}`).toEqual([210, 160])
+      expect(at({ point: { x: 40, y: 80 } }), `point at ${scale}`).toEqual([40, 80])
+      // A function measures on screen itself: its point is taken as it is.
+      expect(resolveTargetPoint(root, () => ({ x: 30, y: 12 })), `function at ${scale}`).toEqual({ x: 30, y: 12 })
+      root.remove()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('drags by a distance in layout pixels', async () => {
+    for (const scale of [1, 0.6, 1.5]) {
+      const { root } = setup(scale)
+      const pointer = { kind: 'touch', x: 200, y: 100, pressed: true, moveTo: vi.fn() }
+      const rt = {
+        root,
+        pointer,
+        overlay: { setTrail: vi.fn() },
+        animate: async (_duration: number, frame: (t: number) => void) => frame(1),
+      } as unknown as ScriptRuntime
+      await new ScriptBuilder().dragBy(-100, 50).run(rt)
+      const [x, y] = pointer.moveTo.mock.calls.at(-1)!
+      expect(x, `x at ${scale}`).toBeCloseTo(200 - 100 * scale, 6)
+      expect(y, `y at ${scale}`).toBeCloseTo(100 + 50 * scale, 6)
+      root.remove()
+      vi.restoreAllMocks()
+    }
   })
 })
 

@@ -6,54 +6,72 @@ import { GLOSSARY } from '@/content/glossary/entries'
 import { useUi } from '@/stores/ui'
 import { Page, PageHeader } from '@/app/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { formatNumber, useT } from '@/i18n'
 
 export function AboutPage() {
+  const t = useT()
   const setShortcutsOpen = useUi((s) => s.setShortcutsOpen)
   return (
     <Page>
-      <PageHeader title="About UI Live Dictionary" icon={<InfoIcon />} description="An interactive reference for UI patterns, microinteractions, motion techniques and UX principles." />
+      <PageHeader
+        title={t('About UI Live Dictionary')}
+        icon={<InfoIcon />}
+        description={t('An interactive reference for UI patterns, microinteractions, motion techniques and UX principles.')}
+      />
       <div className="mt-6 grid gap-5 pb-10 md:grid-cols-2">
-        <Card title="What this is">
+        <Card title={t('What this is')}>
           <p>
-            A personal dictionary of interface techniques: {PATTERNS.length} patterns, each with a live demonstration you can play automatically or try yourself, adjustable parameters,
-            implementation examples generated from the current configuration, and a ready-to-use AI implementation prompt. {GLOSSARY.length} glossary terms explain the vocabulary.
+            {t(
+              'A personal dictionary of interface techniques: {patterns} patterns, each with a live demonstration you can play automatically or try yourself, adjustable parameters, implementation examples generated from the current configuration, and a ready-to-use AI implementation prompt. {terms} glossary terms explain the vocabulary.',
+              { patterns: formatNumber(PATTERNS.length), terms: formatNumber(GLOSSARY.length) },
+            )}
           </p>
-          <p>The goal is to learn the correct technical names so techniques can be described precisely to designers, developers and coding assistants.</p>
+          <p>{t('The goal is to learn the correct technical names so techniques can be described precisely to designers, developers and coding assistants.')}</p>
         </Card>
-        <Card title="How the demonstrations work">
+        <Card title={t('How the demonstrations work')}>
           <p>
-            Every demonstration is a real, interactive component. Automatic playback moves a simulated pointer that dispatches genuine pointer, mouse, keyboard, wheel and input events
-            into the demo — the same code paths you use in Manual mode. Playback speed and pause apply to the demo’s own clock and to its CSS and Web Animations.
+            {t(
+              'Every demonstration is a real, interactive component. Automatic playback moves a simulated pointer that dispatches genuine pointer, mouse, keyboard, wheel and input events into the demo — the same code paths you use in Manual mode. Playback speed and pause apply to the demo’s own clock and to its CSS and Web Animations.',
+            )}
           </p>
-          <p>Simulated events are marked as untrusted by the browser, so they never trigger the application’s keyboard shortcuts or leave the preview canvas.</p>
+          <p>{t('Simulated events are marked as untrusted by the browser, so they never trigger the application’s keyboard shortcuts or leave the preview canvas.')}</p>
         </Card>
-        <Card title="Terminology">
-          <p>Names follow the most widely recognised technical term. Each entry shows how established its name is:</p>
+        <Card title={t('Terminology')}>
+          <p>{t('Names follow the most widely recognised technical term. Each entry shows how established its name is:')}</p>
           <ul className="space-y-1">
             {Object.values(NAME_STATUSES).map((status) => (
               <li key={status.label}>
-                <span className="font-medium text-foreground">{status.label}</span> — {status.description}
+                <span className="font-medium text-foreground">{t(status.label)}</span> — {t(status.description)}
               </li>
             ))}
           </ul>
-          <p>The original supplied name of every pattern stays searchable, including its original spelling.</p>
+          <p>{t('The original supplied name of every pattern stays searchable, including its original spelling.')}</p>
         </Card>
-        <Card title="Privacy & data">
+        <Card title={t('Privacy & data')}>
           <p>
-            Everything runs locally in your browser. Favorites, collections, notes, presets and settings are stored in this browser’s local storage — there is no account, no server,
-            no analytics and no tracking. Use <Link to="/settings" className="font-medium text-accent-blue-text underline decoration-current/35 underline-offset-2 hover:decoration-current">Settings → Data</Link> to export or import your data as JSON.
+            {t.rich(
+              'Everything runs locally in your browser. Favorites, collections, notes, presets and settings are stored in this browser’s local storage — there is no account, no server, no analytics and no tracking. Use <link>Settings → Data</link> to export or import your data as JSON.',
+              {
+                link: (children) => (
+                  <Link to="/settings" className="font-medium text-accent-blue-text underline decoration-current/35 underline-offset-2 hover:decoration-current">
+                    {children}
+                  </Link>
+                ),
+              },
+            )}
           </p>
         </Card>
-        <Card title="Design">
+        <Card title={t('Design')}>
           <p>
-            The interface follows the shared design language of the MyUsage, Agent Dashboard and News-Site applications: the same neutral oklch palette, blue accent, radius scale,
-            sidebar proportions and Geist typeface.
+            {t(
+              'The interface follows the shared design language of the MyUsage, Agent Dashboard and News-Site applications: the same neutral oklch palette, blue accent, radius scale, sidebar proportions and Geist typeface.',
+            )}
           </p>
         </Card>
-        <Card title="Built with">
-          <p>React, TypeScript, Vite, Tailwind CSS, Radix UI primitives, Lucide icons, zustand, React Router, Sonner and the Geist typeface (SIL Open Font License).</p>
+        <Card title={t('Built with')}>
+          <p>{t('React, TypeScript, Vite, Tailwind CSS, Radix UI primitives, Lucide icons, zustand, React Router, Sonner and the Geist typeface (SIL Open Font License).')}</p>
           <Button variant="outline" size="sm" className="mt-1 w-fit" onClick={() => setShortcutsOpen(true)}>
-            <KeyboardIcon /> Keyboard shortcuts
+            <KeyboardIcon /> {t('Keyboard shortcuts')}
           </Button>
         </Card>
       </div>

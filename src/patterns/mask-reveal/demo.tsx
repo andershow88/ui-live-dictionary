@@ -8,6 +8,10 @@ import { cn } from '@/lib/utils'
 import type { MaskRevealConfig } from './index'
 import { revealStyle, totalDuration } from './masks'
 import type { RevealType } from './masks'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const TYPES: Array<{ id: RevealType; label: string }> = [
   { id: 'horizontal', label: 'Horizontal' },
@@ -75,7 +79,7 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
           <div className={cn('flex w-full overflow-hidden rounded-2xl border border-border bg-card shadow-md', compact ? 'gap-3 p-3.5' : 'gap-7 p-7 @max-[559px]/demo:gap-4 [@container_demo_(max-height:440px)]:gap-4 @max-[559px]/demo:p-4 [@container_demo_(max-height:440px)]:p-4')}>
             <div className="flex min-w-0 flex-1 flex-col justify-center">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">
-                <SparklesIcon className="size-3" /> Release 4.2
+                <SparklesIcon className="size-3" /> {t('Release 4.2')}
               </div>
               <h3 data-demo="headline" className={cn('mt-2 font-semibold tracking-tight text-balance', compact ? 'text-[17px] leading-[1.2]' : 'text-[32px] leading-[1.12] @max-[559px]/demo:text-[24px] [@container_demo_(max-height:440px)]:text-[24px]')}>
                 {HEADLINE.map((line, i) => {
@@ -86,7 +90,7 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
                         className="block will-change-transform"
                         style={{ transform: `translateY(${(1 - p) * 110}%)`, opacity: type === 'text' ? Math.min(1, p * 3) : 1 }}
                       >
-                        {line}
+                        {t(line)}
                       </span>
                     </span>
                   )
@@ -94,26 +98,26 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
               </h3>
               {!compact ? (
                 <>
-                  <p className="mt-3 max-w-[300px] text-[13.5px] leading-relaxed text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">Incremental compilation and smarter caching cut the median build from 94 to 31 seconds.</p>
+                  <p className="mt-3 max-w-[300px] text-[13.5px] leading-relaxed text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">{t('Incremental compilation and smarter caching cut the median build from 94 to 31 seconds.')}</p>
                   <div className="mt-4 @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">
                     <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[12.5px] font-medium text-background">
-                      Read the changelog <ArrowRightIcon className="size-3.5" />
+                      {t('Read the changelog')} <ArrowRightIcon className="size-3.5" />
                     </span>
                   </div>
                 </>
               ) : null}
             </div>
             <div className={cn('flex shrink-0 flex-col justify-center gap-2 rounded-xl border border-border bg-background p-2.5', compact ? 'w-[96px]' : 'w-[200px] gap-3 p-4 @max-[559px]/demo:w-[150px] [@container_demo_(max-height:440px)]:w-[150px] @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3')}>
-              {!compact ? <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Build summary</div> : null}
+              {!compact ? <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Build summary')}</div> : null}
               {[
                 ['Build time', 31, 'bg-accent-blue'],
                 ['Cache hits', 88, 'bg-success'],
                 ['Bundle size', 54, 'bg-chart-4'],
               ].map(([label, value, color]) => (
                 <div key={label as string}>
-                  <div className={cn('flex justify-between text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[11px]')}>
-                    <span>{label}</span>
-                    <span>{value}%</span>
+                  <div className={cn('flex justify-between gap-1 text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[11px]')}>
+                    <span>{t(label as string)}</span>
+                    <span className="shrink-0 whitespace-nowrap">{t('{value}%', { value })}</span>
                   </div>
                   <div className={cn('mt-1 overflow-hidden rounded-full bg-muted', compact ? 'h-1' : 'h-1.5')}>
                     <div className={cn('h-full rounded-full', color as string)} style={{ width: `${value}%` }} />
@@ -127,24 +131,24 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
         {!compact ? (
           <div className="flex w-full items-center gap-2 @max-[559px]/demo:gap-1.5 [@container_demo_(max-height:440px)]:gap-1.5">
             <div className="flex items-center gap-1 rounded-lg border @max-[559px]/demo:gap-0 [@container_demo_(max-height:440px)]:gap-0 border-border bg-card p-0.5 shadow-xs">
-              {TYPES.map((t) => (
+              {TYPES.map((option) => (
                 <button
-                  key={t.id}
+                  key={option.id}
                   type="button"
-                  data-demo={`type-${t.id}`}
-                  aria-pressed={type === t.id}
-                  onClick={() => play(t.id)}
+                  data-demo={`type-${option.id}`}
+                  aria-pressed={type === option.id}
+                  onClick={() => play(option.id)}
                   className={cn(
                     'h-7 rounded-md px-2.5 @max-[559px]/demo:px-1.5 [@container_demo_(max-height:440px)]:px-1.5 @max-[559px]/demo:text-[11.5px] [@container_demo_(max-height:440px)]:text-[11.5px] text-[12px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus',
-                    type === t.id ? 'bg-secondary text-foreground' : 'text-muted-foreground',
+                    type === option.id ? 'bg-secondary text-foreground' : 'text-muted-foreground',
                   )}
                 >
-                  {t.label}
+                  {t(option.label)}
                 </button>
               ))}
             </div>
             <Button variant="outline" className="ml-auto" data-demo="replay" onClick={() => play()}>
-              <RotateCcwIcon /> Replay
+              <RotateCcwIcon /> {t('Replay')}
             </Button>
           </div>
         ) : null}
@@ -187,7 +191,7 @@ export const script: ScriptFactory<MaskRevealConfig> = (b, { config, size }) => 
     b.caption('Text reveal: each line rises out of its own mask'),
     ...b.click('[data-demo="type-text"]', { moveDuration: 500 }),
     b.wait(Math.round(config.duration * 0.5)),
-    b.notice(`Lines start ${config.lineStagger} ms apart; every line clips its own text`, { target: '[data-demo="headline"]', placement: 'right', hold: 2000 }),
+    b.notice(t('Lines start {stagger} ms apart; every line clips its own text', { stagger: config.lineStagger }), { target: '[data-demo="headline"]', placement: 'right', hold: 2000 }),
     b.wait(wait('text') + 500),
     b.hidePointer(),
     b.caption(null),

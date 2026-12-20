@@ -5,6 +5,12 @@ playwright-report
 test-results
 .DS_Store
 *.local
+
+# Secrets never belong in the repository. Environment files are ignored as a whole (an example file may be shared).
+.env
+.env.*
+!.env.example
+*.pem
 .vite
 
 # The original specification stays local (not published).

@@ -1,11 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { BarChart3Icon, CircleHelpIcon, CompassIcon, FileTextIcon, LayoutDashboardIcon, PlusIcon, SearchIcon, SettingsIcon, UsersIcon, XIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { layoutBox, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ProductTourConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Placement = 'right' | 'bottom' | 'top' | 'left'
 type TourStep = { id: string; selector: string; title: string; body: string; placement: Placement }
@@ -106,10 +110,11 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
     if (!root || !pop || !active) return
     const target = root.querySelector<HTMLElement>(current.selector)
     if (!target) return
-    const rootBox = root.getBoundingClientRect()
-    const box = target.getBoundingClientRect()
+    // Layout pixels, like offsetWidth, the padding and the translate (the stage may be shown scaled).
+    const rootBox = layoutBox(root, root)
+    const box = layoutBox(target, root)
     const pad = config.padding
-    const spot = { x: box.left - rootBox.left - pad, y: box.top - rootBox.top - pad, w: box.width + pad * 2, h: box.height + pad * 2 }
+    const spot = { x: box.left - pad, y: box.top - pad, w: box.width + pad * 2, h: box.height + pad * 2 }
     const placed = placePopover(spot, { w: pop.offsetWidth, h: pop.offsetHeight }, { w: rootBox.width, h: rootBox.height }, current.placement)
     setBoxes((previous) => (previous && previous.spot.x === spot.x && previous.spot.y === spot.y && previous.spot.w === spot.w && previous.spot.h === spot.h && previous.pop.x === placed.x && previous.pop.y === placed.y ? previous : { spot, pop: { x: placed.x, y: placed.y } }))
   }
@@ -161,7 +166,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
 
   const ring = (id: string) => ({
     onFocus: (event: ReactFocusEvent<HTMLElement>) => {
-      if (keyboardRef.current || event.currentTarget.matches(':focus-visible')) setRinged(id)
+      if (keyboardRef.current || showsFocus(event.currentTarget)) setRinged(id)
     },
     onBlur: () => setRinged((previous) => (previous === id ? null : previous)),
   })
@@ -197,7 +202,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
               <span className="grid size-6 place-items-center rounded-md bg-foreground text-background">
                 <CompassIcon className="size-3.5" aria-hidden />
               </span>
-              Northwind
+              {'Northwind'}
             </div>
             {[
               { icon: LayoutDashboardIcon, label: 'Overview', current: true },
@@ -207,7 +212,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
             ].map((item) => (
               <span key={item.label} className={cn('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px]', item.current ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground')}>
                 <item.icon className="size-4" aria-hidden />
-                {item.label}
+                {t(item.label)}
               </span>
             ))}
           </aside>
@@ -217,7 +222,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
           <header className={cn('flex items-center gap-2 border-b border-separator bg-card', compact ? 'h-10 px-2.5' : 'h-14 px-5 @max-[559px]/demo:px-3')}>
             <div data-tour="search" className={cn('flex min-w-0 items-center gap-2 rounded-lg border border-border bg-background text-muted-foreground', compact ? 'h-6 flex-1 px-2 text-[10px]' : 'h-8 max-w-52 min-w-16 flex-1 px-2.5 text-[13px]')}>
               <SearchIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-              <span className="truncate">Search</span>
+              <span className="truncate">{t('Search')}</span>
             </div>
             <div className="ml-auto flex items-center gap-2">
               <button
@@ -235,19 +240,19 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                 className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background font-medium whitespace-nowrap text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3 text-[13px]', focusRing('start'))}
               >
                 <CircleHelpIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-                Take the tour
+                {t('Take the tour')}
               </button>
               <span
                 data-tour="new"
                 className={cn('inline-flex shrink-0 items-center gap-1 rounded-lg bg-foreground font-medium whitespace-nowrap text-background', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3 text-[13px]')}
               >
                 <PlusIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-                New report
+                {t('New report')}
               </span>
             </div>
           </header>
 
-          <section aria-label="Dashboard" className={cn('grid min-h-0 flex-1 content-start', compact ? 'gap-2 p-2.5' : 'gap-4 p-5 @max-[559px]/demo:gap-3 @max-[559px]/demo:p-3')}>
+          <section aria-label={t('Dashboard')} className={cn('grid min-h-0 flex-1 content-start', compact ? 'gap-2 p-2.5' : 'gap-4 p-5 @max-[559px]/demo:gap-3 @max-[559px]/demo:p-3')}>
             <div className={cn('grid', compact ? 'grid-cols-2 gap-2' : 'grid-cols-3 gap-4 @max-[559px]/demo:gap-2')}>
               {[
                 { label: 'Revenue', value: '$48.2k', delta: '+12.4%' },
@@ -257,16 +262,16 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                 .slice(0, compact ? 2 : 3)
                 .map((stat) => (
                   <div key={stat.label} className={cn('rounded-xl bg-card ring-card', compact ? 'p-2' : 'p-4 @max-[559px]/demo:p-3')}>
-                    <div className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{stat.label}</div>
+                    <div className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{t(stat.label)}</div>
                     <div className={cn('mt-0.5 flex flex-wrap items-baseline gap-x-1.5 font-semibold tracking-tight tabular-nums', compact ? 'text-sm' : 'text-xl')}>
-                      {stat.value}
-                      <span className={cn('font-medium text-success', compact ? 'text-[8px]' : 'text-[11px]')}>{stat.delta}</span>
+                      {t(stat.value)}
+                      <span className={cn('font-medium text-success', compact ? 'text-[8px]' : 'text-[11px]')}>{t(stat.delta)}</span>
                     </div>
                   </div>
                 ))}
             </div>
             <div data-tour="chart" className={cn('rounded-xl bg-card ring-card', compact ? 'p-2' : 'p-4')}>
-              <div className={cn('font-semibold', compact ? 'text-[10px]' : 'text-[13px]')}>Revenue this quarter</div>
+              <div className={cn('font-semibold', compact ? 'text-[10px]' : 'text-[13px]')}>{t('Revenue this quarter')}</div>
               <div className={cn('mt-2 flex items-end gap-1.5', compact ? 'h-10' : 'h-24')} aria-hidden>
                 {BARS.map((value, i) => (
                   <span key={i} className="flex-1 rounded-sm bg-accent-blue/70" style={{ height: `${value}%` }} />
@@ -292,7 +297,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
             aria-labelledby={titleId}
             aria-describedby={bodyId}
             data-demo="popover"
-            className={cn('absolute top-0 left-0 z-40 rounded-xl bg-popover text-popover-foreground shadow-[var(--shadow-popover)] ring-card', compact ? 'w-[188px] p-2.5' : 'w-[300px] p-4')}
+            className={cn('absolute top-0 left-0 z-40 rounded-xl bg-popover text-popover-foreground shadow-[var(--shadow-popover)] ring-card', compact ? 'w-[200px] p-2.5' : 'w-[300px] p-4')}
             style={{
               transform: `translate3d(${boxes?.pop.x ?? 0}px, ${boxes?.pop.y ?? 0}px, 0)`,
               transition: boxes ? `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1)` : 'none',
@@ -302,7 +307,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
             <div ref={contentRef}>
               <div className="flex items-center justify-between">
                 <span data-demo="progress" className={cn('font-medium text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-xs')}>
-                  {stepIndex + 1} of {tour.length}
+                  {t('{current} of {total}', { current: stepIndex + 1, total: tour.length })}
                 </span>
                 <div className="flex gap-1" aria-hidden>
                   {tour.map((item, i) => (
@@ -311,10 +316,10 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                 </div>
               </div>
               <h2 id={titleId} className={cn('mt-1.5 font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[15px]')}>
-                {current.title}
+                {t(current.title)}
               </h2>
               <p id={bodyId} className={cn('mt-1 text-muted-foreground', compact ? 'text-[10px] leading-snug' : 'text-[13px] leading-relaxed')}>
-                {current.body}
+                {t(current.body)}
               </p>
             </div>
             <div className={cn('flex items-center justify-between', compact ? 'mt-2' : 'mt-4')}>
@@ -323,11 +328,11 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                 data-demo="skip"
                 onClick={closeTour}
                 {...ring('skip')}
-                className={cn('rounded-md px-1.5 py-1 font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'text-[10px]' : 'text-xs', focusRing('skip'))}
+                className={cn('rounded-md py-1 font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'px-1 text-[10px]' : 'px-1.5 text-xs', focusRing('skip'))}
               >
-                Skip tour
+                {t('Skip tour')}
               </button>
-              <div className="flex items-center gap-1.5">
+              <div className={cn('flex items-center', compact ? 'gap-1' : 'gap-1.5')}>
                 {stepIndex > 0 ? (
                   <button
                     type="button"
@@ -336,7 +341,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                     {...ring('back')}
                     className={cn('rounded-lg border border-border bg-background font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3 text-[13px]', focusRing('back'))}
                   >
-                    Back
+                    {t('Back')}
                   </button>
                 ) : null}
                 <button
@@ -345,9 +350,9 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                   data-demo={last ? 'done' : 'next'}
                   onClick={() => (last ? closeTour() : go(stepIndex + 1))}
                   {...ring('primary')}
-                  className={cn('rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-popover', compact ? 'h-6 px-2.5 text-[10px]' : 'h-8 px-3.5 text-[13px]', focusRing('primary'))}
+                  className={cn('rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-popover', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3.5 text-[13px]', focusRing('primary'))}
                 >
-                  {last ? 'Done' : 'Next'}
+                  {last ? t('Done') : t('Next')}
                 </button>
               </div>
             </div>
@@ -360,9 +365,9 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
           <div role="dialog" aria-modal="true" aria-labelledby={modalTitleId} data-demo="modal" className={cn('w-full rounded-2xl bg-popover text-popover-foreground shadow-[var(--shadow-dialog)] ring-card', compact ? 'max-w-[250px] p-3' : 'max-w-[420px] p-6')}>
             <div className="flex items-start justify-between">
               <h2 id={modalTitleId} className={cn('font-semibold tracking-tight', compact ? 'text-xs' : 'text-lg')}>
-                Welcome to Northwind
+                {t('Welcome to Northwind')}
               </h2>
-              <button type="button" aria-label="Close" onClick={() => setModalOpen(false)} className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              <button type="button" aria-label={t('Close')} onClick={() => setModalOpen(false)} className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <XIcon className="size-4" />
               </button>
             </div>
@@ -371,7 +376,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                 <li key={feature.title} className="flex gap-2.5">
                   <feature.icon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3' : 'mt-0.5 size-4')} aria-hidden />
                   <div className={compact ? 'text-[9px] leading-tight' : 'text-[13px] leading-snug'}>
-                    <span className="font-semibold">{feature.title}.</span> <span className="text-muted-foreground">{feature.text}</span>
+                    <span className="font-semibold">{t(feature.title)}.</span> <span className="text-muted-foreground">{t(feature.text)}</span>
                   </div>
                 </li>
               ))}
@@ -386,7 +391,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
               }}
               className={cn('ml-auto flex rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'mt-2 h-6 px-2.5 text-[10px]' : 'mt-5 h-8 px-4 text-[13px]')}
             >
-              Got it
+              {t('Got it')}
             </button>
           </div>
         </div>

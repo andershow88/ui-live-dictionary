@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { MenuIcon, SearchIcon } from 'lucide-react'
@@ -13,11 +13,12 @@ import { useSettings } from '@/stores/settings'
 import { useUi } from '@/stores/ui'
 import { useResolvedTheme, useReducedMotion } from '@/hooks/use-appearance'
 import { useMediaQuery } from '@/hooks/use-media'
-import { useShortcuts } from '@/lib/shortcuts'
+import { ignoreScriptedEscape, useShortcuts } from '@/lib/shortcuts'
 import { Button } from '@/components/ui/button'
 import { RouteFallback } from './RouteFallback'
 import { cn } from '@/lib/utils'
 import { applyThemeToDocument } from '@/lib/theme-transition'
+import { useT } from '@/i18n'
 
 /** Keeps <html> in sync with theme, density and motion preferences (spec §19, §25, §27). */
 function AppearanceSync() {
@@ -33,7 +34,26 @@ function AppearanceSync() {
   return null
 }
 
+/**
+ * A new page opens at its top: all pages share one scroll area, which would otherwise keep the previous page's
+ * position. Locations with a remembered position (the library, spec §29B) return to it. Choosing another glossary
+ * term or another conversation of the assistant changes the address but not the page; its statistics are a page
+ * of their own.
+ */
+function usePageScroll() {
+  const { pathname, search } = useLocation()
+  const page = pathname.startsWith('/glossary') ? '/glossary' : pathname.startsWith('/assistant') && pathname !== '/assistant/statistics' ? '/assistant' : pathname
+  const previous = useRef(page)
+  useLayoutEffect(() => {
+    if (previous.current === page) return
+    previous.current = page
+    const main = document.getElementById('main')
+    if (main) main.scrollTop = useUi.getState().scroll[pathname + search] ?? 0
+  }, [page, pathname, search])
+}
+
 export function AppShell() {
+  const t = useT()
   const collapsed = useSettings((s) => s.sidebarCollapsed)
   const behavior = useSettings((s) => s.sidebarBehavior)
   const update = useSettings((s) => s.update)
@@ -56,7 +76,9 @@ export function AppShell() {
   // Once the first screen is idle, fetch the documentation chunk (pattern docs UI + glossary) so the
   // inspector's documentation appears without a loading state. Not part of the initial bundle.
   useEffect(() => {
-    const prefetch = () => void import('@/features/inspector/DocsTabs')
+    // Fetching ahead may fail (the page is being left, the server is gone) and that is nobody's error: the
+    // inspector loads the chunk itself when it is needed, and the route reports a chunk that is missing then.
+    const prefetch = () => void import('@/features/inspector/DocsTabs').catch(() => undefined)
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(prefetch, { timeout: 4000 })
       return () => window.cancelIdleCallback(id)
@@ -64,6 +86,8 @@ export function AppShell() {
     const id = window.setTimeout(prefetch, 2000)
     return () => window.clearTimeout(id)
   }, [])
+
+  usePageScroll()
 
   // Close the mobile drawer on navigation.
   useEffect(() => {
@@ -85,12 +109,12 @@ export function AppShell() {
         href="#main"
         className="sr-only z-[80] rounded-md bg-foreground px-3 py-2 text-sm text-background focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        Skip to content
+        {t('Skip to content')}
       </a>
 
       {isDesktop ? (
         <aside
-          aria-label="Sidebar"
+          aria-label={t('Sidebar')}
           className={cn(
             'relative z-20 hidden shrink-0 border-r bg-sidebar text-sidebar-foreground md:block',
             'transition-[width] duration-(--duration-panel) ease-(--ease-out)',
@@ -105,9 +129,10 @@ export function AppShell() {
             <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
             <DialogPrimitive.Content
               aria-describedby={undefined}
+              onEscapeKeyDown={ignoreScriptedEscape()}
               className="fixed inset-y-0 left-0 z-50 w-[min(300px,86vw)] border-r bg-sidebar shadow-dialog outline-none data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left"
             >
-              <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="sr-only">{t('Navigation')}</DialogPrimitive.Title>
               <Sidebar collapsed={false} onNavigate={() => setMobileNavOpen(false)} />
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
@@ -117,11 +142,11 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         {!isDesktop ? (
           <header className="sticky top-0 z-30 flex h-(--topbar-height) shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur-md">
-            <Button variant="ghost" size="icon-sm" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}>
+            <Button variant="ghost" size="icon-sm" aria-label={t('Open navigation')} onClick={() => setMobileNavOpen(true)}>
               <MenuIcon />
             </Button>
-            <span className="flex-1 truncate text-[15px] font-semibold tracking-tight">UI Live Dictionary</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={() => setPaletteOpen(true)}>
+            <span className="flex-1 truncate text-[15px] font-semibold tracking-tight">{'UI Live Dictionary'}</span>
+            <Button variant="ghost" size="icon-sm" aria-label={t('Search')} onClick={() => setPaletteOpen(true)}>
               <SearchIcon />
             </Button>
             <ThemeToggle />
@@ -129,7 +154,13 @@ export function AppShell() {
         ) : (
           <TopBar />
         )}
-        <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto outline-none" data-scroll-root>
+        {/* A page that fills the area and scrolls inside itself (data-page-fill: the assistant) needs no page scrollbar. */}
+        <main
+          id="main"
+          tabIndex={-1}
+          className="relative min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable] has-[>[data-page-fill]]:overflow-hidden has-[>[data-page-fill]]:[scrollbar-gutter:auto]"
+          data-scroll-root
+        >
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>

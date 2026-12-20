@@ -1,11 +1,15 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { CheckIcon, GripVerticalIcon } from 'lucide-react'
-import { capturePointer, captureLayout, releasePointer, useDemoTimers, useReducedMotionAlternative, useSprings } from '@/engine'
+import { capturePointer, captureLayout, releasePointer, screenScale, useDemoTimers, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { DragLiftConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Task = { id: string; title: string; tag: string; tone: string; owner: string; due: string }
 
@@ -19,7 +23,8 @@ const TASKS: Task[] = [
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-type Drag = { id: string; grabY: number; startX: number; x: number; y: number; source: 'pointer' | 'key'; origin: string[] }
+/** Pointer positions (grabY, startX, x, y) are client positions in screen pixels; `scale` converts them to layout pixels. */
+type Drag = { id: string; grabY: number; startX: number; x: number; y: number; scale: number; source: 'pointer' | 'key'; origin: string[] }
 
 export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLiftConfig>) {
   const instructionsId = useId()
@@ -32,7 +37,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pointerDragId, setPointerDragId] = useState<string | null>(null)
   const [badge, setBadge] = useState<{ id: string; position: number } | null>(null)
-  const [announcement, setAnnouncement] = useState('Drag a task to change its priority.')
+  const [announcement, setAnnouncement] = useState(() => t('Drag a task to change its priority.'))
   const listRef = useRef<HTMLUListElement>(null)
   const cardRefs = useRef(new Map<string, HTMLElement>())
   const wrapRefs = useRef(new Map<string, HTMLElement>())
@@ -68,12 +73,13 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
     const wrap = wrapRefs.current.get(d.id)
     const list = listRef.current
     if (!wrap || !list) return
-    const wrapTop = wrap.getBoundingClientRect().top
+    // Measured on screen, written as a transform in layout pixels: everything is taken from the list's top edge.
     const lr = list.getBoundingClientRect()
+    const slot = (wrap.getBoundingClientRect().top - lr.top) / d.scale
     const card = cardRefs.current.get(d.id)
     const h = card?.offsetHeight ?? 0
-    const top = clamp(d.y - d.grabY, lr.top - 10, lr.bottom - h + 10)
-    spring.jump({ x: clamp((d.x - d.startX) * 0.35, -26, 26), y: top - wrapTop })
+    const top = clamp((d.y - d.grabY - lr.top) / d.scale, -10, lr.height / d.scale - h + 10)
+    spring.jump({ x: clamp(((d.x - d.startX) / d.scale) * 0.35, -26, 26), y: top - slot })
   }, [spring])
 
   const change = (next: string[]) => {
@@ -99,7 +105,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
     if (!list) return orderRef.current.indexOf(d.id)
     const lr = list.getBoundingClientRect()
     const card = cardRefs.current.get(d.id)
-    const centre = d.y - d.grabY + (card?.offsetHeight ?? 0) / 2 - lr.top
+    const centre = (d.y - d.grabY - lr.top) / d.scale + (card?.offsetHeight ?? 0) / 2
     let index = 0
     for (const id of orderRef.current) {
       if (id === d.id) continue
@@ -129,13 +135,13 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
       spring.jump({ x: 0, y: 0, lift: 0 })
     }
     styled.current = id
-    drag.current = { id, grabY, startX: x, x, y, source, origin: orderRef.current.slice() }
+    drag.current = { id, grabY, startX: x, x, y, scale: source === 'pointer' ? screenScale(listRef.current) : 1, source, origin: orderRef.current.slice() }
     setActiveId(id)
     setBadge(null)
     if (source === 'pointer') setPointerDragId(id)
     spring.set({ lift: 1 })
-    const t = tasks.find((task) => task.id === id)
-    setAnnouncement(`Picked up ${t?.title}. Position ${orderRef.current.indexOf(id) + 1} of ${orderRef.current.length}.`)
+    const held = tasks.find((task) => task.id === id)
+    setAnnouncement(t('Picked up {title}. Position {position} of {total}.', { title: t(held?.title ?? ''), position: orderRef.current.indexOf(id) + 1, total: orderRef.current.length }))
   }
 
   const drop = (cancelled = false) => {
@@ -146,8 +152,9 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
     setPointerDragId(null)
     if (cancelled && d.origin.join() !== orderRef.current.join()) change(d.origin)
     const position = (cancelled ? d.origin : orderRef.current).indexOf(d.id) + 1
-    const t = tasks.find((task) => task.id === d.id)
-    setAnnouncement(cancelled ? `Cancelled. ${t?.title} returned to position ${position}.` : `Dropped ${t?.title} at position ${position} of ${orderRef.current.length}.`)
+    const held = tasks.find((task) => task.id === d.id)
+    const title = t(held?.title ?? '')
+    setAnnouncement(cancelled ? t('Cancelled. {title} returned to position {position}.', { title, position }) : t('Dropped {title} at position {position} of {total}.', { title, position, total: orderRef.current.length }))
     if (enhanced) {
       spring.set({ x: 0, y: 0, lift: 0 })
     } else {
@@ -201,7 +208,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
       if (index < 0 || index >= orderRef.current.length) return
       focusAfter.current = id
       moveTo(id, index)
-      setAnnouncement(`Moved to position ${index + 1} of ${orderRef.current.length}.`)
+      setAnnouncement(t('Moved to position {position} of {total}.', { position: index + 1, total: orderRef.current.length }))
     }
   }
 
@@ -214,18 +221,18 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
         {!compact ? (
           <div className="mb-3 flex items-end justify-between px-1">
             <div>
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">This week</div>
-              <div className="text-[15px] font-semibold text-foreground">Priorities</div>
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('This week')}</div>
+              <div className="text-[15px] font-semibold text-foreground">{t('Priorities')}</div>
             </div>
-            <div className="text-xs text-muted-foreground tabular-nums">{order.length} tasks</div>
+            <div className="text-xs text-muted-foreground tabular-nums">{t.n(order.length, '{count} task', '{count} tasks')}</div>
           </div>
         ) : null}
         <p id={instructionsId} hidden>
-          Press Space to pick up, arrow keys to move, Space to drop, Escape to cancel.
+          {t('Press Space to pick up, arrow keys to move, Space to drop, Escape to cancel.')}
         </p>
-        <ul ref={listRef} data-demo="list" className={cn('relative flex flex-col', compact ? 'gap-1.5' : 'gap-2')} aria-label="Priorities, reorderable">
+        <ul ref={listRef} data-demo="list" className={cn('relative flex flex-col', compact ? 'gap-1.5' : 'gap-2')} aria-label={t('Priorities, reorderable')}>
           {order.map((id, index) => {
-            const t = byId.get(id)!
+            const task = byId.get(id)!
             const isActive = activeId === id
             return (
               <li
@@ -246,7 +253,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
                   data-lifted={isActive}
                   role="button"
                   tabIndex={0}
-                  aria-roledescription="sortable item"
+                  aria-roledescription={t('sortable item')}
                   aria-pressed={isActive && drag.current?.source === 'key'}
                   aria-describedby={instructionsId}
                   onPointerDown={(e) => onPointerDown(e, id)}
@@ -266,23 +273,23 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
                   <span className={cn('flex shrink-0 items-center justify-center rounded-md bg-muted font-semibold text-muted-foreground tabular-nums', compact ? 'size-5 text-[10px]' : 'size-6 text-[11px]')}>{index + 1}</span>
                   <div className="min-w-0 flex-1">
                     <div className={cn('truncate font-medium text-foreground', compact ? 'text-[12px]' : 'text-[13.5px]')}>
-                      {t.title}
-                      <span className="sr-only">, position {index + 1} of {order.length}</span>
+                      {t(task.title)}
+                      <span className="sr-only">{t(', position {position} of {total}', { position: index + 1, total: order.length })}</span>
                     </div>
                     {!compact ? (
                       <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                        <span className={cn('size-1.5 rounded-full', t.tone)} />
-                        {t.tag} · Due {t.due}
+                        <span className={cn('size-1.5 rounded-full', task.tone)} />
+                        {t('{tag} · Due {due}', { tag: t(task.tag), due: t(task.due) })}
                       </div>
                     ) : null}
                   </div>
                   {badge?.id === id ? (
                     <span className="flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success animate-in fade-in zoom-in-95">
-                      <CheckIcon className="size-3" /> {compact ? `#${badge.position}` : `Moved to #${badge.position}`}
+                      <CheckIcon className="size-3" /> {compact ? `#${badge.position}` : t('Moved to #{position}', { position: badge.position })}
                     </span>
                   ) : null}
                   {!compact ? (
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground">{t.owner}</span>
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground">{task.owner}</span>
                   ) : null}
                 </div>
               </li>
@@ -291,7 +298,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
         </ul>
         {!compact ? (
           <div className="mt-3 h-4 px-1 text-xs text-muted-foreground" data-demo="status">
-            {lifted && heldTitle ? <span className="text-foreground">Holding “{heldTitle}”</span> : 'Press and drag a task, or focus one and press Space.'}
+            {lifted && heldTitle ? <span className="text-foreground">{t('Holding “{title}”', { title: t(heldTitle) })}</span> : t('Press and drag a task, or focus one and press Space.')}
           </div>
         ) : null}
       </div>

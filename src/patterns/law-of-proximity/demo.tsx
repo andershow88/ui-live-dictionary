@@ -5,6 +5,11 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ProximityConfig } from './index'
+import { formatNumber } from '@/i18n'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Field = { id: string; label: string; value: string }
 const GROUPS: Array<{ id: string; name: string; fields: Field[] }> = [
@@ -16,6 +21,8 @@ const CARD_GROUPS = [GROUPS[0], GROUPS[2]]
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
+/** A gap in px with one decimal at most: "8.5" in English, "8,5" in German. */
+const gap = (n: number) => formatNumber(n, { maximumFractionDigits: 1, useGrouping: false })
 
 /** Spacing in px for a grouping value 0–100 (0 = every gap equal, 100 = clearly grouped). */
 export function spacing(grouping: number, uniform: number, compact = false) {
@@ -51,7 +58,7 @@ function Slider({ value, onChange, label }: { value: number; onChange: (n: numbe
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between text-[12px]">
         <span id={labelId} className="font-medium">{label}</span>
-        <span className="text-muted-foreground tabular-nums">{value === 0 ? 'Uniform' : value === 100 ? 'Grouped' : `${value}%`}</span>
+        <span className="text-muted-foreground tabular-nums">{value === 0 ? t('Uniform') : value === 100 ? t('Grouped') : t('{value}%', { value })}</span>
       </div>
       <div
         ref={trackRef}
@@ -80,7 +87,7 @@ function Slider({ value, onChange, label }: { value: number; onChange: (n: numbe
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={value}
-          aria-valuetext={value === 0 ? 'Uniform spacing' : value === 100 ? 'Fully grouped' : `${value} percent grouped`}
+          aria-valuetext={value === 0 ? t('Uniform spacing') : value === 100 ? t('Fully grouped') : t('{value} percent grouped', { value })}
           onKeyDown={onKeyDown}
           className="absolute size-6 -translate-x-1/2 rounded-full border-2 border-accent-blue bg-card shadow-[var(--shadow-sm)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus"
           style={{ left: `${value}%` }}
@@ -123,14 +130,14 @@ export default function ProximityDemo({ config, variant, size }: DemoProps<Proxi
 
   const value = baseline ? 0 : grouping
   const gaps = spacing(value, config.uniformGap, compact)
-  const t = value / 100
-  const outline = baseline || !highlight ? 0 : clamp01((t - 0.3) / 0.4)
+  const amount = value / 100
+  const outline = baseline || !highlight ? 0 : clamp01((amount - 0.3) / 0.4)
   const groups = compact ? CARD_GROUPS : GROUPS
 
   const form = (
-    <form data-demo="form" aria-label="Delivery details" onSubmit={(event) => event.preventDefault()} className="flex flex-col" style={{ gap: gaps.group }}>
+    <form data-demo="form" aria-label={t('Delivery details')} onSubmit={(event) => event.preventDefault()} className="flex flex-col" style={{ gap: gaps.group }}>
       {groups.map((group) => (
-        <div key={group.id} role="group" aria-label={group.name} data-demo={`group-${group.id}`} className="relative flex flex-col" style={{ gap: gaps.field }}>
+        <div key={group.id} role="group" aria-label={t(group.name)} data-demo={`group-${group.id}`} className="relative flex flex-col" style={{ gap: gaps.field }}>
           <span
             aria-hidden
             className="pointer-events-none absolute rounded-lg border border-dashed border-accent-blue bg-accent-blue/[0.05]"
@@ -141,12 +148,12 @@ export default function ProximityDemo({ config, variant, size }: DemoProps<Proxi
             className={cn('pointer-events-none absolute right-0 rounded bg-accent-blue px-1.5 font-semibold text-accent-blue-foreground', compact ? '-top-[11px] text-[9px]' : '-top-[16px] text-[10px]')}
             style={{ opacity: outline }}
           >
-            {group.name}
+            {t(group.name)}
           </span>
           {group.fields.map((field) => (
             <div key={field.id} className="relative flex flex-col" style={{ gap: gaps.label }}>
               <label htmlFor={`${idBase}-${field.id}`} className={cn('font-medium text-muted-foreground', compact ? 'text-[10px] leading-[12px]' : 'text-[12px] leading-[14px]')}>
-                {field.label}
+                {t(field.label)}
               </label>
               <input
                 id={`${idBase}-${field.id}`}
@@ -175,26 +182,26 @@ export default function ProximityDemo({ config, variant, size }: DemoProps<Proxi
           <span className={cn('relative h-5 w-9 rounded-full transition-colors duration-150', highlight ? 'bg-accent-blue' : 'bg-muted-foreground/40')} aria-hidden>
             <span className={cn('absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-xs transition-transform duration-150', highlight && 'translate-x-4')} />
           </span>
-          Highlight perceived groups
+          {t('Highlight perceived groups')}
         </button>
       )}
       <dl data-demo="readout" className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular-nums @max-[559px]/demo:gap-x-2">
-        <dt>Label to its input</dt>
-        <dd className="text-right font-medium text-foreground">{gaps.label} px</dd>
-        <dt>Field to field, same group</dt>
-        <dd className="text-right font-medium text-foreground">{gaps.field} px</dd>
-        <dt>Group to group</dt>
-        <dd className="text-right font-medium text-foreground">{gaps.group} px</dd>
+        <dt>{t('Label to its input')}</dt>
+        <dd className="text-right font-medium text-foreground">{gap(gaps.label)}{' px'}</dd>
+        <dt>{t('Field to field, same group')}</dt>
+        <dd className="text-right font-medium text-foreground">{gap(gaps.field)}{' px'}</dd>
+        <dt>{t('Group to group')}</dt>
+        <dd className="text-right font-medium text-foreground">{gap(gaps.group)}{' px'}</dd>
       </dl>
       <p className="@max-[559px]/demo:hidden">
-        {t < 0.15
-          ? 'Every gap is the same, so a label could belong to the field above or the one below, and no groups are visible.'
-          : t > 0.85
-            ? 'Each label sits closest to its own input, and related fields are closer to each other than to unrelated ones, so three groups are perceived.'
-            : 'As related items move closer together and unrelated ones move apart, groups start to appear.'}
+        {amount < 0.15
+          ? t('Every gap is the same, so a label could belong to the field above or the one below, and no groups are visible.')
+          : amount > 0.85
+            ? t('Each label sits closest to its own input, and related fields are closer to each other than to unrelated ones, so three groups are perceived.')
+            : t('As related items move closer together and unrelated ones move apart, groups start to appear.')}
       </p>
       <p className="border-t border-border pt-2 text-[11.5px] @max-[559px]/demo:hidden">
-        Laws of UX: objects that are near each other tend to be grouped together. This is an illustration of the principle, not a measurement.
+        {t('Laws of UX: objects that are near each other tend to be grouped together. This is an illustration of the principle, not a measurement.')}
       </p>
     </div>
   )
@@ -204,10 +211,10 @@ export default function ProximityDemo({ config, variant, size }: DemoProps<Proxi
       <div className="relative flex size-full items-center justify-center gap-4 overflow-hidden p-3">
         <div className="w-[190px]">{form}</div>
         <div className="hidden w-[90px] min-[300px]:block text-[11px] leading-snug text-muted-foreground">
-          <div className="font-semibold text-foreground tabular-nums">{gaps.group} px</div>
-          between groups
-          <div className="mt-1.5 font-semibold text-foreground tabular-nums">{gaps.label} px</div>
-          label to input
+          <div className="font-semibold text-foreground tabular-nums">{gap(gaps.group)}{' px'}</div>
+          {t('between groups')}
+          <div className="mt-1.5 font-semibold text-foreground tabular-nums">{gap(gaps.label)}{' px'}</div>
+          {t('label to input')}
         </div>
       </div>
     )
@@ -220,7 +227,7 @@ export default function ProximityDemo({ config, variant, size }: DemoProps<Proxi
         </div>
       </div>
       <div className="flex w-full shrink-0 flex-col gap-4 @max-[559px]/demo:w-[180px] @max-[559px]/demo:gap-2 @min-[560px]/demo:w-[250px]">
-        {baseline ? <div className="text-[12px] text-muted-foreground">Uniform spacing only: every gap is equal.</div> : <Slider value={grouping} onChange={set} label="Spacing" />}
+        {baseline ? <div className="text-[12px] text-muted-foreground">{t('Uniform spacing only: every gap is equal.')}</div> : <Slider value={grouping} onChange={set} label={t('Spacing')} />}
         {readout}
       </div>
     </div>

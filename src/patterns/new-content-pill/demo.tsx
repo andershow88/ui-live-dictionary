@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { NewContentPillConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Post = { id: number; author: string; initial: string; color: string; time: string; text: string }
 
@@ -43,7 +47,7 @@ const TOP = 8
 
 export function pillLabel(count: number, showCount: boolean) {
   if (count <= 0) return ''
-  return showCount ? `${count} new ${count === 1 ? 'post' : 'posts'}` : 'New posts'
+  return showCount ? t.n(count, '{count} new post', '{count} new posts') : t('New posts')
 }
 
 export default function NewContentPillDemo({ config, variant, size }: DemoProps<NewContentPillConfig>) {
@@ -169,7 +173,7 @@ export default function NewContentPillDemo({ config, variant, size }: DemoProps<
     <div className={cn('relative flex size-full items-center justify-center', compact ? 'p-2.5' : 'p-6')}>
       <div className={cn('relative flex size-full flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-md ring-card', compact ? '' : 'max-h-[470px] max-w-[540px]')}>
         <div className={cn('flex shrink-0 items-center justify-between border-b border-separator', compact ? 'h-8 px-3' : 'h-12 px-4')}>
-          <span className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-sm')}>Team feed</span>
+          <span className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-sm')}>{t('Team feed')}</span>
           {compact ? null : (
             <button
               type="button"
@@ -178,7 +182,7 @@ export default function NewContentPillDemo({ config, variant, size }: DemoProps<
               className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <PlusIcon className="size-3.5" aria-hidden />
-              Simulate new post
+              {t('Simulate new post')}
             </button>
           )}
         </div>
@@ -189,7 +193,7 @@ export default function NewContentPillDemo({ config, variant, size }: DemoProps<
             data-demo="scroller"
             tabIndex={0}
             role="region"
-            aria-label="Team feed posts"
+            aria-label={t('Team feed posts')}
             onWheel={interrupt}
             onTouchStart={interrupt}
             onKeyDown={interrupt}
@@ -219,7 +223,7 @@ export default function NewContentPillDemo({ config, variant, size }: DemoProps<
                       <span className="font-semibold text-foreground">{post.author}</span>
                       <span className="text-muted-foreground tabular-nums">{post.time}</span>
                     </div>
-                    <p className={cn('mt-0.5 text-foreground', compact ? 'line-clamp-1 text-[10px] leading-snug' : 'text-[13px] leading-relaxed')}>{post.text}</p>
+                    <p className={cn('mt-0.5 text-foreground', compact ? 'line-clamp-1 text-[10px] leading-snug' : 'text-[13px] leading-relaxed')}>{t(post.text)}</p>
                   </div>
                 </li>
               ))}
@@ -244,11 +248,11 @@ export default function NewContentPillDemo({ config, variant, size }: DemoProps<
             }}
           >
             <ArrowUpIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-            <span data-demo="pill-label">{label || 'New posts'}</span>
+            <span data-demo="pill-label">{label || t('New posts')}</span>
           </button>
         </div>
         <span role="status" className="sr-only">
-          {enhanced && pending.length > 0 ? `${label} available` : ''}
+          {enhanced && pending.length > 0 ? t('{label} available', { label }) : ''}
         </span>
       </div>
     </div>

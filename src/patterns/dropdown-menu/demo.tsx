@@ -12,13 +12,17 @@ import {
   VideoIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { captureLayout, useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { captureLayout, focusWithin, layoutBox, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { DropdownMenuConfig } from './index'
 import { computePlacement } from './utils'
 import type { Placement } from './utils'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type SortKey = 'name' | 'modified' | 'size' | 'kind'
 type MenuItemDef = {
@@ -130,9 +134,9 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
     const menu = menuRef.current
     const trigger = triggerRef.current
     if (!root || !menu || !trigger) return
-    const rootRect = root.getBoundingClientRect()
-    const t = trigger.getBoundingClientRect()
-    const triggerBox = { left: t.left - rootRect.left, top: t.top - rootRect.top, width: t.width, height: t.height }
+    // Layout pixels throughout, like offsetWidth and the left/top it is written to (the stage may be shown scaled).
+    const rootRect = layoutBox(root, root)
+    const triggerBox = layoutBox(trigger, root)
     if (accessible) {
       setPlace(computePlacement(triggerBox, { width: menu.offsetWidth, height: menu.offsetHeight }, { width: rootRect.width, height: rootRect.height }, { gap: 6, margin: compact ? 6 : 10, originMode: 'corner' }))
     } else {
@@ -166,7 +170,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
       setOpen(false)
       setActiveId(null)
       if (returnFocus) triggerRef.current?.focus({ preventScroll: true })
-      else if (menuRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+      else focusWithin(menuRef.current)?.blur()
     },
     [],
   )
@@ -192,13 +196,13 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
     if (item.sort) {
       if (listRef.current) flip.current = captureLayout(listRef.current)
       setSort(item.sort)
-      setAnnounce(`Sorted by ${SORT_LABEL[item.sort]}`)
+      setAnnounce(t('Sorted by {label}', { label: t(SORT_LABEL[item.sort]) }))
     } else if (item.id === 'hidden') {
       if (listRef.current) flip.current = captureLayout(listRef.current)
       setShowHidden((value) => !value)
-      setAnnounce(showHidden ? 'Hidden files hidden' : 'Hidden files shown')
+      setAnnounce(showHidden ? t('Hidden files hidden') : t('Hidden files shown'))
     } else {
-      setAnnounce('List refreshed')
+      setAnnounce(t('List refreshed'))
     }
     if (config.closeOnSelect) close(accessible)
   }
@@ -221,7 +225,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     setKeyboard(true)
-    const labels = enabled.map((item) => item.label)
+    const labels = enabled.map((item) => t(item.label))
     const current = enabled.findIndex((item) => item.id === activeId)
     switch (event.key) {
       case 'ArrowDown':
@@ -303,7 +307,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
   const triggerContent = (
     <>
       <SlidersHorizontalIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-      {compact ? 'View' : 'View options'}
+      {compact ? t('View') : t('View options')}
       <ChevronDownIcon className={cn('size-3 text-muted-foreground transition-transform duration-200', open && 'rotate-180')} aria-hidden />
     </>
   )
@@ -319,8 +323,8 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
     >
       {config.triggerAt !== 'top-left' ? (
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className={cn('truncate font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[13.5px]')}>Project Files</span>
-          {!compact ? <span className="text-[12px] text-muted-foreground">Sorted by {SORT_LABEL[sort]}</span> : null}
+          <span className={cn('truncate font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[13.5px]')}>{t('Project Files')}</span>
+          {!compact ? <span className="text-[12px] text-muted-foreground">{t('Sorted by {label}', { label: t(SORT_LABEL[sort]) })}</span> : null}
         </div>
       ) : null}
       {accessible ? (
@@ -350,7 +354,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
         </div>
       )}
       {config.triggerAt === 'top-left' ? (
-        <span className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12px]')}>Sorted by {SORT_LABEL[sort]}</span>
+        <span className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12px]')}>{t('Sorted by {label}', { label: t(SORT_LABEL[sort]) })}</span>
       ) : null}
     </div>
   )
@@ -364,9 +368,9 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
             className={cn('flex items-center gap-3 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase', compact ? 'h-6 px-4' : 'h-8 px-6')}
             aria-hidden
           >
-            <span className={cn('flex-1', sort === 'name' && 'text-foreground')}>Name</span>
-            <span className={cn('w-12 text-right', sort === 'modified' && 'text-foreground')}>{compact ? 'Date' : 'Modified'}</span>
-            {!compact ? <span className={cn('w-16 text-right', sort === 'size' && 'text-foreground')}>Size</span> : null}
+            <span className={cn('flex-1', sort === 'name' && 'text-foreground')}>{t('Name')}</span>
+            <span className={cn('w-12 text-right', sort === 'modified' && 'text-foreground')}>{compact ? t('Date') : t('Modified')}</span>
+            {!compact ? <span className={cn('w-16 text-right', sort === 'size' && 'text-foreground')}>{t('Size')}</span> : null}
           </div>
           <ul ref={listRef} className={cn('min-h-0 flex-1 overflow-hidden', compact ? 'px-2' : 'px-3')}>
             {rows.map((file) => {
@@ -379,8 +383,8 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
                 >
                   <Icon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
                   <span className={cn('min-w-0 flex-1 truncate font-medium', file.hidden && 'text-muted-foreground')}>{file.name}</span>
-                  <span className="w-12 text-right text-[12px] text-tertiary tabular-nums">{file.dateLabel}</span>
-                  {!compact ? <span className="w-16 text-right text-[12px] text-tertiary tabular-nums">{file.sizeLabel}</span> : null}
+                  <span className="w-12 text-right text-[12px] text-tertiary tabular-nums">{t(file.dateLabel)}</span>
+                  {!compact ? <span className="w-16 text-right text-[12px] text-tertiary tabular-nums">{t(file.sizeLabel)}</span> : null}
                 </li>
               )
             })}
@@ -393,7 +397,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
         ref={menuRef}
         id={menuId}
         role={accessible ? 'menu' : undefined}
-        aria-label={accessible ? 'View options' : undefined}
+        aria-label={accessible ? t('View options') : undefined}
         aria-orientation={accessible ? 'vertical' : undefined}
         tabIndex={accessible ? -1 : undefined}
         data-demo="menu"
@@ -424,7 +428,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
               {item.separatorBefore ? <div role={accessible ? 'separator' : undefined} className="my-1 h-px bg-separator" /> : null}
               {item.heading ? (
                 <div role={accessible ? 'none' : undefined} className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">
-                  {item.heading}
+                  {t(item.heading)}
                 </div>
               ) : null}
               <div
@@ -457,7 +461,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
                 <span className={cn('flex shrink-0 items-center justify-center', compact ? 'size-3.5' : 'size-4')} aria-hidden>
                   {checked ? item.role === 'menuitemradio' ? <CircleIcon className="size-1.5 fill-current" /> : <CheckIcon className="size-3.5" /> : item.id === 'refresh' ? <RefreshCwIcon className="size-3.5 text-muted-foreground" /> : null}
                 </span>
-                <span className="flex-1 truncate">{item.label}</span>
+                <span className="flex-1 truncate">{t(item.label)}</span>
                 {item.hint && !compact ? <span className="text-[12px] text-tertiary">{item.hint}</span> : null}
               </div>
             </div>
@@ -503,7 +507,8 @@ export const script: ScriptFactory<DropdownMenuConfig> = (b, { size, config }) =
     b.caption('The same menu works from the keyboard'),
     b.key('ArrowDown'),
     b.key('ArrowDown'),
-    b.key('s'),
+    // Typeahead jumps to the item whose label starts with the typed key: “S” for “Size”, in German “G” for “Größe”.
+    b.key(t('Size').charAt(0).toLowerCase()),
     b.notice('Typeahead: pressing “S” jumped to “Size”', { target: item('sort-size'), placement: 'left', hold: 1500 }),
     b.key('Enter'),
     b.wait(1100),

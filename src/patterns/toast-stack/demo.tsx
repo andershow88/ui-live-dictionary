@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { CircleCheckIcon, CircleXIcon, DownloadIcon, InfoIcon, RefreshCwIcon, SaveIcon, TriangleAlertIcon, WifiOffIcon, XIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoFrame, useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
+import { capturePointer, releasePointer, screenScale, useDemoFrame, useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ToastStackConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type ToastType = 'success' | 'info' | 'warning' | 'error'
 type Toast = { id: number; type: ToastType; title: string; description: string; leaving: boolean }
@@ -25,11 +29,12 @@ const MESSAGES: Record<string, Omit<Toast, 'id' | 'leaving'>> = {
   restored: { type: 'success', title: 'Connection restored', description: 'All pending changes were synced.' },
 }
 
-const ACTIONS: Array<{ key: string; label: string; hint: string; icon: typeof SaveIcon }> = [
-  { key: 'save', label: 'Save changes', hint: 'Success', icon: SaveIcon },
-  { key: 'export', label: 'Export report', hint: 'Info', icon: DownloadIcon },
-  { key: 'update', label: 'Check for updates', hint: 'Warning', icon: RefreshCwIcon },
-  { key: 'offline', label: 'Go offline', hint: 'Error', icon: WifiOffIcon },
+// `short` is the card's one-word label (the first word of the English label).
+const ACTIONS: Array<{ key: string; label: string; short: string; hint: string; icon: typeof SaveIcon }> = [
+  { key: 'save', label: 'Save changes', short: 'Save', hint: 'Success', icon: SaveIcon },
+  { key: 'export', label: 'Export report', short: 'Export', hint: 'Info', icon: DownloadIcon },
+  { key: 'update', label: 'Check for updates', short: 'Check', hint: 'Warning', icon: RefreshCwIcon },
+  { key: 'offline', label: 'Go offline', short: 'Go', hint: 'Error', icon: WifiOffIcon },
 ]
 
 const STEP_TOASTS: Array<Array<{ key: string; leaving?: boolean; fraction: number }>> = [
@@ -74,7 +79,7 @@ export default function ToastStackDemo({ config, mode, variant, step, size }: De
   const [drag, setDrag] = useState<{ id: number; dx: number } | null>(null)
   const idRef = useRef(10)
   const rootRef = useRef<HTMLDivElement>(null)
-  const dragStart = useRef<{ x: number; id: number } | null>(null)
+  const dragStart = useRef<{ x: number; scale: number; id: number } | null>(null)
 
   const hoverExpand = stacked && config.expandOnHover
   const paused = isStep || (hoverExpand && (pointerIn || focusIn))
@@ -139,19 +144,20 @@ export default function ToastStackDemo({ config, mode, variant, step, size }: De
   const onDragStart = (event: ReactPointerEvent, id: number) => {
     if ((event.target as HTMLElement).closest('button')) return
     capturePointer(event)
-    dragStart.current = { x: event.clientX, id }
+    dragStart.current = { x: event.clientX, scale: screenScale(rootRef.current), id }
     setDrag({ id, dx: 0 })
   }
   const onDragMove = (event: ReactPointerEvent) => {
     const start = dragStart.current
     if (!start) return
-    setDrag({ id: start.id, dx: Math.max(-12, event.clientX - start.x) })
+    // clientX is in screen pixels; the swipe offset and the threshold are layout pixels (the stage may be shown scaled).
+    setDrag({ id: start.id, dx: Math.max(-12, (event.clientX - start.x) / start.scale) })
   }
   const onDragEnd = (event: ReactPointerEvent) => {
     const start = dragStart.current
     if (!start) return
     releasePointer(event)
-    const dx = event.clientX - start.x
+    const dx = (event.clientX - start.x) / start.scale
     dragStart.current = null
     setDrag(null)
     if (dx > 70) dismiss(start.id)
@@ -168,17 +174,17 @@ export default function ToastStackDemo({ config, mode, variant, step, size }: De
       <div className={cn('absolute', compact ? 'top-3 left-3 w-[56%]' : 'top-6 left-7 w-[min(360px,52%)]')}>
         {!compact ? (
           <div className="mb-3.5">
-            <div className="text-[15px] font-semibold tracking-tight">Design System.fig</div>
-            <div className="text-[12px] text-muted-foreground">Last edited 2 hours ago</div>
+            <div className="text-[15px] font-semibold tracking-tight">{'Design System.fig'}</div>
+            <div className="text-[12px] text-muted-foreground">{t('Last edited 2 hours ago')}</div>
           </div>
         ) : null}
         <div className={cn('grid grid-cols-2', compact ? 'gap-1.5' : 'gap-2.5')}>
-          {ACTIONS.map(({ key, label, hint, icon: Icon }) => (
+          {ACTIONS.map(({ key, label, short, hint, icon: Icon }) => (
             <button key={key} type="button" data-demo={`action-${key}`} onClick={() => push(key)} className={buttonClass}>
               <Icon className={cn('shrink-0', compact ? 'size-3' : 'size-4', key === 'save' ? 'text-success' : key === 'export' ? 'text-accent-blue-text' : key === 'update' ? 'text-warning' : 'text-destructive')} />
               <span className="min-w-0">
-                <span className={cn('block truncate font-medium', compact ? 'text-[9px]' : 'text-[12px] leading-4')}>{compact ? label.split(' ')[0] : label}</span>
-                {!compact ? <span className="block text-[11px] leading-4 text-muted-foreground">{hint}</span> : null}
+                <span className={cn('block truncate font-medium', compact ? 'text-[9px]' : 'text-[12px] leading-4')}>{compact ? t(short) : t(label)}</span>
+                {!compact ? <span className="block text-[11px] leading-4 text-muted-foreground">{t(hint)}</span> : null}
               </span>
             </button>
           ))}
@@ -187,7 +193,7 @@ export default function ToastStackDemo({ config, mode, variant, step, size }: De
 
       {/* The toast stack, positioned inside the demo */}
       <section
-        aria-label="Notifications"
+        aria-label={t('Notifications')}
         data-demo="stack"
         className={cn('absolute', compact ? 'right-2.5 bottom-2.5' : 'right-6 bottom-6')}
         style={{ width: W, height: regionHeight }}
@@ -275,13 +281,13 @@ function ToastBody({
       <div className={cn('flex size-full items-center transition-opacity duration-200', compact ? 'gap-1.5 pr-5 pl-2' : 'gap-3 pr-9 pl-3.5', showContent ? 'opacity-100' : 'opacity-0')}>
         <Icon className={cn('shrink-0', colorClass, compact ? 'size-3.5' : 'size-5')} />
         <div className="min-w-0">
-          <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[10px] leading-3.5' : 'text-[13px] leading-5')}>{toast.title}</div>
-          {!compact ? <div className="truncate text-[12px] leading-4 text-muted-foreground">{toast.description}</div> : null}
+          <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[10px] leading-3.5' : 'text-[13px] leading-5')}>{t(toast.title)}</div>
+          {!compact ? <div className="truncate text-[12px] leading-4 text-muted-foreground">{t(toast.description)}</div> : null}
         </div>
         <button
           type="button"
           data-demo="close"
-          aria-label={`Dismiss: ${toast.title}`}
+          aria-label={t('Dismiss: {title}', { title: t(toast.title) })}
           onClick={onClose}
           className={cn('absolute grid place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus', compact ? 'top-1 right-1 size-4' : 'top-2 right-2 size-6')}
         >

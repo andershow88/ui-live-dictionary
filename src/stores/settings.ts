@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { STORAGE_PREFIX, asBoolean, asEnum, asNumber, isRecord, safeStorage } from '@/lib/storage'
+import { LANGUAGE_IDS, activateLanguage, detectLanguage, type Language } from '@/i18n/language'
+import { msg } from '@/i18n/core'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type Density = 'compact' | 'comfortable' | 'spacious'
@@ -21,22 +23,25 @@ export type SortKey =
   | 'favorites-first'
   | 'recently-updated'
 
+/** Labels are English source texts, translated where shown: `t(option.label)`. */
 export const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
-  { value: 'default', label: 'Dictionary Order' },
-  { value: 'name-asc', label: 'Name A–Z' },
-  { value: 'name-desc', label: 'Name Z–A' },
-  { value: 'recently-viewed', label: 'Recently Viewed' },
-  { value: 'recently-added', label: 'Recently Added' },
-  { value: 'recently-updated', label: 'Recently Updated' },
-  { value: 'most-viewed', label: 'Most Viewed' },
-  { value: 'difficulty', label: 'Difficulty' },
-  { value: 'category', label: 'Category' },
-  { value: 'favorites-first', label: 'Favorites First' },
+  { value: 'default', label: msg('Dictionary Order') },
+  { value: 'name-asc', label: msg('Name A–Z') },
+  { value: 'name-desc', label: msg('Name Z–A') },
+  { value: 'recently-viewed', label: msg('Recently Viewed') },
+  { value: 'recently-added', label: msg('Recently Added') },
+  { value: 'recently-updated', label: msg('Recently Updated') },
+  { value: 'most-viewed', label: msg('Most Viewed') },
+  { value: 'difficulty', label: msg('Difficulty') },
+  { value: 'category', label: msg('Category') },
+  { value: 'favorites-first', label: msg('Favorites First') },
 ]
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2] as const
 
 export interface SettingsState {
+  /** Language of the whole application. Change it with `changeLanguage` (it loads the language first). */
+  language: Language
   theme: ThemePreference
   density: Density
   previewBackground: CanvasBackground
@@ -62,6 +67,7 @@ export interface SettingsState {
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
+  language: detectLanguage(),
   theme: 'system',
   density: 'comfortable',
   previewBackground: 'dots',
@@ -105,6 +111,7 @@ export function sanitizeSettings(raw: unknown): SettingsState {
   const d = DEFAULT_SETTINGS
   const speed = asNumber(s.defaultSpeed, d.defaultSpeed)
   return {
+    language: asEnum(s.language, LANGUAGE_IDS, d.language),
     theme: asEnum(s.theme, ['light', 'dark', 'system'], d.theme),
     density: asEnum(s.density, ['compact', 'comfortable', 'spacious'], d.density),
     previewBackground: asEnum(s.previewBackground, ['match', 'light', 'dark', 'neutral', 'dots', 'grid', 'checker'], d.previewBackground),
@@ -136,7 +143,8 @@ export const useSettings = create<SettingsState & SettingsActions>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       update: (patch) => set(patch),
-      reset: () => set({ ...DEFAULT_SETTINGS }),
+      // The language is not a preference to reset: switching it means loading its texts first (changeLanguage).
+      reset: () => set((state) => ({ ...DEFAULT_SETTINGS, language: state.language })),
     }),
     {
       name: SETTINGS_KEY,
@@ -150,3 +158,10 @@ export const useSettings = create<SettingsState & SettingsActions>()(
     },
   ),
 )
+
+// Texts outside React (and `<html lang>`) follow the store. Until the language's texts are loaded (see
+// main.tsx) the translator answers in English.
+activateLanguage(useSettings.getState().language)
+useSettings.subscribe((state, previous) => {
+  if (state.language !== previous.language) activateLanguage(state.language)
+})

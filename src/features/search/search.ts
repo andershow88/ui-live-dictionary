@@ -1,12 +1,20 @@
 import type { AnyPattern } from '@/registry/types'
 import { getCategory } from '@/registry/categories'
 import { DIFFICULTIES, ENVIRONMENTS, MOTION_TYPES, PATTERN_TYPES, PLATFORMS, TRIGGERS } from '@/registry/taxonomy'
+import { patternFor, sourcePattern } from '@/registry/localize'
+import { bundleOf } from '@/i18n/core'
+import { msg, translatorFor, type Language } from '@/i18n'
 
 /**
  * Local, dependency-free search (spec §12). Matches names, aliases, original names, keywords,
  * techniques, CSS properties, JS APIs and descriptions with prefix matching, light stemming,
  * synonym expansion and typo tolerance (Damerau–Levenshtein). Deterministic and fast enough to
  * run on every keystroke for hundreds of entries.
+ *
+ * The index depends on the language. English indexes the English texts. German indexes the German texts of
+ * a pattern plus its English name, aliases, tags and search keywords (so "Datumsbereich" and "date range"
+ * both find the Date Range Picker), shows category and taxonomy labels in German and treats the spellings of
+ * umlauts and ß as equal (see `normalize`).
  */
 
 export type SearchField =
@@ -36,18 +44,19 @@ const FIELD_WEIGHTS: Record<SearchField, number> = {
   description: 1.6,
 }
 
+/** English; translated where shown: `t(FIELD_LABELS[field])`. */
 export const FIELD_LABELS: Record<SearchField, string> = {
-  name: 'Name',
-  alias: 'Alias',
-  originalName: 'Original name',
-  keyword: 'Keyword',
-  tag: 'Tag',
-  technique: 'Technique',
-  css: 'CSS property',
-  api: 'JavaScript API',
-  category: 'Category',
-  classification: 'Classification',
-  description: 'Description',
+  name: msg('Name'),
+  alias: msg('Alias'),
+  originalName: msg('Original name'),
+  keyword: msg('Keyword'),
+  tag: msg('Tag'),
+  technique: msg('Technique'),
+  css: msg('CSS property'),
+  api: msg('JavaScript API'),
+  category: msg('Category'),
+  classification: msg('Classification'),
+  description: msg('Description'),
 }
 
 /** Words that carry no meaning for matching natural-language queries. */
@@ -56,6 +65,14 @@ const STOPWORDS = new Set([
   'how', 'do', 'does', 'i', 'my', 'me', 'make', 'when', 'that', 'this', 'is', 'are', 'it', 'its', 'as', 'be',
   'effect', 'ui', 'something', 'thing', 'which', 'what', 'where', 'some',
 ])
+
+/** German queries may mix in English words, so German ignores the English stopwords as well. */
+const GERMAN_STOPWORDS = [
+  'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer', 'eines', 'und', 'oder',
+  'mit', 'für', 'von', 'vom', 'zu', 'zum', 'zur', 'im', 'ins', 'am', 'auf', 'aus', 'bei', 'beim', 'nach', 'über',
+  'wie', 'was', 'wo', 'wenn', 'ich', 'mein', 'meine', 'mache', 'machen', 'ist', 'sind', 'es', 'sich', 'etwas',
+  'effekt', 'welche', 'welcher', 'welches',
+]
 
 /**
  * Synonym groups for natural-language queries. Every word in a group expands to the others
@@ -119,12 +136,15 @@ for (const group of SYNONYM_GROUPS) {
   }
 }
 
-/** Lower-case, strip diacritics and apostrophes, turn punctuation into spaces. */
-export function normalize(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+/**
+ * Lower-case, strip diacritics and apostrophes, turn punctuation into spaces. German also treats the two
+ * spellings of umlauts and ß as equal: ä/ae/a → a, ö/oe/o → o, ü/ue/u → u, ß → ss, so "Größe", "groesse" and
+ * "grosse" all become "grosse". The index and the query are normalised the same way.
+ */
+export function normalize(text: string, language: Language = 'en'): string {
+  let lower = text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  if (language === 'de') lower = lower.replace(/ß/g, 'ss').replace(/([aou])e/g, '$1')
+  return lower
     .replace(/['’`]/g, '')
     .replace(/[–—]/g, ' ')
     .replace(/[^a-z0-9₀-₉×.+#]+/g, ' ')
@@ -132,9 +152,29 @@ export function normalize(text: string): string {
     .trim()
 }
 
-export function tokenize(text: string): string[] {
-  const normalized = normalize(text)
+export function tokenize(text: string, language: Language = 'en'): string[] {
+  const normalized = normalize(text, language)
   return normalized ? normalized.split(/\s+/) : []
+}
+
+interface QueryWords {
+  stopwords: ReadonlySet<string>
+  synonyms: ReadonlyMap<string, ReadonlySet<string>>
+}
+
+const ENGLISH_WORDS: QueryWords = { stopwords: STOPWORDS, synonyms: SYNONYMS }
+let germanWords: QueryWords | null = null
+
+/** Stopwords and synonyms in the normalised spelling of the language (German folds "does" to "dos"). */
+function queryWords(language: Language): QueryWords {
+  if (language === 'en') return ENGLISH_WORDS
+  if (!germanWords) {
+    const fold = (word: string) => normalize(word, language)
+    const synonyms = new Map<string, Set<string>>()
+    for (const [word, others] of SYNONYMS) synonyms.set(fold(word), new Set([...others].map(fold)))
+    germanWords = { stopwords: new Set([...STOPWORDS, ...GERMAN_STOPWORDS].map(fold)), synonyms }
+  }
+  return germanWords
 }
 
 /** Very light English stemmer: enough to equate "rolling"/"roll", "follows"/"follow", "removal"/"remove". */
@@ -279,6 +319,8 @@ export interface IndexedDocument<T> {
   item: T
   id: string
   fields: IndexedField[]
+  /** The language the fields were normalised for: queries against this document are normalised the same way. */
+  language: Language
 }
 
 export interface SearchMatch<T> {
@@ -290,49 +332,63 @@ export interface SearchMatch<T> {
   matchedText: string
 }
 
-export function indexDocument<T>(item: T, id: string, entries: Array<[SearchField, string | string[]]>): IndexedDocument<T> {
+export function indexDocument<T>(item: T, id: string, entries: Array<[SearchField, string | readonly string[]]>, language: Language = 'en'): IndexedDocument<T> {
   const fields: IndexedField[] = []
   for (const [field, value] of entries) {
-    for (const text of Array.isArray(value) ? value : [value]) {
+    for (const text of typeof value === 'string' ? [value] : value) {
       if (!text) continue
-      const normalized = normalize(text)
+      const normalized = normalize(text, language)
       fields.push(indexedField(field, text, normalized))
       // "clip-path" should also be found as "clippath".
       if (/[-/.]/.test(text) && field !== 'description') {
-        const compact = normalize(text.replace(/[-/.]/g, ''))
+        const compact = normalize(text.replace(/[-/.]/g, ''), language)
         if (compact !== normalized) fields.push(indexedField(field, text, compact))
       }
     }
   }
-  return { item, id, fields }
+  return { item, id, fields, language }
 }
 
-export function indexPattern(pattern: AnyPattern): IndexedDocument<AnyPattern> {
+const unique = (values: readonly string[]) => [...new Set(values)]
+
+/**
+ * The search document of a pattern in `language`; `pattern` carries the texts of that language (see
+ * `patternFor`). Other languages than English also index the English name, aliases, tags and search keywords.
+ */
+export function indexPattern(pattern: AnyPattern, language: Language = 'en'): IndexedDocument<AnyPattern> {
   const c = pattern.classification
-  return indexDocument(pattern, pattern.slug, [
-    ['name', pattern.name],
-    ['alias', pattern.aliases],
-    ['originalName', pattern.originalName ?? []],
-    ['keyword', pattern.searchKeywords],
-    ['tag', pattern.tags],
-    ['technique', pattern.techniques],
-    ['css', pattern.cssProperties],
-    ['api', pattern.jsApis],
-    ['category', pattern.categories.map((id) => getCategory(id)?.label ?? id)],
+  const t = translatorFor(language)
+  const english = language === 'en' ? undefined : sourcePattern(pattern)
+  const withEnglish = (own: readonly string[], source: readonly string[] | undefined) => (source ? unique([...own, ...source]) : own)
+  return indexDocument(
+    pattern,
+    pattern.slug,
     [
-      'classification',
+      ['name', pattern.name],
+      ['alias', english ? unique([...pattern.aliases, english.name, ...english.aliases]).filter((alias) => alias !== pattern.name) : pattern.aliases],
+      ['originalName', pattern.originalName ?? []],
+      ['keyword', withEnglish(pattern.searchKeywords, english?.searchKeywords)],
+      ['tag', withEnglish(pattern.tags, english?.tags)],
+      ['technique', pattern.techniques],
+      ['css', pattern.cssProperties],
+      ['api', pattern.jsApis],
+      ['category', pattern.categories.map((id) => t(getCategory(id)?.label ?? id))],
       [
-        pattern.interactionLabel,
-        DIFFICULTIES[pattern.difficulty],
-        ...c.types.map((t) => PATTERN_TYPES[t]),
-        ...c.triggers.map((t) => TRIGGERS[t]),
-        ...c.motion.map((t) => MOTION_TYPES[t]),
-        ...c.platforms.map((t) => PLATFORMS[t]),
-        ...c.environments.map((t) => ENVIRONMENTS[t]),
+        'classification',
+        [
+          pattern.interactionLabel,
+          t(DIFFICULTIES[pattern.difficulty]),
+          ...c.types.map((type) => t(PATTERN_TYPES[type])),
+          ...c.triggers.map((trigger) => t(TRIGGERS[trigger])),
+          ...c.motion.map((motion) => t(MOTION_TYPES[motion])),
+          ...c.platforms.map((platform) => t(PLATFORMS[platform])),
+          ...c.environments.map((environment) => t(ENVIRONMENTS[environment])),
+        ],
       ],
+      ['description', [pattern.shortDescription, pattern.description, pattern.trigger]],
     ],
-    ['description', [pattern.shortDescription, pattern.description, pattern.trigger]],
-  ])
+    language,
+  )
 }
 
 interface QueryToken {
@@ -348,13 +404,14 @@ interface PreparedQuery {
   memo: Map<string, Float64Array>
 }
 
-function prepareQuery(query: string): PreparedQuery {
-  const normalized = normalize(query)
+function prepareQuery(query: string, language: Language = 'en'): PreparedQuery {
+  const { stopwords, synonyms: synonymMap } = queryWords(language)
+  const normalized = normalize(query, language)
   const raw = normalized.split(/\s+/).filter(Boolean)
-  const meaningful = raw.filter((token) => !STOPWORDS.has(token))
+  const meaningful = raw.filter((token) => !stopwords.has(token))
   const tokens = (meaningful.length ? meaningful : raw).map((text) => {
     const variants = [{ text, stem: stem(text), factor: 1 }]
-    const synonyms = SYNONYMS.get(text) ?? SYNONYMS.get(stem(text))
+    const synonyms = synonymMap.get(text) ?? synonymMap.get(stem(text))
     if (synonyms) for (const synonym of synonyms) variants.push({ text: synonym, stem: stem(synonym), factor: 0.72 })
     return { text, variants }
   })
@@ -428,8 +485,9 @@ function scoreDocument<T>(doc: IndexedDocument<T>, prepared: PreparedQuery) {
   return { score, best }
 }
 
-export function searchIndex<T>(index: IndexedDocument<T>[], query: string, options: { limit?: number; minScore?: number } = {}): SearchMatch<T>[] {
-  const prepared = prepareQuery(query)
+/** The query is normalised like the documents (`options.language`, otherwise the language they were indexed in). */
+export function searchIndex<T>(index: IndexedDocument<T>[], query: string, options: { limit?: number; minScore?: number; language?: Language } = {}): SearchMatch<T>[] {
+  const prepared = prepareQuery(query, options.language ?? index[0]?.language ?? 'en')
   if (!prepared.tokens.length) return []
   const results: SearchMatch<T>[] = []
   for (const doc of index) {
@@ -447,21 +505,51 @@ export function searchIndex<T>(index: IndexedDocument<T>[], query: string, optio
   return options.limit ? results.slice(0, options.limit) : results
 }
 
-let patternIndexCache: { source: readonly AnyPattern[]; index: IndexedDocument<AnyPattern>[] } | null = null
+/** The language of a list of patterns: that of its translated entries (`patternsFor`), English for `PATTERNS`. */
+function languageOf(patterns: readonly AnyPattern[]): Language {
+  for (const pattern of patterns) if (pattern.language && pattern.language !== 'en') return pattern.language
+  return 'en'
+}
 
-export function searchPatterns(patterns: readonly AnyPattern[], query: string, options?: { limit?: number }) {
-  if (!patternIndexCache || patternIndexCache.source !== patterns) {
-    patternIndexCache = { source: patterns, index: patterns.map(indexPattern) }
+/** A pattern with its texts in `language` (a translated copy is used as it is). */
+function inLanguage(pattern: AnyPattern, language: Language): AnyPattern {
+  if (language === 'en') return sourcePattern(pattern)
+  return pattern.language === language ? pattern : (patternFor(pattern.slug, language) ?? pattern)
+}
+
+interface PatternIndex {
+  /** The translations the index was built from: a language that loads later needs a new index. */
+  bundle: unknown
+  index: IndexedDocument<AnyPattern>[]
+}
+
+/** Per list of patterns and language; lists are stable (`PATTERNS`, `patternsFor`), so this is built once each. */
+const patternIndexes = new WeakMap<readonly AnyPattern[], Map<Language, PatternIndex>>()
+
+/**
+ * Searches `patterns` in `options.language` — by default the language the patterns are in, so `PATTERNS`
+ * searches English and `usePatterns()` the application language. The matches carry the patterns in the search
+ * language: English patterns searched in German come back with their German texts.
+ */
+export function searchPatterns(patterns: readonly AnyPattern[], query: string, options: { limit?: number; language?: Language } = {}) {
+  const language = options.language ?? languageOf(patterns)
+  const bundle = language === 'en' ? undefined : bundleOf(language)
+  let byLanguage = patternIndexes.get(patterns)
+  if (!byLanguage) patternIndexes.set(patterns, (byLanguage = new Map()))
+  let cached = byLanguage.get(language)
+  if (!cached || cached.bundle !== bundle) {
+    cached = { bundle, index: patterns.map((pattern) => indexPattern(inLanguage(pattern, language), language)) }
+    byLanguage.set(language, cached)
   }
-  return searchIndex(patternIndexCache.index, query, options)
+  return searchIndex(cached.index, query, { limit: options.limit, language })
 }
 
 /**
  * Splits `text` into segments, marking words that match the query (prefix, stem or typo), so
  * result lists can highlight why an entry matched.
  */
-export function highlightSegments(text: string, query: string): Array<{ text: string; match: boolean }> {
-  const prepared = prepareQuery(query)
+export function highlightSegments(text: string, query: string, language: Language = 'en'): Array<{ text: string; match: boolean }> {
+  const prepared = prepareQuery(query, language)
   if (!prepared.tokens.length || !text) return [{ text, match: false }]
   const segments: Array<{ text: string; match: boolean }> = []
   const wordPattern = /[\p{L}\p{N}'’]+/gu
@@ -469,14 +557,15 @@ export function highlightSegments(text: string, query: string): Array<{ text: st
   for (const found of text.matchAll(wordPattern)) {
     const word = found[0]
     const start = found.index ?? 0
-    const normalizedWord = normalize(word)
+    const normalizedWord = normalize(word, language)
     if (!normalizedWord) continue
     let matchLength = 0
     for (const token of prepared.tokens) {
       const quality = matchToken(token.text, normalizedWord)
       if (quality >= 0.55) {
         // Highlight the matched prefix for prefix matches, the whole word otherwise.
-        matchLength = normalizedWord.startsWith(token.text) && token.text.length < normalizedWord.length ? Math.min(word.length, token.text.length) : word.length
+        matchLength =
+          normalizedWord.startsWith(token.text) && token.text.length < normalizedWord.length ? shownPrefixLength(word, token.text.length, language) : word.length
         break
       }
     }
@@ -487,4 +576,16 @@ export function highlightSegments(text: string, query: string): Array<{ text: st
   }
   if (last < text.length) segments.push({ text: text.slice(last), match: false })
   return segments.length ? segments : [{ text, match: false }]
+}
+
+/**
+ * How many characters of the shown `word` make up its first `length` normalised characters. German spelling
+ * folds change the length ("Größe" → "grosse"), so "gross" marks "Größ", not "Größe".
+ */
+function shownPrefixLength(word: string, length: number, language: Language): number {
+  if (language === 'en') return Math.min(word.length, length)
+  for (let end = 1; end < word.length; end++) {
+    if (normalize(word.slice(0, end), language).length >= length) return end
+  }
+  return word.length
 }

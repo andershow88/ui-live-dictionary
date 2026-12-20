@@ -2,11 +2,15 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { ActivityIcon, BellIcon, BarChart3Icon, LayoutDashboardIcon, Settings2Icon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useDemoApi, useReducedMotionAlternative, useSprings } from '@/engine'
+import { showsFocus, useDemoApi, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SlidingIndicatorConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Tab = {
   id: string
@@ -127,7 +131,7 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
         <div
           ref={listRef}
           role="tablist"
-          aria-label="Workspace sections"
+          aria-label={t('Workspace sections')}
           data-demo="tablist"
           data-style={style}
           onKeyDown={onKeyDown}
@@ -164,7 +168,7 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
                 data-selected={isSelected}
                 data-keyboard={keyboard}
                 onFocus={(event) => {
-                  if (event.nativeEvent.isTrusted && event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+                  if (showsFocus(event.currentTarget)) setKeyboard(true)
                 }}
                 onPointerEnter={() => setHovered(tab.id)}
                 onPointerLeave={() => setHovered((current) => (current === tab.id ? null : current))}
@@ -192,7 +196,7 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
                 )}
               >
                 {!compact && style !== 'segmented' ? <Icon className="size-3.5 opacity-80 @max-[559px]/demo:hidden" aria-hidden /> : null}
-                {tab.label}
+                {t(tab.label)}
               </button>
             )
           })}
@@ -207,13 +211,13 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
             key={activeTab.id}
             className="animate-fade-in w-full rounded-xl bg-card p-5 shadow-[var(--ring-card)]"
           >
-            <div className="text-[15px] font-semibold tracking-tight">{activeTab.title}</div>
-            <div className="mt-0.5 text-[13px] text-muted-foreground">{activeTab.description}</div>
+            <div className="text-[15px] font-semibold tracking-tight">{t(activeTab.title)}</div>
+            <div className="mt-0.5 text-[13px] text-muted-foreground">{t(activeTab.description)}</div>
             <ul className="mt-4 divide-y divide-separator">
               {activeTab.rows.map(([label, value]) => (
                 <li key={label} className="flex items-center justify-between py-2.5 text-[13px]">
-                  <span className="text-foreground">{label}</span>
-                  <span className="text-muted-foreground tabular-nums">{value}</span>
+                  <span className="text-foreground">{t(label)}</span>
+                  <span className="text-muted-foreground tabular-nums">{t(value)}</span>
                 </li>
               ))}
             </ul>
@@ -221,10 +225,10 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
         ) : null}
         {compact || !config.showPanel ? (
           <div id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-${activeTab.id}`} className="sr-only">
-            {activeTab.title}
+            {t(activeTab.title)}
           </div>
         ) : null}
-        {compact ? <div className="text-[12px] text-muted-foreground">{activeTab.title}</div> : null}
+        {compact ? <div className="text-[12px] text-muted-foreground">{t(activeTab.title)}</div> : null}
       </div>
     </div>
   )

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { PlusIcon, SearchIcon } from 'lucide-react'
-import { PATTERNS } from '@/registry/patterns'
+import { usePatterns } from '@/registry/localize'
 import { useLibrary } from '@/stores/library'
 import type { Collection } from '@/stores/library'
 import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/ui/controls'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { searchPatterns } from '@/features/search/search'
-import { cn, plural } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 /** Add or remove patterns of a collection. Its own module: the library uses it without loading the Collections page. */
 export function EditPatternsDialog({ collection, trigger }: { collection: Collection; trigger?: React.ReactNode }) {
@@ -16,25 +17,30 @@ export function EditPatternsDialog({ collection, trigger }: { collection: Collec
   const live = useLibrary((s) => s.collections.find((c) => c.id === collection.id)) ?? collection
   const addToCollection = useLibrary((s) => s.addToCollection)
   const removeFromCollection = useLibrary((s) => s.removeFromCollection)
-  const list = useMemo(() => (query.trim() ? searchPatterns(PATTERNS, query).map((m) => m.item) : [...PATTERNS]), [query])
+  const t = useT()
+  // Names in the application language, searched as they read.
+  const patterns = usePatterns()
+  const language = t.language
+  const list = useMemo(() => (query.trim() ? searchPatterns(patterns, query, { language }).map((m) => m.item) : [...patterns]), [patterns, language, query])
   return (
     <>
       {trigger ? (
         <span onClick={() => setOpen(true)}>{trigger}</span>
       ) : (
         <Button variant="ghost" size="xs" onClick={() => setOpen(true)}>
-          <PlusIcon /> Edit Patterns
+          <PlusIcon /> {t('Edit Patterns')}
         </Button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit “{live.name}”</DialogTitle>
-            <DialogDescription>{plural(live.slugs.length, 'pattern')} selected</DialogDescription>
+            <DialogTitle>{t('Edit “{name}”', { name: live.name })}</DialogTitle>
+            <DialogDescription>{t.n(live.slugs.length, '{count} pattern selected', '{count} patterns selected')}</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <SearchField value={query} onValueChange={setQuery} placeholder="Search patterns" aria-label="Search patterns" autoFocus />
-            <ul className="mt-3 max-h-[50vh] space-y-px overflow-y-auto" role="list">
+            <SearchField value={query} onValueChange={setQuery} placeholder={t('Search patterns')} aria-label={t('Search patterns')} autoFocus />
+            {/* A fixed height: the dialog is centred, so a list that shrinks with the matches would move the search field. */}
+            <ul className="mt-3 h-[50vh] space-y-px overflow-y-auto" role="list">
               {list.map((pattern) => {
                 const member = live.slugs.includes(pattern.slug)
                 return (
@@ -54,13 +60,13 @@ export function EditPatternsDialog({ collection, trigger }: { collection: Collec
               })}
               {list.length === 0 ? (
                 <li className="flex items-center gap-2 px-2 py-6 text-sm text-muted-foreground">
-                  <SearchIcon className="size-4" /> No patterns match “{query}”.
+                  <SearchIcon className="size-4" /> {t('No patterns match “{query}”.', { query })}
                 </li>
               ) : null}
             </ul>
           </DialogBody>
           <DialogFooter>
-            <Button onClick={() => setOpen(false)}>Done</Button>
+            <Button onClick={() => setOpen(false)}>{t('Done')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

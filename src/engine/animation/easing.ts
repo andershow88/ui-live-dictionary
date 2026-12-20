@@ -9,6 +9,8 @@
  *    cannot, and are exported to CSS as a sampled linear() approximation.
  */
 
+import { msg } from '@/i18n/core'
+
 export type EasingFn = (t: number) => number
 
 /* ——— Cubic Bézier (same algorithm as browsers: Newton–Raphson with bisection fallback) ——— */
@@ -225,18 +227,18 @@ export const EASING_PRESETS: EasingPreset[] = [
   ]),
 ]
 
-/** Easing choices offered by `easing` parameters (CSS values only, so they work in transitions). */
+/** Easing choices offered by `easing` parameters (CSS values only, so they work in transitions). Labels are translated where shown: `t(option.label)`. */
 export const CSS_EASING_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: 'linear', label: 'Linear' },
-  { value: 'ease', label: 'Ease' },
-  { value: 'ease-in', label: 'Ease In' },
-  { value: 'ease-out', label: 'Ease Out' },
-  { value: 'ease-in-out', label: 'Ease In Out' },
-  { value: 'cubic-bezier(0.22, 1, 0.36, 1)', label: 'Expressive Out' },
-  { value: 'cubic-bezier(0.2, 0, 0, 1)', label: 'Standard' },
-  { value: 'cubic-bezier(0.65, 0, 0.35, 1)', label: 'Cubic In Out' },
-  { value: 'cubic-bezier(0.34, 1.56, 0.64, 1)', label: 'Back Out (overshoot)' },
-  { value: 'cubic-bezier(0.5, 1, 0.89, 1)', label: 'Quad Out' },
+  { value: 'linear', label: msg('Linear') },
+  { value: 'ease', label: msg('Ease') },
+  { value: 'ease-in', label: msg('Ease In') },
+  { value: 'ease-out', label: msg('Ease Out') },
+  { value: 'ease-in-out', label: msg('Ease In Out') },
+  { value: 'cubic-bezier(0.22, 1, 0.36, 1)', label: msg('Expressive Out') },
+  { value: 'cubic-bezier(0.2, 0, 0, 1)', label: msg('Standard') },
+  { value: 'cubic-bezier(0.65, 0, 0.35, 1)', label: msg('Cubic In Out') },
+  { value: 'cubic-bezier(0.34, 1.56, 0.64, 1)', label: msg('Back Out (overshoot)') },
+  { value: 'cubic-bezier(0.5, 1, 0.89, 1)', label: msg('Quad Out') },
 ]
 
 /** Parses a CSS easing value into a function (keywords, cubic-bezier, steps, linear()). */

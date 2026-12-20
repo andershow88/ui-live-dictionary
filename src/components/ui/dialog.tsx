@@ -4,6 +4,8 @@ import { XIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { useFocusReturn } from '@/lib/focus-return'
+import { ignoreScriptedEscape } from '@/lib/shortcuts'
+import { useT } from '@/i18n'
 
 /** Accessible dialogs (focus containment and restoration come from Radix). */
 export const Dialog = DialogPrimitive.Root
@@ -17,6 +19,7 @@ export function DialogContent({
   overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { showClose?: boolean; overlayClassName?: string }) {
+  const t = useT()
   const focusReturn = useFocusReturn({ onOpenAutoFocus: props.onOpenAutoFocus, onCloseAutoFocus: props.onCloseAutoFocus })
   return (
     <DialogPrimitive.Portal>
@@ -35,11 +38,12 @@ export function DialogContent({
         {...props}
         onOpenAutoFocus={focusReturn.onOpenAutoFocus}
         onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+        onEscapeKeyDown={ignoreScriptedEscape(props.onEscapeKeyDown)}
       >
         {children}
         {showClose ? (
           <DialogPrimitive.Close asChild>
-            <Button variant="ghost" size="icon-sm" className="absolute top-3 right-3 text-muted-foreground" aria-label="Close">
+            <Button variant="ghost" size="icon-sm" className="absolute top-3 right-3 text-muted-foreground" aria-label={t('Close')}>
               <XIcon />
             </Button>
           </DialogPrimitive.Close>
@@ -75,16 +79,18 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Delete',
+  confirmLabel,
   onConfirm,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description: string
+  /** Default: "Delete". */
   confirmLabel?: string
   onConfirm: () => void
 }) {
+  const t = useT()
   const focusReturn = useFocusReturn()
   return (
     <AlertPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -94,16 +100,17 @@ export function ConfirmDialog({
           className="fixed top-1/2 left-1/2 z-50 w-[calc(100vw-32px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border bg-popover p-5 shadow-dialog duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.97]"
           onOpenAutoFocus={focusReturn.onOpenAutoFocus}
           onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+          onEscapeKeyDown={ignoreScriptedEscape()}
         >
           <AlertPrimitive.Title className="text-base font-semibold">{title}</AlertPrimitive.Title>
           <AlertPrimitive.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertPrimitive.Description>
           <div className="mt-5 flex justify-end gap-2">
             <AlertPrimitive.Cancel asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">{t('Cancel')}</Button>
             </AlertPrimitive.Cancel>
             <AlertPrimitive.Action asChild>
               <Button variant="destructive" onClick={onConfirm}>
-                {confirmLabel}
+                {confirmLabel ?? t('Delete')}
               </Button>
             </AlertPrimitive.Action>
           </div>

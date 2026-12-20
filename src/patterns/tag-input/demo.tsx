@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { TagInputConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const INITIAL = ['design', 'frontend']
 
@@ -72,13 +76,13 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
       setFlash(duplicate)
       cancelFlash.current?.()
       cancelFlash.current = timers.after(900, () => setFlash(null))
-      setNote(`“${duplicate}” is already added.`)
-    } else if (full) setNote(`You can add up to ${cfg.current.maxTags} labels.`)
+      setNote(t('“{label}” is already added.', { label: duplicate }))
+    } else if (full) setNote(t('You can add up to {max} labels.', { max: cfg.current.maxTags }))
     else setNote('')
-    if (added.length === 1) say(`${added[0]} added. ${current.length} labels.`)
-    else if (added.length > 1) say(`${added.length} labels added. ${current.length} labels.`)
-    else if (duplicate) say(`${duplicate} is already added.`)
-    else if (full) say(`Limit of ${cfg.current.maxTags} labels reached.`)
+    if (added.length === 1) say(t.n(current.length, '{label} added. {count} label.', '{label} added. {count} labels.', { label: added[0] }))
+    else if (added.length > 1) say(t('{added} labels added. {count} labels.', { added: added.length, count: current.length }))
+    else if (duplicate) say(t('{label} is already added.', { label: duplicate }))
+    else if (full) say(t('Limit of {max} labels reached.', { max: cfg.current.maxTags }))
   }
 
   const removeTag = (label: string, refocus = true) => {
@@ -87,7 +91,7 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
     tagsRef.current = next
     setArmed(null)
     setNote('')
-    say(`${label} removed. ${next.length} ${next.length === 1 ? 'label' : 'labels'}.`)
+    say(t.n(next.length, '{label} removed. {count} label.', '{label} removed. {count} labels.', { label }))
     if (refocus) inputRef.current?.focus({ preventScroll: true })
   }
 
@@ -119,7 +123,7 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
       if (!cfg.current.confirmBackspace || armed === last) removeTag(last)
       else {
         setArmed(last)
-        say(`${last} selected. Press Backspace again to remove it.`)
+        say(t('{label} selected. Press Backspace again to remove it.', { label: last }))
       }
     } else if (event.key === 'Escape') setArmed(null)
   }
@@ -160,11 +164,11 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
       <div className={cn('w-full', compact ? 'max-w-[296px] px-3' : 'max-w-[460px] px-6')}>
         <div className={cn('flex items-center gap-2', compact ? 'mb-1.5' : 'mb-1')}>
           <TagIcon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
-          <p className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[16px]')}>Edit issue labels</p>
+          <p className={cn('font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[16px]')}>{t('Edit issue labels')}</p>
         </div>
-        {!compact ? <p className="mb-5 text-[13px] text-muted-foreground">Checkout form loses focus after a validation error</p> : null}
+        {!compact ? <p className="mb-5 text-[13px] text-muted-foreground">{t('Checkout form loses focus after a validation error')}</p> : null}
         <label htmlFor={`${uid}-input`} className={cn('block font-medium', compact ? 'mb-1 text-[11px]' : 'mb-1.5 text-[13px]')}>
-          Labels
+          {t('Labels')}
         </label>
 
         {baseline ? (
@@ -194,7 +198,7 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
               compact ? 'min-h-[34px] gap-1 p-1' : 'min-h-[44px] gap-1.5 p-1.5',
             )}
           >
-            <ul className="contents" aria-label="Current labels">
+            <ul className="contents" aria-label={t('Current labels')}>
               {shownTags.map((tag) => {
                 const isArmed = armed === tag
                 const isFlash = flash === tag
@@ -215,7 +219,7 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
                     <button
                       type="button"
                       data-demo={`remove-${tag.toLowerCase().replace(/\s+/g, '-')}`}
-                      aria-label={`Remove ${tag}`}
+                      aria-label={t('Remove {label}', { label: tag })}
                       onMouseDown={(event) => event.preventDefault()}
                       onPointerEnter={() => setHover(tag)}
                       onPointerLeave={() => setHover(null)}
@@ -239,7 +243,7 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
               value={text}
               spellCheck={false}
               autoComplete="off"
-              placeholder={tags.length === 0 ? 'Add a label' : ''}
+              placeholder={tags.length === 0 ? t('Add a label') : ''}
               aria-describedby={[hintId, note ? noteId : null].filter(Boolean).join(' ')}
               onChange={(event) => onChange(event.target.value)}
               onKeyDown={onKeyDown}
@@ -253,11 +257,11 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
 
         <div className={cn('flex items-start justify-between gap-3', compact ? 'mt-1 min-h-4' : 'mt-2 min-h-5')}>
           <p id={hintId} className={cn('text-tertiary', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
-            {baseline ? 'Separate labels with commas.' : compact ? 'Enter or comma adds a label' : 'Press Enter or comma to add. Backspace removes the last label.'}
+            {baseline ? t('Separate labels with commas.') : compact ? t('Enter or comma adds a label') : t('Press Enter or comma to add. Backspace removes the last label.')}
           </p>
           {!baseline && !compact ? (
             <p className="shrink-0 text-[12.5px] text-tertiary tabular-nums">
-              {tags.length} of {config.maxTags}
+              {t('{count} of {max}', { count: tags.length, max: config.maxTags })}
             </p>
           ) : null}
         </div>

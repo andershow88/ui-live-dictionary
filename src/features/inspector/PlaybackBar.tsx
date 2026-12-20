@@ -6,17 +6,19 @@ import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
+import { formatNumber, formatPercent, translate, useT } from '@/i18n'
 
 export function formatTime(ms: number) {
   const seconds = Math.max(0, ms) / 1000
-  return seconds < 10 ? `${seconds.toFixed(1)}s` : `${Math.round(seconds)}s`
+  const value = seconds < 10 ? formatNumber(seconds, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) : formatNumber(Math.round(seconds), { useGrouping: false })
+  return translate('{seconds}s', { seconds: value })
 }
 
 export function primaryLabel(snapshot: ControllerSnapshot) {
-  if (snapshot.status === 'playing' || snapshot.stepPlaying) return 'Pause'
-  if (snapshot.status === 'paused') return 'Resume'
-  if (snapshot.status === 'finished') return 'Replay'
-  return 'Play Demo'
+  if (snapshot.status === 'playing' || snapshot.stepPlaying) return translate('Pause')
+  if (snapshot.status === 'paused') return translate('Resume')
+  if (snapshot.status === 'finished') return translate('Replay')
+  return translate('Play Demo')
 }
 
 /**
@@ -42,15 +44,16 @@ export function PlaybackBar({
 }) {
   const isPlaying = snapshot.status === 'playing' || snapshot.stepPlaying
   const elapsed = snapshot.progress * snapshot.totalDuration
+  const t = useT()
   return (
-    <div className={cn('@container', className)} role="group" aria-label="Playback controls">
+    <div className={cn('@container', className)} role="group" aria-label={t('Playback controls')}>
       <div className="flex items-center gap-1.5 @sm:gap-2">
-      <Tip label="Replay" shortcut="R">
-        <Button variant="ghost" size="icon-sm" aria-label="Replay" onClick={() => controller.replay()}>
+      <Tip label={t('Replay')} shortcut="R">
+        <Button variant="ghost" size="icon-sm" aria-label={t('Replay')} onClick={() => controller.replay()}>
           <RotateCcwIcon />
         </Button>
       </Tip>
-      <Tip label={primaryLabel(snapshot)} shortcut="Space">
+      <Tip label={primaryLabel(snapshot)} shortcut={t.c('key', 'Space')}>
         <Button
           variant="default"
           size="sm"
@@ -70,11 +73,11 @@ export function PlaybackBar({
         {snapshot.totalDuration ? `${formatTime(elapsed)} / ${formatTime(snapshot.totalDuration)}` : ''}
       </span>
 
-      <Tip label={snapshot.loop ? 'Loop on' : 'Loop off'}>
+      <Tip label={snapshot.loop ? t('Loop on') : t('Loop off')}>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Loop"
+          aria-label={t('Loop')}
           aria-pressed={snapshot.loop}
           onClick={() => controller.setLoop(!snapshot.loop)}
           className={cn(snapshot.loop && 'bg-(--chip-on) text-foreground')}
@@ -84,16 +87,16 @@ export function PlaybackBar({
       </Tip>
 
       <DropdownMenu>
-        <Tip label="Playback speed">
+        <Tip label={t('Playback speed')}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="w-[56px] gap-0.5 px-1.5 tabular-nums @sm:w-[64px] @sm:px-2" aria-label={`Playback speed ${snapshot.speed}×`}>
-              {snapshot.speed}×
+            <Button variant="ghost" size="sm" className="w-[56px] gap-0.5 px-1.5 tabular-nums @sm:w-[64px] @sm:px-2" aria-label={t('Playback speed {speed}×', { speed: formatNumber(snapshot.speed) })}>
+              {formatNumber(snapshot.speed)}×
               <ChevronDownIcon className="size-3 opacity-60" />
             </Button>
           </DropdownMenuTrigger>
         </Tip>
         <DropdownMenuContent align="end" className="w-36">
-          <DropdownMenuLabel>Speed</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('Speed')}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={String(snapshot.speed)}
             onValueChange={(value) => {
@@ -104,7 +107,7 @@ export function PlaybackBar({
           >
             {SPEEDS.map((speed) => (
               <DropdownMenuRadioItem key={speed} value={String(speed)} className="tabular-nums">
-                {speed}×{speed === 1 ? <span className="ml-auto pr-1 text-xs text-muted-foreground">Normal</span> : null}
+                {formatNumber(speed)}×{speed === 1 ? <span className="ml-auto pr-1 text-xs text-muted-foreground">{t('Normal')}</span> : null}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
@@ -112,8 +115,8 @@ export function PlaybackBar({
       </DropdownMenu>
 
       {onFullscreen ? (
-        <Tip label={fullscreen ? 'Exit fullscreen' : 'Fullscreen preview'} shortcut="⇧ F">
-          <Button variant="ghost" size="icon-sm" aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen preview'} onClick={onFullscreen}>
+        <Tip label={fullscreen ? t('Exit fullscreen') : t('Fullscreen preview')} shortcut="⇧ F">
+          <Button variant="ghost" size="icon-sm" aria-label={fullscreen ? t('Exit fullscreen') : t('Fullscreen preview')} onClick={onFullscreen}>
             {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
           </Button>
         </Tip>
@@ -126,6 +129,7 @@ export function PlaybackBar({
 function ProgressTrack({ controller, snapshot }: { controller: DemoController; snapshot: ControllerSnapshot }) {
   const trackRef = useRef<HTMLDivElement>(null)
   const seekable = snapshot.seekable
+  const t = useT()
   const seekFromEvent = (clientX: number) => {
     const rect = trackRef.current?.getBoundingClientRect()
     if (!rect) return
@@ -136,11 +140,11 @@ function ProgressTrack({ controller, snapshot }: { controller: DemoController; s
       <div
         ref={trackRef}
         role={seekable ? 'slider' : 'progressbar'}
-        aria-label={seekable ? 'Scrub demonstration' : 'Demonstration progress'}
+        aria-label={seekable ? t('Scrub demonstration') : t('Demonstration progress')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(snapshot.progress * 100)}
-        aria-valuetext={`${Math.round(snapshot.progress * 100)}%`}
+        aria-valuetext={formatPercent(Math.round(snapshot.progress * 100) / 100)}
         tabIndex={seekable ? 0 : -1}
         className={cn('relative h-1.5 rounded-full bg-muted outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4', seekable && 'cursor-pointer')}
         onPointerDown={(event) => {

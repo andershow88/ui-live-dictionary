@@ -4,7 +4,12 @@ import { captureLayout, screenScale, useReducedMotionAlternative } from '@/engin
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatCurrency, formatNumber } from '@/i18n'
 import type { FacetedFiltersConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Product = { id: string; name: string; brand: string; type: string; price: number; rating: number }
 
@@ -180,7 +185,7 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
     if (enhanced) {
       prepare(next)
       const n = PRODUCTS.filter((p) => matches(p, next)).length
-      setAnnouncement(`${n} ${n === 1 ? 'product matches' : 'products match'}`)
+      setAnnouncement(t.n(n, '{count} product matches', '{count} products match'))
     }
     setSelection(next)
   }
@@ -188,36 +193,36 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
   const clearAll = () => {
     prepare(EMPTY)
     setSelection(EMPTY)
-    setAnnouncement(`Filters cleared. ${PRODUCTS.length} products match`)
+    setAnnouncement(t('Filters cleared. {count} products match', { count: PRODUCTS.length }))
   }
 
   const apply = () => {
     setApplied(selection)
     const n = PRODUCTS.filter((p) => matches(p, selection)).length
-    setAnnouncement(`${n} results`)
+    setAnnouncement(t.n(n, '{count} result', '{count} results'))
   }
 
   const chips = GROUPS.flatMap(({ key, label }) => selection[key].map((value) => ({ group: key, label, value })))
 
   const sidebar = (
-    <aside aria-label="Filters" className={cn('flex shrink-0 flex-col overflow-y-auto rounded-2xl border border-border bg-card shadow-md', compact ? 'w-[104px] p-2' : 'w-[200px] p-3 @max-[559px]/demo:w-[156px] @max-[559px]/demo:p-2')}>
+    <aside aria-label={t('Filters')} className={cn('flex shrink-0 flex-col overflow-y-auto rounded-2xl border border-border bg-card shadow-md', compact ? 'w-[104px] p-2' : 'w-[200px] p-3 @max-[559px]/demo:w-[156px] @max-[559px]/demo:p-2')}>
       <form onSubmit={(event) => event.preventDefault()} className="flex min-h-0 flex-col">
         {groups.map(({ key, label, options }) => (
-          <fieldset key={key} className={cn('m-0 min-w-0 border-0 p-0', compact ? 'mb-1' : 'mb-3 last:mb-0 [@container_demo_(max-height:440px)]:mb-1.5')}>
-            <legend className={cn('mb-0.5 p-0 font-semibold text-foreground', compact ? 'text-[9px] tracking-[0.04em] uppercase' : 'text-[12px]')}>{label}</legend>
+          <fieldset key={key} className={cn('m-0 min-w-0 border-0 p-0', compact ? 'mb-1' : 'mb-3 last:mb-0 [@container_demo_(max-height:440px)]:mb-1')}>
+            <legend className={cn('mb-0.5 p-0 font-semibold text-foreground', compact ? 'text-[9px] tracking-[0.04em] uppercase' : 'text-[12px]')}>{t(label)}</legend>
             {options.map((value) => {
               const count = enhanced ? optionCount(key, value) : 0
               const checked = selection[key].includes(value)
               const empty = enhanced && count === 0 && !checked
               if (empty && config.emptyOptions === 'hide') return null
-              return <Option key={value} compact={compact} showCount={enhanced} count={count} checked={checked} disabled={empty} label={value} demo={`opt-${key}-${slug(value)}`} onToggle={() => toggle(key, value)} />
+              return <Option key={value} compact={compact} showCount={enhanced} count={count} checked={checked} disabled={empty} label={t(value)} demo={`opt-${key}-${slug(value)}`} onToggle={() => toggle(key, value)} />
             })}
           </fieldset>
         ))}
         {!enhanced ? (
-          <div className="mt-3 flex items-center gap-2">
-            <button type="button" data-demo="apply" onClick={apply} className={cn('rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3 text-[12.5px]')}>
-              Apply filters
+          <div className="mt-3 flex items-center gap-2 [@container_demo_(max-height:440px)]:mt-1.5">
+            <button type="button" data-demo="apply" onClick={apply} className={cn('rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3 text-[12.5px] [@container_demo_(max-height:440px)]:h-7')}>
+              {t('Apply filters')}
             </button>
           </div>
         ) : null}
@@ -230,10 +235,10 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
       <div className={cn('shrink-0 border-b border-separator', compact ? 'px-2.5 py-1.5' : 'px-4 pt-3 pb-2 @max-[559px]/demo:px-3')}>
         <div className="flex items-baseline justify-between gap-2">
           <h2 id={`${uid}-heading`} className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[14px]')}>
-            Headphones
+            {t('Headphones')}
           </h2>
           <span data-demo="count" className={cn('text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-[12.5px]')}>
-            {results.length} {results.length === 1 ? 'result' : 'results'}
+            {t.n(results.length, '{count} result', '{count} results')}
           </span>
         </div>
         {enhanced && !compact ? (
@@ -246,23 +251,22 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
                 onClick={() => toggle(chip.group, chip.value)}
                 className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--chip-on-border)] bg-[var(--chip-on)] pr-1.5 pl-2.5 text-[12px] font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <span className="sr-only">Remove filter: </span>
-                {chip.value}
+                {t.rich('<sr>Remove filter: </sr>{value}', { sr: (children) => <span className="sr-only">{children}</span> }, { value: t(chip.value) })}
                 <XIcon aria-hidden className="size-3.5 text-muted-foreground" />
               </button>
             ))}
             {chips.length ? (
               <button type="button" data-demo="clear-all" onClick={clearAll} className="h-7 rounded-md px-2 text-[12px] font-medium text-accent-blue-text outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                Clear all
+                {t('Clear all')}
               </button>
             ) : (
-              <span className="text-[12px] text-muted-foreground">No filters applied</span>
+              <span className="text-[12px] text-muted-foreground">{t('No filters applied')}</span>
             )}
           </div>
         ) : null}
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={gridRef} data-demo="results" role="region" aria-label="Results" tabIndex={0} className={cn('min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset', compact ? 'p-1.5' : 'p-3')}>
+        <div ref={gridRef} data-demo="results" role="region" aria-label={t('Results')} tabIndex={0} className={cn('min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset', compact ? 'p-1.5' : 'p-3')}>
           {results.length ? (
             <ul className={cn('m-0 grid list-none p-0', compact ? 'grid-cols-1 gap-1' : 'grid-cols-2 gap-2.5 @max-[559px]/demo:grid-cols-1 @max-[559px]/demo:gap-2')}>
               {results.map((product) => (
@@ -277,19 +281,19 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
                     </div>
                     {compact ? null : (
                       <div className="flex items-center gap-1 truncate text-[12px] text-muted-foreground">
-                        {product.type}
+                        {t(product.type)}
                         <span aria-hidden>·</span>
                         <StarIcon aria-hidden className="size-3 fill-current text-warning" />
-                        <span className="tabular-nums">{product.rating.toFixed(1)}</span>
+                        <span className="tabular-nums">{formatNumber(product.rating, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}</span>
                       </div>
                     )}
                   </div>
-                  <span className={cn('shrink-0 font-semibold text-foreground tabular-nums', compact ? 'text-[10px]' : 'text-[13px]')}>${product.price}</span>
+                  <span className={cn('shrink-0 font-semibold text-foreground tabular-nums', compact ? 'text-[10px]' : 'text-[13px]')}>{formatCurrency(product.price, 'USD', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="flex h-full min-h-24 items-center justify-center text-center text-[13px] text-muted-foreground">No products match these filters.</div>
+            <div className="flex h-full min-h-24 items-center justify-center text-center text-[13px] text-muted-foreground">{t('No products match these filters.')}</div>
           )}
         </div>
         {/* Results that drop out fade here, over the list: React renders no children into this layer, the layout effect does. */}

@@ -1,3 +1,5 @@
+import { translate } from '@/i18n/core'
+
 /** Copies text using the async Clipboard API with a textarea fallback for older browsers. */
 export async function copyText(text: string): Promise<boolean> {
   try {
@@ -25,7 +27,12 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 export function downloadJson(filename: string, data: unknown) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  downloadText(filename, JSON.stringify(data, null, 2), 'application/json')
+}
+
+/** Saves a text as a file through the browser's download. */
+export function downloadText(filename: string, text: string, type: string) {
+  const blob = new Blob([text], { type })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -39,16 +46,16 @@ export function downloadJson(filename: string, data: unknown) {
 export function readJsonFile(file: File): Promise<unknown> {
   return new Promise((resolve, reject) => {
     if (file.size > 5 * 1024 * 1024) {
-      reject(new Error('The file is larger than 5 MB.'))
+      reject(new Error(translate('The file is larger than 5 MB.')))
       return
     }
     const reader = new FileReader()
-    reader.onerror = () => reject(new Error('The file could not be read.'))
+    reader.onerror = () => reject(new Error(translate('The file could not be read.')))
     reader.onload = () => {
       try {
         resolve(JSON.parse(String(reader.result)))
       } catch {
-        reject(new Error('The file is not valid JSON.'))
+        reject(new Error(translate('The file is not valid JSON.')))
       }
     }
     reader.readAsText(file)

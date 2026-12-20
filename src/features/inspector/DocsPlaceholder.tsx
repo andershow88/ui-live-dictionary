@@ -1,10 +1,12 @@
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 import { DOCS_TABS, type DocsTab } from './docs-tabs'
 
 export function DocsSkeleton() {
+  const t = useT()
   return (
     <div role="status" className="space-y-3">
-      <span className="sr-only">Loading documentation…</span>
+      <span className="sr-only">{t('Loading documentation…')}</span>
       <div className="h-4 w-40 animate-pulse rounded bg-muted" aria-hidden />
       <div className="h-3 w-full max-w-2xl animate-pulse rounded bg-muted/70" aria-hidden />
       <div className="h-3 w-full max-w-xl animate-pulse rounded bg-muted/70" aria-hidden />
@@ -15,6 +17,7 @@ export function DocsSkeleton() {
 
 /** Shown while the documentation chunk loads: the same tab bar geometry, so nothing shifts. */
 export function DocsPlaceholder({ tab }: { tab: DocsTab }) {
+  const t = useT()
   return (
     <div className="min-w-0">
       <div className="no-scrollbar -mx-1 flex gap-0.5 overflow-x-auto border-b px-1" aria-hidden>
@@ -26,7 +29,7 @@ export function DocsPlaceholder({ tab }: { tab: DocsTab }) {
               entry.value === tab && 'text-foreground after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-foreground',
             )}
           >
-            {entry.label}
+            {t(entry.label)}
           </span>
         ))}
       </div>

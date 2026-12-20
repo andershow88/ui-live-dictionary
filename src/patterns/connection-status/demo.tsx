@@ -4,7 +4,12 @@ import { useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/i18n'
 import type { ConnectionStatusConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Status = 'online' | 'offline' | 'trying' | 'waiting' | 'synced'
 type Note = { id: number; title: string; meta: string; starred: boolean }
@@ -15,7 +20,8 @@ const NOTES: Note[] = [
   { id: 3, title: 'Launch checklist draft', meta: 'Edited Monday', starred: false },
 ]
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace(/\.0$/, '')} s`
+/** Rounded by toFixed first: Intl would round 0.85 up where toFixed gives 0.8 (a base delay off the 100 ms grid, e.g. from the URL). */
+const seconds = (ms: number) => `${formatNumber(Number((ms / 1000).toFixed(1)), { maximumFractionDigits: 1, useGrouping: false })} s`
 
 export default function ConnectionStatusDemo({ config, variant, size }: DemoProps<ConnectionStatusConfig>) {
   const compact = size === 'card'
@@ -80,13 +86,13 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
   const label = (() => {
     switch (status) {
       case 'offline':
-        return { icon: WifiOffIcon, text: 'You’re offline. Changes will sync when you reconnect.', tone: 'warn' as const }
+        return { icon: WifiOffIcon, text: t('You’re offline. Changes will sync when you reconnect.'), tone: 'warn' as const }
       case 'trying':
-        return { icon: LoaderCircleIcon, text: `Reconnecting… attempt ${attempt}`, tone: 'warn' as const }
+        return { icon: LoaderCircleIcon, text: t('Reconnecting… attempt {attempt}', { attempt }), tone: 'warn' as const }
       case 'waiting':
-        return { icon: WifiOffIcon, text: `Still can’t reach the server. Retrying in ${seconds(nextIn)} (attempt ${attempt + 1}).`, tone: 'warn' as const }
+        return { icon: WifiOffIcon, text: t('Still can’t reach the server. Retrying in {time} (attempt {next}).', { time: seconds(nextIn), next: attempt + 1 }), tone: 'warn' as const }
       case 'synced':
-        return { icon: CircleCheckIcon, text: `Back online · ${syncedCount} ${syncedCount === 1 ? 'change' : 'changes'} synced`, tone: 'ok' as const }
+        return { icon: CircleCheckIcon, text: t.n(syncedCount, 'Back online · {count} change synced', 'Back online · {count} changes synced'), tone: 'ok' as const }
       default:
         return { icon: CircleCheckIcon, text: '', tone: 'ok' as const }
     }
@@ -104,7 +110,7 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
       className={cn('inline-flex items-center gap-1.5 rounded-lg border border-border bg-background font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50', compact ? 'h-6 px-2 text-[9px]' : 'h-8 px-3 text-[12px]')}
     >
       <Icon className={compact ? 'size-2.5' : 'size-3.5'} />
-      {text}
+      {t(text)}
     </button>
   )
 
@@ -113,11 +119,11 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
       <div className={cn('flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-md', compact ? 'max-w-[290px]' : 'max-w-[560px]')} data-demo="app">
         <header className={cn('flex items-center justify-between gap-3 border-b border-border', compact ? 'px-3 py-1.5' : 'px-5 py-3')}>
           <div className="min-w-0">
-            <h2 className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[15px]')}>Project Notes</h2>
-            {!compact ? <p className="text-[12px] text-muted-foreground">Simulated connectivity: no real network is used.</p> : null}
+            <h2 className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[15px]')}>{t('Project Notes')}</h2>
+            {!compact ? <p className="text-[12px] text-muted-foreground">{t('Simulated connectivity: no real network is used.')}</p> : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span id={`${uid}-switch-label`} className={cn('font-medium', compact ? 'text-[9px]' : 'text-[12px]')}>Simulate offline</span>
+            <span id={`${uid}-switch-label`} className={cn('font-medium', compact ? 'text-[9px]' : 'text-[12px]')}>{t('Simulate offline')}</span>
             <button
               type="button"
               role="switch"
@@ -146,7 +152,7 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
               <span className="min-w-0 flex-1 font-medium">{label.text}</span>
               {queue.length > 0 ? (
                 <span data-demo="queued" className={cn('shrink-0 rounded-full bg-background/80 font-semibold tabular-nums ring-1 ring-border', compact ? 'px-1.5 py-0.5 text-[8px]' : 'px-2.5 py-0.5 text-[11px]')}>
-                  {queue.length} queued
+                  {t('{count} queued', { count: queue.length })}
                 </span>
               ) : null}
             </div>
@@ -157,14 +163,14 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
           {notes.map((note) => (
             <li key={note.id} className={cn('flex items-center gap-3 border-t border-separator first:border-t-0', compact ? 'px-2 py-1' : 'px-4 py-2.5')}>
               <div className="min-w-0 flex-1">
-                <div className={cn('truncate font-medium', compact ? 'text-[10px] leading-3.5' : 'text-[13px] leading-5')}>{note.title}</div>
-                <div className={cn('text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{note.meta}</div>
+                <div className={cn('truncate font-medium', compact ? 'text-[10px] leading-3.5' : 'text-[13px] leading-5')}>{t(note.title)}</div>
+                <div className={cn('text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{t(note.meta)}</div>
               </div>
               <button
                 type="button"
                 data-demo={`star-${note.id}`}
                 aria-pressed={note.starred}
-                aria-label={`Star ${note.title}`}
+                aria-label={t('Star {title}', { title: t(note.title) })}
                 onClick={() => toggleStar(note.id)}
                 className={cn('grid shrink-0 place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'size-5' : 'size-7')}
               >
@@ -178,7 +184,7 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
           {action('Export PDF', DownloadIcon, 'export')}
           {enhanced && offline ? (
             <span id={helpId} className={cn('text-muted-foreground', compact ? 'text-[8px]' : 'text-[11px]')} data-demo="help">
-              Needs a connection.
+              {t('Needs a connection.')}
             </span>
           ) : null}
         </footer>

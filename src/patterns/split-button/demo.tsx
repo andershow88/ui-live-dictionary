@@ -1,11 +1,15 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent } from 'react'
 import { CheckCircle2Icon, ChevronDownIcon, GitMergeIcon, GitPullRequestIcon, RotateCcwIcon } from 'lucide-react'
-import { useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { layoutBox, showsFocus, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SplitButtonConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type ActionId = 'merge' | 'squash' | 'rebase'
 type Action = { id: ActionId; label: string; hint: string; done: string }
@@ -58,8 +62,9 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
     const root = rootRef.current
     const group = groupRef.current
     if (root && group) {
-      const r = root.getBoundingClientRect()
-      const g = group.getBoundingClientRect()
+      // Layout pixels, the unit of the menu height and margins (the stage may be shown scaled).
+      const r = layoutBox(root, root)
+      const g = layoutBox(group, root)
       const menuHeight = ACTIONS.length * (compact ? 40 : 52) + 10
       setDropUp(g.bottom + menuHeight + 8 > r.bottom && g.top - menuHeight - 8 > r.top)
     }
@@ -79,7 +84,11 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
     setOpen(false)
     setActiveId(null)
     if (remember && config.rememberChoice) setDefaultId(id)
-    setAnnounce(`${action.done}.${remember && config.rememberChoice && split ? ` ${action.label} is now the default.` : ''}`)
+    setAnnounce(
+      remember && config.rememberChoice && split
+        ? t('{done}. {action} is now the default.', { done: t(action.done), action: t(action.label) })
+        : t('{done}.', { done: t(action.done) }),
+    )
   }
 
   useLayoutEffect(() => {
@@ -91,7 +100,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
 
   const reopen = () => {
     setMerged(null)
-    setAnnounce('Pull request reopened')
+    setAnnounce(t('Pull request reopened'))
   }
 
   useDemoApi({
@@ -150,10 +159,10 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
     }
     if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const now = event.timeStamp
-      const t = typed.current
-      t.buffer = now - t.time > 700 ? event.key : t.buffer + event.key
-      t.time = now
-      const match = ACTIONS.findIndex((a) => a.label.toLowerCase().startsWith(t.buffer.toLowerCase()))
+      const typing = typed.current
+      typing.buffer = now - typing.time > 700 ? event.key : typing.buffer + event.key
+      typing.time = now
+      const match = ACTIONS.findIndex((a) => t(a.label).toLowerCase().startsWith(typing.buffer.toLowerCase()))
       if (match !== -1) {
         event.preventDefault()
         go(match)
@@ -164,7 +173,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
   const onFocusCapture = (event: FocusEvent<HTMLDivElement>) => {
     const key = (event.target as HTMLElement).dataset.focusKey ?? null
     setFocused(key)
-    if (key && event.target.matches?.(':focus-visible')) setKeyboard(true)
+    if (key && showsFocus(event.target)) setKeyboard(true)
   }
 
   const ring = (key: string) =>
@@ -196,7 +205,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
         className={cn(mainBase, 'rounded-l-lg', ring('main'), hover === 'main' && 'brightness-110', pressed === 'main' && 'brightness-95')}
       >
         <GitMergeIcon className="size-4" aria-hidden />
-        <span data-demo="main-label">{current.label}</span>
+        <span data-demo="main-label">{t(current.label)}</span>
       </button>
       <span aria-hidden className="w-px bg-accent-blue-foreground/35" />
       <button
@@ -207,7 +216,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label="More merge options"
+        aria-label={t('More merge options')}
         onClick={() => (open ? closeMenu(false) : openMenu('none'))}
         onKeyDown={onArrowKeyDown}
         onPointerEnter={() => setHover('arrow')}
@@ -237,7 +246,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
         className={cn(mainBase, 'rounded-lg', ring('main'), (hover === 'main' || open) && 'brightness-110')}
       >
         <GitMergeIcon className="size-4" aria-hidden />
-        Merge
+        {t('Merge')}
         <ChevronDownIcon data-demo="arrow" className="size-4" aria-hidden />
       </button>
     </div>
@@ -248,7 +257,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
       ref={menuRef}
       id={menuId}
       role="menu"
-      aria-label={split ? 'More merge options' : 'Merge options'}
+      aria-label={split ? t('More merge options') : t('Merge options')}
       data-demo="menu"
       data-state={open ? 'open' : 'closed'}
       onKeyDown={onMenuKeyDown}
@@ -293,10 +302,10 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
             )}
           >
             <span className="flex items-center gap-2">
-              <span className={cn('font-medium', compact ? 'text-[12px]' : 'text-[13px]')}>{action.label}</span>
-              {isDefault ? <span className="rounded bg-muted px-1.5 text-[10.5px] font-medium text-muted-foreground">Default</span> : null}
+              <span className={cn('font-medium', compact ? 'text-[12px]' : 'text-[13px]')}>{t(action.label)}</span>
+              {isDefault ? <span className="rounded bg-muted px-1.5 text-[10.5px] font-medium text-muted-foreground">{t('Default')}</span> : null}
             </span>
-            {!compact ? <span className="text-[12px] text-muted-foreground">{action.hint}</span> : null}
+            {!compact ? <span className="text-[12px] text-muted-foreground">{t(action.hint)}</span> : null}
           </div>
         )
       })}
@@ -321,23 +330,23 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
             {merged ? <GitMergeIcon className={compact ? 'size-3.5' : 'size-4'} aria-hidden /> : <GitPullRequestIcon className={compact ? 'size-3.5' : 'size-4'} aria-hidden />}
           </span>
           <div className="min-w-0 flex-1">
-            <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[12.5px]' : 'text-[15px]')}>Add keyboard shortcuts to the command palette</div>
-            <div className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>#482 · mara-ellis wants to merge 3 commits into main</div>
+            <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[12.5px]' : 'text-[15px]')}>{t('Add keyboard shortcuts to the command palette')}</div>
+            <div className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-[12.5px]')}>{t('#482 · mara-ellis wants to merge 3 commits into main')}</div>
           </div>
         </div>
         {!compact ? (
-          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-separator pt-3 text-[12.5px] text-muted-foreground" aria-label="Checks">
+          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-separator pt-3 text-[12.5px] text-muted-foreground" aria-label={t('Checks')}>
             {CHECKS.map((check) => (
               <li key={check} className="flex items-center gap-1.5 whitespace-nowrap">
                 <CheckCircle2Icon className="size-3.5 text-success" aria-hidden />
-                {check} passed
+                {t('{check} passed', { check: t(check) })}
               </li>
             ))}
           </ul>
         ) : null}
         <div className={cn('flex items-center justify-between gap-3', compact ? 'mt-3' : 'mt-4 border-t border-separator pt-4')}>
           <div data-demo="status" className={cn('min-w-0 shrink truncate', compact ? 'text-[11px]' : 'text-[13px]', merged ? 'font-medium text-foreground' : 'text-muted-foreground')}>
-            {doneAction ? doneAction.done : compact ? 'Ready' : 'No conflicts'}
+            {doneAction ? t(doneAction.done) : compact ? t('Ready') : t('No conflicts')}
           </div>
           {merged ? (
             <button
@@ -351,7 +360,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
               className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 font-medium', h, compact ? 'text-[12px]' : 'text-[13px]', ring('reopen'))}
             >
               <RotateCcwIcon className="size-3.5" aria-hidden />
-              Reopen
+              {t('Reopen')}
             </button>
           ) : (
             <div className="relative shrink-0">

@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SideDrawerConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Order = { id: string; customer: string; status: string; method: string; region: string; age: number; amount: string }
 type Filters = { status: string[]; method: string[]; range: string; region: string[] }
@@ -103,7 +107,7 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
   const apply = () => {
     setApplied(draft)
     const count = applyFilters(ORDERS, draft).length
-    setAnnounce(`Filters applied: ${count} of ${ORDERS.length} orders shown`)
+    setAnnounce(t('Filters applied: {count} of {total} orders shown', { count, total: ORDERS.length }))
     close()
   }
 
@@ -137,7 +141,7 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
 
   const section = (heading: string, key: string, body: React.ReactNode) => (
     <fieldset key={key} className={cn('min-w-0 border-0 p-0', compact ? 'mb-2' : 'mb-5')}>
-      <legend className={cn('mb-1.5 font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'text-[9.5px]' : 'text-[11px]')}>{heading}</legend>
+      <legend className={cn('mb-1.5 font-semibold tracking-[0.06em] text-muted-foreground uppercase', compact ? 'text-[9.5px]' : 'text-[11px]')}>{t(heading)}</legend>
       <div className="flex flex-col">{body}</div>
     </fieldset>
   )
@@ -152,7 +156,7 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
         {...track(`${key}-${value}`)}
         className={cn('size-4 accent-[var(--accent-blue)]', ring(`${key}-${value}`), inputRing)}
       />
-      {value}
+      {t(value)}
     </label>
   )
 
@@ -160,12 +164,12 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
     <>
       <div className={cn('flex shrink-0 items-center justify-between border-b border-separator', compact ? 'h-9 px-3' : 'h-14 px-5')}>
         <h3 id={titleId} className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[15px]')}>
-          Filters
+          {t('Filters')}
         </h3>
         <button
           type="button"
           data-demo="close"
-          aria-label="Close filters"
+          aria-label={t('Close filters')}
           onClick={close}
           {...track('close')}
           className={cn(buttonBase, 'size-7 text-muted-foreground', ring('close'))}
@@ -192,7 +196,7 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
                       {...track(`range-${range.value}`)}
                       className={cn('size-4 accent-[var(--accent-blue)]', ring(`range-${range.value}`), inputRing)}
                     />
-                    {range.label}
+                    {t(range.label)}
                   </label>
                 )),
               ),
@@ -208,7 +212,7 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
           {...track('reset')}
           className={cn(buttonBase, 'text-muted-foreground', compact ? 'h-7 px-2 text-[11px]' : 'h-9 px-3 text-[13px]', ring('reset'))}
         >
-          Reset
+          {t('Reset')}
         </button>
         <button
           type="button"
@@ -217,7 +221,7 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
           {...track('apply')}
           className={cn(buttonBase, 'bg-primary text-primary-foreground', compact ? 'h-7 px-2.5 text-[11px]' : 'h-9 px-4 text-[13px]', ring('apply'))}
         >
-          {compact ? 'Apply' : `Show ${preview} ${preview === 1 ? 'order' : 'orders'}`}
+          {compact ? t('Apply') : t.n(preview, 'Show {count} order', 'Show {count} orders')}
         </button>
       </div>
     </>
@@ -227,9 +231,9 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
     <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'px-3 pt-2.5' : 'px-8 pt-6 @max-[559px]/demo:px-4 @max-[559px]/demo:pt-4')}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className={cn('truncate font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[17px]')}>Orders</h2>
+          <h2 className={cn('truncate font-semibold tracking-tight', compact ? 'text-[13px]' : 'text-[17px]')}>{t('Orders')}</h2>
           <p className={cn('truncate text-muted-foreground', compact ? 'text-[10.5px]' : 'mt-0.5 text-[12.5px]')}>
-            {rows.length} of {ORDERS.length} orders
+            {t('{count} of {total} orders', { count: rows.length, total: ORDERS.length })}
           </p>
         </div>
         <button
@@ -243,22 +247,22 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
           className={cn(buttonBase, 'shrink-0 border border-border bg-card', compact ? 'h-7 px-2 text-[11.5px]' : 'h-9 px-3.5 text-[13px]', ring('trigger'))}
         >
           <SlidersHorizontalIcon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-          Filters
+          {t('Filters')}
           {activeCount > 0 ? (
             <span className="ml-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-4 text-primary-foreground tabular-nums">{activeCount}</span>
           ) : null}
         </button>
       </div>
-      <ul aria-label="Orders" className={cn('flex min-h-0 flex-col overflow-hidden', compact ? 'mt-2' : 'mt-4')}>
+      <ul aria-label={t('Orders')} className={cn('flex min-h-0 flex-col overflow-hidden', compact ? 'mt-2' : 'mt-4')}>
         {rows.slice(0, compact ? 4 : 8).map((order) => (
           <li key={order.id} className={cn('flex shrink-0 items-center gap-3 border-b border-separator', compact ? 'h-8' : 'h-[46px] [@container_demo_(max-height:440px)]:h-9')}>
             <span className={cn('shrink-0 text-muted-foreground tabular-nums', compact ? 'w-9 text-[10.5px]' : 'w-12 text-[12px]')}>{order.id}</span>
             <span className={cn('min-w-0 flex-1 truncate font-medium', compact ? 'text-[11.5px]' : 'text-[13px]')}>{order.customer}</span>
-            <span className={cn('shrink-0 rounded-full px-2 py-0.5 font-medium', STATUS_TONE[order.status], compact ? 'text-[9.5px]' : 'text-[11.5px]')}>{order.status}</span>
-            {!compact ? <span className="hidden w-[84px] shrink-0 text-right text-[12.5px] text-muted-foreground tabular-nums @xl:block">{order.amount}</span> : null}
+            <span className={cn('shrink-0 rounded-full px-2 py-0.5 font-medium', STATUS_TONE[order.status], compact ? 'text-[9.5px]' : 'text-[11.5px]')}>{t(order.status)}</span>
+            {!compact ? <span className="hidden w-[84px] shrink-0 text-right text-[12.5px] text-muted-foreground tabular-nums @xl:block">{t(order.amount)}</span> : null}
           </li>
         ))}
-        {rows.length === 0 ? <li className="py-8 text-center text-[13px] text-muted-foreground">No orders match these filters.</li> : null}
+        {rows.length === 0 ? <li className="py-8 text-center text-[13px] text-muted-foreground">{t('No orders match these filters.')}</li> : null}
       </ul>
     </div>
   )

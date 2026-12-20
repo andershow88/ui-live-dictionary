@@ -28,6 +28,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTi
 import { copyText, downloadJson, readJsonFile } from '@/lib/clipboard'
 import { isRecord } from '@/lib/storage'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 /** Which preset (built-in or saved) the current configuration equals, if any. */
 export function matchPreset(pattern: AnyPattern, config: PatternConfig, saved: SavedPreset[]): string {
@@ -54,6 +55,7 @@ export function ParameterPanel({
   const current = matchPreset(pattern, config, saved)
   const isDefault = isDefaultConfig(pattern.parameters, pattern.defaults, config)
   const groups = groupParameters(pattern.parameters)
+  const t = useT()
 
   const applyPreset = (value: string) => {
     if (value.startsWith('builtin:')) {
@@ -68,7 +70,7 @@ export function ParameterPanel({
   if (pattern.parameters.length === 0) {
     return (
       <div className={cn('text-sm text-muted-foreground', className)}>
-        This demonstration has no adjustable parameters.
+        {t('This demonstration has no adjustable parameters.')}
       </div>
     )
   }
@@ -76,9 +78,9 @@ export function ParameterPanel({
   return (
     <div className={cn('flex flex-col', className)}>
       <div className="flex items-center justify-between gap-2">
-        <SectionLabel>Configuration</SectionLabel>
-        <Tip label="Reset to defaults">
-          <Button variant="ghost" size="icon-xs" aria-label="Reset to defaults" disabled={isDefault} onClick={() => onChange({ ...pattern.defaults })}>
+        <SectionLabel>{t('Configuration')}</SectionLabel>
+        <Tip label={t('Reset to defaults')}>
+          <Button variant="ghost" size="icon-xs" aria-label={t('Reset to defaults')} disabled={isDefault} onClick={() => onChange({ ...pattern.defaults })}>
             <RotateCcwIcon />
           </Button>
         </Tip>
@@ -86,7 +88,7 @@ export function ParameterPanel({
 
       <div className="mt-3">
         <label className="mb-1.5 block text-[12.5px] font-medium" htmlFor={`preset-${pattern.slug}`}>
-          Preset
+          {t('Preset')}
         </label>
         <Select
           id={`preset-${pattern.slug}`}
@@ -94,8 +96,8 @@ export function ParameterPanel({
           onValueChange={applyPreset}
           options={[
             ...pattern.presets.map((p) => ({ value: `builtin:${p.id}`, label: p.name })),
-            ...saved.map((p) => ({ value: `saved:${p.id}`, label: `${p.name} · Saved` })),
-            ...(current === 'custom' ? [{ value: 'custom', label: 'Custom' }] : []),
+            ...saved.map((p) => ({ value: `saved:${p.id}`, label: t('{name} · Saved', { name: p.name }) })),
+            ...(current === 'custom' ? [{ value: 'custom', label: t('Custom') }] : []),
           ]}
         />
         {current.startsWith('builtin:') ? (
@@ -137,15 +139,16 @@ function groupParameters(parameters: ParameterDefinition[]) {
 }
 
 function ParameterLabel({ parameter, value, isDefault, onReset, htmlFor }: { parameter: ParameterDefinition; value: React.ReactNode; isDefault: boolean; onReset: () => void; htmlFor?: string }) {
+  const t = useT()
   return (
     <div className="mb-1.5 flex items-baseline justify-between gap-2">
-      <Tip label={parameter.description ? <span className="max-w-[240px]">{parameter.description} Double-click to reset.</span> : 'Double-click to reset'} side="left">
+      <Tip label={parameter.description ? <span className="max-w-[240px]">{t('{description} Double-click to reset.', { description: parameter.description })}</span> : t('Double-click to reset')} side="left">
         <label htmlFor={htmlFor} className="cursor-default text-[12.5px] font-medium select-none" onDoubleClick={onReset}>
           {parameter.label}
           {!isDefault ? (
             <>
               <span className="ml-1.5 inline-block size-1.5 -translate-y-px rounded-full bg-accent-blue align-middle" aria-hidden />
-              <span className="sr-only"> (changed)</span>
+              <span className="sr-only"> {t('(changed)')}</span>
             </>
           ) : null}
         </label>
@@ -169,6 +172,7 @@ export function ParameterControl({
   const id = `param-${parameter.key}`
   const isDefault = value === defaultValue
   const reset = () => onChange(defaultValue)
+  const t = useT()
 
   switch (parameter.type) {
     case 'number':
@@ -218,7 +222,7 @@ export function ParameterControl({
                 if (next !== undefined) onChange(next)
               }}
               className="h-7 font-mono text-xs"
-              aria-label={`${parameter.label} hex value`}
+              aria-label={t('{label} hex value', { label: parameter.label })}
             />
           </div>
         </div>
@@ -232,7 +236,7 @@ export function ParameterControl({
             id={id}
             value={known ? String(value) : '__custom'}
             onValueChange={(next) => next !== '__custom' && onChange(next)}
-            options={[...CSS_EASING_OPTIONS.map((o) => ({ value: o.value, label: o.label })), ...(known ? [] : [{ value: '__custom', label: 'Custom' }])]}
+            options={[...CSS_EASING_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) })), ...(known ? [] : [{ value: '__custom', label: t('Custom') }])]}
             size="sm"
           />
           <EasingInput value={String(value)} onChange={(next) => onChange(next)} parameter={parameter} />
@@ -246,6 +250,7 @@ function EasingInput({ value, onChange, parameter }: { value: string; onChange: 
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
   const valid = validateValue(parameter, draft) !== undefined
+  const t = useT()
   return (
     <Input
       value={draft}
@@ -256,7 +261,7 @@ function EasingInput({ value, onChange, parameter }: { value: string; onChange: 
         if (event.key === 'Escape') setDraft(value)
       }}
       aria-invalid={!valid}
-      aria-label={`${parameter.label} (CSS easing function)`}
+      aria-label={t('{label} (CSS easing function)', { label: parameter.label })}
       className={cn('mt-1.5 h-7 font-mono text-[11.5px]', !valid && 'border-error')}
       spellCheck={false}
     />
@@ -279,6 +284,7 @@ function NumberControl({
   id: string
 }) {
   const precision = precisionOf(parameter)
+  const t = useT()
   const [draft, setDraft] = useState(value.toFixed(precision))
   const editing = useRef(false)
   useEffect(() => {
@@ -324,7 +330,7 @@ function NumberControl({
                 }
               }}
               className="h-6 w-[58px] rounded-md border border-transparent bg-muted/60 px-1.5 text-right text-xs tabular-nums outline-none hover:border-border focus:border-focus focus:bg-background focus:shadow-[0_0_0_3px_color-mix(in_oklch,var(--focus)_22%,transparent)]"
-              aria-label={`${parameter.label} value`}
+              aria-label={t('{label} value', { label: parameter.label })}
             />
             {unit ? <span className="w-5 text-xs text-muted-foreground">{unit}</span> : null}
           </span>
@@ -374,6 +380,7 @@ function PresetActions({
   const [name, setName] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const active = current.startsWith('saved:') ? saved.find((p) => `saved:${p.id}` === current) : undefined
+  const t = useT()
 
   const exportData = (presets: SavedPreset[]) => ({ kind: 'ui-live-dictionary/presets', version: 1, pattern: pattern.slug, presets: presets.map(({ name: n, values }) => ({ name: n, values })) })
 
@@ -385,15 +392,15 @@ function PresetActions({
           size="sm"
           className="flex-1"
           onClick={() => {
-            setName(active ? `${active.name} copy` : '')
+            setName(active ? t('{name} copy', { name: active.name }) : '')
             setDialog({ kind: 'save' })
           }}
         >
-          <SaveIcon /> Save Preset
+          <SaveIcon /> {t('Save Preset')}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon-sm" aria-label="Preset actions">
+            <Button variant="outline" size="icon-sm" aria-label={t('Preset actions')}>
               <EllipsisIcon />
             </Button>
           </DropdownMenuTrigger>
@@ -402,18 +409,18 @@ function PresetActions({
               <>
                 <DropdownMenuLabel>{active.name}</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => (setName(active.name), setDialog({ kind: 'rename', preset: active }))}>
-                  <PencilIcon /> Rename…
+                  <PencilIcon /> {t('Rename…')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     const copy = duplicatePreset(pattern.slug, active.id)
-                    if (copy) toast.success(`Duplicated as “${copy.name}”`)
+                    if (copy) toast.success(t('Duplicated as “{name}”', { name: copy.name }))
                   }}
                 >
-                  <CopyPlusIcon /> Duplicate
+                  <CopyPlusIcon /> {t('Duplicate')}
                 </DropdownMenuItem>
                 <DropdownMenuItem destructive onSelect={() => setConfirmDelete(active)}>
-                  <Trash2Icon /> Delete…
+                  <Trash2Icon /> {t('Delete…')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
@@ -421,29 +428,29 @@ function PresetActions({
             <DropdownMenuItem
               onSelect={async () => {
                 const json = JSON.stringify({ pattern: pattern.slug, values: config }, null, 2)
-                if (await copyText(json)) toast.success('Configuration JSON copied')
+                if (await copyText(json)) toast.success(t('Configuration JSON copied'))
               }}
             >
-              <FileJsonIcon /> Copy Configuration JSON
+              <FileJsonIcon /> {t('Copy Configuration JSON')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={async () => {
-                if (await copyText(await getPrompt())) toast.success('AI prompt copied', { description: 'It reflects the current configuration.' })
+                if (await copyText(await getPrompt())) toast.success(t('AI prompt copied'), { description: t('It reflects the current configuration.') })
               }}
             >
-              <SparklesIcon /> Copy AI Prompt for This Configuration
+              <SparklesIcon /> {t('Copy AI Prompt for This Configuration')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={!saved.length} onSelect={() => downloadJson(`${pattern.slug}-presets.json`, exportData(saved))}>
-              <DownloadIcon /> Export Saved Presets…
+              <DownloadIcon /> {t('Export Saved Presets…')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
-              <UploadIcon /> Import Presets…
+              <UploadIcon /> {t('Import Presets…')}
             </DropdownMenuItem>
             {saved.length ? (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>Saved presets</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('Saved presets')}</DropdownMenuLabel>
                 {saved.map((preset) => (
                   <DropdownMenuItem key={preset.id} onSelect={() => onApply(sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, ...preset.values }))}>
                     <CopyIcon className="opacity-0" /> {preset.name}
@@ -465,9 +472,9 @@ function PresetActions({
             try {
               const data = await readJsonFile(file)
               const list = isRecord(data) && Array.isArray(data.presets) ? data.presets : Array.isArray(data) ? data : null
-              if (!list) throw new Error('The file does not contain a list of presets.')
+              if (!list) throw new Error(t('The file does not contain a list of presets.'))
               if (isRecord(data) && typeof data.pattern === 'string' && data.pattern !== pattern.slug) {
-                throw new Error(`These presets belong to “${data.pattern}”, not “${pattern.slug}”.`)
+                throw new Error(t('These presets belong to “{other}”, not “{current}”.', { other: data.pattern, current: pattern.slug }))
               }
               const presets: SavedPreset[] = list
                 .filter(isRecord)
@@ -479,11 +486,11 @@ function PresetActions({
                   createdAt: Date.now(),
                   updatedAt: Date.now(),
                 }))
-              if (!presets.length) throw new Error('No valid presets were found in the file.')
+              if (!presets.length) throw new Error(t('No valid presets were found in the file.'))
               const count = importPresets(pattern.slug, presets)
-              toast.success(`Imported ${count} preset${count === 1 ? '' : 's'}`)
+              toast.success(t.n(count, 'Imported {count} preset', 'Imported {count} presets'))
             } catch (error) {
-              toast.error('Import failed', { description: error instanceof Error ? error.message : 'The file could not be read.' })
+              toast.error(t('Import failed'), { description: error instanceof Error ? error.message : t('The file could not be read.') })
             }
           }}
         />
@@ -492,8 +499,8 @@ function PresetActions({
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{dialog?.kind === 'rename' ? 'Rename preset' : 'Save preset'}</DialogTitle>
-            {dialog?.kind === 'save' ? <DialogDescription>Saves the current configuration of {pattern.name} on this device.</DialogDescription> : null}
+            <DialogTitle>{dialog?.kind === 'rename' ? t('Rename preset') : t('Save preset')}</DialogTitle>
+            {dialog?.kind === 'save' ? <DialogDescription>{t('Saves the current configuration of {name} on this device.', { name: pattern.name })}</DialogDescription> : null}
           </DialogHeader>
           <form
             onSubmit={(event) => {
@@ -502,7 +509,7 @@ function PresetActions({
               if (!trimmed || !dialog) return
               if (dialog.kind === 'save') {
                 savePreset(pattern.slug, trimmed, config)
-                toast.success(`Saved preset “${trimmed}”`)
+                toast.success(t('Saved preset “{name}”', { name: trimmed }))
               } else {
                 renamePreset(pattern.slug, dialog.preset.id, trimmed)
               }
@@ -510,14 +517,14 @@ function PresetActions({
             }}
           >
             <DialogBody>
-              <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. MyUsage — Usage Counter" aria-label="Preset name" maxLength={80} />
+              <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={t('e.g. MyUsage — Usage Counter')} aria-label={t('Preset name')} maxLength={80} />
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setDialog(null)}>
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button type="submit" disabled={!name.trim()}>
-                {dialog?.kind === 'rename' ? 'Rename' : 'Save'}
+                {dialog?.kind === 'rename' ? t('Rename') : t('Save')}
               </Button>
             </DialogFooter>
           </form>
@@ -526,14 +533,14 @@ function PresetActions({
       <ConfirmDialog
         open={confirmDelete !== null}
         onOpenChange={(open) => !open && setConfirmDelete(null)}
-        title={`Delete “${confirmDelete?.name ?? ''}”?`}
-        description="The saved preset is removed from this device. You can undo this right after."
-        confirmLabel="Delete preset"
+        title={t('Delete “{name}”?', { name: confirmDelete?.name ?? '' })}
+        description={t('The saved preset is removed from this device. You can undo this right after.')}
+        confirmLabel={t('Delete preset')}
         onConfirm={() => {
           if (!confirmDelete) return
           const preset = confirmDelete
           deletePreset(pattern.slug, preset.id)
-          toast(`Deleted “${preset.name}”`, { action: { label: 'Undo', onClick: () => importPresets(pattern.slug, [preset]) } })
+          toast(t('Deleted “{name}”', { name: preset.name }), { action: { label: t('Undo'), onClick: () => importPresets(pattern.slug, [preset]) } })
         }}
       />
     </div>

@@ -2,9 +2,10 @@
 /**
  * Scaffolds a new pattern: npm run pattern:create -- "Elastic Dropdown" [--category navigation] [--dry-run]
  *
- * Creates src/patterns/<slug>/{index.ts, demo.tsx, docs.ts, <slug>.test.tsx}. The generated pattern is a small,
- * complete and working example (a press-feedback button) that is discovered automatically by the registry —
- * no other file needs to change. Replace its content following docs/PATTERN_AUTHORING.md.
+ * Creates src/patterns/<slug>/ with index.ts, demo.tsx, docs.ts, their German counterparts (index.de.ts,
+ * demo.de.ts, docs.de.ts) and <slug>.test.tsx. The generated pattern is a small, complete and working example
+ * (a press-feedback button) in both languages that is discovered automatically by the registry: no other file
+ * needs to change. Replace its content following docs/PATTERN_AUTHORING.md and docs/I18N.md.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -162,13 +163,18 @@ export default definePattern<${Config}>({
 })
 `
 
-const demoTsx = `import { useState } from 'react'
+const demoTsx = `import { useRef, useState } from 'react'
 import { CheckIcon, SendIcon } from 'lucide-react'
 import { useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { demoText } from '@/i18n/demo'
 import type { ${Config} } from './index'
+import de from './demo.de'
+
+/** Every text the demo shows goes through \`t\`; the English text is the key of the German catalogue (demo.de.ts). */
+export const t = demoText({ de })
 
 /**
  * Manual interaction and the automatic demonstration share these handlers: the simulated pointer
@@ -178,9 +184,9 @@ export default function ${pascal}Demo({ config, variant, size }: DemoProps<${Con
   const reduced = useReducedMotionAlternative()
   const animated = variant === 'enhanced' && !reduced
   const [state, setState] = useState<'idle' | 'done'>('idle')
-  const [element, setElement] = useState<HTMLSpanElement | null>(null)
+  const elementRef = useRef<HTMLSpanElement>(null)
   const springs = useSprings({ scale: 1 }, { stiffness: config.stiffness, damping: config.damping, mass: 1 }, ({ scale }) => {
-    if (element) element.style.transform = \`scale(\${scale})\`
+    if (elementRef.current) elementRef.current.style.transform = \`scale(\${scale})\`
   })
 
   const press = () => animated && springs.set({ scale: config.pressScale })
@@ -188,7 +194,7 @@ export default function ${pascal}Demo({ config, variant, size }: DemoProps<${Con
 
   return (
     <div className="relative flex size-full flex-col items-center justify-center gap-3 p-6">
-      {size === 'stage' ? <p className="text-sm text-muted-foreground">Your message to the team is ready.</p> : null}
+      {size === 'stage' ? <p className="text-sm text-muted-foreground">{t('Your message to the team is ready.')}</p> : null}
       <button
         type="button"
         data-demo="target"
@@ -201,21 +207,24 @@ export default function ${pascal}Demo({ config, variant, size }: DemoProps<${Con
         onClick={() => setState((current) => (current === 'idle' ? 'done' : 'idle'))}
       >
         <span
-          ref={setElement}
+          ref={elementRef}
           className={cn(
             'flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium shadow-sm will-change-transform',
             state === 'done' && config.showConfirmation ? 'bg-success text-white' : 'bg-foreground text-background',
           )}
         >
           {state === 'done' && config.showConfirmation ? <CheckIcon className="size-4" /> : <SendIcon className="size-4" />}
-          {state === 'done' && config.showConfirmation ? 'Sent' : 'Send update'}
+          {state === 'done' && config.showConfirmation ? t('Sent') : t('Send update')}
         </span>
       </button>
     </div>
   )
 }
 
-/** The automatic demonstration: realistic pacing, captions describe what happens, notices what to look at. */
+/**
+ * The automatic demonstration: realistic pacing, captions describe what happens, notices what to look at.
+ * Captions, notices and marks stay as written here; the stage translates them through the catalogue.
+ */
 export const script: ScriptFactory<${Config}> = (b, { size }) => [
   b.mark('Press'),
   size === 'stage' && b.caption('The pointer presses the button'),
@@ -331,6 +340,135 @@ export { documentation, implementation, prompt, css }
 void ({ documentation, implementation, prompt, css } satisfies DocsModule<${Config}>)
 `
 
+const indexDeTs = `import { definePatternTranslation } from '@/registry/localize'
+
+/**
+ * German texts for ${name} (docs/I18N.md). The English name stays the display name unless German has its own
+ * established term; words a German speaker would type go into \`aliases\`.
+ */
+export default definePatternTranslation({
+  aliases: [],
+  shortDescription: 'Ein Button, der unter dem Zeiger nachgibt und beim Loslassen zurückfedert.',
+  description:
+    'Solange der Zeiger auf dem Button gedrückt ist, wird seine visuelle Ebene leicht verkleinert; beim Loslassen bringt eine Feder sie in die Ruhelage zurück, und die Beschriftung bestätigt die Aktion. Die Trefferfläche ändert ihre Größe nie.',
+  tags: ['Drücken', 'Button', 'Feder', 'Feedback'],
+  searchKeywords: [${q(name.toLowerCase())}],
+  performanceNote: 'Es ändert sich nur transform; das animiert der Compositor ohne Layout oder Paint.',
+  interactionLabel: 'Klick-Interaktion',
+  trigger: 'Drücken und Loslassen des Buttons',
+  techniques: ['Federanimation', 'CSS transform', 'Pointer Events'],
+  parameters: {
+    pressScale: { label: 'Skalierung beim Drücken', description: 'Skalierung des Buttons, solange er gedrückt ist.' },
+    stiffness: { label: 'Federsteifigkeit', group: 'Feder', description: 'Wie stark die Feder den Button zurückzieht.' },
+    damping: { label: 'Federdämpfung', group: 'Feder', description: 'Wie schnell das Nachschwingen abklingt.' },
+    showConfirmation: { label: 'Bestätigung anzeigen', description: 'Wechselt die Beschriftung nach dem Auslösen zu einer Bestätigung.' },
+  },
+  presets: {
+    subtle: { name: 'Dezent' },
+    default: { name: 'Standard' },
+    bouncy: { name: 'Federnd' },
+  },
+  comparison: {
+    baselineLabel: 'Ohne Druck-Feedback',
+    enhancedLabel: ${q(name)},
+    description: 'Der einfache Button reagiert nicht spürbar auf das Drücken; die erweiterte Variante gibt nach und federt zurück.',
+  },
+  instruction: 'Drücke den Button und lass ihn los.',
+  related: {
+    'hover-feedback': 'Der Hover-Zustand, der dem Drücken meist vorausgeht.',
+    'confirmation-pulse': 'Eine andere Art, eine abgeschlossene Aktion zu bestätigen.',
+  },
+})
+`
+
+const demoDeTs = `import type { Dictionary } from '@/i18n'
+import type { Keep } from '@/i18n/demo'
+
+/** German texts of the demonstration: English text → German text. Every key appears in demo.tsx as a string literal. */
+export default {
+  'Your message to the team is ready.': 'Deine Nachricht an das Team ist bereit.',
+  Sent: 'Gesendet',
+  'Send update': 'Update senden',
+
+  // Script
+  Press: 'Drücken',
+  'The pointer presses the button': 'Der Zeiger drückt den Button',
+  'The button compresses while it is held': 'Der Button gibt nach, solange er gehalten wird',
+  Release: 'Loslassen',
+  'Pressing again resets the state': 'Erneutes Drücken setzt den Zustand zurück',
+} satisfies Dictionary
+
+/** Texts shown identically in both languages on purpose: names, code, key caps, computed values. */
+export const keep: Keep = []
+`
+
+const docsDeTs = `import type { DocsTranslation } from '@/registry/localize'
+import type { ${Config} } from './index'
+
+/** Decimal comma for numbers in German running text (never inside code). */
+const num = (value: number) => String(value).replace('.', ',')
+
+/**
+ * German documentation for ${name}: the same structure as docs.ts, every list with the same number of entries
+ * in the same order. Code examples and references come from docs.ts and are not repeated here.
+ */
+const documentation: DocsTranslation<${Config}>['documentation'] = {
+  overview: {
+    whatItIs: 'Ein Button, dessen visuelle Ebene beim Drücken nachgibt und beim Loslassen zurückfedert.',
+    howItWorks:
+      'Beim Drücken animiert eine Feder die innere Ebene auf eine kleinere Skalierung; beim Loslassen, beim Verlassen und beim Abbruch der Zeigereingabe animiert sie zurück auf 1. Der äußere Button behält seine Größe, die Trefferfläche bleibt also stabil.',
+    trigger: 'Drücken und Loslassen des Buttons mit Maus, Stift, Finger oder Tastatur.',
+    whyUseful: 'Spürbares Feedback beim Drücken bestätigt, dass die Eingabe angekommen ist, bevor die Aktion abgeschlossen ist.',
+    userExperience: 'Das Bedienelement wirkt reaktionsschnell und greifbar, ohne sich in den Vordergrund zu drängen.',
+    commonlyUsed: ['Primäre Aktionen', 'Buttons in Werkzeugleisten', 'Tippziele auf Mobilgeräten'],
+  },
+  technical: {
+    animationProperties: ['transform: scale()'],
+    implementationTechniques: ['Pointer Events', 'Federanimation', 'Trefferfläche und visuelle Ebene getrennt'],
+    suggestedTiming: 'Eine Feder mit Steifigkeit 300–600 und Dämpfung 20–30 kommt in etwa 200–400 ms zur Ruhe.',
+    suggestedEasing: 'Eine Feder für die Rückkehr; das Drücken selbst kann sofort erfolgen oder dieselbe Feder nutzen.',
+    performance: ['Nur transform animieren: kein Layout, kein Paint.'],
+    accessibility: [
+      'Ein natives <button> behalten, damit Tastaturbedienung (Enter/Leertaste) und Fokus funktionieren.',
+      'Einen sichtbaren Fokusindikator zeigen (:focus-visible).',
+      'prefers-reduced-motion beachten: die Skalierung entfernen und den Zustandswechsel behalten.',
+    ],
+  },
+  bestPractices: {
+    whenToUse: ['Buttons, die eine Aktion auslösen, die sich sofort anfühlen soll.'],
+    whenNotToUse: ['Dichte Tabellen oder Werkzeugleisten mit vielen benachbarten Bedienelementen, in denen Bewegung zu Unruhe wird.'],
+    recommendedBehavior: ['Die visuelle Ebene skalieren, nie die Trefferfläche.', 'In die Ruhelage zurückkehren, wenn der Zeiger den Button gedrückt verlässt.'],
+    commonMistakes: ['Den ganzen Button skalieren, sodass die Trefferfläche unter dem Zeiger schrumpft.', 'Große Skalierungssprünge, die wie ein Darstellungsfehler wirken.'],
+    mobile: ['Dasselbe Feedback für Berührung verwenden; es ersetzt den fehlenden Hover-Zustand.'],
+    reducedMotion: 'Die Skalierungsanimation entfernen und auf den Wechsel von Farbe und Beschriftung setzen.',
+  },
+  useCases: [{ context: 'Nachrichten', example: 'Ein Button „Update senden“, der beim Drücken nachgibt und nach dem Senden bestätigt.' }],
+}
+
+function implementation(_config: ${Config}): ReturnType<DocsTranslation<${Config}>['implementation']> {
+  return {
+    css: { explanation: 'Die einfachste Variante: eine Transition auf der inneren Ebene, solange der Button aktiv ist.' },
+    react: { explanation: 'Eine Feder, gesteuert von Pointer Events, mit Motion for React.' },
+  }
+}
+
+function prompt(config: ${Config}): string {
+  return \`Implementiere die Interaktion „${name.replace(/[`$\\]/g, '')}“.
+
+Wenn der Nutzer den Button drückt (pointer down), skaliere die innere visuelle Ebene des Buttons mit einer Feder (Steifigkeit \${config.stiffness}, Dämpfung \${config.damping}) auf \${num(config.pressScale)}. Bei pointer up, pointer leave und pointer cancel bringe sie mit derselben Feder auf Skalierung 1 zurück.\${config.showConfirmation ? ' Wechsle nach dem Auslösen die Beschriftung zu einer kurzen Bestätigung mit Häkchen-Icon.' : ''}
+
+Anforderungen:
+- Das äußere <button> und seine Trefferfläche bleiben unverändert; animiere nur transform auf der inneren Ebene.
+- Verwende Pointer Events, damit sich Maus, Stift und Berührung gleich verhalten; die Auslösung per Tastatur muss weiter funktionieren.
+- Sorge für einen sichtbaren :focus-visible-Stil.
+- Beachte prefers-reduced-motion: entferne die Skalierungsanimation, behalte aber den Zustandswechsel.
+
+Die Interaktion soll dezent und reaktionsschnell wirken und zum bestehenden Designsystem passen.\`
+}
+
+export { documentation, implementation, prompt }
+`
+
 const testTsx = `import { describe, expect, it } from 'vitest'
 import { act } from '@testing-library/react'
 import { describePatternContract, renderDemo } from '@/tests/pattern-contract'
@@ -356,6 +494,9 @@ const files = {
   'index.ts': indexTs,
   'demo.tsx': demoTsx,
   'docs.ts': docsTs,
+  'index.de.ts': indexDeTs,
+  'demo.de.ts': demoDeTs,
+  'docs.de.ts': docsDeTs,
   [`${slug}.test.tsx`]: testTsx,
 }
 
@@ -373,12 +514,16 @@ console.log(`
       index.ts         metadata, classification, configuration schema, defaults, presets
       demo.tsx         demonstration component + automatic script
       docs.ts          documentation, implementation examples, AI prompt
+      index.de.ts      German metadata
+      demo.de.ts       German texts of the demonstration
+      docs.de.ts       German documentation and AI prompt
       ${slug}.test.tsx contract + behaviour tests
 
-  It is discovered automatically and already playable:
+  It is discovered automatically and already playable, in English and German:
       npm run dev   →  http://localhost:5317/patterns/${slug}
                        http://localhost:5317/__harness/${slug}
       npm test -- ${slug}
+      I18N_PATTERNS=${slug} npx vitest run src/i18n/patterns.test.tsx
 
-  Next: replace the scaffold with the real technique (docs/PATTERN_AUTHORING.md).
+  Next: replace the scaffold with the real technique (docs/PATTERN_AUTHORING.md) and translate it (docs/I18N.md).
 `)

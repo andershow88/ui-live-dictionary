@@ -1,9 +1,13 @@
 import { useRef, useState } from 'react'
-import { useReducedMotionAlternative } from '@/engine'
+import { focusWithin, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { AvatarStackConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const PEOPLE: Array<{ initials: string; name: string; role: string; hue: number }> = [
   { initials: 'MB', name: 'Mara Brandt', role: 'Design lead', hue: 255 },
@@ -108,24 +112,24 @@ export default function AvatarStackDemo({ config, mode, variant, step, size }: D
     } else if (event.key === 'Escape') {
       event.stopPropagation()
       collapse()
-      ;(document.activeElement as HTMLElement | null)?.blur?.()
+      focusWithin(event.currentTarget)?.blur()
     }
   }
 
   const tooltipFor = (i: number) => {
-    if (i < visible) return { title: PEOPLE[i].name, subtitle: PEOPLE[i].role }
-    return { title: `${hidden.length} more`, subtitle: hidden.map((p) => p.name.split(' ')[0]).join(', ') }
+    if (i < visible) return { title: PEOPLE[i].name, subtitle: t(PEOPLE[i].role) }
+    return { title: t('{count} more', { count: hidden.length }), subtitle: hidden.map((p) => p.name.split(' ')[0]).join(', ') }
   }
 
   const header = isStep ? selectedIdx : (selectedIdx ?? (expanded ? activeIdx : null))
-  const subtitle = header !== null && header < visible ? `${PEOPLE[header].name} · ${PEOPLE[header].role}` : `${PEOPLE.length} members`
+  const subtitle = header !== null && header < visible ? t('{name} · {role}', { name: PEOPLE[header].name, role: t(PEOPLE[header].role) }) : t('{count} members', { count: PEOPLE.length })
 
   const stack = (
     <div
       ref={stackRef}
       data-demo="stack"
       role="group"
-      aria-label="Project members"
+      aria-label={t('Project members')}
       aria-expanded={interactive ? expanded : undefined}
       className="relative shrink-0"
       style={{ width, height: diameter }}
@@ -188,7 +192,7 @@ export default function AvatarStackDemo({ config, mode, variant, step, size }: D
             onClick={() => activate(i)}
           >
             <span aria-hidden>{label}</span>
-            <span className="sr-only">{isChip ? `${hidden.length} more members: ${hidden.map((p) => p.name).join(', ')}` : `${person!.name}, ${person!.role}`}</span>
+            <span className="sr-only">{isChip ? t('{count} more members: {names}', { count: hidden.length, names: hidden.map((p) => p.name).join(', ') }) : t('{name}, {role}', { name: person!.name, role: t(person!.role) })}</span>
           </button>
         )
       })}
@@ -221,14 +225,14 @@ export default function AvatarStackDemo({ config, mode, variant, step, size }: D
     >
       {compact ? (
         <div className="flex flex-col items-center gap-3 pt-6">
-          <div className="text-[10px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Project members</div>
+          <div className="text-[10px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Project members')}</div>
           {stack}
         </div>
       ) : (
         <div className="flex w-[min(640px,92%)] items-center justify-between gap-6 rounded-2xl border border-border bg-card px-6 py-5 shadow-md">
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Project</div>
-            <div className="mt-0.5 truncate text-[17px] font-semibold tracking-tight">Design System</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Project')}</div>
+            <div className="mt-0.5 truncate text-[17px] font-semibold tracking-tight">{'Design System'}</div>
             <div data-demo="subtitle" className="mt-0.5 h-5 truncate text-[13px] text-muted-foreground">{subtitle}</div>
           </div>
           {stack}

@@ -1,9 +1,9 @@
 import { Link, useParams } from 'react-router'
 import { ArrowLeftIcon, ArrowRightIcon, BookAIcon, CheckIcon, FlaskConicalIcon, GraduationCapIcon } from 'lucide-react'
-import { getPattern } from '@/registry/patterns'
+import { usePatternLookup } from '@/registry/localize'
 import { LEARNING_STATES } from '@/registry/taxonomy'
 import type { LearningState } from '@/registry/taxonomy'
-import { getGlossaryEntry } from '@/content/glossary/entries'
+import { useLocalizedGlossary } from '@/content/glossary/localize'
 import { useLibrary } from '@/stores/library'
 import { Page, PageHeader } from '@/app/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -12,20 +12,22 @@ import { EmptyState } from '@/components/ui/misc'
 import { LEARNING_PATHS } from './paths'
 import type { LearningPath, LearningStep } from './paths'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 const LEARNING_ORDER: LearningState[] = ['not-explored', 'viewed', 'practiced', 'understood']
 
 /** Learning paths (spec §29I): curated sequences with optional, quiet progress — no gamification. */
 export function LearnPage() {
   const { pathId } = useParams()
+  const t = useT()
   if (pathId) {
     const path = LEARNING_PATHS.find((p) => p.id === pathId)
     if (!path)
       return (
         <Page>
-          <EmptyState icon={<GraduationCapIcon />} title="Learning path not found">
+          <EmptyState icon={<GraduationCapIcon />} title={t('Learning path not found')}>
             <Button asChild variant="outline" size="sm">
-              <Link to="/learn">All learning paths</Link>
+              <Link to="/learn">{t('All learning paths')}</Link>
             </Button>
           </EmptyState>
         </Page>
@@ -44,12 +46,15 @@ function usePatternProgress(path: LearningPath) {
 }
 
 function PathOverview() {
+  const t = useT()
   return (
     <Page>
       <PageHeader
-        title="Learning Paths"
+        title={t('Learning Paths')}
         icon={<GraduationCapIcon />}
-        description="Short, curated sequences through related techniques. Mark patterns as viewed, practiced or understood if it helps you — progress stays on this device and is entirely optional."
+        description={t(
+          'Short, curated sequences through related techniques. Mark patterns as viewed, practiced or understood if it helps you — progress stays on this device and is entirely optional.',
+        )}
       />
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {LEARNING_PATHS.map((path) => (
@@ -62,14 +67,16 @@ function PathOverview() {
 
 function PathCard({ path }: { path: LearningPath }) {
   const progress = usePatternProgress(path)
+  const t = useT()
+  const stepTitle = useStepTitle()
   return (
     <article className="group relative flex flex-col rounded-xl bg-card p-5 ring-card transition-shadow duration-(--duration-small) hover:shadow-md">
       <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
         <Link to={`/learn/${path.id}`} className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-(--focus)">
-          {path.title}
+          {t(path.title)}
         </Link>
       </h2>
-      <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{path.description}</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t(path.description)}</p>
       <ol className="mt-4 space-y-1 text-[13px]">
         {path.steps.map((step, index) => (
           <li key={index} className="flex items-center gap-2.5 text-foreground/85">
@@ -79,16 +86,22 @@ function PathCard({ path }: { path: LearningPath }) {
         ))}
       </ol>
       <div className="mt-auto flex items-center justify-between pt-4 text-xs text-muted-foreground">
-        <span>{progress.total ? `${progress.understood} of ${progress.total} patterns understood` : `${path.steps.length} steps`}</span>
+        <span>
+          {progress.total
+            ? t('{understood} of {total} patterns understood', { understood: progress.understood, total: progress.total })
+            : t('{count} steps', { count: path.steps.length })}
+        </span>
         <ArrowRightIcon className="size-4 transition-transform duration-(--duration-small) group-hover:translate-x-0.5" />
       </div>
     </article>
   )
 }
 
-function stepTitle(step: LearningStep) {
-  if (step.kind === 'pattern') return getPattern(step.slug)?.name ?? step.slug
-  return step.title
+/** The name of the pattern (in the application language) or the title of the lab tool or glossary step. */
+function useStepTitle() {
+  const t = useT()
+  const find = usePatternLookup()
+  return (step: LearningStep) => (step.kind === 'pattern' ? (find(step.slug)?.name ?? step.slug) : t(step.title))
 }
 
 function stepLink(step: LearningStep) {
@@ -103,27 +116,31 @@ function PathDetail({ path }: { path: LearningPath }) {
   const progress = usePatternProgress(path)
   const index = LEARNING_PATHS.indexOf(path)
   const nextPath = LEARNING_PATHS[index + 1]
+  const t = useT()
+  const find = usePatternLookup()
+  const { getGlossaryEntry } = useLocalizedGlossary()
+  const stepTitle = useStepTitle()
   return (
     <Page>
       <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
         <Link to="/learn">
-          <ArrowLeftIcon /> Learning Paths
+          <ArrowLeftIcon /> {t('Learning Paths')}
         </Link>
       </Button>
-      <PageHeader className="mt-2" title={path.title} description={path.description} />
+      <PageHeader className="mt-2" title={t(path.title)} description={t(path.description)} />
       {progress.total ? (
         <div className="mt-4 flex items-center gap-3 text-xs text-muted-foreground">
           <div className="flex h-1.5 w-40 overflow-hidden rounded-full bg-muted" aria-hidden>
             <div className="bg-foreground/70" style={{ width: `${(progress.understood / progress.total) * 100}%` }} />
             <div className="bg-foreground/25" style={{ width: `${((progress.explored - progress.understood) / progress.total) * 100}%` }} />
           </div>
-          {progress.understood} understood · {progress.explored} explored · {progress.total} patterns
+          {t('{understood} understood · {explored} explored · {total} patterns', { understood: progress.understood, explored: progress.explored, total: progress.total })}
         </div>
       ) : null}
       <ol className="mt-6 space-y-3">
         {path.steps.map((step, stepIndex) => {
           const state = step.kind === 'pattern' ? (learning[step.slug] ?? 'not-explored') : null
-          const pattern = step.kind === 'pattern' ? getPattern(step.slug) : undefined
+          const pattern = step.kind === 'pattern' ? find(step.slug) : undefined
           const glossary = step.kind === 'glossary' ? getGlossaryEntry(step.id) : undefined
           return (
             <li key={stepIndex} className="flex gap-4 rounded-xl bg-card p-4 ring-card">
@@ -143,18 +160,18 @@ function PathDetail({ path }: { path: LearningPath }) {
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     {step.kind === 'lab' ? (
                       <>
-                        <FlaskConicalIcon className="size-3" /> Motion Lab
+                        <FlaskConicalIcon className="size-3" /> {t('Motion Lab')}
                       </>
                     ) : step.kind === 'glossary' ? (
                       <>
-                        <BookAIcon className="size-3" /> Glossary
+                        <BookAIcon className="size-3" /> {t('Glossary')}
                       </>
                     ) : (
                       pattern?.interactionLabel
                     )}
                   </span>
                 </div>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{step.note}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t(step.note)}</p>
                 {glossary ? <p className="mt-1.5 text-[13px] text-foreground/85">{glossary.short}</p> : null}
               </div>
               {step.kind === 'pattern' ? (
@@ -162,8 +179,8 @@ function PathDetail({ path }: { path: LearningPath }) {
                   <Select
                     value={state ?? 'not-explored'}
                     onValueChange={(value) => setLearning(step.slug, value as LearningState)}
-                    options={LEARNING_ORDER.map((value) => ({ value, label: LEARNING_STATES[value] }))}
-                    aria-label={`Learning progress for ${stepTitle(step)}`}
+                    options={LEARNING_ORDER.map((value) => ({ value, label: t(LEARNING_STATES[value]) }))}
+                    aria-label={t('Learning progress for {pattern}', { pattern: stepTitle(step) })}
                     size="sm"
                   />
                 </div>
@@ -176,7 +193,7 @@ function PathDetail({ path }: { path: LearningPath }) {
         <div className="mt-8 flex justify-end">
           <Button asChild variant="outline" size="sm">
             <Link to={`/learn/${nextPath.id}`}>
-              Next path: {nextPath.title} <ArrowRightIcon />
+              {t('Next path: {title}', { title: t(nextPath.title) })} <ArrowRightIcon />
             </Link>
           </Button>
         </div>

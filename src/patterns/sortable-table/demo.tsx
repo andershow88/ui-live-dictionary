@@ -4,7 +4,12 @@ import { captureLayout, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
+import { formatCurrency, formatDate } from '@/i18n'
 import type { SortableTableConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Status = 'Paid' | 'Pending' | 'Overdue' | 'Draft'
 type Invoice = { id: string; client: string; status: Status; due: string; amount: number }
@@ -38,9 +43,13 @@ const COLUMNS: Column[] = [
 
 type Sort = { key: ColumnKey; dir: 'ascending' | 'descending' } | null
 
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-const shortFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+// Formatted in the demo's language: "$4,280.00" / "Nov 28, 2026" in English, "4.280,00 $" / "28. Nov. 2026" in German.
+const money = (amount: number) => formatCurrency(amount)
+const dateLong = (iso: string) => formatDate(new Date(`${iso}T00:00:00Z`), { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const dateShort = (iso: string) => formatDate(new Date(`${iso}T00:00:00Z`), { month: 'short', day: 'numeric', timeZone: 'UTC' })
+/** "Sorted by Amount, descending": one sentence per direction, the column name translated. */
+const sortedBy = (label: string, dir: 'ascending' | 'descending') =>
+  dir === 'ascending' ? t('Sorted by {column}, ascending', { column: t(label) }) : t('Sorted by {column}, descending', { column: t(label) })
 const STATUS_ORDER: Record<Status, number> = { Draft: 0, Pending: 1, Overdue: 2, Paid: 3 }
 const DOT: Record<Status, string> = { Paid: 'bg-success', Pending: 'bg-warning', Overdue: 'bg-error', Draft: 'bg-muted-foreground' }
 
@@ -91,7 +100,7 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
     const next: Sort = sort?.key === column.key ? { key: column.key, dir: sort.dir === 'ascending' ? 'descending' : 'ascending' } : { key: column.key, dir: 'ascending' }
     if (enhanced && bodyRef.current) snapshot.current = captureLayout(bodyRef.current)
     setSort(next)
-    if (enhanced) setAnnouncement(`Sorted by ${column.label}, ${next.dir}`)
+    if (enhanced) setAnnouncement(sortedBy(column.label, next.dir))
   }
 
   const rowH = compact ? 'h-[26px]' : 'h-10'
@@ -103,16 +112,20 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
       <div className={cn('flex w-[min(720px,100%)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-md', compact ? 'h-full' : 'h-full max-h-[420px]')}>
         {compact ? null : (
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-separator px-4">
-            <h2 className="text-[14px] font-semibold tracking-tight text-foreground">Invoices</h2>
+            <h2 className="text-[14px] font-semibold tracking-tight text-foreground">{t('Invoices')}</h2>
             <span data-demo="status" className="text-[12px] text-muted-foreground tabular-nums">
-              {sort && enhanced ? `Sorted by ${columns.find((c) => c.key === sort.key)?.label ?? ''}, ${sort.dir}` : sort ? `${rows.length} invoices` : `${rows.length} invoices · original order`}
+              {sort && enhanced
+                ? sortedBy(columns.find((c) => c.key === sort.key)?.label ?? '', sort.dir)
+                : sort
+                  ? t('{count} invoices', { count: rows.length })
+                  : t('{count} invoices · original order', { count: rows.length })}
             </span>
           </div>
         )}
         <div data-demo="scroller" role="region" aria-labelledby={captionId} tabIndex={0} className="min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset">
           <table className="w-full border-separate border-spacing-0 text-left">
             <caption id={captionId} className="sr-only">
-              Invoices, sortable by column
+              {t('Invoices, sortable by column')}
             </caption>
             <thead>
               <tr>
@@ -142,7 +155,7 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
                           compact ? 'min-h-6 px-1' : 'min-h-7 px-1.5 -mx-1.5',
                         )}
                       >
-                        {column.label}
+                        {t(column.label)}
                         {enhanced ? (
                           active ? (
                             sort.dir === 'ascending' ? (
@@ -169,7 +182,7 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
                     if (column.key === 'amount')
                       return (
                         <td key={column.key} className={cn(common, 'text-right font-medium text-foreground tabular-nums')}>
-                          {money.format(row.amount)}
+                          {money(row.amount)}
                         </td>
                       )
                     if (column.key === 'status')
@@ -177,15 +190,15 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
                         <td key={column.key} className={common}>
                           <span className="inline-flex items-center gap-1.5 text-foreground">
                             <span aria-hidden className={cn('size-1.5 rounded-full', DOT[row.status])} />
-                            {row.status}
+                            {t(row.status)}
                           </span>
                         </td>
                       )
                     if (column.key === 'due')
                       return (
                         <td key={column.key} className={cn(common, 'whitespace-nowrap text-muted-foreground tabular-nums')}>
-                          <span className="@max-[559px]/demo:hidden">{dateFmt.format(new Date(`${row.due}T00:00:00Z`))}</span>
-                          <span className="hidden @max-[559px]/demo:inline">{shortFmt.format(new Date(`${row.due}T00:00:00Z`))}</span>
+                          <span className="@max-[559px]/demo:hidden">{dateLong(row.due)}</span>
+                          <span className="hidden @max-[559px]/demo:inline">{dateShort(row.due)}</span>
                         </td>
                       )
                     return (

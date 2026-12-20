@@ -1,6 +1,7 @@
+import { screenScale } from '../animation/flip'
 import { DemoClock, isAbortError } from '../clock'
 import { OverlayStore } from '../pointer-simulation/overlay-store'
-import { PointerSimulator, releaseSimulatedCapture } from '../pointer-simulation/simulator'
+import { PointerSimulator, releaseSimulatedCapture, returnFocus } from '../pointer-simulation/simulator'
 import { ScriptBuilder, flattenScript } from '../script/builder'
 import type {
   DemoApi,
@@ -49,6 +50,8 @@ export interface StageBinding<C extends PatternConfig = PatternConfig> {
   root: HTMLElement
   script: ScriptFactory<C>
   context: ScriptContext<C>
+  /** The demo's texts in the application language, for captions, notices and chapter marks. */
+  translate?: (text: string) => string
   stepCount: number
   getSettings: () => StageSettings
   getApi: () => DemoApi
@@ -344,7 +347,7 @@ export class DemoController {
   private computeMarkers(binding: StageBinding) {
     let steps: ScriptStep[] = []
     try {
-      steps = flattenScript(binding.script(builder, binding.context))
+      steps = flattenScript(binding.script(binding.translate ? new ScriptBuilder(binding.translate) : builder, binding.context))
     } catch {
       steps = []
     }
@@ -434,7 +437,7 @@ export class DemoController {
       steps = [builder.timeline({ duration: timeline.duration * (1 - fromSeek), from: fromSeek, to: 1 })]
     } else {
       try {
-        steps = flattenScript(binding.script(builder, binding.context))
+        steps = flattenScript(binding.script(binding.translate ? new ScriptBuilder(binding.translate) : builder, binding.context))
       } catch (error) {
         this.set({ error: error instanceof Error ? error.message : String(error), status: 'idle' })
         return
@@ -480,7 +483,7 @@ export class DemoController {
     } finally {
       unsubscribeProgress()
       if (this.run === run) this.run = null
-      restoreFocus(binding.root, focusOrigin)
+      returnFocus(binding.root, focusOrigin)
     }
   }
 
@@ -509,14 +512,6 @@ export class DemoController {
   }
 }
 
-/** If focus was left inside the demo by an automatic run, return it to where it was before. */
-function restoreFocus(root: HTMLElement, origin: HTMLElement | null) {
-  const active = document.activeElement
-  if (!(active instanceof HTMLElement) || !root.contains(active)) return
-  if (origin?.isConnected && !origin.closest('[inert]')) origin.focus({ preventScroll: true })
-  else active.blur()
-}
-
 /* ——— target resolution ——— */
 
 export function resolveTargetElement(root: HTMLElement, target: Target): Element | null {
@@ -532,31 +527,35 @@ export function resolveTargetElement(root: HTMLElement, target: Target): Element
   return null
 }
 
+/**
+ * Where a target lies, relative to the top-left corner of the demo root (screen pixels). Positions are kept in the
+ * demo's own space: a place measured before the page scrolls is still the same place afterwards.
+ *
+ * Pixel values written in a script (`offset`, `point`) are layout pixels, the unit the demo itself is written in:
+ * on a stage that is shown scaled they are converted, so a script means the same place at every scale.
+ */
 export function resolveTargetPoint(root: HTMLElement, target: Target): Point | null {
   const rootRect = root.getBoundingClientRect()
-  if (typeof target === 'string') return centerOf(root.querySelector(target))
+  const scale = screenScale(root)
+  const within = (element: Element | null, ax = 0.5, ay = 0.5): Point | null => {
+    if (!element) return null
+    const rect = element.getBoundingClientRect()
+    return { x: rect.left - rootRect.left + rect.width * ax, y: rect.top - rootRect.top + rect.height * ay }
+  }
+  if (typeof target === 'string') return within(root.querySelector(target))
   if (typeof target === 'function') {
     const result = target(root)
     if (!result) return null
-    if (result instanceof Element) return centerOf(result)
-    return { x: rootRect.left + result.x, y: rootRect.top + result.y }
+    return result instanceof Element ? within(result) : { x: result.x, y: result.y }
   }
-  if ('point' in target) return { x: rootRect.left + target.point.x, y: rootRect.top + target.point.y }
+  if ('point' in target) return { x: target.point.x * scale, y: target.point.y * scale }
   if ('at' in target) {
     const [fx, fy] = target.at
     const [ox, oy] = target.offset ?? [0, 0]
-    return { x: rootRect.left + rootRect.width * fx + ox, y: rootRect.top + rootRect.height * fy + oy }
+    return { x: rootRect.width * fx + ox * scale, y: rootRect.height * fy + oy * scale }
   }
-  const element = resolveTargetElement(root, target)
-  if (!element) return null
-  const rect = element.getBoundingClientRect()
   const [ax, ay] = target.anchor ?? [0.5, 0.5]
   const [ox, oy] = target.offset ?? [0, 0]
-  return { x: rect.left + rect.width * ax + ox, y: rect.top + rect.height * ay + oy }
-}
-
-function centerOf(element: Element | null): Point | null {
-  if (!element) return null
-  const rect = element.getBoundingClientRect()
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  const point = within(resolveTargetElement(root, target), ax, ay)
+  return point && { x: point.x + ox * scale, y: point.y + oy * scale }
 }

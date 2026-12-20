@@ -8,6 +8,10 @@ import { cn } from '@/lib/utils'
 import type { MultiStepFormConfig } from './index'
 import { EMPTY, firstInvalid, parseInvites, validateStep } from './utils'
 import type { FormData, FormErrors } from './utils'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const STEPS = ['Account', 'Workspace', 'Invite', 'Review'] as const
 const SIZES = ['Just me', '2–10', '11–50', '51+']
@@ -19,6 +23,20 @@ const INTRO = [
   'Check everything before we create your workspace.',
 ]
 
+/** The messages of validateStep (utils.ts) stay English there and are translated where they are shown. */
+const MESSAGES = [
+  'Enter your full name.',
+  'Enter your work email.',
+  'Enter a valid email address, like name@company.com.',
+  'Choose a workspace name with at least 3 characters.',
+  'Select the size of your team.',
+]
+const errorText = (message: string) => {
+  const invalid = /^“(.*)” is not a valid email address\.$/.exec(message)
+  if (invalid) return t('“{address}” is not a valid email address.', { address: invalid[1] })
+  return MESSAGES.includes(message) ? t(message) : message
+}
+
 export default function MultiStepFormDemo({ config, variant, size }: DemoProps<MultiStepFormConfig>) {
   const uid = useId()
   const compact = size === 'card'
@@ -28,8 +46,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
   const panelRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const fieldRefs = useRef(new Map<string, HTMLElement>())
-  const mounted = useRef(false)
-  const previous = useRef(0)
+  const previous = useRef<{ step: number; done: boolean } | null>(null)
   const motion = useRef({ distance: config.distance, duration: config.duration, reduced: reducedMotion })
   motion.current = { distance: config.distance, duration: config.duration, reduced: reducedMotion }
 
@@ -48,13 +65,12 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
 
   /* ——— slide + focus on step change ——— */
   useLayoutEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true
-      previous.current = step
-      return
-    }
-    const direction = step >= previous.current ? 1 : -1
-    previous.current = step
+    const before = previous.current
+    previous.current = { step, done }
+    // Nothing has changed yet: the first run, also when React runs the effects of a mount twice (in development).
+    // The heading must not take the focus when the page loads.
+    if (!before || (before.step === step && before.done === done)) return
+    const direction = step >= before.step ? 1 : -1
     const panel = panelRef.current
     if (panel && typeof panel.animate === 'function') {
       const distance = motion.current.reduced ? 0 : motion.current.distance * direction
@@ -79,7 +95,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
     setErrors(found)
     const count = Object.keys(found).length
     if (count > 0) {
-      setAnnounce(`${count} ${count === 1 ? 'field needs' : 'fields need'} attention.`)
+      setAnnounce(t.n(count, '{count} field needs attention.', '{count} fields need attention.'))
       focusField(firstInvalid(found))
       return false
     }
@@ -92,7 +108,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
     setErrors({})
     setStep(target)
     setFurthest((value) => Math.max(value, target))
-    setAnnounce(`Step ${target + 1} of ${STEPS.length}: ${STEPS[target]}`)
+    setAnnounce(t('Step {current} of {total}: {name}', { current: target + 1, total: STEPS.length, name: t(STEPS[target]) }))
   }
 
   const next = () => goTo(step + 1)
@@ -100,7 +116,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
 
   const submit = () => {
     setDone(true)
-    setAnnounce(`Workspace ${data.workspace} created.`)
+    setAnnounce(t('Workspace {name} created.', { name: data.workspace }))
   }
 
   useDemoApi({
@@ -121,7 +137,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
     setErrors(found)
     const count = Object.keys(found).length
     if (count > 0) {
-      setAnnounce(`${count} ${count === 1 ? 'field needs' : 'fields need'} attention.`)
+      setAnnounce(t.n(count, '{count} field needs attention.', '{count} fields need attention.'))
       focusField(firstInvalid(found))
       return
     }
@@ -141,7 +157,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
     return (
       <div className={cn('flex flex-col', compact ? 'gap-0.5' : 'gap-1')}>
         <label htmlFor={id} className={cn('font-medium', compact ? 'text-[10.5px]' : 'text-[13px]')}>
-          {label}
+          {t(label)}
         </label>
         <input
           ref={(element) => {
@@ -164,7 +180,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
         />
         {errors[key] ? (
           <p id={`${id}-error`} data-demo={`error-${key}`} className={cn('text-error', compact ? 'text-[10.5px]' : 'text-[12px]')}>
-            {errors[key]}
+            {errorText(errors[key])}
           </p>
         ) : null}
       </div>
@@ -174,7 +190,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
   const sizeField = (
     <div className="flex flex-col gap-1">
       <span id={`${uid}-size-label`} className={cn('font-medium', compact ? 'text-[11px]' : 'text-[13px]')}>
-        Team size
+        {t('Team size')}
       </span>
       <div
         role="radiogroup"
@@ -213,14 +229,14 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
                 checked ? 'border-chip-on-border bg-chip-on text-foreground' : 'border-border bg-card text-muted-foreground',
               )}
             >
-              {option}
+              {t(option)}
             </button>
           )
         })}
       </div>
       {errors.size ? (
         <p id={`${uid}-size-error`} data-demo="error-size" className={cn('text-error', compact ? 'text-[10.5px]' : 'text-[12px]')}>
-          {errors.size}
+          {errorText(errors.size)}
         </p>
       ) : null}
     </div>
@@ -229,7 +245,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
   const invitesField = (
     <div className="flex flex-col gap-1">
       <label htmlFor={`${uid}-invites`} className={cn('font-medium', compact ? 'text-[11px]' : 'text-[13px]')}>
-        Teammate emails <span className="font-normal text-muted-foreground">(optional)</span>
+        {t.rich('Teammate emails <muted>(optional)</muted>', { muted: (children) => <span className="font-normal text-muted-foreground">{children}</span> })}
       </label>
       <textarea
         ref={(element) => {
@@ -239,7 +255,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
         id={`${uid}-invites`}
         data-demo="field-invites"
         rows={compact ? 2 : 3}
-        placeholder="leo@northwind.example, priya@northwind.example"
+        placeholder={'leo@northwind.example, priya@northwind.example'}
         value={data.invites}
         aria-invalid={errors.invites ? true : undefined}
         aria-describedby={errors.invites ? `${uid}-invites-error` : `${uid}-invites-hint`}
@@ -249,11 +265,11 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
       />
       {errors.invites ? (
         <p id={`${uid}-invites-error`} data-demo="error-invites" className={cn('text-error', compact ? 'text-[10.5px]' : 'text-[12px]')}>
-          {errors.invites}
+          {errorText(errors.invites)}
         </p>
       ) : (
         <p id={`${uid}-invites-hint`} className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[12px]')}>
-          Separate addresses with commas. You can always invite people later.
+          {t('Separate addresses with commas. You can always invite people later.')}
         </p>
       )}
     </div>
@@ -266,16 +282,16 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
         { label: 'Name', value: data.name, step: 0, what: 'account' },
         { label: 'Email', value: data.email, step: 0, what: 'account' },
         { label: 'Workspace', value: data.workspace, step: 1, what: 'workspace' },
-        { label: 'Team size', value: data.size, step: 1, what: 'workspace' },
-        { label: 'Invitations', value: invitees.length ? `${invitees.length} ${invitees.length === 1 ? 'person' : 'people'}` : 'None yet', step: 2, what: 'invitations' },
+        { label: 'Team size', value: t(data.size), step: 1, what: 'workspace' },
+        { label: 'Invitations', value: invitees.length ? t.n(invitees.length, '{count} person', '{count} people') : t('None yet'), step: 2, what: 'invitations' },
       ]
         .slice(0, compact ? 3 : 5)
         .map((row) => (
           <div key={row.label} className={cn('flex items-center gap-3', compact ? 'h-7 text-[11px]' : 'h-10 text-[13px]')}>
-            <dt className="w-24 shrink-0 text-muted-foreground">{row.label}</dt>
+            <dt className="w-24 shrink-0 text-muted-foreground">{t(row.label)}</dt>
             <dd className="min-w-0 flex-1 truncate font-medium">{row.value || '—'}</dd>
             <button type="button" data-demo={`edit-${row.step}`} onClick={() => goTo(row.step)} className="rounded-md px-1.5 py-0.5 text-accent-blue-text outline-none focus-visible:ring-2 focus-visible:ring-focus">
-              Edit<span className="sr-only"> {row.what}</span>
+              {t.rich('Edit<sr> {section}</sr>', { sr: (children) => <span className="sr-only">{children}</span> }, { section: t(row.what) })}
             </button>
           </div>
         ))}
@@ -284,7 +300,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
 
   /* ——— stepper ——— */
   const stepper = (
-    <ol aria-label="Progress" data-demo="stepper" className="flex items-center">
+    <ol aria-label={t('Progress')} data-demo="stepper" className="flex items-center">
       {STEPS.map((label, index) => {
         const current = !done && index === step
         const complete = !current && (done || index < furthest || index < step)
@@ -302,8 +318,8 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
             >
               {complete ? <CheckIcon className={compact ? 'size-3' : 'size-3.5'} strokeWidth={3} /> : index + 1}
             </span>
-            <span className={cn('whitespace-nowrap', compact ? 'sr-only' : 'sr-only @min-[420px]/demo:not-sr-only', current ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{label}</span>
-            <span className="sr-only">{complete && !current ? ' (completed)' : current ? ' (current step)' : ' (not started)'}</span>
+            <span className={cn('whitespace-nowrap', compact ? 'sr-only' : 'sr-only @min-[420px]/demo:not-sr-only', current ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{t(label)}</span>
+            <span className="sr-only"> {complete && !current ? t('(completed)') : current ? t('(current step)') : t('(not started)')}</span>
           </>
         )
         const itemClass = cn('flex items-center gap-2 rounded-full outline-none', compact ? 'text-[10px]' : 'text-[13px]')
@@ -350,16 +366,18 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
                     <PartyPopperIcon className={compact ? 'size-3.5' : 'size-6'} />
                   </span>
                   <h2 ref={headingRef} tabIndex={-1} data-demo="heading" className={cn('font-semibold tracking-tight outline-none', compact ? 'text-[13px]' : 'text-[19px]')}>
-                    Workspace created
+                    {t('Workspace created')}
                   </h2>
-                  <p className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[13px]')}>{data.workspace} is ready. {invitees.length ? `${invitees.length} invitation${invitees.length === 1 ? '' : 's'} sent.` : 'Invite teammates any time.'}</p>
+                  <p className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[13px]')}>
+                    {t('{name} is ready.', { name: data.workspace })} {invitees.length ? t.n(invitees.length, '{count} invitation sent.', '{count} invitations sent.') : t('Invite teammates any time.')}
+                  </p>
                 </div>
               ) : (
                 <>
                   <h2 ref={headingRef} tabIndex={-1} data-demo="heading" className={cn('font-semibold tracking-tight outline-none', compact ? 'text-[13px]' : 'text-[19px]')}>
-                    Step {step + 1} of {STEPS.length}: {STEPS[step]}
+                    {t('Step {current} of {total}: {name}', { current: step + 1, total: STEPS.length, name: t(STEPS[step]) })}
                   </h2>
-                  {compact ? null : <p className="mt-0.5 mb-4 text-[13px] text-muted-foreground">{INTRO[step]}</p>}
+                  {compact ? null : <p className="mt-0.5 mb-4 text-[13px] text-muted-foreground">{t(INTRO[step])}</p>}
                   <div className={cn('flex flex-col', compact ? 'mt-0.5 gap-0.5' : 'gap-4')}>
                     {step === 0 ? (
                       <>
@@ -384,16 +402,16 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
             <div className={cn('flex items-center justify-between', compact ? 'mt-1.5' : 'mt-6')}>
               <button type="button" data-demo="back" onClick={back} aria-disabled={step === 0} className={cn(secondary, step === 0 && 'invisible')} tabIndex={step === 0 ? -1 : 0}>
                 <ArrowLeftIcon className="size-3.5" aria-hidden />
-                Back
+                {t('Back')}
               </button>
               {step === STEPS.length - 1 ? (
                 <button type="button" data-demo="submit" onClick={submit} className={primary}>
                   <CheckIcon className="size-3.5" aria-hidden />
-                  Create workspace
+                  {t('Create workspace')}
                 </button>
               ) : (
                 <button type="button" data-demo="next" onClick={next} className={primary}>
-                  Next
+                  {t('Next')}
                   <ArrowRightIcon className="size-3.5" aria-hidden />
                 </button>
               )}
@@ -413,16 +431,16 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
       <div className={cn('flex flex-col rounded-2xl bg-card shadow-[var(--ring-card)]', compact ? 'h-[182px] w-[92%] max-w-[300px]' : 'h-[min(100%-32px,440px)] w-[min(92%,600px)]')} data-demo="wizard">
         <div className={cn('shrink-0 border-b border-separator', compact ? 'px-3 py-1.5' : 'px-7 py-4')}>
           <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[17px]')} data-demo="heading">
-            {done ? 'Workspace created' : 'Set up your workspace'}
+            {done ? t('Workspace created') : t('Set up your workspace')}
           </h2>
         </div>
-        <div data-demo="scroller" tabIndex={0} role="region" aria-label="Setup form" className={cn('min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset', compact ? 'px-3 py-2' : 'px-7 py-5')}>
+        <div data-demo="scroller" tabIndex={0} role="region" aria-label={t('Setup form')} className={cn('min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset', compact ? 'px-3 py-2' : 'px-7 py-5')}>
           {done ? (
             <div className="flex flex-col items-center gap-2 py-8 text-center">
               <span className="grid size-12 place-items-center rounded-full bg-success/15 text-success" aria-hidden>
                 <PartyPopperIcon className="size-6" />
               </span>
-              <p className="text-[13px] text-muted-foreground">{data.workspace} is ready.</p>
+              <p className="text-[13px] text-muted-foreground">{t('{name} is ready.', { name: data.workspace })}</p>
             </div>
           ) : (
             <form
@@ -440,7 +458,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
               {sizeField}
               {invitesField}
               <button type="submit" data-demo="submit" className={cn(primary, 'self-end')}>
-                Create workspace
+                {t('Create workspace')}
               </button>
             </form>
           )}

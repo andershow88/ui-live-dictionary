@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { copyText } from '@/lib/clipboard'
 import { Button, type ButtonProps } from './button'
 import { Tip } from './tooltip'
+import { useT } from '@/i18n'
 
 /* ——— Badge (MyUsage badge, neutral) ——— */
 
@@ -28,6 +29,7 @@ export function Badge({ className, variant = 'secondary', ...props }: React.Comp
 /* ——— Copy feedback: icon crossfades into a checkmark, then returns (spec §37) ——— */
 
 export function useCopy(timeout = 1600) {
+  const t = useT()
   const [copied, setCopied] = React.useState(false)
   const timer = React.useRef<number | undefined>(undefined)
   React.useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -42,11 +44,11 @@ export function useCopy(timeout = 1600) {
         timer.current = window.setTimeout(() => setCopied(false), timeout)
         return true
       } catch {
-        toast.error('Could not copy to the clipboard')
+        toast.error(t('Could not copy to the clipboard'))
         return false
       }
     },
-    [timeout],
+    [timeout, t],
   )
   return { copied, copy }
 }
@@ -62,8 +64,8 @@ export function CopyIcon2({ copied, className }: { copied: boolean; className?: 
 
 export function CopyButton({
   text,
-  label = 'Copy',
-  copiedLabel = 'Copied',
+  label: labelProp,
+  copiedLabel: copiedLabelProp,
   showLabel = true,
   tooltip,
   shortcut,
@@ -74,13 +76,18 @@ export function CopyButton({
   ...props
 }: Omit<ButtonProps, 'onClick'> & {
   text: string | (() => string | Promise<string>)
+  /** Default: "Copy". */
   label?: string
+  /** Default: "Copied". */
   copiedLabel?: string
   showLabel?: boolean
   tooltip?: string
   shortcut?: string
   onCopied?: () => void
 }) {
+  const t = useT()
+  const label = labelProp ?? t('Copy')
+  const copiedLabel = copiedLabelProp ?? t('Copied')
   const { copied, copy } = useCopy()
   const button = (
     <Button

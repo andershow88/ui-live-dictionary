@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { InlineValidationConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type FieldKey = 'email' | 'username'
 type Result = 'idle' | 'checking' | 'valid' | 'invalid'
@@ -19,18 +23,18 @@ const EMPTY: FieldState = { value: '', touched: false, result: 'idle', error: ''
 
 export function validateEmail(value: string): string {
   const v = value.trim()
-  if (!v) return 'Enter your work email.'
-  if (!v.includes('@')) return 'Include an @ in the address, like name@company.com.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'Add the domain after the @, like name@company.com.'
+  if (!v) return t('Enter your work email.')
+  if (!v.includes('@')) return t('Include an @ in the address, like name@company.com.')
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return t('Add the domain after the @, like name@company.com.')
   return ''
 }
 
 export function validateUsername(value: string): string {
   const v = value.trim()
-  if (!v) return 'Choose a username.'
-  if (v.length < 3) return 'Use at least 3 characters.'
-  if (v.length > 20) return 'Use 20 characters or fewer.'
-  if (!/^[a-z0-9._]+$/.test(v)) return 'Use lowercase letters, numbers, dots or underscores.'
+  if (!v) return t('Choose a username.')
+  if (v.length < 3) return t('Use at least 3 characters.')
+  if (v.length > 20) return t('Use 20 characters or fewer.')
+  if (!/^[a-z0-9._]+$/.test(v)) return t('Use lowercase letters, numbers, dots or underscores.')
   return ''
 }
 
@@ -66,7 +70,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
     const syncError = key === 'email' ? validateEmail(value) : validateUsername(value)
     if (syncError) {
       patch(key, { value, touched: options.touch || fieldsRef.current[key].touched, result: 'invalid', error: syncError })
-      if (options.speak) setAnnounce(`${LABEL[key]}: ${syncError}`)
+      if (options.speak) setAnnounce(`${t(LABEL[key])}: ${syncError}`)
       return
     }
     if (key === 'email') {
@@ -78,12 +82,12 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
       pending.current[key] = null
       const name = value.trim()
       if (isTaken(name)) {
-        const error = `${name} is taken. Try ${name}.k or ${name}2027.`
+        const error = t('{name} is taken. Try {name}.k or {name}2027.', { name })
         patch(key, { result: 'invalid', error })
         setAnnounce(error)
       } else {
         patch(key, { result: 'valid', error: '' })
-        setAnnounce(`${name} is available.`)
+        setAnnounce(t('{name} is available.', { name }))
       }
     })
   }
@@ -113,7 +117,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
     const current = fieldsRef.current
     const emailError = validateEmail(current.email.value)
     const nameError = validateUsername(current.username.value)
-    const takenError = !nameError && isTaken(current.username.value) ? `${current.username.value} is taken. Try ${current.username.value}.k or ${current.username.value}2027.` : ''
+    const takenError = !nameError && isTaken(current.username.value) ? t('{name} is taken. Try {name}.k or {name}2027.', { name: current.username.value }) : ''
     const errors: Array<[FieldKey, string]> = []
     if (emailError) errors.push(['email', emailError])
     if (nameError || takenError) errors.push(['username', nameError || takenError])
@@ -127,8 +131,8 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
         }
         return next
       })
-      setSummary(errors.map(([k, e]) => `${LABEL[k]}: ${e}`))
-      setAnnounce(`${errors.length} ${errors.length === 1 ? 'field needs' : 'fields need'} attention. ${errors[0][1]}`)
+      setSummary(errors.map(([k, e]) => `${t(LABEL[k])}: ${e}`))
+      setAnnounce(t.n(errors.length, '{count} field needs attention. {message}', '{count} fields need attention. {message}', { message: errors[0][1] }))
       refs[errors[0][0]].current?.focus({ preventScroll: true })
       return
     }
@@ -136,7 +140,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
     setPhase('submitting')
     timers.after(700, () => {
       setPhase('done')
-      setAnnounce('Account created.')
+      setAnnounce(t('Account created.'))
     })
   }
 
@@ -150,12 +154,12 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
     const inputId = `${uid}-${key}`
     const msgId = `${uid}-${key}-msg`
     const hintId = `${uid}-${key}-hint`
-    const hint = key === 'email' ? 'We will send a confirmation link here.' : '3–20 characters: letters, numbers, dots or underscores.'
+    const hint = key === 'email' ? t('We will send a confirmation link here.') : t('3–20 characters: letters, numbers, dots or underscores.')
     const baselineError = baseline && phase === 'editing' && summary.length > 0 && state.result === 'invalid'
     return (
       <div key={key} data-demo={`field-${key}`} className="flex flex-col">
         <label htmlFor={inputId} className={cn('font-medium', compact ? 'mb-1 text-[11px]' : 'mb-1.5 text-[13px]')}>
-          {LABEL[key]}
+          {t(LABEL[key])}
         </label>
         <div className="relative">
           <input
@@ -167,7 +171,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
             spellCheck={false}
             value={state.value}
             readOnly={phase !== 'editing'}
-            placeholder={key === 'email' ? 'name@company.com' : 'e.g. maya.k'}
+            placeholder={key === 'email' ? 'name@company.com' : t('e.g. maya.k')}
             aria-invalid={showError || baselineError}
             aria-describedby={[hintId, showError ? msgId : null].filter(Boolean).join(' ')}
             onChange={(event) => onChange(key, event.target.value)}
@@ -190,11 +194,11 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
             </p>
           ) : checking ? (
             <p id={hintId} className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
-              Checking availability…
+              {t('Checking availability…')}
             </p>
           ) : (
             <p id={hintId} className={cn('text-tertiary', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
-              {showOk && key === 'username' ? `${state.value.trim()} is available.` : compact ? '' : hint}
+              {showOk && key === 'username' ? t('{name} is available.', { name: state.value.trim() }) : compact ? '' : hint}
             </p>
           )}
           {showError || checking ? <span id={hintId} className="sr-only">{hint}</span> : null}
@@ -218,17 +222,19 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
             <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-success/15 text-success">
               <CheckIcon className="size-6" aria-hidden />
             </span>
-            <p className="text-[17px] font-semibold tracking-tight">Account created</p>
-            <p className="mt-1 text-[13px] text-muted-foreground">Check {fields.email.value.trim() || 'your inbox'} to confirm your address.</p>
+            <p className="text-[17px] font-semibold tracking-tight">{t('Account created')}</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {fields.email.value.trim() ? t('Check {email} to confirm your address.', { email: fields.email.value.trim() }) : t('Check your inbox to confirm your address.')}
+            </p>
           </div>
         ) : (
           <>
-            <p className={cn('font-semibold tracking-tight', compact ? 'mb-1.5 text-[13px]' : 'text-[18px] [@container_demo_(max-height:440px)]:mb-3')}>Create your account</p>
-            {!compact ? <p className="mt-1 mb-5 text-[13px] text-muted-foreground [@container_demo_(max-height:440px)]:hidden">Start your 14-day trial of Fjord Analytics.</p> : null}
+            <p className={cn('font-semibold tracking-tight', compact ? 'mb-1.5 text-[13px]' : 'text-[18px] [@container_demo_(max-height:440px)]:mb-3')}>{t('Create your account')}</p>
+            {!compact ? <p className="mt-1 mb-5 text-[13px] text-muted-foreground [@container_demo_(max-height:440px)]:hidden">{t('Start your 14-day trial of Fjord Analytics.')}</p> : null}
             {baseline && summary.length > 0 ? (
-              <div data-demo="summary" role="group" aria-label="Form errors" className={cn('mb-3 rounded-lg bg-destructive/8 ring-1 ring-destructive/40', compact ? 'p-2' : 'p-3 [@container_demo_(max-height:440px)]:mb-2 [@container_demo_(max-height:440px)]:p-2')}>
+              <div data-demo="summary" role="group" aria-label={t('Form errors')} className={cn('mb-3 rounded-lg bg-destructive/8 ring-1 ring-destructive/40', compact ? 'p-2' : 'p-3 [@container_demo_(max-height:440px)]:mb-2 [@container_demo_(max-height:440px)]:p-2')}>
                 <p className={cn('flex items-center gap-1.5 font-medium', compact ? 'text-[11px]' : 'text-[13px]')}>
-                  <CircleAlertIcon className="size-3.5 text-destructive" aria-hidden /> {summary.length} {summary.length === 1 ? 'error' : 'errors'} to fix
+                  <CircleAlertIcon className="size-3.5 text-destructive" aria-hidden /> {t.n(summary.length, '{count} error to fix', '{count} errors to fix')}
                 </p>
                 <ul className={cn('mt-1 list-disc pl-5 text-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
                   {summary.map((line) => (
@@ -250,10 +256,10 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
               >
                 {phase === 'submitting' ? (
                   <>
-                    <LoaderCircleIcon className="size-4 animate-spin" aria-hidden /> Creating account…
+                    <LoaderCircleIcon className="size-4 animate-spin" aria-hidden /> {t('Creating account…')}
                   </>
                 ) : (
-                  'Create account'
+                  t('Create account')
                 )}
               </button>
             ) : null}

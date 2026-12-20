@@ -3,9 +3,11 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { assistant } from './server/assistant/plugin.ts'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // assistant(): the local /api/assistant endpoints (dev and preview servers only), see server/assistant.
+  plugins: [react(), tailwindcss(), assistant()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
@@ -35,7 +37,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     setupFiles: ['./src/tests/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    // Server tests run in Node (each names its environment in its first line).
+    include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts'],
     css: false,
   },
 })

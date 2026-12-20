@@ -6,6 +6,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SkeletonConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const METRICS: Array<[string, string]> = [
   ['Monthly Usage', '84.2k'],
@@ -108,8 +112,8 @@ export default function SkeletonDemo({ config, mode, variant, step, size }: Demo
     <div className="flex items-center gap-3">
       <span className={cn('grid shrink-0 place-items-center rounded-full bg-accent-blue/15 text-accent-blue-text', avatar)}><PaletteIcon className={compact ? 'size-4' : 'size-5'} /></span>
       <div className="min-w-0">
-        <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11px] leading-4' : 'text-[15px] leading-5')}>Aurora Design System</div>
-        <div className={cn('truncate text-muted-foreground', compact ? 'text-[9px] leading-3' : 'text-[12px] leading-4')}>Maintained by Mara Lindqvist</div>
+        <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[11px] leading-4' : 'text-[15px] leading-5')}>{'Aurora Design System'}</div>
+        <div className={cn('truncate text-muted-foreground', compact ? 'text-[9px] leading-3' : 'text-[12px] leading-4')}>{t('Maintained by Mara Lindqvist')}</div>
       </div>
     </div>,
     <div className="flex items-center gap-3">
@@ -125,8 +129,8 @@ export default function SkeletonDemo({ config, mode, variant, step, size }: Demo
     block(
       1 + i,
       <div className={cn('rounded-xl border border-border bg-card', compact ? 'px-2 py-1.5' : 'px-3.5 py-3')}>
-        <div className={cn('text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{label}</div>
-        <div className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-[13px] leading-4' : 'text-xl leading-7')}>{value}</div>
+        <div className={cn('text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{t(label)}</div>
+        <div className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-[13px] leading-4' : 'text-xl leading-7')}>{t(value)}</div>
       </div>,
       <div className={cn('rounded-xl border border-border bg-card', compact ? 'px-2 py-1.5' : 'px-3.5 py-3')}>
         <div className={cn('flex items-center', compact ? 'h-3' : 'h-4')}><Bar className={compact ? 'h-1.5 w-10' : 'h-2 w-16'} /></div>
@@ -144,7 +148,7 @@ export default function SkeletonDemo({ config, mode, variant, step, size }: Demo
         </span>
         <div className="min-w-0">
           <div className={cn('truncate font-medium', compact ? 'text-[10px] leading-3.5' : 'text-[13px] leading-5')}>{title}</div>
-          <div className={cn('truncate text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{meta}</div>
+          <div className={cn('truncate text-muted-foreground', compact ? 'text-[8px] leading-3' : 'text-[11px] leading-4')}>{t(meta)}</div>
         </div>
       </div>,
       <div className="flex items-center gap-3">
@@ -190,7 +194,7 @@ export default function SkeletonDemo({ config, mode, variant, step, size }: Demo
       >
         {!compact ? (
           <div className="mb-4 flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Project overview</span>
+            <span className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Project overview')}</span>
             <button
               type="button"
               data-demo="reload"
@@ -199,7 +203,7 @@ export default function SkeletonDemo({ config, mode, variant, step, size }: Demo
               className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[12px] font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-focus"
             >
               <RotateCwIcon className={cn('size-3.5', loading && 'animate-spin')} />
-              Reload
+              {t('Reload')}
             </button>
           </div>
         ) : null}

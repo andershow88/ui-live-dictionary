@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { MusicIcon, PauseIcon } from 'lucide-react'
-import { capturePointer, releasePointer, stepSpring, useDemoClock, useDemoFrame, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
+import { capturePointer, releasePointer, screenScale, stepSpring, useDemoClock, useDemoFrame, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { RubberBandConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** iOS-style resistance: offset = (1 - 1 / (x * c / d + 1)) * d. The result approaches d asymptotically. */
 export function rubberBand(x: number, c: number, d: number) {
@@ -75,6 +79,7 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
     spring: { x: 0, v: 0 },
     bound: 0,
     startY: 0,
+    scale: 1,
     startRaw: 0,
     samples: [] as Sample[],
     time: 0,
@@ -142,8 +147,8 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
       dot.setAttribute('cy', String(CURVE.h - 6 - (Math.min(over, d) / d) * (CURVE.h - 14)))
       const read = readRef.current
       const edgeNow = hardRef.current && (hitRef.current || ((s.mode === 'drag' || s.mode === 'wheel') && (s.raw < 0 || s.raw > max)))
-      if (read && hardRef.current) read.textContent = edgeNow ? 'Edge reached: content stops, the edge is highlighted' : 'Within bounds: content follows 1 : 1'
-      else if (read) read.textContent = over > 0.5 ? `Finger ${Math.round(pull)} px → content ${Math.round(over)} px (${Math.round((over / Math.max(1, pull)) * 100)}%)` : 'Within bounds: content follows 1 : 1'
+      if (read && hardRef.current) read.textContent = edgeNow ? t('Edge reached: content stops, the edge is highlighted') : t('Within bounds: content follows 1 : 1')
+      else if (read) read.textContent = over > 0.5 ? t('Finger {pull} px → content {over} px ({ratio}%)', { pull: Math.round(pull), over: Math.round(over), ratio: Math.round((over / Math.max(1, pull)) * 100) }) : t('Within bounds: content follows 1 : 1')
     }
   }
 
@@ -264,6 +269,7 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
     setMoving(false)
     s.mode = 'drag'
     s.startY = event.clientY
+    s.scale = screenScale(event.currentTarget)
     s.startRaw = unrubber(s.pos, maxPos())
     s.raw = s.startRaw
     s.samples = [{ t: clock.time, pos: s.pos }]
@@ -275,7 +281,8 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
     const s = st.current
     if (s.mode !== 'drag') return
     const max = maxPos()
-    s.raw = s.startRaw - (event.clientY - s.startY)
+    // clientY is in screen pixels; the scroll position is in layout pixels (the stage may be shown scaled).
+    s.raw = s.startRaw - (event.clientY - s.startY) / s.scale
     s.pos = rubber(s.raw, max)
     s.samples.push({ t: clock.time, pos: s.pos })
     if (s.samples.length > 6) s.samples.shift()
@@ -346,15 +353,15 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
     <div className="relative flex size-full items-center justify-center gap-10 overflow-hidden @max-[559px]/demo:gap-4">
       <div className={cn('flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-md)]', compact ? 'w-[250px]' : 'w-[340px] shrink-0 @max-[559px]/demo:w-[224px]')}>
         <div className={cn('flex items-center justify-between border-b border-separator bg-card px-4', compact ? 'h-8' : 'h-12')}>
-          <div className={cn('font-semibold text-foreground', compact ? 'text-[12px]' : 'text-[14px]')}>Songs</div>
-          <div className="text-[11px] text-muted-foreground tabular-nums">{TRACKS.length} tracks</div>
+          <div className={cn('font-semibold text-foreground', compact ? 'text-[12px]' : 'text-[14px]')}>{t('Songs')}</div>
+          <div className="text-[11px] text-muted-foreground tabular-nums">{t.n(TRACKS.length, '{count} track', '{count} tracks')}</div>
         </div>
         <div
           ref={viewRef}
           data-demo="scroller"
           tabIndex={0}
           role="region"
-          aria-label="Songs, scrollable"
+          aria-label={t('Songs, scrollable')}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
@@ -397,9 +404,9 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
       {!compact ? (
         <div className="flex w-[260px] flex-col gap-3 @max-[559px]/demo:w-[224px] @max-[459px]/demo:hidden" data-sim-ignore>
           <div>
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Resistance curve</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Resistance curve')}</div>
             <div className="mt-1 text-[12.5px] leading-snug text-muted-foreground">
-              {elastic ? 'offset = (1 − 1 / (x·c / d + 1)) · d' : hardStopEnhanced ? 'Reduced motion: hard stop, offset = 0 beyond the edge' : 'Hard stop: offset = 0 beyond the edge'}
+              {elastic ? 'offset = (1 − 1 / (x·c / d + 1)) · d' : hardStopEnhanced ? t('Reduced motion: hard stop, offset = 0 beyond the edge') : t('Hard stop: offset = 0 beyond the edge')}
             </div>
           </div>
           <div className="rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-xs)]">
@@ -410,11 +417,11 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
               <line x1="6" y1={CURVE.h - 6} x2={6 + (CURVE.w - 12) / 4} y2="8" stroke="var(--muted-foreground)" strokeDasharray="2 3" opacity="0.4" />
               <path d={curvePath} fill="none" stroke="var(--accent-blue)" strokeWidth="2" strokeLinecap="round" />
               <circle ref={dotRef} cx="6" cy={CURVE.h - 6} r="4.5" fill="var(--accent-blue)" stroke="var(--card)" strokeWidth="2" />
-              <text x={CURVE.w - 8} y="20" textAnchor="end" fontSize="10" fill="var(--muted-foreground)">d = {d} px</text>
-              <text x={CURVE.w - 8} y={CURVE.h - 12} textAnchor="end" fontSize="10" fill="var(--muted-foreground)">finger pull →</text>
-              <text x="12" y="20" fontSize="10" fill="var(--muted-foreground)">content offset ↑</text>
+              <text x={CURVE.w - 8} y="20" textAnchor="end" fontSize="10" fill="var(--muted-foreground)">{'d = '}{d}{' px'}</text>
+              <text x={CURVE.w - 8} y={CURVE.h - 12} textAnchor="end" fontSize="10" fill="var(--muted-foreground)">{t('finger pull →')}</text>
+              <text x="12" y="20" fontSize="10" fill="var(--muted-foreground)">{t('content offset ↑')}</text>
             </svg>
-            <div ref={readRef} className="mt-2 min-h-[18px] text-[12px] text-foreground tabular-nums" data-demo="readout">Within bounds: content follows 1 : 1</div>
+            <div ref={readRef} className="mt-2 min-h-[18px] text-[12px] text-foreground tabular-nums" data-demo="readout">{t('Within bounds: content follows 1 : 1')}</div>
           </div>
         </div>
       ) : null}

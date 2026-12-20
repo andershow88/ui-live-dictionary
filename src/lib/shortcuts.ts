@@ -28,10 +28,30 @@ export function isControlTarget(target: EventTarget | null) {
   )
 }
 
+/**
+ * True while a layer of the shell is open (a dialog, a menu, a select). A demonstration shows dialogs, menus and
+ * listboxes of its own: those are content, not a layer over the application, and leave the shortcuts alone.
+ */
 export function modalOpen() {
-  return !!document.querySelector(
+  const layers = document.querySelectorAll(
     '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [role="listbox"][data-state="open"]',
   )
+  for (const layer of layers) if (!layer.closest('[data-demo-root]')) return true
+  return false
+}
+
+/**
+ * The `onEscapeKeyDown` of every layer of the shell (dialog, menu, popover, select, tooltip). Escape that the script
+ * of a demonstration presses belongs to the demonstration: it closes what the demo shows and leaves the layer the
+ * person has open alone (Quick Look would otherwise close itself with the demo that plays inside it). `handler`
+ * gets the person's Escape.
+ */
+export function ignoreScriptedEscape(handler?: (event: KeyboardEvent) => void) {
+  return (event: KeyboardEvent) => {
+    // Prevented for the layer only: a scripted key has no default action, and no demo reads the flag.
+    if (!event.isTrusted) event.preventDefault()
+    else handler?.(event)
+  }
 }
 
 export interface ShortcutOptions {

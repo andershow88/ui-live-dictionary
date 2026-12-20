@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ScrollProgressConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const TIMELINE = '--lds-article-scroll'
 
@@ -76,7 +80,7 @@ export default function ScrollProgressDemo({ config, variant, mode, step, size }
   const left = Math.ceil(minutes * (1 - progress))
   const finished = progress >= 0.995
   const percent = Math.round(progress * 100)
-  const label = finished ? 'Finished' : left <= 0 ? '< 1 min left' : `${left} min left`
+  const label = finished ? t('Finished') : left <= 0 ? t('< 1 min left') : t('{left} min left', { left })
 
   return (
     <div className={cn('relative size-full', compact ? 'p-2' : 'p-4')}>
@@ -93,11 +97,11 @@ export default function ScrollProgressDemo({ config, variant, mode, step, size }
         ) : null}
 
         <div className={cn('flex shrink-0 items-center justify-between border-b border-border', compact ? 'px-3 pt-2 pb-1.5' : 'px-6 pt-4 pb-3')}>
-          <span className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[10px]' : 'text-[13px]')}>Atlas Journal</span>
+          <span className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[10px]' : 'text-[13px]')}>{'Atlas Journal'}</span>
           {enhanced ? (
             <span data-demo="label" className={cn('inline-flex items-center gap-1.5 rounded-full bg-muted font-medium text-muted-foreground tabular-nums', compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2.5 py-1 text-xs')}>
               <ClockIcon className={compact ? 'size-2.5' : 'size-3.5'} aria-hidden />
-              {reduced ? `${percent}% · ` : ''}{label}
+              {reduced ? t('{percent}% · {label}', { percent, label }) : label}
             </span>
           ) : null}
         </div>
@@ -107,20 +111,20 @@ export default function ScrollProgressDemo({ config, variant, mode, step, size }
           data-demo="scroller"
           onScroll={applyProgress}
           role="region"
-          aria-label="Article"
+          aria-label={t('Article')}
           tabIndex={0}
           style={enhanced && useCss ? { scrollTimeline: `${TIMELINE} block` } : undefined}
           className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         >
           <article className={cn('mx-auto', compact ? 'px-3 py-3' : 'max-w-[620px] px-8 py-8')}>
-            <p className={cn('font-semibold tracking-[0.06em] text-accent-blue-text uppercase', compact ? 'text-[8px]' : 'text-[11px]')}>Product design</p>
-            <h2 className={cn('mt-1 font-semibold tracking-tight text-foreground', compact ? 'text-sm' : 'text-3xl')}>Designing calm interfaces</h2>
-            <p className={cn('mt-1 text-muted-foreground', compact ? 'text-[9px]' : 'text-[13px]')}>By Priya Nair · {minutes} min read</p>
+            <p className={cn('font-semibold tracking-[0.06em] text-accent-blue-text uppercase', compact ? 'text-[8px]' : 'text-[11px]')}>{t('Product design')}</p>
+            <h2 className={cn('mt-1 font-semibold tracking-tight text-foreground', compact ? 'text-sm' : 'text-3xl')}>{t('Designing calm interfaces')}</h2>
+            <p className={cn('mt-1 text-muted-foreground', compact ? 'text-[9px]' : 'text-[13px]')}>{t('By Priya Nair · {minutes} min read', { minutes })}</p>
             {(compact ? ARTICLE.slice(0, 4) : ARTICLE).map((section) => (
               <section key={section.h} className={compact ? 'mt-3' : 'mt-8'}>
-                <h3 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-lg')}>{section.h}</h3>
+                <h3 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-lg')}>{t(section.h)}</h3>
                 {section.p.map((text) => (
-                  <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'mt-1 text-[9px]' : 'mt-3 text-[15px]')}>{text}</p>
+                  <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'mt-1 text-[9px]' : 'mt-3 text-[15px]')}>{t(text)}</p>
                 ))}
               </section>
             ))}
@@ -129,8 +133,14 @@ export default function ScrollProgressDemo({ config, variant, mode, step, size }
 
         {enhanced && !compact ? (
           <div className="flex shrink-0 items-center justify-between border-t border-border bg-muted/50 px-4 py-1.5 text-[11px] text-muted-foreground" data-demo="technique">
-            <span>Bar driven by: <b className="font-semibold text-foreground">{useCss ? 'CSS animation-timeline: scroll()' : 'JavaScript scroll position → transform: scaleX()'}</b></span>
-            <span className="tabular-nums">{percent}%</span>
+            <span>
+              {t.rich(
+                'Bar driven by: <b>{technique}</b>',
+                { b: (children) => <b className="font-semibold text-foreground">{children}</b> },
+                { technique: useCss ? 'CSS animation-timeline: scroll()' : t('JavaScript scroll position → transform: scaleX()') },
+              )}
+            </span>
+            <span className="tabular-nums">{t('{percent}%', { percent })}</span>
           </div>
         ) : null}
       </div>

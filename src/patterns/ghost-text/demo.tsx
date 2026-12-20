@@ -7,16 +7,26 @@ import type { DemoProps } from '@/registry/types'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { GhostTextConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Scripted "model": the completion that belongs to the text before the caret. No network, no model. */
 const RULES: Array<{ prefix: string; completion: string }> = [
   { prefix: 'Thanks for the revised proposal. ', completion: 'I reviewed it with the team and we have two small questions about the timeline.' },
+  // The script types "Could ", pauses for this one, consumes "you " from it and breaks it with "share".
+  { prefix: 'Could ', completion: 'you send the updated schedule by Friday so we can plan the review?' },
   { prefix: 'Could you ', completion: 'send the updated schedule by Friday so we can plan the review?' },
   { prefix: 'Could you share ', completion: 'the updated schedule by Friday so we can plan the review?' },
 ]
 export const INITIAL_BODY = 'Hi Maya,\n\nThanks for the revised proposal. '
 const INITIAL_COMPACT = 'Thanks for the revised proposal. '
-const suggest = (value: string) => RULES.find((rule) => value.endsWith(rule.prefix))?.completion ?? null
+/** The rules match the text in the current language, so the German demo suggests German continuations. */
+const suggest = (value: string) => {
+  const rule = RULES.find((entry) => value.endsWith(t(entry.prefix)))
+  return rule ? t(rule.completion) : null
+}
 const nextWord = (text: string) => text.match(/^\s*\S+\s*/)?.[0] ?? text
 
 const FIELD = 'w-full px-3.5 py-3 text-[14px] leading-[1.65] whitespace-pre-wrap break-words'
@@ -31,8 +41,8 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
   const ghost = variant === 'enhanced'
   const timers = useDemoTimers()
   const hintId = useId()
-  const [value, setValue] = useState(compact ? INITIAL_COMPACT : INITIAL_BODY)
-  const [suggestion, setSuggestion] = useState<string | null>(() => suggest(compact ? INITIAL_COMPACT : INITIAL_BODY))
+  const [value, setValue] = useState(() => t(compact ? INITIAL_COMPACT : INITIAL_BODY))
+  const [suggestion, setSuggestion] = useState<string | null>(() => suggest(t(compact ? INITIAL_COMPACT : INITIAL_BODY)))
   const [focused, setFocused] = useState<'body' | 'send' | null>(null)
   const [announce, setAnnounce] = useState('')
   const keyboard = useRef(false)
@@ -51,7 +61,7 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
 
   const visible = suggestion !== null
   useEffect(() => {
-    setAnnounce(visible && ghost ? 'Suggestion available. Press Tab to accept.' : '')
+    setAnnounce(visible && ghost ? t('Suggestion available. Press Tab to accept.') : '')
   }, [visible, ghost])
 
   const accept = (text: string) => {
@@ -108,26 +118,26 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
         {!compact ? (
           <div className="hidden border-b border-border @min-[520px]:block [@container_demo_(max-height:520px)]:hidden">
             <div className="flex items-center gap-2 px-4 py-2.5">
-              <span className="text-[13px] font-semibold tracking-tight">New message</span>
-              <span className="ml-auto text-[11.5px] text-muted-foreground">Draft saved</span>
+              <span className="text-[13px] font-semibold tracking-tight">{t('New message')}</span>
+              <span className="ml-auto text-[11.5px] text-muted-foreground">{t('Draft saved')}</span>
             </div>
             <div className="flex items-center gap-3 border-t border-border px-4 py-2 text-[13px]">
-              <span className="w-12 text-muted-foreground">To</span>
+              <span className="w-12 text-muted-foreground">{t('To')}</span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[12.5px] font-medium">
-                <span aria-hidden className="grid size-4 place-items-center rounded-full bg-accent-blue/20 text-[9px] font-semibold text-accent-blue-text">MO</span>
-                Maya Okafor
+                <span aria-hidden className="grid size-4 place-items-center rounded-full bg-accent-blue/20 text-[9px] font-semibold text-accent-blue-text">{'MO'}</span>
+                {'Maya Okafor'}
               </span>
             </div>
             <div className="flex items-center gap-3 border-t border-border px-4 py-2 text-[13px]">
-              <span className="w-12 text-muted-foreground">Subject</span>
-              <span className="font-medium">Revised proposal timeline</span>
+              <span className="w-12 text-muted-foreground">{t('Subject')}</span>
+              <span className="font-medium">{t('Revised proposal timeline')}</span>
             </div>
           </div>
         ) : null}
         <div className={cn('items-center gap-2 border-b border-border px-3 py-1.5 text-[10.5px]', compact ? 'flex' : 'flex @min-[520px]:hidden [@container_demo_(max-height:520px)]:flex')}>
-            <span className="text-muted-foreground">To</span>
-            <span className="font-medium">Maya Okafor</span>
-            <span className="ml-auto text-muted-foreground">Revised proposal timeline</span>
+            <span className="text-muted-foreground">{t('To')}</span>
+            <span className="font-medium">{'Maya Okafor'}</span>
+            <span className="ml-auto text-muted-foreground">{t('Revised proposal timeline')}</span>
           </div>
 
         <div className={cn('relative', focused === 'body' && 'bg-background/60')}>
@@ -143,7 +153,7 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
             <textarea
               ref={bodyRef}
               data-demo="body"
-              aria-label="Message body"
+              aria-label={t('Message body')}
               aria-autocomplete={ghost ? 'inline' : undefined}
               aria-describedby={ghost ? hintId : undefined}
               spellCheck={false}
@@ -168,11 +178,11 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
             <div data-demo="panel" className={cn('mx-3 mb-3 flex items-start gap-2.5 rounded-xl border border-border bg-muted', compact ? 'p-2' : 'p-3')}>
               <SparklesIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
-                <div className={cn('font-medium text-muted-foreground', compact ? 'text-[9px]' : 'text-[11px]')}>Suggested continuation</div>
+                <div className={cn('font-medium text-muted-foreground', compact ? 'text-[9px]' : 'text-[11px]')}>{t('Suggested continuation')}</div>
                 <p className={cn('text-foreground', compact ? 'text-[10.5px] leading-[1.45]' : 'text-[13px] leading-[1.5]')}>{suggestion}</p>
               </div>
               <Button variant="outline" size={compact ? 'xs' : 'sm'} data-demo="insert" onClick={insertFromPanel}>
-                Insert
+                {t('Insert')}
               </Button>
             </div>
           ) : null}
@@ -184,23 +194,17 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
             data-demo="hint"
             className={cn(ghost && suggestion && config.showHint ? 'flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground' : 'sr-only', compact ? 'text-[10px]' : 'text-[12px]')}
           >
-            <span>
-              <Kbd>Tab</Kbd> to accept
-            </span>
+            <span>{t.rich('<k>Tab</k> to accept', { k: (children) => <Kbd>{children}</Kbd> })}</span>
             {config.wordAccept && !compact ? (
-              <span>
-                <Kbd>⌘→</Kbd> next word
-              </span>
+              <span>{t.rich('<k>⌘→</k> next word', { k: (children) => <Kbd>{children}</Kbd> })}</span>
             ) : null}
             {!compact ? (
-              <span>
-                <Kbd>Esc</Kbd> dismiss
-              </span>
+              <span>{t.rich('<k>Esc</k> dismiss', { k: (children) => <Kbd>{children}</Kbd> })}</span>
             ) : null}
           </span>
           {!(ghost && suggestion && config.showHint) && !compact ? (
             <span aria-hidden className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-              <PaperclipIcon className="size-3.5" /> Attach
+              <PaperclipIcon className="size-3.5" /> {t('Attach')}
             </span>
           ) : null}
           <Button
@@ -211,7 +215,7 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
             onFocus={() => setFocused('send')}
             onBlur={() => setFocused((f) => (f === 'send' ? null : f))}
           >
-            <SendIcon /> Send
+            <SendIcon /> {t('Send')}
           </Button>
         </div>
       </div>
@@ -230,7 +234,7 @@ export const script: ScriptFactory<GhostTextConfig> = (b, { config, variant, siz
     const intro = [b.pointer('mouse', { at: [0.85, 0.9] }), ...b.click(body, { moveDuration: 700 }), b.focus(body), b.wait(500)]
     const rest = [
       ...b.click('[data-demo="insert"]', { moveDuration: 800 }),
-      b.type(body, '\n\nCould you ', { perChar: 70 }),
+      b.type(body, t('\n\nCould you '), { perChar: 70 }),
       b.wait(pause),
       ...b.click('[data-demo="insert"]', { moveDuration: 800 }),
       b.wait(1000),
@@ -253,7 +257,7 @@ export const script: ScriptFactory<GhostTextConfig> = (b, { config, variant, siz
       b.focus(body),
       b.wait(500),
       b.key('Tab', { target: body }),
-      b.type(body, '\n\nCould ', { perChar: 60 }),
+      b.type(body, t('\n\nCould '), { perChar: 60 }),
       b.wait(pause),
       b.key('ArrowRight', { target: body, modifiers: ctrl }),
       b.wait(800),
@@ -273,14 +277,14 @@ export const script: ScriptFactory<GhostTextConfig> = (b, { config, variant, siz
     b.key('Tab', { target: body }),
     b.wait(500),
     b.caption('After a short pause in typing, a new suggestion appears'),
-    b.type(body, '\n\nCould ', { perChar: 80 }),
+    b.type(body, t('\n\nCould '), { perChar: 80 }),
     b.wait(pause),
     b.mark('Consume'),
     b.caption('Typing matching characters consumes the suggestion'),
-    b.type(body, 'you ', { perChar: 110 }),
+    b.type(body, t('you '), { perChar: 110 }),
     b.wait(500),
     b.caption('A character that does not match discards it'),
-    b.type(body, 'share ', { perChar: 110 }),
+    b.type(body, t('share '), { perChar: 110 }),
     b.wait(pause),
     b.mark('Word by word'),
     b.caption(config.wordAccept ? 'Ctrl or ⌘ + → accepts the next word' : 'Accepting is all-or-nothing in this configuration'),

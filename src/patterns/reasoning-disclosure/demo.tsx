@@ -6,6 +6,10 @@ import type { DemoProps, StepDefinition } from '@/registry/types'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { ReasoningDisclosureConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** Scripted work for a fictional policy assistant. The durations are scaled from the configuration. */
 export const STEPS = [
@@ -24,7 +28,11 @@ export const steps: StepDefinition[] = [
 ]
 
 export const durationsFor = (config: ReasoningDisclosureConfig, compact: boolean) => STEPS.map((s) => Math.round(s.weight * config.stepTime * (compact ? 0.45 : 1)))
-const seconds = (ms: number) => (ms / 1000).toFixed(1)
+/** One decimal as before (toFixed), with the decimal separator of the current language. */
+const seconds = (ms: number) => {
+  const [integer, decimal] = (ms / 1000).toFixed(1).split('.')
+  return t('{integer}.{decimal}', { integer, decimal })
+}
 
 export default function ReasoningDisclosureDemo({ config, mode, variant, step, size }: DemoProps<ReasoningDisclosureConfig>) {
   const compact = size === 'card'
@@ -55,7 +63,7 @@ export default function ReasoningDisclosureDemo({ config, mode, variant, step, s
     setPhase('working')
     setIndex(0)
     setExpanded(false)
-    setAnnounce(configRef.current && enhanced ? STEPS[0].working : 'Thinking…')
+    setAnnounce(configRef.current && enhanced ? t(STEPS[0].working) : t('Thinking…'))
     let at = 0
     times.forEach((ms, i) => {
       at += ms
@@ -63,10 +71,10 @@ export default function ReasoningDisclosureDemo({ config, mode, variant, step, s
         timers.after(at, () => {
           if (i === times.length - 1) {
             setPhase('done')
-            setAnnounce(`Worked for ${Math.max(1, Math.round(at / 1000))} seconds. Answer ready.`)
+            setAnnounce(t('Worked for {seconds} seconds. Answer ready.', { seconds: Math.max(1, Math.round(at / 1000)) }))
           } else {
             setIndex(i + 1)
-            if (enhanced) setAnnounce(STEPS[i + 1].working)
+            if (enhanced) setAnnounce(t(STEPS[i + 1].working))
           }
         }),
       )
@@ -105,14 +113,14 @@ export default function ReasoningDisclosureDemo({ config, mode, variant, step, s
                 : 'text-foreground',
             )}
           >
-            {STEPS[view.index].working}
+            {t(STEPS[view.index].working)}
           </span>
           <span className={cn('ml-auto tabular-nums text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[12px]')}>
-            Step {view.index + 1} of {STEPS.length}
+            {t('Step {step} of {total}', { step: view.index + 1, total: STEPS.length })}
           </span>
         </>
       ) : (
-        <span className={cn('text-muted-foreground', text)}>Thinking…</span>
+        <span className={cn('text-muted-foreground', text)}>{t('Thinking…')}</span>
       )}
     </div>
   ) : enhanced ? (
@@ -130,7 +138,7 @@ export default function ReasoningDisclosureDemo({ config, mode, variant, step, s
         )}
       >
         <CheckIcon className={cn('shrink-0 text-success', compact ? 'size-3' : 'size-4')} aria-hidden />
-        <span className={cn('font-medium', text)}>Worked for {seconds1} s</span>
+        <span className={cn('font-medium', text)}>{t('Worked for {seconds} s', { seconds: seconds1 })}</span>
         <ChevronRightIcon className={cn('ml-auto shrink-0 text-muted-foreground', compact ? 'size-3' : 'size-4', !reduced && 'transition-transform duration-200', view.expanded && 'rotate-90')} aria-hidden />
       </button>
       <div
@@ -144,10 +152,10 @@ export default function ReasoningDisclosureDemo({ config, mode, variant, step, s
               <li key={s.done} className={cn('relative', compact ? 'pb-1' : 'pb-2.5')}>
                 <span aria-hidden className={cn('absolute rounded-full bg-success', compact ? '-left-[15.5px] top-[5px] size-1.5' : '-left-[20.5px] top-[7px] size-2.5')} />
                 <div className="flex items-baseline gap-2">
-                  <span className={cn('font-medium', compact ? 'text-[10px]' : 'text-[13px]')}>{s.done}</span>
+                  <span className={cn('font-medium', compact ? 'text-[10px]' : 'text-[13px]')}>{t(s.done)}</span>
                   <span className={cn('ml-auto tabular-nums text-muted-foreground', compact ? 'text-[9px]' : 'text-[12px]')}>{seconds(durations[i])} s</span>
                 </div>
-                {!compact ? <div className="text-[12px] leading-[1.45] text-muted-foreground">{s.detail}</div> : null}
+                {!compact ? <div className="text-[12px] leading-[1.45] text-muted-foreground">{t(s.detail)}</div> : null}
               </li>
             ))}
           </ol>
@@ -165,19 +173,19 @@ export default function ReasoningDisclosureDemo({ config, mode, variant, step, s
               <span className="grid size-6 place-items-center rounded-md bg-accent-blue/15 text-accent-blue-text">
                 <SparklesIcon className="size-3.5" aria-hidden />
               </span>
-              <span className="text-[13px] font-semibold tracking-tight">Travel Assistant</span>
+              <span className="text-[13px] font-semibold tracking-tight">{t('Travel Assistant')}</span>
               <Button variant="ghost" size="sm" className="ml-auto" data-demo="rerun" onClick={run} disabled={isStep || working}>
-                <RotateCwIcon /> Run again
+                <RotateCwIcon /> {t('Run again')}
               </Button>
             </div>
             <div className="flex justify-end">
-              <p className="rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[13px]">{QUESTION}</p>
+              <p className="rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[13px]">{t(QUESTION)}</p>
             </div>
           </>
         ) : null}
         <div aria-busy={working}>{statusRow}</div>
         <p data-demo="answer" className={cn(text, compact ? 'min-h-[3.1em]' : 'min-h-[3.3em]', compact && view.expanded && 'hidden', 'transition-opacity', working ? 'opacity-0' : 'opacity-100', reduced ? 'duration-100' : 'duration-300')} aria-hidden={working}>
-          {ANSWER}
+          {t(ANSWER)}
         </p>
       </div>
       <div role="status" className="sr-only">

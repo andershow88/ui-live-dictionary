@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { ArrowDownIcon, CheckIcon, LoaderCircleIcon, RefreshCwIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useDemoApi, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
+import { capturePointer, releasePointer, screenScale, useDemoApi, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { PullToRefreshConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 /** The pull never exceeds this many pixels, however far the finger travels. */
 export const MAX_PULL = 150
@@ -66,7 +70,7 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
   const [announce, setAnnounce] = useState('')
   const [dragging, setDragging] = useState(false)
   const batch = useRef(0)
-  const live = useRef({ phase: 'idle' as typeof phase, offset: 0, armed: false, pulling: false, startY: 0, cancel: null as null | (() => void) })
+  const live = useRef({ phase: 'idle' as typeof phase, offset: 0, armed: false, pulling: false, startY: 0, scale: 1, cancel: null as null | (() => void) })
   const cfg = useRef(config)
   cfg.current = config
   const reducedRef = useRef(reduced)
@@ -97,7 +101,7 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
   const finishRefresh = async () => {
     const incoming = INCOMING[batch.current++ % INCOMING.length].map((p) => ({ ...p, id: nextId++, fresh: true }))
     const total = incoming.length * rowH
-    setAnnounce(`Feed refreshed. ${incoming.length} new posts.`)
+    setAnnounce(t.n(incoming.length, 'Feed refreshed. {count} new post.', 'Feed refreshed. {count} new posts.'))
     setPosts((previous) => [...incoming, ...previous.map((p) => ({ ...p, fresh: false }))])
     if (!pullable || reducedRef.current) {
       setReveal(null)
@@ -128,7 +132,7 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
   const startRefresh = async (fromPull: boolean) => {
     if (live.current.phase === 'loading' || live.current.phase === 'settling') return
     set('loading')
-    setAnnounce('Refreshing')
+    setAnnounce(t('Refreshing'))
     if (pullable) await animateOffset(fromPull ? hold : hold, 200)
     timers.after(cfg.current.loadMs, () => void finishRefresh())
   }
@@ -171,12 +175,14 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
     l.armed = true
     l.pulling = false
     l.startY = event.clientY
+    l.scale = screenScale(event.currentTarget)
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const l = live.current
     if (!l.armed) return
-    const dy = event.clientY - l.startY
+    // clientY is in screen pixels; the pull offset is in layout pixels (the stage may be shown scaled).
+    const dy = (event.clientY - l.startY) / l.scale
     if (!l.pulling) {
       if (dy < 2) return
       if ((scrollerRef.current?.scrollTop ?? 0) > 0) {
@@ -210,7 +216,7 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
   const loading = phase === 'loading'
   const ready = phase === 'ready'
   const showText = offset >= 34 || loading
-  const label = loading ? 'Refreshing…' : ready ? 'Release to refresh' : 'Pull to refresh'
+  const label = t(loading ? 'Refreshing…' : ready ? 'Release to refresh' : 'Pull to refresh')
   const freshCount = reveal?.count ?? 0
 
   const rows = (list: Post[]) =>
@@ -218,10 +224,10 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
       <div key={post.id} data-demo={post.fresh ? 'row-fresh' : 'row'} className="flex items-center gap-3 border-b border-separator px-4" style={{ height: rowH }}>
         <span className={cn('shrink-0 rounded-full', compact ? 'size-6' : 'size-8')} style={{ background: `linear-gradient(135deg, var(--chart-${(post.id % 5) + 1}), color-mix(in oklch, var(--chart-${((post.id + 2) % 5) + 1}) 65%, black))` }} aria-hidden />
         <div className="min-w-0 flex-1">
-          <div className={cn('truncate font-medium text-foreground', compact ? 'text-[11.5px]' : 'text-[13px]')}>{post.title}</div>
-          {!compact ? <div className="truncate text-[11.5px] text-muted-foreground">{post.meta}</div> : null}
+          <div className={cn('truncate font-medium text-foreground', compact ? 'text-[11.5px]' : 'text-[13px]')}>{t(post.title)}</div>
+          {!compact ? <div className="truncate text-[11.5px] text-muted-foreground">{t(post.meta)}</div> : null}
         </div>
-        {post.fresh ? <span className="shrink-0 rounded-full bg-accent-blue/15 px-1.5 text-[10px] font-semibold text-accent-blue-text">New</span> : null}
+        {post.fresh ? <span className="shrink-0 rounded-full bg-accent-blue/15 px-1.5 text-[10px] font-semibold text-accent-blue-text">{t('New')}</span> : null}
       </div>
     ))
 
@@ -232,11 +238,11 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
         className={cn('flex flex-col overflow-hidden border border-border bg-card shadow-[var(--shadow-md)]', compact ? 'h-[168px] w-[236px] rounded-xl' : 'h-[420px] w-[300px] rounded-[26px]')}
       >
         <div className={cn('flex shrink-0 items-center justify-between border-b border-separator px-4', compact ? 'h-8' : 'h-12')}>
-          <div className={cn('font-semibold', compact ? 'text-[12px]' : 'text-[14px]')}>Team feed</div>
+          <div className={cn('font-semibold', compact ? 'text-[12px]' : 'text-[14px]')}>{t('Team feed')}</div>
           <button
             type="button"
             data-demo="refresh"
-            aria-label="Refresh feed"
+            aria-label={t('Refresh feed')}
             aria-busy={loading || undefined}
             onClick={() => void startRefresh(false)}
             className={cn('inline-flex items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus', compact ? 'size-6' : 'size-8')}
@@ -268,7 +274,7 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
             data-demo="scroller"
             tabIndex={0}
             role="region"
-            aria-label="Team feed posts"
+            aria-label={t('Team feed posts')}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerEnd}
@@ -285,15 +291,15 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
       </div>
       {!compact && mode !== 'thumbnail' ? (
         <div className="hidden max-w-[220px] flex-col gap-2 text-[12.5px] leading-snug text-muted-foreground min-[820px]:flex" data-sim-ignore>
-          <div className="text-[11px] font-semibold tracking-[0.06em] uppercase">{pullable ? 'Pull indicator' : 'Refresh button only'}</div>
+          <div className="text-[11px] font-semibold tracking-[0.06em] uppercase">{t(pullable ? 'Pull indicator' : 'Refresh button only')}</div>
           {pullable ? (
             <>
-              <div>Threshold: {config.threshold} px of content offset.</div>
-              <div className="text-foreground tabular-nums">Offset now: {Math.round(offset)} px</div>
-              <div>Dragging with a mouse also works here. The Refresh button is the alternative for everyone else.</div>
+              <div>{t('Threshold: {threshold} px of content offset.', { threshold: config.threshold })}</div>
+              <div className="text-foreground tabular-nums">{t('Offset now: {offset} px', { offset: Math.round(offset) })}</div>
+              <div>{t('Dragging with a mouse also works here. The Refresh button is the alternative for everyone else.')}</div>
             </>
           ) : (
-            <div>Without a gesture, the only way to refresh is the button in the header.</div>
+            <div>{t('Without a gesture, the only way to refresh is the button in the header.')}</div>
           )}
         </div>
       ) : null}

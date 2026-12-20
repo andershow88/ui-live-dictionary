@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { CalendarClockIcon, KeyRoundIcon, KeyboardIcon, MoonIcon, SearchIcon, ShieldCheckIcon, UsersIcon, WebhookIcon, WifiOffIcon, ZapIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useLatest, useReducedMotionAlternative } from '@/engine'
+import { screenScale, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ScrollRevealConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 interface Feature {
   icon: LucideIcon
@@ -113,10 +117,12 @@ export default function ScrollRevealDemo({ config, variant, size }: DemoProps<Sc
           }
         }
         // Elements that become visible in the same callback are staggered in reading order.
+        // The 4 px row tolerance is in layout pixels; the rectangles are measured on screen.
+        const scale = screenScale(scroller)
         entering.sort((a, b) => {
           const ra = a.getBoundingClientRect()
           const rb = b.getBoundingClientRect()
-          return Math.abs(ra.top - rb.top) > 4 ? ra.top - rb.top : ra.left - rb.left
+          return Math.abs(ra.top - rb.top) / scale > 4 ? ra.top - rb.top : ra.left - rb.left
         })
         entering.forEach((target, index) => {
           shown.add(target)
@@ -141,7 +147,7 @@ export default function ScrollRevealDemo({ config, variant, size }: DemoProps<Sc
         data-demo="scroller"
         tabIndex={0}
         role="region"
-            aria-label="Release notes"
+            aria-label={t('Release notes')}
         className={cn(
           'relative size-full overflow-y-auto overscroll-contain rounded-xl bg-card shadow-[var(--ring-card)] outline-none focus-visible:ring-2 focus-visible:ring-focus',
           compact ? 'px-3 py-3' : 'px-8 py-7',
@@ -150,9 +156,9 @@ export default function ScrollRevealDemo({ config, variant, size }: DemoProps<Sc
         <div className={cn('mx-auto', compact ? 'max-w-none' : 'max-w-[680px]')}>
           <div data-reveal data-demo="item-header">
             <div className={cn(compact ? 'pb-2' : 'pb-6')}>
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">Meridian 4.2</div>
-              <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'mt-0.5 text-base' : 'mt-1 text-2xl')}>What’s new</h2>
-              {compact ? null : <p className="mt-1.5 max-w-[46ch] text-sm leading-relaxed text-muted-foreground">Ten improvements shipped this quarter, from faster builds to finer access control.</p>}
+              <div className="text-[11px] font-semibold tracking-[0.06em] text-accent-blue-text uppercase">{'Meridian 4.2'}</div>
+              <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'mt-0.5 text-base' : 'mt-1 text-2xl')}>{t('What’s new')}</h2>
+              {compact ? null : <p className="mt-1.5 max-w-[46ch] text-sm leading-relaxed text-muted-foreground">{t('Ten improvements shipped this quarter, from faster builds to finer access control.')}</p>}
             </div>
           </div>
           <div className={cn('grid grid-cols-2', compact ? 'gap-2' : 'gap-4')}>
@@ -165,8 +171,8 @@ export default function ScrollRevealDemo({ config, variant, size }: DemoProps<Sc
                       <Icon className={compact ? 'size-3.5' : 'size-[18px]'} />
                     </span>
                     <div className={compact ? 'min-w-0' : 'mt-3'}>
-                      <div className={cn('truncate font-medium text-foreground', compact ? 'text-[11px]' : 'text-sm')}>{feature.title}</div>
-                      {compact ? null : <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{feature.text}</p>}
+                      <div className={cn('truncate font-medium text-foreground', compact ? 'text-[11px]' : 'text-sm')}>{t(feature.title)}</div>
+                      {compact ? null : <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t(feature.text)}</p>}
                     </div>
                   </div>
                 </div>
@@ -175,15 +181,15 @@ export default function ScrollRevealDemo({ config, variant, size }: DemoProps<Sc
           </div>
           <div data-reveal data-demo="item-footer" className={compact ? 'mt-2' : 'mt-4'}>
             <div className={cn('flex items-center justify-between rounded-xl bg-accent-blue/10 text-accent-blue-text', compact ? 'p-2 text-[11px]' : 'p-4 text-sm')}>
-              <span className="font-medium">Ready to upgrade?</span>
-              <span className="font-semibold">Read the guide</span>
+              <span className="font-medium">{t('Ready to upgrade?')}</span>
+              <span className="font-semibold">{t('Read the guide')}</span>
             </div>
           </div>
         </div>
       </div>
       {compact || !enabled ? null : (
         <div className="pointer-events-none absolute top-7 right-7 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-medium text-background tabular-nums shadow-md" data-demo="counter">
-          Revealed {revealed} / {total}
+          {t('Revealed {revealed} / {total}', { revealed, total })}
         </div>
       )}
     </div>

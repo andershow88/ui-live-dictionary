@@ -2,11 +2,15 @@ import { useId, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent } from 'react'
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, ItalicIcon, LinkIcon, ListIcon, UnderlineIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { RovingTabindexConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Tool = { id: string; label: string; icon: LucideIcon; toggle: boolean }
 
@@ -94,7 +98,7 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
     const id = (event.target as HTMLElement).dataset.tool
     if (!id) return
     const index = tools.findIndex((tool) => tool.id === id)
-    if (event.target.matches(':focus-visible')) setModality(true)
+    if (showsFocus(event.target)) setModality(true)
     setFocused(id)
     if (index !== -1 && roving) {
       activeRef.current = index
@@ -148,11 +152,11 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
       <div className={cn('flex size-full flex-col overflow-hidden rounded-xl bg-card shadow-[var(--ring-card)]', compact ? 'gap-2 p-3' : 'gap-4 p-6')}>
         {compact ? null : (
           <div>
-            <label htmlFor={`${uid}-title`} className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Note title</label>
+            <label htmlFor={`${uid}-title`} className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Note title')}</label>
             <input
               id={`${uid}-title`}
               data-demo="title"
-              defaultValue="Release notes · December"
+              defaultValue={t('Release notes · December')}
               className={cn('mt-1.5 block h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none', focused === 'title' && showRing && 'outline-2 outline-offset-1 outline-solid outline-focus')}
             />
           </div>
@@ -161,7 +165,7 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
         <div className={compact ? '' : 'flex flex-col gap-1.5'}>
           <div
             role="toolbar"
-            aria-label="Text formatting"
+            aria-label={t('Text formatting')}
             aria-orientation="horizontal"
             data-demo="toolbar"
             onFocus={onToolbarFocus}
@@ -183,7 +187,7 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
                   data-tool={tool.id}
                   data-demo={`tool-${tool.id}`}
                   tabIndex={isActive ? 0 : -1}
-                  aria-label={tool.label}
+                  aria-label={t(tool.label)}
                   aria-pressed={tool.toggle ? Boolean(on) : undefined}
                   onClick={() => {
                     toggle(tool)
@@ -218,7 +222,7 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
               )
             })}
           </div>
-          {compact ? null : <div className="text-[11px] text-muted-foreground">Live <code className="font-mono">tabindex</code> value of each button</div>}
+          {compact ? null : <div className="text-[11px] text-muted-foreground">{t.rich('Live <code>tabindex</code> value of each button', { code: (children) => <code className="font-mono">{children}</code> })}</div>}
         </div>
 
         {(
@@ -226,7 +230,7 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
             <ul className={cn('leading-relaxed text-foreground', compact ? 'space-y-0.5 text-[10px]' : 'space-y-1.5 text-sm', pressed.list ? 'list-disc pl-5' : 'list-none')} style={{ textAlign: align }}>
               {(compact ? ['Faster exports for large reports.', 'New keyboard shortcuts.'] : ['Faster exports for reports above ten thousand rows.', 'New keyboard shortcuts for switching workspaces.']).map((line) => (
                 <li key={line} className={cn(pressed.bold && 'font-bold', pressed.italic && 'italic', pressed.underline && 'underline underline-offset-2')}>
-                  {line}
+                  {t(line)}
                 </li>
               ))}
             </ul>
@@ -235,11 +239,11 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
 
         <div className={cn('flex items-center justify-between gap-3', compact ? 'mt-auto' : '')}>
           <div className={cn('rounded-lg bg-muted px-2.5 py-1.5 tabular-nums', compact ? 'text-[10px]' : 'text-xs')} data-demo="counter">
-            <span className="text-muted-foreground">Tab stops in toolbar </span>
+            <span className="text-muted-foreground">{t('Tab stops in toolbar')} </span>
             <span className="font-semibold text-foreground">{tabStops}</span>
             {compact ? null : (
               <>
-                <span className="text-muted-foreground"> · Tab presses </span>
+                <span className="text-muted-foreground"> · {t('Tab presses')} </span>
                 <span className="font-semibold text-foreground" data-demo="presses">{presses}</span>
               </>
             )}
@@ -249,7 +253,7 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
             data-demo="share"
             className={cn('rounded-lg bg-accent-blue font-semibold text-white', compact ? 'px-2.5 py-1 text-[10px]' : 'px-4 py-2 text-[13px]', ring('share'))}
           >
-            Share
+            {t('Share')}
           </button>
         </div>
       </div>

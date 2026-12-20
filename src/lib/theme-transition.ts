@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom'
 import { useSettings, type ThemePreference } from '@/stores/settings'
+import { msg } from '@/i18n/core'
 
 /**
  * Theme changes for the application shell. A change of the effective theme is revealed as a circle that
@@ -17,7 +18,8 @@ export type ResolvedTheme = 'light' | 'dark'
 /** The single toggle cycles through the preferences in this order. */
 export const THEME_CYCLE: readonly ThemePreference[] = ['light', 'dark', 'system']
 
-export const THEME_LABELS: Record<ThemePreference, string> = { light: 'Light', dark: 'Dark', system: 'System' }
+/** English; translated where shown: `t(THEME_LABELS[theme])`. */
+export const THEME_LABELS: Record<ThemePreference, string> = { light: msg('Light'), dark: msg('Dark'), system: msg('System') }
 
 export function nextThemePreference(current: ThemePreference): ThemePreference {
   const index = THEME_CYCLE.indexOf(current)

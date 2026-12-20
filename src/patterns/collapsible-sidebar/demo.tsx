@@ -12,11 +12,15 @@ import {
   SettingsIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { layoutBox, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn, MOD } from '@/lib/utils'
 import type { CollapsibleSidebarConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Page = 'overview' | 'inbox' | 'reports' | 'settings' | 'q4' | 'brand' | 'mobile'
 
@@ -90,7 +94,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
   const sidebarWidth = hidden ? 0 : rail ? railWidth : expandedWidth
 
   const tipId = !enhanced || !collapsed || !config.tooltips ? null : (hoverId ?? (keyboard ? focusId : null))
-  const tipLabel = tipId ? (tipId === 'toggle' ? `Expand sidebar` : tipId === 'group' ? 'Projects' : (TITLES[tipId as Page] ?? tipId)) : null
+  const tipLabel = tipId ? (tipId === 'toggle' ? t('Expand sidebar') : tipId === 'group' ? t('Projects') : t(TITLES[tipId as Page] ?? tipId)) : null
 
   useLayoutEffect(() => {
     if (!tipId) {
@@ -100,9 +104,9 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
     const element = itemRefs.current.get(tipId)
     const root = rootRef.current
     if (!element || !root) return
-    const box = element.getBoundingClientRect()
-    const base = root.getBoundingClientRect()
-    setTip({ id: tipId, top: box.top - base.top + box.height / 2 })
+    // The tooltip's top is written in layout pixels; the stage may be shown scaled.
+    const box = layoutBox(element, root)
+    setTip({ id: tipId, top: box.top + box.height / 2 })
   }, [tipId, collapsed, groupOpen])
 
   const toggle = () => {
@@ -177,7 +181,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
           <span aria-hidden className={cn('absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-accent-blue transition-opacity', current ? 'opacity-100' : 'opacity-0')} style={transitionStyle} />
           <Icon className={iconClass} aria-hidden />
           <span className="min-w-0 flex-1 truncate whitespace-nowrap transition-opacity" style={{ ...labelStyle, opacity: rail ? 0 : 1 }}>
-            {item.label}
+            {t(item.label)}
           </span>
           {item.badge ? (
             <>
@@ -188,7 +192,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
               >
                 {item.badge}
               </span>
-              <span className="sr-only">{item.badge} unread</span>
+              <span className="sr-only">{t('{count} unread', { count: item.badge })}</span>
               <span aria-hidden className={cn('absolute top-1.5 size-2 rounded-full bg-accent-blue ring-2 ring-sidebar transition-opacity', compact ? 'left-[22px]' : 'left-[28px]', rail ? 'opacity-100' : 'opacity-0')} style={labelStyle} />
             </>
           ) : null}
@@ -211,10 +215,10 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
           M
         </span>
         <span className={cn('truncate font-semibold tracking-tight whitespace-nowrap transition-opacity', compact ? 'text-[12px]' : 'text-[14px]')} style={{ ...labelStyle, opacity: rail ? 0 : 1 }}>
-          Meridian
+          {'Meridian'}
         </span>
       </div>
-      <nav aria-label="Main" className="min-h-0 flex-1 overflow-hidden px-2">
+      <nav aria-label={t('Main')} className="min-h-0 flex-1 overflow-hidden px-2">
         <ul className="flex flex-col gap-0.5">
           {TOP.map(renderItem)}
           {compact ? null : (
@@ -234,7 +238,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
             >
               <FolderKanbanIcon className={iconClass} aria-hidden />
               <span className="min-w-0 flex-1 truncate whitespace-nowrap transition-opacity" style={{ ...labelStyle, opacity: rail ? 0 : 1 }}>
-                Projects
+                {t('Projects')}
               </span>
               <ChevronDownIcon className={cn('mr-2 size-3.5 transition-[transform,opacity]', groupOpen && !rail && 'rotate-180', rail && 'opacity-0')} style={labelStyle} aria-hidden />
             </button>
@@ -266,7 +270,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
                         )}
                       >
                         <span aria-hidden className={cn('absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-accent-blue transition-opacity', current ? 'opacity-100' : 'opacity-0')} />
-                        {project.label}
+                        {t(project.label)}
                       </a>
                     </li>
                   )
@@ -289,7 +293,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
               data-demo="toggle"
               aria-expanded={!collapsed}
               aria-controls={`${uid}-sidebar`}
-              aria-label={rail ? 'Expand sidebar' : undefined}
+              aria-label={rail ? t('Expand sidebar') : undefined}
               onClick={toggle}
               onPointerEnter={() => setHoverId('toggle')}
               onPointerLeave={() => setHoverId((value) => (value === 'toggle' ? null : value))}
@@ -299,7 +303,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
             >
               {rail ? <PanelLeftOpenIcon className={iconClass} aria-hidden /> : <PanelLeftCloseIcon className={iconClass} aria-hidden />}
               <span className="min-w-0 flex-1 truncate whitespace-nowrap transition-opacity" style={{ ...labelStyle, opacity: rail ? 0 : 1 }}>
-                {rail ? 'Expand' : 'Collapse'}
+                {rail ? t('Expand') : t('Collapse')}
               </span>
               {compact ? null : (
                 <span className="mr-2 text-[11px] text-tertiary transition-opacity" style={{ ...labelStyle, opacity: rail ? 0 : 1 }} aria-hidden>
@@ -325,7 +329,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
             data-demo="hamburger"
             aria-expanded={menuOpen}
             aria-controls={`${uid}-sidebar`}
-            aria-label="Menu"
+            aria-label={t('Menu')}
             onClick={() => setMenuOpen((value) => !value)}
             className="grid size-8 place-items-center rounded-lg text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
@@ -333,23 +337,23 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
           </button>
         )}
         <h2 className={cn('font-semibold tracking-tight', compact ? 'text-[12.5px]' : 'text-[16px]')} data-demo="title">
-          {TITLES[active]}
+          {t(TITLES[active])}
         </h2>
       </header>
       <div key={active} className={cn('min-h-0 flex-1 overflow-hidden', compact ? 'p-3' : 'p-5 @max-[559px]/demo:p-3', !reducedMotion || duration === 0 ? 'animate-fade-in' : '')}>
         <div className={cn('grid grid-cols-3', compact ? 'gap-2' : 'gap-3 @max-[559px]/demo:gap-2')}>
           {stats.map(([label, value]) => (
             <div key={label} className={cn('min-w-0 rounded-xl bg-muted/60', compact ? 'px-2 py-1.5' : 'px-3.5 py-3 @max-[559px]/demo:px-2.5 @max-[559px]/demo:py-2')}>
-              <div className={cn('truncate text-muted-foreground', compact ? 'text-[10px]' : 'text-[12px] @max-[559px]/demo:text-[11px] @max-[559px]/demo:leading-tight @max-[559px]/demo:whitespace-normal')}>{label}</div>
-              <div className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-[14px]' : 'text-[22px]')}>{value}</div>
+              <div className={cn('truncate text-muted-foreground', compact ? 'text-[10px]' : 'text-[12px] @max-[559px]/demo:text-[11px] @max-[559px]/demo:leading-tight @max-[559px]/demo:whitespace-normal')}>{t(label)}</div>
+              <div className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-[14px]' : 'text-[22px]')}>{t(value)}</div>
             </div>
           ))}
         </div>
         <ul className={cn('divide-y divide-separator', compact ? 'mt-1.5' : 'mt-4')}>
           {rows.slice(0, compact ? 2 : 3).map(([label, meta]) => (
             <li key={label} className={cn('flex items-center justify-between gap-3', compact ? 'h-7 text-[11px]' : 'h-11 text-[13px] @max-[559px]/demo:text-[12.5px] @max-[559px]/demo:leading-tight')}>
-              <span className="min-w-0 truncate @max-[559px]/demo:line-clamp-2 @max-[559px]/demo:whitespace-normal">{label}</span>
-              <span className="shrink-0 text-muted-foreground">{meta}</span>
+              <span className="min-w-0 truncate @max-[559px]/demo:line-clamp-2 @max-[559px]/demo:whitespace-normal">{t(label)}</span>
+              <span className="shrink-0 text-muted-foreground">{t(meta)}</span>
             </li>
           ))}
         </ul>

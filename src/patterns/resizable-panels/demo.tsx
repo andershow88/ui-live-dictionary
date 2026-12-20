@@ -1,11 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { ChevronRightIcon, FileCodeIcon, FileJsonIcon, FileTextIcon, FolderOpenIcon, GlobeIcon } from 'lucide-react'
-import { capturePointer, releasePointer, useReducedMotionAlternative } from '@/engine'
+import { capturePointer, releasePointer, screenScale, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { ResizablePanelsConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Side = 'left' | 'right'
 
@@ -29,19 +33,23 @@ const FILES = [
 
 const CODE: Array<ReactNode> = [
   <>
-    <span className="text-accent-blue-text">import</span> {'{ useState }'} <span className="text-accent-blue-text">from</span> 'react'
+    <span className="text-accent-blue-text">{'import'}</span> {'{ useState }'} <span className="text-accent-blue-text">{'from'}</span>
+    {" 'react'"}
   </>,
   '',
   <>
-    <span className="text-accent-blue-text">export function</span> Greeting() {'{'}
+    <span className="text-accent-blue-text">{'export function'}</span>
+    {' Greeting() '}
+    {'{'}
   </>,
   <>
     {'  '}
-    <span className="text-accent-blue-text">const</span> [name] = useState('Aria')
+    <span className="text-accent-blue-text">{'const'}</span>
+    {" [name] = useState('Aria')"}
   </>,
   <>
     {'  '}
-    <span className="text-accent-blue-text">return</span> {'<h1>Hello, {name}</h1>'}
+    <span className="text-accent-blue-text">{'return'}</span> {'<h1>Hello, {name}</h1>'}
   </>,
   '}',
 ]
@@ -65,7 +73,7 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
   const [hot, setHot] = useState<Side | null>(null)
   const [focused, setFocused] = useState<Side | null>(null)
   const [keyboard, setKeyboard] = useState(false)
-  const drag = useRef<{ side: Side; startX: number; startSize: number; moved: boolean } | null>(null)
+  const drag = useRef<{ side: Side; startX: number; startSize: number; scale: number; moved: boolean } | null>(null)
 
   useLayoutEffect(() => {
     const node = frameRef.current
@@ -126,14 +134,15 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>, side: Side) => {
     if (event.button !== 0 || !enhanced) return
     capturePointer(event)
-    drag.current = { side, startX: event.clientX, startSize: sizesRef.current[side], moved: false }
+    drag.current = { side, startX: event.clientX, startSize: sizesRef.current[side], scale: screenScale(frameRef.current), moved: false }
     setDragging(side)
     setKeyboard(false)
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d) return
-    const delta = (event.clientX - d.startX) * (d.side === 'left' ? 1 : -1)
+    // clientX is in screen pixels; the pane widths are layout pixels (the stage may be shown scaled).
+    const delta = ((event.clientX - d.startX) / d.scale) * (d.side === 'left' ? 1 : -1)
     if (Math.abs(delta) > 2) d.moved = true
     apply(d.side, resolve(d.side, d.startSize + delta, other(d.side)))
   }
@@ -177,6 +186,7 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
   const instant = dragging !== null || reduced || !enhanced || config.duration === 0
   const widthTransition = instant ? 'none' : `width ${config.duration}ms cubic-bezier(0.22, 1, 0.36, 1)`
   const names: Record<Side, string> = { left: 'Explorer', right: 'Preview' }
+  const resizeLabels: Record<Side, string> = { left: 'Resize explorer', right: 'Resize preview' }
   const panelId: Record<Side, string> = { left: `${base}-left`, right: `${base}-right` }
 
   const separator = (side: Side) => {
@@ -195,12 +205,12 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label={`Resize ${names[side].toLowerCase()}`}
+        aria-label={t(resizeLabels[side])}
         aria-controls={panelId[side]}
         aria-valuenow={pct(position)}
         aria-valuemin={pct(side === 'left' ? (collapseBelow > 0 ? 0 : min) : width - max)}
         aria-valuemax={pct(side === 'left' ? max : collapseBelow > 0 ? width : width - min)}
-        aria-valuetext={collapsed ? `${names[side]} collapsed` : `${names[side]} ${Math.round(current)} pixels wide`}
+        aria-valuetext={collapsed ? t('{pane} collapsed', { pane: t(names[side]) }) : t('{pane} {size} pixels wide', { pane: t(names[side]), size: Math.round(current) })}
         tabIndex={compact ? -1 : 0}
         data-demo={`sep-${side}`}
         data-state={active ? 'dragging' : hot === side ? 'hot' : 'idle'}
@@ -214,7 +224,7 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
         onKeyDown={(event) => onKeyDown(event, side)}
         onFocus={(event) => {
           setFocused(side)
-          if (event.currentTarget.matches(':focus-visible')) setKeyboard(true)
+          if (showsFocus(event.currentTarget)) setKeyboard(true)
         }}
         onBlur={() => setFocused((value) => (value === side ? null : value))}
         className="group relative z-10 flex shrink-0 touch-none cursor-col-resize items-stretch justify-center outline-none select-none"
@@ -234,7 +244,7 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
         ) : null}
         {config.showSizes && (active || showRing) ? (
           <span className={cn('pointer-events-none absolute top-10 z-20 rounded-md bg-foreground px-1.5 py-0.5 text-[10.5px] font-semibold whitespace-nowrap text-background tabular-nums', collapsed ? (side === 'left' ? 'left-0.5' : 'right-0.5') : 'left-1/2 -translate-x-1/2')} data-demo="size-badge">
-            {collapsed ? 'Collapsed' : `${Math.round(current)} px`}
+            {collapsed ? t('Collapsed') : `${Math.round(current)} px`}
           </span>
         ) : null}
       </div>
@@ -253,14 +263,14 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
         data-demo="frame"
         className={cn('flex w-full overflow-hidden border border-border bg-card shadow-md', compact ? 'h-[128px] max-w-[290px] rounded-lg' : 'h-[330px] max-w-[880px] rounded-xl')}
       >
-        <section id={panelId.left} aria-label="File explorer" data-demo="panel-left" className={cn(panelClasses, 'border-r-0')} style={{ width: fixed.left, transition: widthTransition }}>
+        <section id={panelId.left} aria-label={t('File explorer')} data-demo="panel-left" className={cn(panelClasses, 'border-r-0')} style={{ width: fixed.left, transition: widthTransition }}>
           <div className="h-full" style={{ minWidth: compact ? 50 : 140 }}>
             <div className={cn('flex items-center text-muted-foreground', compact ? 'h-5 px-2 text-[8px]' : 'h-9 px-3 text-[11px]')}>
-              <span className="font-semibold tracking-[0.06em] uppercase">Explorer</span>
+              <span className="font-semibold tracking-[0.06em] uppercase">{t('Explorer')}</span>
             </div>
             <div className={cn('flex items-center gap-1.5 font-medium text-foreground', compact ? 'mx-1 h-4 px-1 text-[9px]' : 'mx-2.5 h-7 px-1.5 text-[12.5px]')}>
               <FolderOpenIcon className={compact ? 'size-2.5' : 'size-3.5'} aria-hidden />
-              src
+              {'src'}
             </div>
             <ul className={cn('m-0 list-none p-0', compact ? 'mx-1' : 'mx-2.5')}>
               {(compact ? FILES.slice(0, 3) : FILES).map((file) => (
@@ -285,9 +295,9 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
 
         {separator('left')}
 
-        <section data-demo="panel-editor" aria-label="Editor" className="relative min-w-0 flex-1 overflow-hidden bg-card">
+        <section data-demo="panel-editor" aria-label={t('Editor')} className="relative min-w-0 flex-1 overflow-hidden bg-card">
           <div className={cn('flex items-center border-b border-border text-muted-foreground', compact ? 'h-5 px-2 text-[8.5px]' : 'h-9 px-3 text-[12px]')}>
-            <span className={cn('rounded-md bg-muted px-2 py-0.5 font-medium text-foreground', compact && 'px-1 text-[8.5px]')}>Greeting.tsx</span>
+            <span className={cn('rounded-md bg-muted px-2 py-0.5 font-medium text-foreground', compact && 'px-1 text-[8.5px]')}>{'Greeting.tsx'}</span>
           </div>
           <pre className={cn('m-0 overflow-hidden font-mono text-foreground', compact ? 'p-1.5 text-[8px] leading-[12px]' : 'p-3 text-[12.5px] leading-6')}>
             {(compact ? CODE.slice(0, 5) : CODE).map((line, index) => (
@@ -299,9 +309,9 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
           </pre>
           {!compact ? (
             <div className="absolute inset-x-0 bottom-0 flex h-7 items-center justify-between gap-3 border-t border-border bg-card px-3 text-[11px] @max-[559px]/demo:px-2 text-muted-foreground tabular-nums">
-              <span className="truncate @max-[559px]/demo:hidden">TypeScript React</span>
+              <span className="truncate @max-[559px]/demo:hidden">{'TypeScript React'}</span>
               <span data-demo="readout" className="shrink-0 whitespace-nowrap @max-[559px]/demo:text-[10px]">
-                Explorer {Math.round(fixed.left)} px · Preview {Math.round(fixed.right)} px
+                {t('Explorer {left} px · Preview {right} px', { left: Math.round(fixed.left), right: Math.round(fixed.right) })}
               </span>
             </div>
           ) : null}
@@ -309,16 +319,16 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
 
         {separator('right')}
 
-        <section id={panelId.right} aria-label="Preview" data-demo="panel-right" className={panelClasses} style={{ width: fixed.right, transition: widthTransition }}>
+        <section id={panelId.right} aria-label={t('Preview')} data-demo="panel-right" className={panelClasses} style={{ width: fixed.right, transition: widthTransition }}>
           <div className="h-full" style={{ minWidth: compact ? 60 : L === LIMITS.narrow ? 100 : 180 }}>
             <div className={cn('flex items-center gap-1.5 border-b border-border text-muted-foreground', compact ? 'h-5 px-1.5 text-[8px]' : 'h-9 px-3 text-[11.5px]')}>
               <GlobeIcon className={compact ? 'size-2.5' : 'size-3.5'} aria-hidden />
-              <span className="truncate rounded-full bg-muted px-2 py-0.5">localhost:5173</span>
+              <span className="truncate rounded-full bg-muted px-2 py-0.5">{'localhost:5173'}</span>
             </div>
             <div className={compact ? 'p-2' : 'p-5'}>
               <div className={cn('rounded-lg border border-border bg-background', compact ? 'p-1.5' : 'p-4')}>
-                <div className={cn('font-semibold whitespace-nowrap text-foreground', compact ? 'text-[9px]' : 'text-[16px]')}>Hello, Aria</div>
-                <div className={cn('text-muted-foreground @min-[560px]/demo:whitespace-nowrap', compact ? 'mt-0.5 text-[7.5px]' : 'mt-1 text-[12px]')}>Welcome back to Aurora.</div>
+                <div className={cn('font-semibold whitespace-nowrap text-foreground', compact ? 'text-[9px]' : 'text-[16px]')}>{'Hello, Aria'}</div>
+                <div className={cn('text-muted-foreground @min-[560px]/demo:whitespace-nowrap', compact ? 'mt-0.5 text-[7.5px]' : 'mt-1 text-[12px]')}>{t('Welcome back to Aurora.')}</div>
               </div>
             </div>
           </div>
@@ -326,7 +336,9 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
       </div>
       {!compact ? (
         <p className="text-center text-xs text-muted-foreground">
-          {enhanced ? 'Drag a separator, focus it and use the arrow keys, press Enter to collapse or restore, double-click to reset.' : 'Fixed columns: nothing can be resized, so content that needs more room is simply clipped.'}
+          {enhanced
+            ? t('Drag a separator, focus it and use the arrow keys, press Enter to collapse or restore, double-click to reset.')
+            : t('Fixed columns: nothing can be resized, so content that needs more room is simply clipped.')}
         </p>
       ) : null}
     </div>

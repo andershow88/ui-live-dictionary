@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { StickyNavigationConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const LINKS = ['Overview', 'Activity', 'Analytics', 'Settings']
 const METRICS = [
@@ -86,7 +90,7 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
   return (
     <div className={cn('relative size-full', compact ? 'p-2' : 'p-4')}>
       <div className="relative size-full overflow-hidden rounded-xl bg-card shadow-[var(--ring-card)]">
-        <div data-demo="scroller" tabIndex={0} role="region" aria-label="Dashboard content" onScroll={onScroll} className="size-full overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+        <div data-demo="scroller" tabIndex={0} role="region" aria-label={t('Dashboard content')} onScroll={onScroll} className="size-full overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
           <header
             data-demo="header"
             data-state={hiddenNow ? 'hidden' : 'visible'}
@@ -117,9 +121,9 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
                 <span className={cn('flex items-center justify-center rounded-lg transition-[width,height] ease-out', translucent && !scrolled ? 'bg-white/20 text-white' : 'bg-foreground text-background', condenses && condensed ? 'size-6' : compact ? 'size-6' : 'size-8')} style={{ transitionDuration: `${reduced ? 0 : duration}ms` }}>
                   <HexagonIcon className={condenses && condensed ? 'size-3.5' : 'size-4'} />
                 </span>
-                {compact ? null : <span className={cn('@max-[559px]/demo:hidden font-semibold tracking-tight transition-colors', translucent && !scrolled ? 'text-white' : 'text-foreground', condenses && condensed ? 'text-[13px]' : 'text-sm')}>Northwind</span>}
+                {compact ? null : <span className={cn('@max-[559px]/demo:hidden font-semibold tracking-tight transition-colors', translucent && !scrolled ? 'text-white' : 'text-foreground', condenses && condensed ? 'text-[13px]' : 'text-sm')}>{'Northwind'}</span>}
               </div>
-              <nav aria-label="Primary" className="flex items-center gap-0.5">
+              <nav aria-label={t('Primary')} className="flex items-center gap-0.5">
                 {(compact ? LINKS.slice(0, 3) : LINKS).map((link) => (
                   <button
                     key={link}
@@ -134,21 +138,21 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
                         : active === link ? 'bg-muted text-foreground' : 'text-muted-foreground',
                     )}
                   >
-                    {link}
+                    {t(link)}
                   </button>
                 ))}
               </nav>
               <div className="flex items-center gap-2">
                 {compact ? null : <SearchIcon className={cn('size-4 @max-[559px]/demo:hidden', translucent && !scrolled ? 'text-white/80' : 'text-muted-foreground')} />}
-                <span className={cn('flex items-center justify-center rounded-full bg-accent-blue font-semibold text-white', compact ? 'size-5 text-[9px]' : 'size-7 text-[11px]')}>AK</span>
+                <span className={cn('flex items-center justify-center rounded-full bg-accent-blue font-semibold text-white', compact ? 'size-5 text-[9px]' : 'size-7 text-[11px]')}>{'AK'}</span>
               </div>
             </div>
           </header>
 
           <div className={cn('bg-accent-blue text-white', compact ? 'px-3 pt-4 pb-5' : 'px-8 pt-12 pb-10', translucent && (compact ? 'pt-[72px]' : 'pt-[104px]'))}>
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-white/70 uppercase">December report</div>
-            <h2 className={cn('mt-1 font-semibold tracking-tight', compact ? 'text-base' : 'text-3xl')}>Insights that keep up with you</h2>
-            {compact ? null : <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-white/80">Usage, activity and requests across every workspace, refreshed as they happen.</p>}
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-white/70 uppercase">{t('December report')}</div>
+            <h2 className={cn('mt-1 font-semibold tracking-tight', compact ? 'text-base' : 'text-3xl')}>{t('Insights that keep up with you')}</h2>
+            {compact ? null : <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-white/80">{t('Usage, activity and requests across every workspace, refreshed as they happen.')}</p>}
           </div>
 
           <div className={cn('mx-auto space-y-5', compact ? 'p-3' : 'max-w-[720px] space-y-8 px-8 py-8')}>
@@ -156,33 +160,33 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
               {METRICS.map((metric) => (
                 <div key={metric.label} className={cn('rounded-xl bg-background shadow-[var(--ring-card)]', compact ? 'p-2' : 'p-4')}>
                   <div className={cn('rounded-full', metric.tone, compact ? 'mb-1 h-1 w-6' : 'mb-3 h-1.5 w-8')} />
-                  <div className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{metric.label}</div>
-                  <div className={cn('font-semibold tracking-tight text-foreground tabular-nums', compact ? 'text-xs' : 'text-xl')}>{metric.value}</div>
+                  <div className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{t(metric.label)}</div>
+                  <div className={cn('font-semibold tracking-tight text-foreground tabular-nums', compact ? 'text-xs' : 'text-xl')}>{t(metric.value)}</div>
                 </div>
               ))}
             </div>
             <section>
-              <h3 className={cn('font-semibold text-foreground', compact ? 'text-xs' : 'text-base')}>Recent activity</h3>
+              <h3 className={cn('font-semibold text-foreground', compact ? 'text-xs' : 'text-base')}>{t('Recent activity')}</h3>
               <ul className={cn('mt-2 divide-y divide-border rounded-xl bg-background shadow-[var(--ring-card)]')}>
                 {ACTIVITY.map((item) => (
                   <li key={item.who} className={cn('flex items-center gap-3', compact ? 'p-2' : 'px-4 py-3')}>
                     <span className={cn('shrink-0 rounded-full', item.tone, compact ? 'size-5' : 'size-8')} />
                     <span className={cn('min-w-0 flex-1 truncate text-foreground', compact ? 'text-[10px]' : 'text-sm')}>
-                      <span className="font-medium">{item.who}</span> <span className="text-muted-foreground">{item.what}</span>
+                      <span className="font-medium">{item.who}</span> <span className="text-muted-foreground">{t(item.what)}</span>
                     </span>
-                    <span className={cn('text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-xs')}>{item.when}</span>
+                    <span className={cn('text-muted-foreground tabular-nums', compact ? 'text-[9px]' : 'text-xs')}>{t(item.when)}</span>
                   </li>
                 ))}
               </ul>
             </section>
             <section className="space-y-3">
-              <h3 className={cn('font-semibold text-foreground', compact ? 'text-xs' : 'text-base')}>Summary</h3>
+              <h3 className={cn('font-semibold text-foreground', compact ? 'text-xs' : 'text-base')}>{t('Summary')}</h3>
               {PARAGRAPHS.map((text) => (
-                <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'text-[10px]' : 'text-sm')}>{text}</p>
+                <p key={text} className={cn('leading-relaxed text-muted-foreground', compact ? 'text-[10px]' : 'text-sm')}>{t(text)}</p>
               ))}
             </section>
             <section className={cn('rounded-xl bg-muted text-muted-foreground', compact ? 'p-2 text-[10px]' : 'p-5 text-sm')}>
-              End of report. Scroll back up to navigate between sections.
+              {t('End of report. Scroll back up to navigate between sections.')}
             </section>
           </div>
         </div>
@@ -190,7 +194,7 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
       {compact || !sticky ? null : (
         <div className="pointer-events-none absolute bottom-8 left-8 flex items-center gap-1.5 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-medium text-background shadow-md" data-demo="status">
           {direction === 'up' ? <ArrowUpIcon className="size-3" /> : direction === 'down' ? <ArrowDownIcon className="size-3" /> : <span className="size-3" />}
-          {direction ? (direction === 'up' ? 'Scrolling up' : 'Scrolling down') : 'At rest'} · header {hiddenNow ? 'hidden' : 'visible'}
+          {direction ? (direction === 'up' ? t('Scrolling up') : t('Scrolling down')) : t('At rest')} · {hiddenNow ? t('header hidden') : t('header visible')}
         </div>
       )}
     </div>

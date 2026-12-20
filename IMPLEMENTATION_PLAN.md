@@ -22,11 +22,14 @@ src/
 │   ├── preview/         DemoStage (canvas, shield, overlay, animation sync), demo/docs module loaders
 │   └── glossary/        GlossaryTerm tooltip + term demos
 ├── features/            library, inspector, search, command-palette, quick-look, compare, collections,
-│                        settings, about, learn, glossary, motion-lab, docs (RichText), shortcuts
+│                        settings, about, learn, glossary, motion-lab, docs (RichText), shortcuts, assistant
 ├── content/glossary/    glossary entries (93)
+├── i18n/                translator (English is the key), German texts, number and date formats, coverage tests
 ├── stores/              zustand: settings (persisted), library (persisted), filters (URL), ui (ephemeral)
-├── lib/                 storage, clipboard, highlight, shortcuts, view transitions, utils
+├── lib/                 storage, clipboard, highlight, shortcuts, view transitions, calendar (day arithmetic), utils
 └── styles/tokens.css    ecosystem design tokens (see DESIGN_SYSTEM.md)
+server/assistant/        the Assistant's local server part (a Vite plugin on the dev and preview servers):
+                         guard, credentials, request validation and relay, pattern requests, scripted mock
 ```
 
 ### Key decisions
@@ -74,3 +77,29 @@ src/
 8. ✅ Additions (2026-12-19) — a list of ten interaction names checked against the library: pattern 106
    Floating Label (the one that was missing), an Underline sweep treatment in Hover Feedback, and an exit fade
    plus search keywords for Faceted Filters. FLIP offsets now account for the stage zoom (`screenScale`).
+9. ✅ Languages, stability, date patterns and the Assistant (third session, 2026-12-19) — the whole application
+   in English and German with a switch in the sidebar (`docs/I18N.md`); a search field that owns its text, with
+   the address following once typing pauses; card previews that scale to their card; eight date and time
+   patterns (107–114) on a shared day arithmetic (`src/lib/calendar.ts`); the Assistant, the one part that
+   talks to an external service, through a local server part that keeps the API key out of the browser
+   (`docs/ARCHITECTURE.md` § Assistant); a secrets check before every commit (`npm run check:secrets`). Engine:
+   every position of a demonstration is measured from the demo root, so a page that scrolls during playback no
+   longer makes scripted presses miss, and presses reach the part of a stage that is scrolled out of view.
+10. ✅ Statistics of the Assistant (third session, 2026-12-19) — the local server part counts every request it
+    sends to the API in a ledger of numbers outside the repository (never a message, an image or the key), and
+    Assistant → Statistics shows requests, tokens and estimated cost for any period: key figures against the
+    period before, cost and requests as line charts, tokens as a stacked bar chart, breakdowns by model,
+    thinking mode and conversation, outcomes, a monthly budget, the list of requests, CSV and JSON export.
+    The charts are the application's own SVG components with a table view and keyboard reading
+    (`docs/ARCHITECTURE.md` § Statistics).
+11. ✅ Final verification (third session, 2026-12-20) — complete runs of every check in both browsers. They found
+    one accessibility finding in a new pattern and, through a test that failed only under load, a class of old
+    defects: what the script of a demonstration did was taken for the person's input by the application around
+    it (menus and popovers closed by themselves, Quick Look closed with the demo's Escape, shortcuts stopped,
+    the keyboard focus was taken from a field). Following that class to its end showed its other half: what the
+    person did was taken for part of the demonstration (a click on Loop blurred the field a script was typing
+    into), and a demonstration whose focus was emulated skipped steps, because the demo's own `focus()` did
+    nothing there (37 of 114 patterns showed other states than with the real focus). The engine now decides who
+    gets the real focus, emulates a complete one for everybody else, and keeps the person's focus changes from a
+    demo that is being driven. Corrected in the engine and the shell, each with tests
+    (`PROGRESS.md` § Final verification, `docs/ARCHITECTURE.md` § Pointer simulation, The focus of a demonstration).

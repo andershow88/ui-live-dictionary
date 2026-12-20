@@ -2,6 +2,8 @@ import * as React from 'react'
 import { Popover as PopoverPrimitive, Select as SelectPrimitive, Switch as SwitchPrimitive, Slider as SliderPrimitive } from 'radix-ui'
 import { CheckIcon, ChevronDownIcon, SearchIcon, XIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ignoreScriptedEscape } from '@/lib/shortcuts'
+import { useT } from '@/i18n'
 
 /* ——— Input ——— */
 
@@ -34,6 +36,7 @@ export const SearchField = React.forwardRef<
   HTMLInputElement,
   Omit<React.ComponentProps<'input'>, 'onChange'> & { value: string; onValueChange: (value: string) => void; trailing?: React.ReactNode; containerClassName?: string }
 >(function SearchField({ value, onValueChange, trailing, className, containerClassName, ...props }, ref) {
+  const t = useT()
   return (
     <div className={cn('group/search relative flex items-center', containerClassName)}>
       <SearchIcon className="pointer-events-none absolute left-2.5 size-4 text-tertiary transition-colors group-focus-within/search:text-muted-foreground" aria-hidden />
@@ -54,7 +57,7 @@ export const SearchField = React.forwardRef<
             type="button"
             onClick={() => onValueChange('')}
             className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="Clear search"
+            aria-label={t('Clear search')}
           >
             <XIcon className="size-3.5" />
           </button>
@@ -133,6 +136,7 @@ export function Select({
           position="popper"
           sideOffset={4}
           collisionPadding={8}
+          onEscapeKeyDown={ignoreScriptedEscape()}
           className={cn(
             'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-xl border bg-popover p-1 text-popover-foreground shadow-popover duration-150 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
             className,
@@ -177,6 +181,7 @@ export function PopoverContent({ className, sideOffset = 6, align = 'start', ...
           className,
         )}
         {...props}
+        onEscapeKeyDown={ignoreScriptedEscape(props.onEscapeKeyDown)}
       />
     </PopoverPrimitive.Portal>
   )

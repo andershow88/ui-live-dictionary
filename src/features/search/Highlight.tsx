@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
+import { useLanguage } from '@/i18n'
 import { highlightSegments } from './search'
 
-/** Renders text with the words that match the current query highlighted (spec §12). */
+/** Renders text with the words that match the current query highlighted (spec §12), in the application language. */
 export function Highlight({ text, query }: { text: string; query: string }) {
-  const segments = useMemo(() => (query.trim() ? highlightSegments(text, query) : null), [text, query])
+  const language = useLanguage()
+  const segments = useMemo(() => (query.trim() ? highlightSegments(text, query, language) : null), [text, query, language])
   if (!segments) return <>{text}</>
   return (
     <>

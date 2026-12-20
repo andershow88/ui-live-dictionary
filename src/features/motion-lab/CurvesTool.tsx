@@ -3,8 +3,9 @@ import { CopyButton } from '@/components/ui/misc'
 import { Input } from '@/components/ui/controls'
 import { cubicBezier } from '@/engine/animation/easing'
 import { settlingTime, solveSpring } from '@/engine/animation/spring'
+import { msg, useT } from '@/i18n'
 import { clamp } from '@/lib/utils'
-import { Chip, Panel, PanelTitle, Param, Plot, Rail, SERIES_COLORS, ToolIntro, TransportBar, fmt, sample, useTimeline } from './shared'
+import { Chip, Panel, PanelTitle, Param, Plot, Rail, SERIES_COLORS, ToolIntro, TransportBar, fmtDisplay, sample, useTimeline } from './shared'
 
 type Bez = [number, number, number, number]
 
@@ -22,9 +23,9 @@ interface System {
 }
 
 const SPRING_PRESETS = [
-  { label: 'Balanced', k: 170, c: 26, m: 1 },
-  { label: 'Snappy', k: 600, c: 45, m: 1 },
-  { label: 'Bouncy', k: 300, c: 12, m: 1 },
+  { label: msg('Balanced'), k: 170, c: 26, m: 1 },
+  { label: msg('Snappy'), k: 600, c: 45, m: 1 },
+  { label: msg('Bouncy'), k: 300, c: 12, m: 1 },
 ] as const
 
 export function CurvesTool() {
@@ -36,6 +37,7 @@ export function CurvesTool() {
   const [tau, setTau] = React.useState(220)
   const [loop, setLoop] = React.useState(true)
   const [speed, setSpeed] = React.useState(1)
+  const t = useT()
 
   const systems = React.useMemo<System[]>(() => {
     const easeOut = cubicBezier(0, 0, 0.58, 1)
@@ -47,17 +49,17 @@ export function CurvesTool() {
     const decayNorm = 1 - Math.exp(-decayEnd / tau)
     const D = duration
     return [
-      { id: 'ease-out', label: 'CSS Ease Out', kind: 'Duration-based', color: SERIES_COLORS[0], at: (t) => easeOut(clamp(t / D, 0, 1)), end: D, css: `${D}ms ease-out`, interrupt: 'A new transition starts from the current value. The old velocity is not carried over.' },
-      { id: 'bezier', label: 'Custom cubic-bezier', kind: 'Duration-based', color: SERIES_COLORS[1], at: (t) => custom(clamp(t / D, 0, 1)), end: D, css: `${D}ms cubic-bezier(${bez.map((n) => Number(n.toFixed(2))).join(', ')})`, interrupt: 'A new transition starts from the current value with the curve\'s own initial velocity.' },
-      { id: 'spring', label: 'Spring physics', kind: 'Physics-based', color: SERIES_COLORS[2], at: (t) => solve(t / 1000).position, end: springEnd, interrupt: 'Position and velocity carry over to the new target, so motion stays continuous.' },
-      { id: 'linear', label: 'Linear interpolation', kind: 'Duration-based', color: SERIES_COLORS[3], at: (t) => clamp(t / D, 0, 1), end: D, css: `${D}ms linear`, interrupt: 'Constant speed, so it starts and stops abruptly. A new transition restarts at full speed.' },
-      { id: 'inertia', label: 'Inertial motion', kind: 'Physics-based', color: SERIES_COLORS[4], at: (t) => (1 - Math.exp(-Math.min(t, decayEnd) / tau)) / decayNorm, end: decayEnd, interrupt: 'Velocity carries over; the decay simply continues from the current speed.' },
+      { id: 'ease-out', label: 'CSS Ease Out', kind: msg('Duration-based'), color: SERIES_COLORS[0], at: (ms) => easeOut(clamp(ms / D, 0, 1)), end: D, css: `${D}ms ease-out`, interrupt: msg('A new transition starts from the current value. The old velocity is not carried over.') },
+      { id: 'bezier', label: msg('Custom cubic-bezier'), kind: msg('Duration-based'), color: SERIES_COLORS[1], at: (ms) => custom(clamp(ms / D, 0, 1)), end: D, css: `${D}ms cubic-bezier(${bez.map((n) => Number(n.toFixed(2))).join(', ')})`, interrupt: msg('A new transition starts from the current value with the curve\'s own initial velocity.') },
+      { id: 'spring', label: msg('Spring physics'), kind: msg('Physics-based'), color: SERIES_COLORS[2], at: (ms) => solve(ms / 1000).position, end: springEnd, interrupt: msg('Position and velocity carry over to the new target, so motion stays continuous.') },
+      { id: 'linear', label: msg('Linear interpolation'), kind: msg('Duration-based'), color: SERIES_COLORS[3], at: (ms) => clamp(ms / D, 0, 1), end: D, css: `${D}ms linear`, interrupt: msg('Constant speed, so it starts and stops abruptly. A new transition restarts at full speed.') },
+      { id: 'inertia', label: msg('Inertial motion'), kind: msg('Physics-based'), color: SERIES_COLORS[4], at: (ms) => (1 - Math.exp(-Math.min(ms, decayEnd) / tau)) / decayNorm, end: decayEnd, interrupt: msg('Velocity carries over; the decay simply continues from the current speed.') },
     ]
   }, [duration, bez, k, c, m, tau])
 
   const T = Math.max(...systems.map((s) => s.end))
   const timeline = useTimeline({ duration: T, loop, speed, hold: 800 })
-  const t = timeline.time
+  const now = timeline.time
   const velocity = (s: System, at: number) => ((s.at(at + 0.5) - s.at(Math.max(0, at - 0.5))) / (at < 0.5 ? at + 0.5 : 1)) * 1000
   const vMax = Math.max(...systems.map((s) => Math.max(...sample((x) => velocity(s, x), 0, T, 120).map((p) => p[1]))))
   const vStep = [0.5, 1, 2, 5, 10, 20].find((n) => n >= vMax / 3) ?? 20
@@ -69,27 +71,28 @@ export function CurvesTool() {
 
   return (
     <div>
-      <ToolIntro title="Animation curve comparison">
-        Five animation systems move the same element between the same start and end positions. Duration-based systems are told how long to take. Physics-based
-        systems are told which forces act, and their duration emerges. Watch the end of each curve in the velocity chart.
+      <ToolIntro title={t('Animation curve comparison')}>
+        {t(
+          'Five animation systems move the same element between the same start and end positions. Duration-based systems are told how long to take. Physics-based systems are told which forces act, and their duration emerges. Watch the end of each curve in the velocity chart.',
+        )}
       </ToolIntro>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
         <div className="flex min-w-0 flex-col gap-4">
           <Panel>
-            <PanelTitle>Same motion, five systems</PanelTitle>
+            <PanelTitle>{t('Same motion, five systems')}</PanelTitle>
             <div className="space-y-1">
               {systems.map((s) => (
                 <div key={s.id} className="grid grid-cols-[150px_minmax(0,1fr)_76px] items-center gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} />
-                      <span className="truncate text-[13px] font-medium">{s.label}</span>
+                      <span className="truncate text-[13px] font-medium">{t(s.label)}</span>
                     </div>
-                    <div className="pl-4 text-[11px] text-muted-foreground">{s.kind}</div>
+                    <div className="pl-4 text-[11px] text-muted-foreground">{t(s.kind)}</div>
                   </div>
-                  <Rail value={s.at(t)} color={s.color} />
-                  <span className="text-right font-mono text-xs text-muted-foreground tabular-nums">{Math.round(s.end)} ms</span>
+                  <Rail value={s.at(now)} color={s.color} />
+                  <span className="text-right font-mono text-xs text-muted-foreground tabular-nums">{`${Math.round(s.end)} ms`}</span>
                 </div>
               ))}
             </div>
@@ -98,7 +101,7 @@ export function CurvesTool() {
 
           <div className="grid gap-4 xl:grid-cols-2">
             <Panel>
-              <PanelTitle>Position over time</PanelTitle>
+              <PanelTitle>{t('Position over time')}</PanelTitle>
               <Plot
                 width={440}
                 height={260}
@@ -107,22 +110,22 @@ export function CurvesTool() {
                 xTicks={ticks}
                 yTicks={[0, 0.5, 1]}
                 xFormat={(v) => `${v}`}
-                xLabel="time (ms)"
-                yLabel="progress"
-                label="Position over time for all five systems"
-                cursorX={t}
+                xLabel={t('time (ms)')}
+                yLabel={t('progress')}
+                label={t('Position over time for all five systems')}
+                cursorX={now}
                 series={systems.map((s) => ({ id: s.id, color: s.color, points: sample(s.at, 0, T, 240), width: 2 }))}
                 over={({ sx, sy }) => (
                   <g>
                     {systems.map((s) => (
-                      <circle key={s.id} cx={sx(t)} cy={sy(s.at(t))} r={3.5} fill={s.color} stroke="var(--card)" strokeWidth={1.5} />
+                      <circle key={s.id} cx={sx(now)} cy={sy(s.at(now))} r={3.5} fill={s.color} stroke="var(--card)" strokeWidth={1.5} />
                     ))}
                   </g>
                 )}
               />
             </Panel>
             <Panel>
-              <PanelTitle>Velocity over time</PanelTitle>
+              <PanelTitle>{t('Velocity over time')}</PanelTitle>
               <Plot
                 width={440}
                 height={260}
@@ -131,26 +134,26 @@ export function CurvesTool() {
                 xTicks={ticks}
                 yTicks={vTicks}
                 xFormat={(v) => `${v}`}
-                yFormat={(v) => fmt(v, 1)}
-                xLabel="time (ms)"
-                yLabel="velocity (distances / s)"
-                label="Velocity over time for all five systems"
-                cursorX={t}
+                yFormat={(v) => fmtDisplay(v, 1)}
+                xLabel={t('time (ms)')}
+                yLabel={t('velocity (distances / s)')}
+                label={t('Velocity over time for all five systems')}
+                cursorX={now}
                 series={systems.map((s) => ({ id: s.id, color: s.color, points: sample((x) => velocity(s, x), 0, T, 240), width: 2 }))}
               />
             </Panel>
           </div>
 
           <Panel>
-            <PanelTitle>What happens when the target changes mid-motion</PanelTitle>
+            <PanelTitle>{t('What happens when the target changes mid-motion')}</PanelTitle>
             <div className="divide-y">
               {systems.map((s) => (
                 <div key={s.id} className="grid gap-1 py-2 text-[13px] first:pt-0 last:pb-0 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-3">
                   <span className="flex items-center gap-2 font-medium">
                     <span className="size-2 rounded-full" style={{ background: s.color }} />
-                    {s.label}
+                    {t(s.label)}
                   </span>
-                  <span className="text-muted-foreground">{s.interrupt}</span>
+                  <span className="text-muted-foreground">{t(s.interrupt)}</span>
                 </div>
               ))}
             </div>
@@ -159,11 +162,11 @@ export function CurvesTool() {
 
         <div className="flex min-w-0 flex-col gap-4">
           <Panel>
-            <PanelTitle>Parameters</PanelTitle>
+            <PanelTitle>{t('Parameters')}</PanelTitle>
             <div className="space-y-4">
-              <Param label="Duration (CSS / bezier / linear)" value={duration} min={100} max={2000} step={10} unit=" ms" onChange={setDuration} />
+              <Param label={t('Duration (CSS / bezier / linear)')} value={duration} min={100} max={2000} step={10} unit=" ms" onChange={setDuration} />
               <div>
-                <div className="mb-1.5 text-[13px] font-medium">Custom cubic-bezier</div>
+                <div className="mb-1.5 text-[13px] font-medium">{t('Custom cubic-bezier')}</div>
                 <div className="grid grid-cols-4 gap-2">
                   {['x1', 'y1', 'x2', 'y2'].map((name, i) => (
                     <label key={name} className="space-y-1">
@@ -188,44 +191,58 @@ export function CurvesTool() {
               </div>
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[13px] font-medium">Spring</span>
+                  <span className="text-[13px] font-medium">{t('Spring')}</span>
                   <div className="flex gap-1">
                     {SPRING_PRESETS.map((p) => (
                       <Chip key={p.label} className="h-6 px-2 text-xs" active={k === p.k && c === p.c && m === p.m} onClick={() => { setK(p.k); setC(p.c); setM(p.m) }}>
-                        {p.label}
+                        {t(p.label)}
                       </Chip>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-3">
-                  <Param label="Stiffness" value={k} min={20} max={1000} onChange={setK} />
-                  <Param label="Damping" value={c} min={1} max={100} onChange={setC} />
-                  <Param label="Mass" value={m} min={0.2} max={5} step={0.1} digits={1} onChange={setM} />
+                  <Param label={t('Stiffness')} value={k} min={20} max={1000} onChange={setK} />
+                  <Param label={t('Damping')} value={c} min={1} max={100} onChange={setC} />
+                  <Param label={t('Mass')} value={m} min={0.2} max={5} step={0.1} digits={1} onChange={setM} />
                 </div>
               </div>
-              <Param label="Inertia time constant τ" value={tau} min={60} max={800} unit=" ms" hint="The remaining distance shrinks by a factor of e every τ. Motion ends below 0.5 % of the distance." onChange={setTau} />
+              <Param
+                label={t('Inertia time constant τ')}
+                value={tau}
+                min={60}
+                max={800}
+                unit=" ms"
+                hint={t('The remaining distance shrinks by a factor of e every τ. Motion ends below 0.5 % of the distance.')}
+                onChange={setTau}
+              />
             </div>
           </Panel>
           <Panel>
-            <PanelTitle>Duration-based vs physics-based</PanelTitle>
+            <PanelTitle>{t('Duration-based vs physics-based')}</PanelTitle>
             <div className="space-y-3 text-[13px] leading-relaxed">
               <p>
-                <span className="font-medium">Duration-based.</span> You choose the start, the end and how long it takes. A curve (easing) turns elapsed time into
-                progress. The result is predictable and easy to coordinate, but the curve knows nothing about what the element was doing before.
+                {t.rich(
+                  '<b>Duration-based.</b> You choose the start, the end and how long it takes. A curve (easing) turns elapsed time into progress. The result is predictable and easy to coordinate, but the curve knows nothing about what the element was doing before.',
+                  { b: (children) => <span className="font-medium">{children}</span> },
+                )}
               </p>
               <p>
-                <span className="font-medium">Physics-based.</span> You choose forces (stiffness, damping, mass) and an initial velocity. Duration is an outcome, not an
-                input. Because state includes velocity, interrupting and retargeting stays continuous, which is why springs suit gestures and interruptible UI.
+                {t.rich(
+                  '<b>Physics-based.</b> You choose forces (stiffness, damping, mass) and an initial velocity. Duration is an outcome, not an input. Because state includes velocity, interrupting and retargeting stays continuous, which is why springs suit gestures and interruptible UI.',
+                  { b: (children) => <span className="font-medium">{children}</span> },
+                )}
               </p>
               <p className="text-muted-foreground">
-                Inertial motion is the same idea without a target spring: speed decays exponentially, here tuned so the element stops at the shared end position.
+                {t(
+                  'Inertial motion is the same idea without a target spring: speed decays exponentially, here tuned so the element stops at the shared end position.',
+                )}
               </p>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {systems
                 .filter((s) => s.css)
                 .map((s) => (
-                  <CopyButton key={s.id} text={`transition: transform ${s.css};`} size="xs" variant="outline" label={`Copy ${s.label}`} />
+                  <CopyButton key={s.id} text={`transition: transform ${s.css};`} size="xs" variant="outline" label={t('Copy {name}', { name: t(s.label) })} />
                 ))}
             </div>
           </Panel>

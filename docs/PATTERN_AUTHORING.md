@@ -8,13 +8,19 @@ Scaffold a new pattern: `npm run pattern:create -- "Elastic Dropdown"`.
 
 ```
 src/patterns/<slug>/
-├── index.ts    metadata, taxonomy, configuration schema, defaults, presets (eagerly loaded — keep it light)
-├── demo.tsx    default export: demo component · `script` (automatic demonstration) · optional `steps`
-└── docs.ts     named exports: documentation · implementation(config) · prompt(config) · optional css(config)
+├── index.ts      metadata, taxonomy, configuration schema, defaults, presets (eagerly loaded — keep it light)
+├── demo.tsx      default export: demo component · `script` (automatic demonstration) · optional `steps` · `t`
+├── docs.ts       named exports: documentation · implementation(config) · prompt(config) · optional css(config)
+├── index.de.ts   German metadata
+├── demo.de.ts    German texts of the demonstration
+└── docs.de.ts    German documentation, example explanations and AI prompt
 ```
 
 `demo.tsx` and `docs.ts` are lazy chunks. Never import them from `index.ts` except through
 `demo: () => import('./demo')` / `docs: () => import('./docs')`.
+
+English is written first and is the source; the three German files translate it and are required (the tests
+fail without them). Section 4 and [I18N.md](I18N.md) describe them.
 
 ---
 
@@ -72,7 +78,7 @@ export const steps: StepDefinition[] = [ … ]   // only when supports.stepThrou
 - `mode` — `'automatic' | 'manual' | 'step' | 'thumbnail'`.
 - `variant` — `'enhanced'` (the pattern) or `'baseline'` (the "without / abrupt / poor" version for comparison).
 - `step` — Step Through index (render that stage when `mode === 'step'`).
-- `size` — `'card'` (library card preview, ~320×190 px, non-interactive) or `'stage'` (inspector canvas, ~600–1000 × 420–560 px; in Compare two stages sit side by side down to **480 × 400 px** each). Every stage layout must work from 480 × 400 px up — no clipped controls, no overlapping content; use `@container` queries on the `demo` container (width and height) to drop secondary text or compact the layout. Card previews must be legible and informative **while idle**. Hide secondary chrome in card size.
+- `size` — `'card'` (library card preview, ~320×190 px, non-interactive) or `'stage'` (inspector canvas, ~600–1000 × 420–560 px; in Compare two stages sit side by side down to **480 × 400 px** each). Every stage layout must work from 480 × 400 px up — no clipped controls, no overlapping content; use `@container` queries on the `demo` container (width and height) to drop secondary text or compact the layout. Those two sizes are guaranteed: a stage smaller than 480 × 400 px (a phone, Quick Look in a short window) shows the 480 × 400 layout scaled down as a whole, and a card smaller than 300 × 187 px (compact density, a list row) does the same with the card layout, so a demo never has to cope with less (`STAGE_LAYOUT` and `CARD_LAYOUT` in `DemoStage.tsx`). The responsive preview is the exception: there the demo is laid out at the chosen viewport size and has to respond to it. A scaled stage is also why a demo never writes a distance measured on screen (`getBoundingClientRect()`, `clientX`/`clientY`) straight into a style or compares it with a pixel constant: take boxes from `layoutBox(element, root)` and pointer positions from `layoutPoint(event, root)` (both in layout pixels, from `@/engine`), and divide a distance between two pointer positions by `screenScale(root)`. Ratios of two screen measurements need no conversion. Check a demo that measures anything at zoom 50 % and 150 % (canvas toolbar). Card previews must be legible and informative **while idle**. Hide secondary chrome in card size.
 
 The component fills its container (`className="relative flex size-full …"`). The container is a CSS
 size container named `demo`, so `@container` queries work for responsive demos.
@@ -84,6 +90,16 @@ Example data: `Design System.fig`, `Monthly Report.pdf`, `Product Roadmap.md`, `
 notifications `Changes saved successfully`, `Your export is ready`, `Update available`, `Connection restored`;
 metrics `Monthly Usage`, `Active Sessions`, `API Requests`, `Storage Used`, `Remaining Balance`;
 navigation `Overview`, `Activity`, `Analytics`, `Settings`.
+
+Every text the demo shows goes through its translator: `export const t = demoText({ de })` at the top of
+`demo.tsx`, then `t('Send update')`, `t('{done} of {total} done', { done, total })`, `t.n(…)`, `t.rich(…)`.
+The English text is the key of the German catalogue in `demo.de.ts` (section 4).
+
+**Dates and times.** A demo never reads the real clock (`new Date()`, `Date.now()`): it would look different
+every day and could not be tested. Use `src/lib/calendar.ts`: whole days as numbers (`dayIndex`, `dayParts`,
+`addMonths`, `startOfWeek`, `monthWeeks`, `isoWeek`, `isoDate`, …) and `DEMO_TODAY`, which is Friday,
+18 December 2026 in every date demo. Month and weekday names are texts like any other: English literals in
+the demo, translated where they are shown, inside one sentence per date format ([I18N.md](I18N.md#dates-in-demonstrations)).
 
 ### Styling
 - Tailwind classes with the semantic tokens: `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`,
@@ -198,7 +214,13 @@ export const script: ScriptFactory<MyConfig> = (b, { config, size }) => [
 ```
 
 Targets: selector string, `{ selector, anchor: [fx, fy], offset: [px, py], index }`, `{ at: [fx, fy] }` (fractions of
-the demo), `{ point: { x, y } }` (px in the demo) or `(root) => Element | Point`.
+the demo), `{ point: { x, y } }` (px in the demo) or `(root) => Element | Point`. Pixel values written in a script
+(`offset`, `point`, the distances of `dragBy` and `swipe`) are layout pixels, the unit of the demo's own styles and
+constants; the engine converts them where the stage is shown scaled. A `Point` returned by a target function is
+different: it is measured on screen from the top-left corner of the demo root, never from the window, so a function
+that computes a point from `getBoundingClientRect()` subtracts the root's own rectangle
+(`rect.left - root.getBoundingClientRect().left`) and converts nothing, or simply returns the element. The page may
+scroll while a demonstration plays; positions in the demo do not change.
 
 **Presses must land.** `click`, `tap`, `rightClick`, `press`, `dragFromTo` and `swipe` check that the element under
 the pointer belongs to the element they name. If it is covered, missing, not rendered, hidden from the simulator or
@@ -218,11 +240,47 @@ browser's order: positive `tabindex` first, then document order; disabled, `iner
 are skipped, and a radio group is one stop (its checked radio). `shift: true` goes backwards; `to` names the
 element when the demo knows where focus must land. Focus never leaves the demo (the order wraps around).
 
-**Showing focus in scripted demos.** Focus moved by a script is programmatic, so browsers may not match
-`:focus-visible`. Demos that teach keyboard behaviour therefore draw their focus ring from state: track the input
-modality (keyboard after `keydown`, pointer after `pointerdown`) and the focused element, and render the ring for
-the keyboard case. Real Tab presses must produce the same ring. Scripted Enter and Space likewise have no default
-action: activate on `!event.isTrusted` Enter/Space in the handler and leave trusted keys to the native click.
+**Showing focus in scripted demos.** A focus that a script moves is programmatic, and for somebody who uses the
+pointer a browser shows such a focus (`:focus-visible`) only on what is typed into: a text field, a `textarea`,
+a `select`, editable content. A button, a link, a checkbox, a slider or an element with `tabindex` that a script
+focuses gets no ring from the browser, whatever had the focus before. Demos that teach keyboard behaviour
+therefore draw their focus ring from state: track the input modality (keyboard after `keydown`, pointer after
+`pointerdown`) and the focused element, and render the ring for the keyboard case. Real Tab presses must produce
+the same ring. Scripted Enter and Space likewise have no default action: activate on `!event.isTrusted`
+Enter/Space in the handler and leave trusted keys to the native click.
+
+**Real and emulated focus.** A script takes the real keyboard focus only for somebody who used the pointer last.
+In a card preview, in Quick Look, in the second stage of a comparison, for somebody who works with the keyboard
+and in any stage while the person's focus is in use (it is in a field outside the demo, a menu, a select, a
+popover or a dialog of the application is open, the window is in the background) the demo root is `inert` and
+the focus of the demonstration is emulated. A demonstration must run and look the same with either, and the
+engine does its part: inside such a demo `element.focus()` and `element.blur()` move the emulated focus with the
+events and the order of a real one, the `focus:`, `focus-visible:` and `focus-within:` variants (and their
+`group-`/`peer-` forms) style the element that has it, and while a script drives a demo a click of the person
+elsewhere does not blur the demo's field. A stage can change between real and emulated focus in the middle of a
+run without the demo hearing of it. What a demo has to do:
+
+- Ask `focusWithin(container)` from `@/engine` for the focused element, never `document.activeElement`: that
+  knows nothing of an emulated focus.
+- Ask `showsFocus(element)` from `@/engine` whether a focus is shown, never
+  `element.matches(':focus-visible')`.
+- Do not tell a real focus event from an emulated one (`isTrusted`) to decide what to show: a run that looks one
+  way in the inspector and another way in a card is a defect. Decide by what moved the focus instead (inline
+  editing shows the focus that its own Enter returns to the value).
+- Write focus styles with the Tailwind variants. A selector written by hand (`:focus` in a style block, an
+  arbitrary variant such as `[&:focus]:`) answers the real focus only.
+- Never move the focus when the demo mounts: a demo at rest is an ordinary part of the page, and the focus is the
+  reader's. An effect that reacts to a change (moves the focus, announces something, plays a transition) must
+  not rely on a "mounted" flag to skip its first run. React runs the effects of a mount twice in development,
+  and the flag is set by then: compare with the value the effect saw last. The pattern contract mounts every
+  demo in strict mode and fails when one has taken the focus, or shows other text than the same demo mounted
+  without strict mode.
+
+`src/registry/focus-conventions.test.ts` reads the source of every demo and fails on the first, second and
+fourth point.
+
+The text cursor and the highlight of selected text exist with the real focus only; a demo cannot rely on them
+to show where the focus is.
 
 "What to Notice" (`b.notice`) annotations: 2–4 per stage script, placed at the moment the effect is visible.
 Captions describe *what happens*; notices explain *what to look at*. In `size === 'card'` keep the script short
@@ -276,17 +334,41 @@ illustrative code, not "a CSS property".
 
 ---
 
-## 4. Quality bar
+## 4. The German files
+
+[I18N.md](I18N.md) has the details, the German style and the list of terms. In short:
+
+- **`index.de.ts`** default-exports `definePatternTranslation({ … })`: the texts of `index.ts`, addressed by
+  the same parameter keys, option values, preset ids and related slugs. Set `name` only when German has its
+  own established term (Accordion → Akkordeon); otherwise the English name stays and a German description
+  goes into `aliases`, where the search finds it. Never coin a German name.
+- **`demo.de.ts`** default-exports the catalogue of the demonstration (`English text → German text`),
+  including captions, notices, chapter marks and Step Through texts, and exports `keep` for what is shown
+  identically in both languages (names, file names, code, computed values).
+- **`docs.de.ts`** exports `documentation` (everything except `references`), `implementation(config)` (the
+  explanation and notes of each example by id; the code is shared) and `prompt(config)`. Every list has the
+  same number of entries in the same order as in `docs.ts`.
+
+German texts in a card preview have to fit the same space as the English ones: prefer the short word, and
+check the card in both languages.
+
+---
+
+## 5. Quality bar
 
 - Typecheck: `npx tsc -p tsconfig.app.json --noEmit` must pass.
 - Tests: `npm test` runs the pattern contract for every pattern (metadata, schema, presets, URL keys,
   documentation, config-driven code and prompt, scripts for every size and variant, and mounting in
-  stage, card and baseline form). Add behaviour tests to `<slug>.test.tsx` with `renderDemo()` from
+  stage, card and baseline form: in strict mode, without taking the focus, and with the same text as
+  without strict mode). Add behaviour tests to `<slug>.test.tsx` with `renderDemo()` from
   `@/tests/pattern-contract` (options: `size`, `variant`, `config`, `reducedMotion`).
+- Languages: `I18N_PATTERNS=<slug> npx vitest run src/i18n/patterns.test.tsx` checks that the German files
+  match the English ones and that the German demonstration shows no untranslated text;
+  `npx vitest run src/features/search` checks that every name and other name finds the pattern in both languages.
 - End-to-end: `npx playwright test tests/e2e/patterns.spec.ts tests/e2e/cards.spec.ts tests/e2e/a11y.spec.ts`
   plays the automatic demo to the end, exercises manual mode and the card preview, and runs axe on the demo.
 - Visual check: open `http://127.0.0.1:<port>/__harness/<slug>` (dev server: `npm run dev`) — renders the stage and
   card sizes with Play / Reset / Manual controls; verify automatic playback, manual interaction, baseline variant,
-  step mode and light/dark canvases.
+  step mode and light/dark canvases, in English and in German (the language switch is in the sidebar).
 - The demo looks like a component from a premium production app, centred and well-proportioned in both sizes.
 - Rapid Play/Reset/Replay never breaks it (reset remounts the component — keep all state inside it).

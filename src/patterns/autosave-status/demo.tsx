@@ -5,6 +5,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { AutosaveStatusConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 type Status = 'saved' | 'dirty' | 'saving' | 'error' | 'offline'
 
@@ -26,7 +30,7 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
   const baseline = variant === 'baseline'
   const reduced = useReducedMotionAlternative()
   const timers = useDemoTimers()
-  const [text, setText] = useState(INITIAL_TEXT)
+  const [text, setText] = useState(() => t(INITIAL_TEXT))
   const [status, setStatus] = useState<Status>('saved')
   const [everSaved, setEverSaved] = useState(false)
   const [remaining, setRemaining] = useState(0)
@@ -56,7 +60,7 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
     clearAll()
     wasOffline.current = true
     setStatus('offline')
-    setAnnounce(pending.current ? 'You are offline. Changes are kept on this device.' : 'You are offline.')
+    setAnnounce(pending.current ? t('You are offline. Changes are kept on this device.') : t('You are offline.'))
   }
 
   const startSave = () => {
@@ -72,7 +76,9 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
         const wait = backoff(cfg.current.retryDelay, attempts.current)
         setStatus('error')
         setRemaining(Math.ceil(wait / 1000))
-        setAnnounce(`Could not save changes. Retrying in ${Math.ceil(wait / 1000)} seconds.`)
+        // English keeps its wording for every count ("1 seconds" included); the two keys give German its singular.
+        const seconds = Math.ceil(wait / 1000)
+        setAnnounce(t.n(seconds, 'Could not save changes. Retrying in {count} second.', 'Could not save changes. Retrying in {count} seconds.'))
         let left = Math.ceil(wait / 1000)
         const stop = timers.every(1000, () => {
           left -= 1
@@ -96,7 +102,7 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
       setUnsaved(false)
       setEverSaved(true)
       setStatus('saved')
-      setAnnounce(wasOffline.current ? 'Back online. All changes saved.' : 'All changes saved.')
+      setAnnounce(wasOffline.current ? t('Back online. All changes saved.') : t('All changes saved.'))
       wasOffline.current = false
     })
   }
@@ -128,7 +134,7 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
     else if (pending.current) startSave()
     else {
       setStatus('saved')
-      setAnnounce('Back online.')
+      setAnnounce(t('Back online.'))
       wasOffline.current = false
     }
   }
@@ -177,7 +183,7 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
         <div className={cn('flex items-center justify-between gap-3 border-b border-separator', compact ? 'pb-1.5' : 'pb-3')}>
           <div className="flex min-w-0 items-center gap-2">
             <FileTextIcon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3.5' : 'size-4')} aria-hidden />
-            <p className={cn('truncate font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[15px]')}>Q4 Planning Notes</p>
+            <p className={cn('truncate font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-[15px]')}>{t('Q4 Planning Notes')}</p>
           </div>
           {baseline ? (
             <button
@@ -188,13 +194,13 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
               }}
               className={cn('shrink-0 rounded-md bg-primary font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2.5 text-[11px]' : 'h-8 px-3.5 text-[13px]')}
             >
-              Save
+              {t('Save')}
             </button>
           ) : (
             <div className={cn('flex shrink-0 items-center justify-end gap-2', compact ? 'min-h-6' : 'min-h-8')}>
               <span data-demo="status" data-state={status} className={cn('flex items-center gap-1.5 whitespace-nowrap', current.tone, compact ? 'text-[10.5px]' : 'text-[13px]', !reduced && 'animate-fade-in')} key={status}>
                 <Icon className={cn(compact ? 'size-3' : 'size-4', iconTone, status === 'saving' && 'animate-spin', status === 'dirty' && 'size-2 fill-current')} aria-hidden />
-                {current.label}
+                {t(current.label)}
               </span>
               {status === 'error' ? (
                 <>
@@ -204,9 +210,9 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
                     onClick={retryNow}
                     className={cn('rounded-md font-medium text-accent-blue-text ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[10.5px]' : 'h-7 px-2.5 text-[12.5px]')}
                   >
-                    Retry
+                    {t('Retry')}
                   </button>
-                  {!compact ? <span className="w-[86px] text-[12px] text-tertiary tabular-nums">in {remaining}s</span> : null}
+                  {!compact ? <span className="w-[86px] text-[12px] text-tertiary tabular-nums">{t('in {remaining}s', { remaining })}</span> : null}
                 </>
               ) : null}
             </div>
@@ -214,7 +220,7 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
         </div>
 
         <label htmlFor={`${uid}-body`} className="sr-only">
-          Document text
+          {t('Document text')}
         </label>
         <textarea
           id={`${uid}-body`}
@@ -229,13 +235,13 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
         />
 
         {!compact ? (
-          <div role="group" aria-label="Simulate conditions (no real network is used)" className="mt-3 flex items-center gap-2 border-t border-separator pt-3">
-            <span className="mr-1 text-[12px] text-tertiary">Simulate</span>
+          <div role="group" aria-label={t('Simulate conditions (no real network is used)')} className="mt-3 flex items-center gap-2 border-t border-separator pt-3">
+            <span className="mr-1 text-[12px] text-tertiary">{t('Simulate')}</span>
             <button type="button" role="switch" aria-checked={offline} data-demo="offline" onClick={() => setOfflineState(!offline)} className={switchClass(offline)}>
-              {knob(offline)} Offline
+              {knob(offline)} {t('Offline')}
             </button>
             <button type="button" role="switch" aria-checked={serverError} data-demo="server-error" onClick={() => setServerErrorState(!serverError)} className={switchClass(serverError)}>
-              {knob(serverError)} Server error
+              {knob(serverError)} {t('Server error')}
             </button>
           </div>
         ) : null}
@@ -250,18 +256,18 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
 export const script: ScriptFactory<AutosaveStatusConfig> = (b, { config, variant, size }) => {
   const per = size === 'card' ? 55 : 60
   const call = (name: string, ...args: unknown[]) => b.call(({ api }) => (api[name] as (...x: unknown[]) => void)(...args))
-  const saved = b.waitFor((root) => !!root.querySelector(SAVED)?.textContent?.includes('just now'), { timeout: config.debounce + config.saveDuration + 800 })
+  const saved = b.waitFor((root) => !!root.querySelector(SAVED)?.textContent?.includes(t('Saved · just now')), { timeout: config.debounce + config.saveDuration + 800 })
 
   if (variant === 'baseline') {
     return [
       b.pointer('mouse', { at: [0.85, 0.85] }),
       ...b.click(BODY, { moveDuration: 700 }),
-      b.type(BODY, '\n- Draft the budget table', { perChar: per }),
+      b.type(BODY, t('\n- Draft the budget table'), { perChar: per }),
       b.wait(700),
       ...b.click('[data-demo="save"]', { moveDuration: 650 }),
       b.wait(1100),
       ...(size === 'card' ? [call('setOffline', true)] : b.click(OFFLINE, { moveDuration: 650 })),
-      b.type(BODY, '\n- Ask finance to review', { perChar: per }),
+      b.type(BODY, t('\n- Ask finance to review'), { perChar: per }),
       b.wait(500),
       ...b.click('[data-demo="save"]', { moveDuration: 650 }),
       b.wait(1500),
@@ -272,11 +278,11 @@ export const script: ScriptFactory<AutosaveStatusConfig> = (b, { config, variant
     return [
       b.pointer('mouse', { at: [0.85, 0.85] }),
       ...b.click(BODY, { moveDuration: 600 }),
-      b.type(BODY, '\n- Draft the budget', { perChar: per }),
+      b.type(BODY, t('\n- Draft the budget'), { perChar: per }),
       saved,
       b.wait(500),
       call('setOffline', true),
-      b.type(BODY, '\n- Ask finance', { perChar: per }),
+      b.type(BODY, t('\n- Ask finance'), { perChar: per }),
       b.wait(900),
       call('setOffline', false),
       saved,
@@ -289,14 +295,14 @@ export const script: ScriptFactory<AutosaveStatusConfig> = (b, { config, variant
     b.caption('Typing is saved after a short pause'),
     b.pointer('mouse', { at: [0.85, 0.88] }),
     ...b.click(BODY, { moveDuration: 800 }),
-    b.type(BODY, '\n- Draft the budget table', { perChar: per }),
+    b.type(BODY, t('\n- Draft the budget table'), { perChar: per }),
     b.notice('“Saving…” appears only after typing pauses, then “Saved”', { target: '[data-demo="status"]', placement: 'bottom', hold: 2200 }),
     saved,
     b.wait(600),
     b.mark('Offline'),
     b.caption('Offline: changes are kept on the device and saved on reconnect'),
     ...b.click(OFFLINE, { moveDuration: 700 }),
-    b.type(BODY, '\n- Ask finance to review', { perChar: per }),
+    b.type(BODY, t('\n- Ask finance to review'), { perChar: per }),
     b.notice('The status says exactly what is happening to the edits', { target: '[data-demo="status"]', placement: 'bottom', hold: 2200 }),
     b.wait(900),
     ...b.click(OFFLINE, { moveDuration: 500 }),
@@ -305,7 +311,7 @@ export const script: ScriptFactory<AutosaveStatusConfig> = (b, { config, variant
     b.mark('Failure'),
     b.caption('A failed save offers Retry and also retries with back-off'),
     ...b.click(SERVER, { moveDuration: 650 }),
-    b.type(BODY, '\n- Assign owners', { perChar: per }),
+    b.type(BODY, t('\n- Assign owners'), { perChar: per }),
     b.waitFor((root) => !!root.querySelector('[data-state="error"]'), { timeout: config.debounce + config.saveDuration + 800 }),
     b.wait(1200),
     ...b.click(SERVER, { moveDuration: 500 }),

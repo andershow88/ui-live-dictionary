@@ -7,6 +7,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { SlashCommandMenuConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 export type BlockType = 'paragraph' | 'h1' | 'h2' | 'todo' | 'bullet' | 'quote' | 'code' | 'divider'
 type Block = { id: string; type: BlockType; text: string; checked?: boolean }
@@ -43,7 +47,8 @@ export function slashQuery(text: string): string | null {
 export function filterCommands(query: string): Command[] {
   const q = query.trim().toLowerCase()
   if (!q) return COMMANDS
-  return COMMANDS.filter((command) => command.label.toLowerCase().includes(q) || command.keywords.includes(q))
+  // Matches the label as shown (translated) and the English keywords.
+  return COMMANDS.filter((command) => t(command.label).toLowerCase().includes(q) || command.keywords.includes(q))
 }
 
 function Highlight({ label, query }: { label: string; query: string }) {
@@ -72,8 +77,8 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
   const pendingFocus = useRef<string | null>(null)
 
   const [blocks, setBlocks] = useState<Block[]>(() => [
-    { id: 'b1', type: 'h1', text: 'Weekly review' },
-    { id: 'b2', type: 'paragraph', text: compact ? 'Highlights from Monday’s planning:' : 'Highlights from Monday’s planning session.' },
+    { id: 'b1', type: 'h1', text: t('Weekly review') },
+    { id: 'b2', type: 'paragraph', text: compact ? t('Highlights from Monday’s planning:') : t('Highlights from Monday’s planning session.') },
     { id: 'b3', type: 'paragraph', text: compact && enhanced ? '/' : '' },
   ])
   const [activeId, setActiveId] = useState<string | null>(compact && enhanced ? 'b3' : null)
@@ -129,7 +134,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
       focusBlock(id)
     }
     setDismissed(null)
-    setAnnounce(`Converted to ${COMMANDS.find((command) => command.type === type)?.label}`)
+    setAnnounce(t('Converted to {block}', { block: t(COMMANDS.find((command) => command.type === type)?.label ?? '') }))
   }
 
   // A subtle transition on the converted block (WAAPI; opacity only with reduced motion).
@@ -183,7 +188,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
       if (event.key === 'Escape') {
         event.preventDefault()
         setDismissed(block.text) // the menu closes; the typed text stays
-        setAnnounce('Menu closed')
+        setAnnounce(t('Menu closed'))
         return
       }
     }
@@ -255,7 +260,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
         {block.type === 'bullet' ? <span aria-hidden className="w-4 shrink-0 text-center text-muted-foreground">•</span> : null}
         {block.type === 'todo' ? (
           <label className="flex size-6 shrink-0 cursor-pointer items-center justify-center">
-            <input type="checkbox" aria-label="Mark as done" checked={!!block.checked} onChange={(event) => update(block.id, { checked: event.target.checked })} className="size-4 accent-[var(--accent-blue)]" />
+            <input type="checkbox" aria-label={t('Mark as done')} checked={!!block.checked} onChange={(event) => update(block.id, { checked: event.target.checked })} className="size-4 accent-[var(--accent-blue)]" />
           </label>
         ) : null}
         <input
@@ -266,7 +271,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
           data-demo={`input-${block.id}`}
           type="text"
           role="combobox"
-          aria-label={TYPE_LABEL[block.type]}
+          aria-label={t(TYPE_LABEL[block.type])}
           aria-autocomplete="list"
           aria-haspopup="listbox"
           aria-expanded={isActive && open}
@@ -274,7 +279,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
           aria-activedescendant={isActive && open && activeItem ? itemId(activeItem.type) : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder={block.id === lastActive && block.text === '' && block.type === 'paragraph' ? (enhanced ? 'Type “/” for commands' : 'Write something…') : block.type === 'h1' ? 'Heading' : undefined}
+          placeholder={block.id === lastActive && block.text === '' && block.type === 'paragraph' ? (enhanced ? t('Type “/” for commands') : t('Write something…')) : block.type === 'h1' ? t('Heading') : undefined}
           value={block.text}
           onChange={(event) => {
             update(block.id, { text: event.target.value })
@@ -303,7 +308,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
   }
 
   const toolbar = !enhanced ? (
-    <div role="toolbar" aria-label="Formatting" data-demo="toolbar" className={cn('flex items-center gap-1 border-b border-separator', compact ? 'px-2 py-1' : 'px-4 py-2 @max-[519px]/demo:pt-11')}>
+    <div role="toolbar" aria-label={t('Formatting')} data-demo="toolbar" className={cn('flex items-center gap-1 border-b border-separator', compact ? 'px-2 py-1' : 'px-4 py-2 @max-[519px]/demo:pt-11')}>
       {COMMANDS.map((command) => {
         const Icon = command.icon
         const current = blocks.find((block) => block.id === lastActive)?.type === command.type
@@ -312,9 +317,9 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
             key={command.type}
             type="button"
             data-demo={`tool-${command.type}`}
-            aria-label={command.label}
+            aria-label={t(command.label)}
             aria-pressed={current}
-            title={command.label}
+            title={t(command.label)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setType(command.type)}
             className={cn(
@@ -334,7 +339,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
     <div data-demo="window" className="relative flex size-full flex-col overflow-hidden bg-card">
       {toolbar}
       <div ref={editorRef} data-demo="editor" className={cn('relative min-h-0 flex-1 overflow-hidden', compact ? 'px-3 py-2' : 'mx-auto w-full max-w-[560px] px-8 py-8 @max-[519px]/demo:px-4 @max-[519px]/demo:pt-12')}>
-        {!compact && enhanced ? <div className="mb-3 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">Team notes</div> : null}
+        {!compact && enhanced ? <div className="mb-3 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">{t('Team notes')}</div> : null}
         <div className={cn('flex flex-col', compact ? 'gap-0.5' : 'gap-1')}>{blocks.map(blockEl)}</div>
 
         {enhanced ? (
@@ -342,7 +347,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
             ref={menuRef}
             id={menuId}
             role="listbox"
-            aria-label="Insert block"
+            aria-label={t('Insert block')}
             data-demo="menu"
             data-state={open ? 'open' : 'closed'}
             hidden={!open || items.length === 0}
@@ -372,9 +377,9 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={cn('block truncate font-medium text-foreground', compact ? 'text-[11.5px]' : 'text-[13px]')}>
-                      <Highlight label={item.label} query={query ?? ''} />
+                      <Highlight label={t(item.label)} query={query ?? ''} />
                     </span>
-                    {!compact && config.showDescriptions ? <span className="block truncate text-[11.5px] text-muted-foreground">{item.description}</span> : null}
+                    {!compact && config.showDescriptions ? <span className="block truncate text-[11.5px] text-muted-foreground">{t(item.description)}</span> : null}
                   </span>
                   {!compact && config.showHints && item.hint ? <span className="font-mono text-[11px] text-tertiary">{item.hint}</span> : null}
                 </div>
@@ -388,12 +393,13 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
             className="absolute z-20 rounded-xl bg-popover px-3 py-2 text-[12px] text-muted-foreground shadow-popover ring-1 ring-border"
             style={{ top: place.top, left: place.left }}
           >
-            No results for “{query}”
+            {t('No results for “{query}”', { query: query ?? '' })}
           </div>
         ) : null}
       </div>
       <div className="sr-only" role="status" aria-live="polite">
-        {open ? (items.length ? `${items.length} blocks available` : 'No results') : announce}
+        {/* English says “blocks” for every count; the separate one-form key lets German use the singular. */}
+        {open ? (items.length ? t.n(items.length, '{count} block available', '{count} blocks available') : t('No results')) : announce}
       </div>
     </div>
   )
@@ -409,7 +415,7 @@ export const script: ScriptFactory<SlashCommandMenuConfig> = (b, { size, variant
         b.pointer('mouse', { at: [0.5, 0.9] }),
         ...b.click(input('b3'), { moveDuration: 600 }),
         ...b.click(tool('todo'), { moveDuration: 600 }),
-        b.type(input('b3'), 'Send recap', { perChar: 90 }),
+        b.type(input('b3'), t('Send recap'), { perChar: 90 }),
         b.wait(900),
         b.hidePointer(),
       ]
@@ -419,10 +425,10 @@ export const script: ScriptFactory<SlashCommandMenuConfig> = (b, { size, variant
       b.pointer('mouse', { at: [0.5, 0.9] }),
       ...b.click(input('b3'), { moveDuration: 700 }),
       ...b.click(tool('h2'), { moveDuration: 700 }),
-      b.type(input('b3'), 'Next steps', { perChar: 70 }),
+      b.type(input('b3'), t('Next steps'), { perChar: 70 }),
       b.key('Enter'),
       ...b.click(tool('todo'), { moveDuration: 700 }),
-      b.type(input('b10'), 'Send recap to the team', { perChar: 60 }),
+      b.type(input('b10'), t('Send recap to the team'), { perChar: 60 }),
       b.wait(1100),
       b.hidePointer(),
       b.caption(null),
@@ -436,7 +442,7 @@ export const script: ScriptFactory<SlashCommandMenuConfig> = (b, { size, variant
       b.type(input('b3'), 'to', { perChar: 140 }),
       b.wait(500),
       b.key('Enter'),
-      b.type(input('b3'), 'Send recap', { perChar: 70 }),
+      b.type(input('b3'), t('Send recap'), { perChar: 70 }),
       b.wait(900),
       b.hidePointer(),
     ]
@@ -451,23 +457,24 @@ export const script: ScriptFactory<SlashCommandMenuConfig> = (b, { size, variant
     b.wait(900),
     b.mark('Filter'),
     b.caption('Keep typing to filter; arrow keys move the highlight'),
-    b.type(input('b3'), 'hea', { perChar: 120 }),
+    // The filter text matches the labels in the current language (“hea” → Heading, “übe” → Überschrift).
+    b.type(input('b3'), t('hea'), { perChar: 120 }),
     b.wait(600),
     b.key('ArrowDown'),
     b.key('Enter'),
     b.caption('Enter converts the block — the “/hea” text is consumed'),
     b.notice('The block turns into Heading 2 with a short transition', { target: '[data-demo="block-b3"]', placement: 'right', hold: 1700 }),
-    b.type(input('b3'), 'Next steps', { perChar: 55 }),
+    b.type(input('b3'), t('Next steps'), { perChar: 55 }),
     b.key('Enter'),
     b.type(input('b10'), '/to', { perChar: 110 }),
     b.wait(450),
     b.key('Enter'),
-    b.type(input('b10'), 'Send recap', { perChar: 55 }),
+    b.type(input('b10'), t('Send recap'), { perChar: 55 }),
     b.key('Enter'),
     b.key('Enter'),
     b.mark('Escape'),
     b.caption('Escape closes the menu and keeps what you typed'),
-    b.type(input('b11'), '/di', { perChar: 110 }),
+    b.type(input('b11'), t('/di'), { perChar: 110 }),
     b.wait(400),
     b.key('Escape'),
     b.notice('The menu is gone but “/di” stays as ordinary text', { target: input('b11'), placement: 'right', hold: 1700 }),

@@ -23,6 +23,10 @@ import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
 import type { StagedFocusConfig } from './index'
+import { demoText } from '@/i18n/demo'
+import de from './demo.de'
+
+export const t = demoText({ de })
 
 const FILES: Array<[string, string, string]> = [
   ['Design System.fig', 'Edited 2 hours ago', 'Figma'],
@@ -68,7 +72,7 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
   const inputRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
-  const results = COMMANDS.filter((c) => c.label.toLowerCase().includes(query.trim().toLowerCase()))
+  const results = COMMANDS.filter((c) => t(c.label).toLowerCase().includes(query.trim().toLowerCase()))
   const safeActive = Math.min(active, Math.max(0, results.length - 1))
 
   const level = isStep
@@ -131,7 +135,7 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
           <aside className="flex w-[168px] shrink-0 flex-col gap-0.5 border-r border-border bg-card/60 p-3">
             <div className="mb-3 flex items-center gap-2 px-1.5 text-[13px] font-semibold tracking-tight">
               <span className="grid size-5 place-items-center rounded-md bg-accent-blue text-white"><LayersIcon className="size-3" /></span>
-              Northwind
+              {'Northwind'}
             </div>
             {[
               [HomeIcon, 'Overview'],
@@ -143,7 +147,7 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
               return (
                 <div key={label as string} className={cn('flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px]', i === 1 ? 'bg-muted font-medium' : 'text-muted-foreground')}>
                   <I className="size-3.5" />
-                  {label as string}
+                  {t(label as string)}
                 </div>
               )
             })}
@@ -152,8 +156,8 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
         <main className={cn('flex min-w-0 flex-1 flex-col', compact ? 'p-3' : 'p-6')}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-base')}>Documents</div>
-              {!compact ? <div className="text-[12px] text-muted-foreground">{FILES.length} items · Team workspace</div> : null}
+              <div className={cn('font-semibold tracking-tight', compact ? 'text-[12px]' : 'text-base')}>{t('Documents')}</div>
+              {!compact ? <div className="text-[12px] text-muted-foreground">{t.n(FILES.length, '{count} item · Team workspace', '{count} items · Team workspace')}</div> : null}
             </div>
             <button
               ref={triggerRef}
@@ -166,7 +170,7 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
               )}
             >
               {palette ? <SearchIcon className={compact ? 'size-3' : 'size-3.5'} /> : <Share2Icon className={compact ? 'size-3' : 'size-3.5'} />}
-              {palette ? 'Search' : 'Share'}
+              {palette ? t('Search') : t('Share')}
               {palette && !compact ? <kbd className="rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">⌘K</kbd> : null}
             </button>
           </div>
@@ -178,9 +182,9 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className={cn('truncate font-medium', compact ? 'text-[10px]' : 'text-[13px]')}>{name}</div>
-                  {!compact ? <div className="text-[11px] text-muted-foreground">{meta}</div> : null}
+                  {!compact ? <div className="text-[11px] text-muted-foreground">{t(meta)}</div> : null}
                 </div>
-                {!compact ? <span className="text-[11px] text-muted-foreground">{kind}</span> : null}
+                {!compact ? <span className="text-[11px] text-muted-foreground">{t(kind)}</span> : null}
               </div>
             ))}
           </div>
@@ -206,7 +210,7 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
         data-demo="panel"
         role="dialog"
         aria-modal="true"
-        aria-label={palette ? 'Command palette' : 'Share project'}
+        aria-label={palette ? t('Command palette') : t('Share project')}
         aria-hidden={!panelVisible}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -252,15 +256,15 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
                     run()
                   }
                 }}
-                placeholder="Type a command or search…"
-                aria-label="Search commands"
+                placeholder={t('Type a command or search…')}
+                aria-label={t('Search commands')}
                 className={cn('min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground', compact ? 'text-[10px]' : 'text-[14px]')}
               />
-              {!compact ? <kbd className="rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">esc</kbd> : null}
+              {!compact ? <kbd className="rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">{'esc'}</kbd> : null}
             </div>
             <div className={compact ? 'p-1' : 'p-1.5'}>
               <div className={cn('font-semibold tracking-[0.05em] text-muted-foreground uppercase', compact ? 'px-1.5 py-0.5 text-[7px]' : 'px-2.5 py-1.5 text-[10px]')} style={itemStyle(next())}>
-                {query ? 'Results' : 'Suggestions'}
+                {query ? t('Results') : t('Suggestions')}
               </div>
               {results.slice(0, compact ? 3 : 5).map((command, i) => {
                 const Icon = command.icon
@@ -277,37 +281,37 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
                     style={itemStyle(next())}
                   >
                     <Icon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3' : 'size-4')} />
-                    <span className="flex-1 truncate">{command.label}</span>
+                    <span className="flex-1 truncate">{t(command.label)}</span>
                     {!compact ? <kbd className="rounded bg-background px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground ring-1 ring-border">⌘{command.keys}</kbd> : null}
                   </div>
                 )
               })}
-              {results.length === 0 ? <div className="px-2.5 py-5 text-center text-[12px] text-muted-foreground">No commands found</div> : null}
+              {results.length === 0 ? <div className="px-2.5 py-5 text-center text-[12px] text-muted-foreground">{t('No commands found')}</div> : null}
             </div>
             {!compact ? (
               <div className="flex items-center gap-4 border-t border-border bg-muted/40 px-4 py-2 text-[11px] text-muted-foreground" style={itemStyle(next())}>
-                <span>↑↓ Navigate</span>
-                <span className="inline-flex items-center gap-1"><CornerDownLeftIcon className="size-3" /> Select</span>
-                <span>Esc Close</span>
+                <span>{t('↑↓ Navigate')}</span>
+                <span className="inline-flex items-center gap-1"><CornerDownLeftIcon className="size-3" /> {t('Select')}</span>
+                <span>{t('Esc Close')}</span>
               </div>
             ) : null}
           </div>
         ) : (
           <div className={compact ? 'p-3' : 'p-5'}>
             <div style={itemStyle(next())}>
-              <div className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[16px]')}>Share “Design System”</div>
-              {!compact ? <div className="mt-0.5 text-[12px] text-muted-foreground">Invite people or copy a link to this project.</div> : null}
+              <div className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-[16px]')}>{t('Share “Design System”')}</div>
+              {!compact ? <div className="mt-0.5 text-[12px] text-muted-foreground">{t('Invite people or copy a link to this project.')}</div> : null}
             </div>
             <div className={cn('flex items-center gap-2', compact ? 'mt-2' : 'mt-4')} style={itemStyle(next())}>
               <input
                 data-demo="input"
-                aria-label="Email address"
-                placeholder="name@company.com"
+                aria-label={t('Email address')}
+                placeholder={t('name@company.com')}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 className={cn('min-w-0 flex-1 rounded-lg border border-input bg-background outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-6 px-2 text-[10px]' : 'h-9 px-3 text-[13px]')}
               />
-              <span className={cn('inline-flex items-center rounded-lg bg-primary font-medium text-primary-foreground', compact ? 'h-6 px-2 text-[10px]' : 'h-9 px-3.5 text-[12px]')}>Invite</span>
+              <span className={cn('inline-flex items-center rounded-lg bg-primary font-medium text-primary-foreground', compact ? 'h-6 px-2 text-[10px]' : 'h-9 px-3.5 text-[12px]')}>{t('Invite')}</span>
             </div>
             <div className={compact ? 'mt-2 space-y-1' : 'mt-4 space-y-1'}>
               {PEOPLE.slice(0, compact ? 2 : 3).map(([initials, name, role, hue]) => (
@@ -319,19 +323,19 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
                     {initials}
                   </span>
                   <span className={cn('flex-1 truncate font-medium', compact ? 'text-[9px]' : 'text-[13px]')}>{name}</span>
-                  <span className={cn('text-muted-foreground', compact ? 'text-[8px]' : 'text-[12px]')}>{role}</span>
+                  <span className={cn('text-muted-foreground', compact ? 'text-[8px]' : 'text-[12px]')}>{t(role)}</span>
                 </div>
               ))}
             </div>
             <div className={cn('flex items-center justify-between', compact ? 'mt-2' : 'mt-5')} style={itemStyle(next())}>
-              <span className={cn('inline-flex items-center gap-1.5 text-muted-foreground', compact ? 'text-[8px]' : 'text-[12px]')}><LinkIcon className={compact ? 'size-2.5' : 'size-3.5'} />Copy link</span>
+              <span className={cn('inline-flex items-center gap-1.5 text-muted-foreground', compact ? 'text-[8px]' : 'text-[12px]')}><LinkIcon className={compact ? 'size-2.5' : 'size-3.5'} />{t('Copy link')}</span>
               <button
                 type="button"
                 data-demo="dismiss"
                 onClick={() => closeSurface()}
                 className={cn('inline-flex items-center gap-1 rounded-lg border border-border bg-card font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-5 px-2 text-[9px]' : 'h-8 px-3 text-[12px]')}
               >
-                Done <ArrowRightIcon className={compact ? 'size-2.5' : 'size-3'} />
+                {t('Done')} <ArrowRightIcon className={compact ? 'size-2.5' : 'size-3'} />
               </button>
             </div>
           </div>

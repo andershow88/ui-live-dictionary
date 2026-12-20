@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button'
 import { CodeBlock } from '@/components/ui/code-block'
 import { Input, Select } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
+import { useT } from '@/i18n'
 import { cn, clamp } from '@/lib/utils'
 import {
-  Chip, Panel, PanelTitle, Param, Plot, Rail, SERIES_COLORS, Stat, ToolIntro, TransportBar, fmt, sample, useTimeline, type PlotScale,
+  Chip, Panel, PanelTitle, Param, Plot, Rail, SERIES_COLORS, Stat, ToolIntro, TransportBar, fmt, fmtDisplay, sample, useTimeline, type PlotScale,
 } from './shared'
 import {
   CSS_KEYWORDS, MATH_FAMILIES, MATH_SOURCE, resolveEasing, bezierCss,
@@ -46,6 +47,7 @@ export function EasingTool() {
   const [format, setFormat] = React.useState<'css' | 'js'>('css')
   const [compare, setCompare] = React.useState<CompareItem[]>(DEFAULT_COMPARE)
   const timeline = useTimeline({ duration, loop, speed })
+  const t = useT()
 
   const easing = React.useMemo(() => resolveEasing(sel, custom, stepCount, stepPos), [sel, custom, stepCount, stepPos])
   const p = clamp(timeline.time / duration, 0, 1)
@@ -67,29 +69,30 @@ export function EasingTool() {
 
   return (
     <div>
-      <ToolIntro title="Easing curve visualizer">
-        An easing function maps elapsed time (x) to animation progress (y). Drag the control points of a native CSS cubic-bezier, or switch to the mathematical
-        functions that CSS cannot express directly. The same clock drives the graph, the preview and every comparison row below.
+      <ToolIntro title={t('Easing curve visualizer')}>
+        {t(
+          'An easing function maps elapsed time (x) to animation progress (y). Drag the control points of a native CSS cubic-bezier, or switch to the mathematical functions that CSS cannot express directly. The same clock drives the graph, the preview and every comparison row below.',
+        )}
       </ToolIntro>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
         <Panel>
           <PanelTitle
             aside={
-              <Badge variant={easing.kind === 'css' ? 'accent' : 'warning'}>{easing.kind === 'css' ? 'Native CSS' : 'Mathematical function'}</Badge>
+              <Badge variant={easing.kind === 'css' ? 'accent' : 'warning'}>{easing.kind === 'css' ? t('Native CSS') : t('Mathematical function')}</Badge>
             }
           >
-            Curve
+            {t('Curve')}
           </PanelTitle>
           <SegmentedControl
-            aria-label="Easing family"
+            aria-label={t('Easing family')}
             size="sm"
             fullWidth
             value={sel.kind}
             onValueChange={(v) => setSel(v === 'css' ? { kind: 'css', id: 'ease-out' } : { kind: 'math', family: 'Quint', dir: 'Out' })}
             options={[
-              { value: 'css', label: 'Native CSS values' },
-              { value: 'math', label: 'Mathematical functions' },
+              { value: 'css', label: t('Native CSS values') },
+              { value: 'math', label: t('Mathematical functions') },
             ]}
           />
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -101,10 +104,10 @@ export function EasingTool() {
                   </Chip>
                 ))}
                 <Chip active={sel.id === 'custom'} onClick={() => { beginEdit(); setSel({ kind: 'css', id: 'custom' }) }}>
-                  Custom cubic-bezier
+                  {t('Custom cubic-bezier')}
                 </Chip>
                 <Chip active={sel.id === 'steps'} onClick={() => setSel({ kind: 'css', id: 'steps' })}>
-                  Steps
+                  {t('Steps')}
                 </Chip>
               </>
             ) : (
@@ -119,7 +122,7 @@ export function EasingTool() {
           </div>
           {sel.kind === 'math' ? (
             <SegmentedControl
-              aria-label="Easing direction"
+              aria-label={t('Easing direction')}
               size="sm"
               className="mt-2.5"
               value={sel.dir}
@@ -138,11 +141,11 @@ export function EasingTool() {
 
           {sel.kind === 'css' && sel.id === 'steps' ? (
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <Param label="Steps" value={stepCount} min={1} max={20} onChange={setStepCount} />
+              <Param label={t('Steps')} value={stepCount} min={1} max={20} onChange={setStepCount} />
               <div className="space-y-1">
-                <span className="text-[13px] font-medium">Jump</span>
+                <span className="text-[13px] font-medium">{t('Jump')}</span>
                 <Select
-                  aria-label="Step position"
+                  aria-label={t('Step position')}
                   value={stepPos}
                   onValueChange={(v) => setStepPos(v as StepPosition)}
                   options={[
@@ -184,40 +187,40 @@ export function EasingTool() {
               })}
             </div>
           ) : null}
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{easing.note}</p>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t(easing.note.text, easing.note.vars)}</p>
         </Panel>
 
         <div className="flex min-w-0 flex-col gap-4">
           <Panel>
-            <PanelTitle aside={<span className="font-mono text-xs text-muted-foreground tabular-nums">{easing.label}</span>}>Live preview</PanelTitle>
+            <PanelTitle aside={<span className="font-mono text-xs text-muted-foreground tabular-nums">{t(easing.label)}</span>}>{t('Live preview')}</PanelTitle>
             <div className="canvas-surface canvas-bg-dots rounded-lg px-2 py-3">
               <Rail value={value} />
               <div className="mt-3 grid grid-cols-3 gap-3 px-3">
-                <PreviewCell label="Scale">
+                <PreviewCell label={t('Scale')}>
                   <div className="size-8 rounded-lg bg-accent-blue" style={{ transform: `scale(${0.4 + 0.6 * value})` }} />
                 </PreviewCell>
-                <PreviewCell label="Opacity">
+                <PreviewCell label={t('Opacity')}>
                   <div className="size-8 rounded-lg bg-accent-blue" style={{ opacity: clamp(value, 0, 1) }} />
                 </PreviewCell>
-                <PreviewCell label="Rotate">
+                <PreviewCell label={t('Rotate')}>
                   <div className="size-8 rounded-lg bg-accent-blue" style={{ transform: `rotate(${value * 180}deg)` }} />
                 </PreviewCell>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2">
-              <Stat label="Time t" value={fmt(p, 3)} />
-              <Stat label="Progress f(t)" value={fmt(value, 3)} tone={value > 1 || value < 0 ? 'warning' : 'accent'} />
-              <Stat label="Elapsed" value={`${Math.round(Math.min(timeline.time, duration))} ms`} />
+              <Stat label={t('Time t')} value={fmtDisplay(p, 3)} />
+              <Stat label={t('Progress f(t)')} value={fmtDisplay(value, 3)} tone={value > 1 || value < 0 ? 'warning' : 'accent'} />
+              <Stat label={t('Elapsed')} value={`${Math.round(Math.min(timeline.time, duration))} ms`} />
             </div>
             <TransportBar className="mt-3" timeline={timeline} loop={loop} onLoopChange={setLoop} speed={speed} onSpeedChange={setSpeed} />
-            <Param className="mt-3" label="Duration" value={duration} min={200} max={4000} step={50} unit=" ms" onChange={setDuration} />
+            <Param className="mt-3" label={t('Duration')} value={duration} min={200} max={4000} step={50} unit=" ms" onChange={setDuration} />
           </Panel>
 
           <Panel>
             <PanelTitle
               aside={
                 <SegmentedControl
-                  aria-label="Output format"
+                  aria-label={t('Output format')}
                   size="xs"
                   value={format}
                   onValueChange={setFormat}
@@ -228,19 +231,23 @@ export function EasingTool() {
                 />
               }
             >
-              Copyable code
+              {t('Copyable code')}
             </PanelTitle>
             <div className="mb-2 flex items-center gap-2 rounded-lg border bg-muted/40 py-1 pr-1 pl-2.5">
               <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{easing.css}</code>
-              <CopyButton text={easing.css} variant="ghost" size="xs" label="Copy value" />
+              <CopyButton text={easing.css} variant="ghost" size="xs" label={t('Copy value')} />
             </div>
             <CodeBlock className="mt-2" language={format === 'css' ? 'css' : 'js'} maxHeight={260} code={buildCode(easing, duration, format)} />
             {easing.kind === 'math' && easing.fit && easing.fitError !== null ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>
-                  Bezier fit deviates by at most <span className="font-mono text-foreground tabular-nums">{fmt(easing.fitError, 3)}</span> from the exact function.
+                  {t.rich(
+                    'Bezier fit deviates by at most <value>{deviation}</value> from the exact function.',
+                    { value: (children) => <span className="font-mono text-foreground tabular-nums">{children}</span> },
+                    { deviation: fmtDisplay(easing.fitError, 3) },
+                  )}
                 </span>
-                {easing.linearCss ? <CopyButton text={easing.linearCss} size="xs" variant="outline" label="Copy linear() version" /> : null}
+                {easing.linearCss ? <CopyButton text={easing.linearCss} size="xs" variant="outline" label={t('Copy linear() version')} /> : null}
               </div>
             ) : null}
           </Panel>
@@ -251,11 +258,11 @@ export function EasingTool() {
         <PanelTitle
           aside={
             <Button size="xs" variant="outline" onClick={addToCompare} disabled={compare.length >= 8}>
-              <PlusIcon /> Add current curve
+              <PlusIcon /> {t('Add current curve')}
             </Button>
           }
         >
-          Compare curves, synchronized
+          {t('Compare curves, synchronized')}
         </PanelTitle>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
           <div className="space-y-1">
@@ -263,18 +270,25 @@ export function EasingTool() {
               <div key={c.key} className="group grid grid-cols-[132px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-1 hover:bg-muted/50">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="size-2 shrink-0 rounded-full" style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }} />
-                  <span className="truncate text-[13px] font-medium">{c.label}</span>
+                  <span className="truncate text-[13px] font-medium">{t(c.label)}</span>
                 </div>
                 <Rail value={c.fn(p)} color={SERIES_COLORS[i % SERIES_COLORS.length]} />
                 <div className="flex items-center">
-                  <CopyButton text={c.css} variant="ghost" size="icon-xs" showLabel={false} label={`Copy ${c.label} value`} tooltip={c.css.length > 40 ? 'Copy linear() value' : `Copy ${c.css}`} />
-                  <Button variant="ghost" size="icon-xs" aria-label={`Remove ${c.label}`} onClick={() => setCompare(compare.filter((x) => x.key !== c.key))}>
+                  <CopyButton
+                    text={c.css}
+                    variant="ghost"
+                    size="icon-xs"
+                    showLabel={false}
+                    label={t('Copy {name} value', { name: t(c.label) })}
+                    tooltip={c.css.length > 40 ? t('Copy linear() value') : t('Copy {value}', { value: c.css })}
+                  />
+                  <Button variant="ghost" size="icon-xs" aria-label={t('Remove {name}', { name: t(c.label) })} onClick={() => setCompare(compare.filter((x) => x.key !== c.key))}>
                     <XIcon />
                   </Button>
                 </div>
               </div>
             ))}
-            {compare.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Add the current curve to start comparing.</p> : null}
+            {compare.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{t('Add the current curve to start comparing.')}</p> : null}
           </div>
           <Plot
             width={340}
@@ -283,10 +297,10 @@ export function EasingTool() {
             y={[-0.25, 1.25]}
             xTicks={[0, 0.5, 1]}
             yTicks={[0, 0.5, 1]}
-            xLabel="time"
-            yLabel="progress"
+            xLabel={t('time')}
+            yLabel={t('progress')}
             cursorX={p}
-            label="All compared easing curves"
+            label={t('All compared easing curves')}
             series={compare.map((c, i) => ({ id: c.key, color: SERIES_COLORS[i % SERIES_COLORS.length], points: sample(c.fn, 0, 1, c.css.startsWith('steps') ? 300 : 100), width: 1.75 }))}
             over={({ sx, sy }) => (
               <g>
@@ -338,6 +352,7 @@ function BezierGraph({
   editable: boolean
 }) {
   const svgRef = React.useRef<SVGSVGElement>(null)
+  const t = useT()
   const [drag, setDrag] = React.useState<0 | 1 | null>(null)
   const [focusRing, setFocusRing] = React.useState<0 | 1 | null>(null)
   const bez = easing.bez ?? custom
@@ -381,11 +396,11 @@ function BezierGraph({
       y={Y_DOMAIN}
       xTicks={[0, 0.25, 0.5, 0.75, 1]}
       yTicks={[-0.5, 0, 0.5, 1, 1.5]}
-      xLabel="time (fraction of duration)"
-      yLabel="progress"
+      xLabel={t('time (fraction of duration)')}
+      yLabel={t('progress')}
       cursorX={p}
       series={series}
-      label={`Easing curve ${easing.label}`}
+      label={t('Easing curve {name}', { name: t(easing.label) })}
       under={({ sx, sy }) => (
         <g>
           <rect x={sx(0)} y={sy(1)} width={sx(1) - sx(0)} height={sy(0) - sy(1)} fill="currentColor" opacity={0.035} />
@@ -421,11 +436,11 @@ function BezierGraph({
                       strokeWidth={drag === i ? 3.5 : 2.5}
                       tabIndex={0}
                       role="slider"
-                      aria-label={`Control point ${i + 1}`}
+                      aria-label={t('Control point {number}', { number: i + 1 })}
                       aria-valuemin={0}
                       aria-valuemax={1}
                       aria-valuenow={bez[i * 2]}
-                      aria-valuetext={`x ${fmt(bez[i * 2])}, y ${fmt(bez[i * 2 + 1])}`}
+                      aria-valuetext={t('x {x}, y {y}', { x: fmtDisplay(bez[i * 2]), y: fmtDisplay(bez[i * 2 + 1]) })}
                       className={cn('cursor-grab outline-none', drag === i && 'cursor-grabbing')}
                       onFocus={(e) => setFocusRing(e.currentTarget.matches(':focus-visible') ? i : null)}
                       onBlur={() => setFocusRing(null)}

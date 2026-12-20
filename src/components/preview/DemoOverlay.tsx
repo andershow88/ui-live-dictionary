@@ -2,18 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { MouseIcon } from 'lucide-react'
 import type { OverlayNotice, OverlayStore } from '@/engine/pointer-simulation/overlay-store'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 import { NOTICE_INSET, placeNotice } from './notice-placement'
 import type { NoticeLayout, NoticeRect } from './notice-placement'
 
 /**
  * Presentation layer above a demonstration: simulated pointer, click/press/hold indicators, drag
- * path, key caps, captions and "What to Notice" annotations. It never receives pointer events and
- * is positioned in client coordinates relative to its own box.
+ * path, key caps, captions and "What to Notice" annotations. It never receives pointer events. The engine
+ * gives every position relative to the demo root; the overlay lies over the demo and moves with it, so
+ * what it draws stays in place when the page scrolls.
  */
 export function DemoOverlay({
   store,
   showCursor,
   compact,
+  scale = 1,
   highlight,
   highlightLabel,
   demoRoot,
@@ -21,6 +24,8 @@ export function DemoOverlay({
   store: OverlayStore
   showCursor: boolean
   compact: boolean
+  /** Scale of a small card preview: the pointer shrinks with it, down to a size that can still be followed. */
+  scale?: number
   /** Step Through: selector of the element(s) to outline. */
   highlight?: string
   highlightLabel?: string
@@ -32,20 +37,30 @@ export function DemoOverlay({
   const scrollRef = useRef<HTMLDivElement>(null)
   const captionRef = useRef<HTMLDivElement>(null)
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  const size = Math.max(0.5, scale)
+  const t = useT()
+
+  /** A place in the demo (relative to the demo root) as a place in this overlay. */
+  const toLocal = (x: number, y: number) => {
+    const overlay = overlayRef.current?.getBoundingClientRect()
+    const root = demoRoot?.getBoundingClientRect()
+    return overlay && root ? { x: x + root.left - overlay.left, y: y + root.top - overlay.top } : { x, y }
+  }
 
   useEffect(() => {
     return store.onPointer((pointer) => {
       const overlay = overlayRef.current
       const element = pointerRef.current
       if (!overlay || !element) return
+      const root = demoRoot?.getBoundingClientRect()
       const rect = overlay.getBoundingClientRect()
-      const x = pointer.clientX - rect.left
-      const y = pointer.clientY - rect.top
-      const scale = pointer.pressed ? (pointer.kind === 'touch' ? 0.82 : 0.88) : 1
-      element.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      const x = pointer.x + (root ? root.left - rect.left : 0)
+      const y = pointer.y + (root ? root.top - rect.top : 0)
+      const pressed = pointer.pressed ? (pointer.kind === 'touch' ? 0.82 : 0.88) : 1
+      element.style.transform = `translate3d(${x}px, ${y}px, 0)${size === 1 ? '' : ` scale(${size})`}`
       element.dataset.pressed = String(pointer.pressed)
       const visual = element.firstElementChild as HTMLElement | null
-      if (visual) visual.style.transform = `scale(${scale})`
+      if (visual) visual.style.transform = `scale(${pressed})`
       if (ringRef.current) {
         const circumference = 2 * Math.PI * 17
         ringRef.current.style.strokeDasharray = `${circumference}`
@@ -54,12 +69,7 @@ export function DemoOverlay({
       }
       if (scrollRef.current) scrollRef.current.style.opacity = pointer.scrolling ? '1' : '0'
     })
-  }, [store])
-
-  const toLocal = (clientX: number, clientY: number) => {
-    const rect = overlayRef.current?.getBoundingClientRect()
-    return rect ? { x: clientX - rect.left, y: clientY - rect.top } : { x: clientX, y: clientY }
-  }
+  }, [store, size, demoRoot])
 
   const visible = snapshot.pointerVisible && showCursor
 
@@ -83,12 +93,12 @@ export function DemoOverlay({
 
       {showCursor
         ? snapshot.ripples.map((ripple) => {
-            const p = toLocal(ripple.clientX, ripple.clientY)
+            const p = toLocal(ripple.x, ripple.y)
             return (
               <span
                 key={ripple.id}
-                className="absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent-blue/70 [animation:uld-ripple_600ms_var(--ease-out)_forwards]"
-                style={{ left: p.x, top: p.y }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent-blue/70 [animation:uld-ripple_600ms_var(--ease-out)_forwards]"
+                style={{ left: p.x, top: p.y, width: 36 * size, height: 36 * size }}
               />
             )
           })
@@ -97,7 +107,7 @@ export function DemoOverlay({
       <div
         ref={pointerRef}
         data-sim-pointer={visible ? 'visible' : 'hidden'}
-        className={cn('absolute top-0 left-0 transition-opacity duration-200 will-change-transform', visible ? 'opacity-100' : 'opacity-0')}
+        className={cn('absolute top-0 left-0 origin-top-left transition-opacity duration-200 will-change-transform', visible ? 'opacity-100' : 'opacity-0')}
       >
         <div className="transition-transform duration-100 ease-out">
           {snapshot.pointerKind === 'mouse' ? (
@@ -114,12 +124,12 @@ export function DemoOverlay({
         </svg>
         <div ref={scrollRef} className="absolute top-3 left-5 flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-1 text-[10px] font-medium text-white opacity-0 transition-opacity duration-150">
           <MouseIcon className="size-3" />
-          <span>Scroll</span>
+          <span>{t('Scroll')}</span>
         </div>
       </div>
 
       {snapshot.keys.length > 0 ? (
-        <div className={cn('absolute left-3 flex gap-1.5', compact ? 'bottom-2' : 'bottom-3')}>
+        <div className={cn('absolute left-3 flex origin-bottom-left gap-1.5', compact ? 'bottom-2' : 'bottom-3')} style={size === 1 ? undefined : { transform: `scale(${size})`, left: 12 * size, bottom: 8 * size }}>
           {snapshot.keys.map((key) => (
             <kbd
               key={key.id}
@@ -197,9 +207,10 @@ function NoticeCallout({
 }
 
 function NoticeLabel({ text }: { text: string }) {
+  const t = useT()
   return (
     <div className="rounded-lg border border-[color-mix(in_oklch,var(--chart-4)_45%,transparent)] bg-[color-mix(in_oklch,var(--popover)_94%,var(--chart-4))] px-2.5 py-1.5 text-[11.5px] leading-snug font-medium text-popover-foreground shadow-popover">
-      <span className="mr-1 font-semibold text-[color-mix(in_oklch,var(--chart-4),var(--foreground)_30%)]">Notice</span>
+      <span className="mr-1 font-semibold text-[color-mix(in_oklch,var(--chart-4),var(--foreground)_30%)]">{t('Notice')}</span>
       {text}
     </div>
   )
