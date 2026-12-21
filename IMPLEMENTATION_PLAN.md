@@ -103,7 +103,7 @@ server/assistant/        the Assistant's local server part (a Vite plugin on the
     gets the real focus, emulates a complete one for everybody else, and keeps the person's focus changes from a
     demo that is being driven. Corrected in the engine and the shell, each with tests
     (`PROGRESS.md` § Final verification, `docs/ARCHITECTURE.md` § Pointer simulation, The focus of a demonstration).
-12. ✅ Desktop application for macOS (fourth session, 2026-12-20; on the branch `mac-app`) — the ordinary build in
+12. ✅ Desktop application for macOS (fourth session, 2026-12-20; committed as `be1f578`) — the ordinary build in
     one window, packaged with Electron for this Mac (Apple Silicon), signed locally and updated by building it
     again (`npm run app:build`). The window loads the application from a protocol of its own, so stored data
     survives restarts and new builds; the assistant's endpoints are the code of `server/assistant/` inside the

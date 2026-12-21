@@ -1,13 +1,12 @@
 # Progress — UI Live Dictionary
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 ## Current phase
-Phase 12 of `IMPLEMENTATION_PLAN.md`, the desktop application for macOS, is built and verified in the working
-copy on the branch `mac-app` ("Phase 12" and "Verification" below). Nothing of it is committed: the commit, the
-choice of the icon, a pass with a real mouse and keyboard, one real request to the API from the application and
-the copy into `/Applications` wait for the owner. Phases 1–11 (114 patterns in English and German, the Assistant
-and its statistics) are on GitHub (`main`, `93a468c`).
+Phase 12 of `IMPLEMENTATION_PLAN.md`, the desktop application for macOS, is built, verified ("Phase 12" and
+"Verification" below) and on GitHub (`main`, `be1f578`), together with phases 1–11 (114 patterns in English and
+German, the Assistant and its statistics). The choice of the icon, a pass with a real mouse and keyboard, one
+real request to the API from the application and the copy into `/Applications` wait for the owner.
 
 ## Phase 7 — expansion (2026-12-18, second session)
 - **Patterns 39–105** (67 new; inventory in `PATTERN_CHECKLIST.md`): forms (one-time code, inline validation,
@@ -669,7 +668,7 @@ back, one at a time, and every one was caught. The other way round, two audits w
 - The application was not copied to `/Applications`, and it was built and run on macOS 27.4 (Apple Silicon)
   only. Logging out or shutting down while it runs was not tried.
 
-## Verification (2026-12-20, branch `mac-app`, working copy)
+## Verification (2026-12-20, the state committed as `be1f578`)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | Pass |
@@ -874,8 +873,7 @@ Added with phase 12 (desktop application):
 
 ## Next steps
 1. With the owner: the icon (`release/icon-variants.png`), one pass with a real mouse and keyboard, one real
-   request from the application, the copy into `/Applications`, and the commit of the branch `mac-app`
-   (`npm run check:secrets` first).
+   request from the application, and the copy into `/Applications`.
 2. Optional: split inspector-only pattern metadata out of the initial bundle (see Known limitations).
 3. Optional: Firefox in the Playwright matrix.
 4. New content via `npm run pattern:create`, `src/content/glossary/*`, `src/registry/categories.ts`
