@@ -1,6 +1,7 @@
 import { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream'
+import { desktopApp } from '@/lib/desktop-app'
 import { AssistantError, call } from './api'
-import type { ChatRequest, StreamFailure } from './protocol'
+import { REQUEST_HEADER, type ChatRequest, type StreamFailure } from './protocol'
 
 /**
  * Takes the server's own last line (a failure after the answer had started) out of the stream, so the SDK's
@@ -42,9 +43,25 @@ export interface OpenChat {
   failed: () => StreamFailure['error'] | null
 }
 
-/** Starts one request of a turn. Rejects with an `AssistantError` when the answer never starts. */
+/**
+ * Starts one request of a turn. Rejects with an `AssistantError` when the answer never starts.
+ *
+ * A server hears that a request was given up, because its connection closes. The desktop application has no
+ * connection: until the answer has begun, nothing tells it (desktop/bridge.ts). There the request carries a name,
+ * and the page says that it gave that request up. Once the answer has begun, letting go of it is heard by itself.
+ */
 export async function openChat(request: ChatRequest, signal: AbortSignal): Promise<OpenChat> {
-  const response = await call('/chat', { method: 'POST', body: JSON.stringify(request), signal })
+  const name = desktopApp ? crypto.randomUUID() : null
+  const givenUp = () => {
+    if (name) desktopApp?.requestGivenUp(name)
+  }
+  if (name) signal.addEventListener('abort', givenUp, { once: true })
+  let response: Response
+  try {
+    response = await call('/chat', { method: 'POST', body: JSON.stringify(request), signal, ...(name ? { headers: { [REQUEST_HEADER]: name } } : {}) })
+  } finally {
+    signal.removeEventListener('abort', givenUp)
+  }
   if (!response.body || !/^application\/x-ndjson\b/i.test(response.headers.get('content-type') ?? '')) throw new AssistantError('unavailable', 'The assistant server is not available.')
   let reported: StreamFailure['error'] | null = null
   const stream = BetaMessageStream.fromReadableStream(withoutFailureLine(response.body, (error) => (reported = error)))

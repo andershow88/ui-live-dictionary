@@ -260,7 +260,8 @@ function ComparisonTable({ a, b }: { a: AnyPattern; b: AnyPattern }) {
   return (
     <section className="mt-8" aria-label={t('Side-by-side comparison')}>
       <SectionLabel className="mb-3">{t('Side by side')}</SectionLabel>
-      <div className="overflow-x-auto rounded-xl bg-card ring-card">
+      {/* A table that is wider than its place scrolls sideways: the keyboard reaches what scrolls. */}
+      <div role="group" aria-label={t('Side by side')} tabIndex={0} className="overflow-x-auto rounded-xl bg-card ring-card">
         <table className="w-full min-w-[720px] table-fixed text-left text-[13px]">
           <thead className="border-b">
             <tr>

@@ -70,6 +70,33 @@ test.describe('every demonstration', () => {
   }
 })
 
+/*
+ * Every demonstration in the widest stage there is: it grows with the window up to 1132 px. A script drags by
+ * distances and presses at places that were written for some width, and in a layout that grows with the stage they may
+ * lead nowhere (the box of the Breadcrumbs stayed so wide after the drag that nothing collapsed). The other end, two
+ * stages side by side, is in compare.spec.ts. Layout does not depend on the engine, so Chromium covers it.
+ */
+test.describe('every demonstration in the widest stage', () => {
+  test.describe.configure({ timeout: 90_000 })
+  test.skip(({ browserName }) => browserName !== 'chromium', 'layout check, Chromium only')
+
+  for (const slug of PATTERN_SLUGS) {
+    test(slug, async ({ page }) => {
+      const errors = trackErrors(page)
+      await seedSettings(page, QUIET)
+      await page.setViewportSize({ width: 2560, height: 1440 })
+      await openPattern(page, slug)
+      const canvas = stage(page)
+      expect((await canvas.boundingBox())!.width, 'the stage is as wide as it gets').toBeGreaterThan(1100)
+      await page.getByTestId('primary-play').click()
+      await expect(canvas).toHaveAttribute('data-status', 'finished', { timeout: 75_000 })
+      const missed = await canvas.locator('[data-script-miss]').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-script-miss')))
+      expect(missed, 'scripted presses reach their targets').toEqual([])
+      expect(errors).toEqual([])
+    })
+  }
+})
+
 test('navigating away during playback cleans up without errors', async ({ page }) => {
   const errors = trackErrors(page)
   await seedSettings(page, { previewAutoplay: 'off' })

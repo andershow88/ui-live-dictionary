@@ -17,8 +17,8 @@ export function Badge({ className, variant = 'secondary', ...props }: React.Comp
         variant === 'secondary' && 'bg-secondary text-secondary-foreground',
         variant === 'outline' && 'border-border text-muted-foreground',
         variant === 'accent' && 'border-chip-on-border bg-chip-on text-foreground',
-        variant === 'success' && 'bg-[color-mix(in_oklch,var(--success)_14%,transparent)] text-success',
-        variant === 'warning' && 'bg-[color-mix(in_oklch,var(--warning)_18%,transparent)] text-[color-mix(in_oklch,var(--warning),var(--foreground)_35%)]',
+        variant === 'success' && 'bg-[color-mix(in_oklch,var(--success)_14%,transparent)] text-success-text',
+        variant === 'warning' && 'bg-[color-mix(in_oklch,var(--warning)_18%,transparent)] text-warning-text',
         className,
       )}
       {...props}

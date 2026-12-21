@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { ArrowDownIcon, CheckIcon, CopyIcon, LoaderCircleIcon, RefreshCwIcon, SparklesIcon, SquareIcon } from 'lucide-react'
 import { useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
@@ -106,6 +106,8 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   const [copied, setCopied] = useState(false)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  // Whether the end of the conversation was in view when the view was last looked at.
+  const atEnd = useRef(true)
   const opened = useRef(false)
   const countRef = useRef(totalUnits)
   const tickRef = useRef(0)
@@ -131,6 +133,7 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   const start = () => {
     halt()
     pinned.current = true
+    atEnd.current = true
     setAway(false)
     setAnnounce('')
     setCopied(false)
@@ -163,12 +166,14 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   const jump = () => {
     const el = scrollerRef.current
     pinned.current = true
+    atEnd.current = true
     setAway(false)
     if (el) el.scrollTop = el.scrollHeight
   }
 
-  const copy = () => {
-    void navigator.clipboard?.writeText(content.fullText.split('\n\n').slice(0, countToBlocks(view.count, content)).join('\n\n')).catch(() => undefined)
+  const copy = (event: MouseEvent) => {
+    // The clipboard is the person's: a press of the script shows the copy and leaves what they copied alone.
+    if (event.isTrusted) void navigator.clipboard?.writeText(content.fullText.split('\n\n').slice(0, countToBlocks(view.count, content)).join('\n\n')).catch(() => undefined)
     setCopied(true)
     cancelFlash.current?.()
     cancelFlash.current = timers.after(1600, () => setCopied(false))
@@ -188,15 +193,34 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
     if (!opened.current || (config.followStream && pinned.current)) el.scrollTop = el.scrollHeight
     opened.current = true
     // New text can push the end out of view without any scroll event (following paused or switched off).
-    setAway(el.scrollHeight - el.scrollTop - el.clientHeight >= AT_END)
+    const away = el.scrollHeight - el.scrollTop - el.clientHeight >= AT_END
+    atEnd.current = !away
+    setAway(away)
   }, [view.count, view.phase, config.followStream, isStep, step])
+
+  // A new size of the window moves the end without a scroll event: a reader who was at the end stays there, and
+  // the pill shows only when the end really is out of view.
+  useEffect(() => {
+    const el = scrollerRef.current
+    if (!el || isStep) return
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) el.scrollTop = el.scrollHeight
+      const end = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END
+      if (end) pinned.current = true
+      atEnd.current = end
+      setAway(!end)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [isStep])
 
   const onScroll = () => {
     const el = scrollerRef.current
     if (!el || isStep) return
-    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END
-    pinned.current = atEnd
-    setAway(!atEnd)
+    const end = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END
+    pinned.current = end
+    atEnd.current = end
+    setAway(!end)
   }
 
   // Revealed text per part.

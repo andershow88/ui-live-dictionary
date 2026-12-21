@@ -23,7 +23,7 @@ export function assistant(): Plugin {
   // Every request the server sends to the API is counted here (Assistant → Statistics): numbers only.
   const file = fileLedger(path.join(CONFIG_DIRECTORY, USAGE_FILE))
   const inMemory = memoryLedgers()
-  let context: AssistantContext = { root: process.cwd(), requestsDirectory: path.join(process.cwd(), REQUESTS_DIRECTORY), envFile: undefined, mock: false, ledger: () => file }
+  let context: AssistantContext = { root: process.cwd(), requestsDirectory: path.join(process.cwd(), REQUESTS_DIRECTORY), envFile: undefined, configDirectory: CONFIG_DIRECTORY, mock: false, ledger: () => file }
   const middleware = createAssistantMiddleware(() => context)
   return {
     name: 'ui-live-dictionary:assistant',
@@ -35,6 +35,7 @@ export function assistant(): Plugin {
         root: config.root,
         requestsDirectory: requests ? path.resolve(config.root, requests) : mock ? path.join(os.tmpdir(), 'ui-live-dictionary-assistant-mock', REQUESTS_DIRECTORY) : path.join(config.root, REQUESTS_DIRECTORY),
         envFile: process.env.ASSISTANT_ENV_FILE ?? env.ASSISTANT_ENV_FILE,
+        configDirectory: CONFIG_DIRECTORY,
         mock,
         ledger: mock ? inMemory : () => file,
       }

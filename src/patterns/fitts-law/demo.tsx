@@ -256,7 +256,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
               {bar('a', ax)}
               {bar('b', bx)}
               {current.phase === 'ready' && !compact ? (
-                <span className="pointer-events-none absolute top-2 rounded-full bg-accent-blue px-2 py-0.5 text-[10px] font-semibold text-accent-blue-foreground" style={{ left: ax + cond.w / 2 + 8 }}>
+                <span className="pointer-events-none absolute top-2 rounded-full bg-accent-blue-solid px-2 py-0.5 text-[10px] font-semibold text-white" style={{ left: ax + cond.w / 2 + 8 }}>
                   {t('Start')}
                 </span>
               ) : null}
@@ -305,7 +305,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
                 {`log₂(1 + ${fmt(dEff)} / ${cond.w}) = log₂(${fmt(1 + dEff / cond.w, 2)})`}
               </div>
             </div>
-            <div className="hidden min-w-[200px] flex-[1.3] rounded-xl bg-card px-3.5 py-2.5 ring-1 ring-border @min-[700px]/demo:block">
+            <div className="hidden min-w-[200px] flex-[1.3] rounded-xl bg-card px-3.5 py-2.5 ring-1 ring-border @min-[780px]/demo:block">
               <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Model')}</div>
               <div className="mt-0.5 text-[15px] font-medium">
                 {'MT = '}<i>a</i> + <i>b</i>{' × log₂(1 + '}<i>D</i>/<i>W</i>)
@@ -330,7 +330,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
             ) : null}
           </div>
           {simulatedView ? (
-            <div className="rounded-md bg-warning/12 px-2 py-1 @max-[699px]/demo:hidden text-[11px] leading-snug text-foreground ring-1 ring-warning/30">
+            <div className="rounded-md bg-warning/12 px-2 py-1 @max-[699px]/demo:hidden [@container_demo_(max-height:440px)]:hidden text-[11px] leading-snug text-foreground ring-1 ring-warning/30">
               {t('Simulated trials — run it yourself in Manual mode.')}<span className="hidden @min-[700px]/demo:inline"> {t('Times are scripted from an illustrative model, not measured.')}</span>
             </div>
           ) : null}
@@ -370,7 +370,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
           <div className="hidden @min-[700px]/demo:block">
             <ScatterPlot runs={shownRuns} simulated={simulatedView} />
           </div>
-          <div className="text-[11.5px] leading-snug text-muted-foreground tabular-nums @max-[699px]/demo:hidden">
+          <div className="text-[11.5px] leading-snug text-muted-foreground tabular-nums @max-[699px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">
             {fit ? (
               t.rich('Fit over {runs} runs: <i>a</i> ≈ {a} ms, <i>b</i> ≈ {b} ms/bit. Not a validated estimate.', { i: (children) => <i>{children}</i> }, { runs: shownRuns.length, a: fmt(fit.a), b: fmt(fit.b) })
             ) : (

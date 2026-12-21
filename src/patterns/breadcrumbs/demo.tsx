@@ -50,6 +50,11 @@ const CHILDREN: Record<string, Entry[]> = {
   ],
 }
 
+/**
+ * The box is never wider than this, however much room the stage has: the whole path fits, and the script's drag
+ * (300 px) always leaves it too narrow for the path. In a box as wide as a large window nothing would ever collapse.
+ */
+const MAX_BOX_PX = 640
 const SEPARATOR_PX = 18
 const ELLIPSIS_PX = 30
 
@@ -69,7 +74,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
   const drag = useRef<{ startX: number; startWidth: number; scale: number } | null>(null)
 
   const [depth, setDepth] = useState(PATH.length - 1)
-  const [maxWidth, setMaxWidth] = useState(640)
+  const [maxWidth, setMaxWidth] = useState(MAX_BOX_PX)
   const [width, setWidth] = useState<number | null>(null)
   const [dragging, setDragging] = useState(false)
   const [widths, setWidths] = useState<number[]>([])
@@ -85,7 +90,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
   useLayoutEffect(() => {
     const area = areaRef.current
     if (!area) return
-    const read = () => setMaxWidth(Math.max(minWidth, Math.floor(area.clientWidth - (compact ? 24 : 64)) ))
+    const read = () => setMaxWidth(Math.min(MAX_BOX_PX, Math.max(minWidth, Math.floor(area.clientWidth - (compact ? 24 : 64)))))
     read()
     const observer = new ResizeObserver(read)
     observer.observe(area)

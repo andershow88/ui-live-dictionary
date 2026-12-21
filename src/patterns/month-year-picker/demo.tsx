@@ -711,7 +711,7 @@ function Shell({ granularity, measure, children }: { granularity: Granularity; m
               {clicks === 1 ? t.rich('<n>{count}</n> click', { n: number }, { count: clicks }) : t.rich('<n>{count}</n> clicks', { n: number }, { count: clicks })}
             </div>
             {reachedAt !== null ? (
-              <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-success @min-[620px]/demo:mt-1 @min-[620px]/demo:text-[12px]">
+              <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-success-text @min-[620px]/demo:mt-1 @min-[620px]/demo:text-[12px]">
                 <CheckIcon className="size-3.5" aria-hidden />
                 {t.n(reachedAt, 'Target reached in {count} click', 'Target reached in {count} clicks')}
               </div>

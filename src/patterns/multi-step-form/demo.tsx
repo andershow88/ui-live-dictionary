@@ -179,7 +179,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
           className={inputClass(key)}
         />
         {errors[key] ? (
-          <p id={`${id}-error`} data-demo={`error-${key}`} className={cn('text-error', compact ? 'text-[10.5px]' : 'text-[12px]')}>
+          <p id={`${id}-error`} data-demo={`error-${key}`} className={cn('text-error-text', compact ? 'text-[10.5px]' : 'text-[12px]')}>
             {errorText(errors[key])}
           </p>
         ) : null}
@@ -235,7 +235,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
         })}
       </div>
       {errors.size ? (
-        <p id={`${uid}-size-error`} data-demo="error-size" className={cn('text-error', compact ? 'text-[10.5px]' : 'text-[12px]')}>
+        <p id={`${uid}-size-error`} data-demo="error-size" className={cn('text-error-text', compact ? 'text-[10.5px]' : 'text-[12px]')}>
           {errorText(errors.size)}
         </p>
       ) : null}
@@ -264,7 +264,7 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
         style={{ height: 'auto' }}
       />
       {errors.invites ? (
-        <p id={`${uid}-invites-error`} data-demo="error-invites" className={cn('text-error', compact ? 'text-[10.5px]' : 'text-[12px]')}>
+        <p id={`${uid}-invites-error`} data-demo="error-invites" className={cn('text-error-text', compact ? 'text-[10.5px]' : 'text-[12px]')}>
           {errorText(errors.invites)}
         </p>
       ) : (

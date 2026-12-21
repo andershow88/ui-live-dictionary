@@ -103,7 +103,7 @@ function Breadcrumbs() {
 /** Desktop toolbar above the page: where you are on the left, the theme toggle in the top-right corner. */
 export function TopBar() {
   return (
-    <header className="flex h-(--topbar-height) shrink-0 items-center gap-3 border-b border-separator bg-background pr-3 pl-(--page-padding)">
+    <header data-window-bar data-window-drag className="flex h-(--topbar-height) shrink-0 items-center gap-3 border-b border-separator bg-background pr-3 pl-(--page-padding)">
       <Breadcrumbs />
       <ThemeToggle />
     </header>

@@ -128,7 +128,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
   return (
     <div className={cn('relative size-full', compact ? 'p-2' : 'p-4')}>
       <div className={cn('flex size-full overflow-hidden rounded-xl bg-card shadow-[var(--ring-card)]')}>
-        <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-1.5 p-2.5' : 'gap-3 p-5 @max-[559px]/demo:gap-2 @max-[559px]/demo:p-3.5')} data-demo="app">
+        <div className={cn('flex min-w-0 flex-1 flex-col', compact ? 'gap-1.5 p-2.5' : 'gap-3 p-5 @max-[639px]/demo:gap-2 @max-[639px]/demo:p-3.5')} data-demo="app">
           <div className="flex items-center justify-between gap-2">
             <h2 className={cn('font-semibold tracking-tight text-foreground', compact ? 'text-[11px]' : 'text-[15px] whitespace-nowrap')}>{compact ? 'Market' : 'Northwind Market'}</h2>
             <span data-demo="cart" className={cn('inline-flex items-center gap-1.5 rounded-lg bg-muted font-medium text-foreground', compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2.5 py-1.5 text-xs')}>
@@ -206,13 +206,13 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
         <aside
           data-demo="log"
           aria-label={t('Simulated announcement log')}
-          className={cn('flex shrink-0 flex-col border-l border-border bg-muted/50', compact ? 'w-[44%] gap-1 p-2' : 'w-[300px] gap-2.5 p-4 @max-[559px]/demo:w-[190px] @max-[559px]/demo:gap-2 @max-[559px]/demo:p-3')}
+          className={cn('flex shrink-0 flex-col border-l border-border bg-muted/50', compact ? 'w-[44%] gap-1 p-2' : 'w-[300px] gap-2.5 p-4 @max-[639px]/demo:w-[190px] @max-[639px]/demo:gap-2 @max-[639px]/demo:p-3')}
         >
           <div>
             <div className={cn('font-semibold text-foreground', compact ? 'text-[10px] leading-tight' : 'text-[13px]')}>{compact ? t('Simulated announcements') : t('Simulated announcement log')}</div>
-            {compact ? null : <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground @max-[559px]/demo:hidden">{t('A simulation of what the live regions announce. Real screen reader output varies.')}</p>}
+            {compact ? null : <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground @max-[639px]/demo:hidden">{t('A simulation of what the live regions announce. Real screen reader output varies.')}</p>}
           </div>
-          <ol className={cn('flex min-h-0 flex-1 flex-col', compact ? 'gap-1' : 'gap-1.5 @max-[559px]/demo:[&>li:nth-child(n+4)]:hidden')} aria-hidden>
+          <ol className={cn('flex min-h-0 flex-1 flex-col', compact ? 'gap-1' : 'gap-1.5 @max-[639px]/demo:[&>li:nth-child(n+4)]:hidden')} aria-hidden>
             {entries.map((entry) => (
               <li key={entry.id} className={cn('rounded-lg bg-card shadow-[var(--ring-card)]', compact ? 'px-1.5 py-1' : 'px-2.5 py-2')}>
                 <div className={cn('flex items-center gap-1.5 font-medium text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>
@@ -228,7 +228,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
             {entries.length === 0 ? <li className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{t('Nothing has been announced yet.')}</li> : null}
           </ol>
           {compact ? null : (
-            <div className="flex items-center justify-between rounded-lg bg-card px-2.5 py-1.5 @max-[559px]/demo:flex-col @max-[559px]/demo:items-start @max-[559px]/demo:gap-0.5 text-[11px] text-muted-foreground tabular-nums shadow-[var(--ring-card)]" data-demo="counts">
+            <div className="flex items-center justify-between rounded-lg bg-card px-2.5 py-1.5 @max-[639px]/demo:flex-col @max-[639px]/demo:items-start @max-[639px]/demo:gap-0.5 text-[11px] text-muted-foreground tabular-nums shadow-[var(--ring-card)]" data-demo="counts">
               <span>{t.rich('Visual updates <b>{count}</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> }, { count: isStep ? STEP_COUNTS[Math.min(step, 3)].updates : counts.updates })}</span>
               <span>{t.rich('Announcements <b>{count}</b>', { b: (children) => <b className="font-semibold text-foreground">{children}</b> }, { count: isStep ? STEP_COUNTS[Math.min(step, 3)].spoken : counts.spoken })}</span>
             </div>

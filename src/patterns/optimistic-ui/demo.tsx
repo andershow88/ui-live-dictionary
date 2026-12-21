@@ -150,7 +150,7 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
         </button>
       </form>
       {!optimistic && serverError ? (
-        <p role="alert" className={cn('mb-2 flex items-center gap-1.5 rounded-lg bg-destructive/10 px-2.5 py-1.5 text-destructive', compact ? 'text-[9px]' : 'text-[12px]')}>
+        <p role="alert" className={cn('mb-2 flex items-center gap-1.5 rounded-lg bg-destructive/10 px-2.5 py-1.5 text-error-text', compact ? 'text-[9px]' : 'text-[12px]')}>
           <CircleAlertIcon className="size-3.5 shrink-0" />
           {serverError}
         </p>
@@ -174,7 +174,7 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
                   className={cn(
                     'grid shrink-0 place-items-center rounded-md border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
                     compact ? 'size-4' : 'size-5',
-                    task.done ? 'border-accent-blue bg-accent-blue text-accent-blue-foreground' : 'border-input bg-background',
+                    task.done ? 'border-accent-blue-solid bg-accent-blue-solid text-white' : 'border-input bg-background',
                   )}
                 >
                   {waiting ? <LoaderCircleIcon className="size-3 animate-spin text-muted-foreground" /> : task.done ? <CheckIcon className={compact ? 'size-2.5' : 'size-3.5'} strokeWidth={3} /> : null}
@@ -188,7 +188,7 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
                 ) : null}
               </div>
               {failed ? (
-                <div role="alert" className={cn('flex items-center gap-1.5 pb-1.5 text-destructive', compact ? 'pl-5 text-[9px]' : 'pl-8 text-[12px]')}>
+                <div role="alert" className={cn('flex items-center gap-1.5 pb-1.5 text-error-text', compact ? 'pl-5 text-[9px]' : 'pl-8 text-[12px]')}>
                   <CircleAlertIcon className="size-3.5 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{task.error}</span>
                   <button

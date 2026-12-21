@@ -25,11 +25,11 @@ const SHORT_STAGE_PADDING = '[@container_demo_(max-height:499px)]:pb-10'
 const SHORT_STAGE_HIDDEN = '[@container_demo_(max-height:499px)]:hidden'
 
 const MAILS: Mail[] = [
-  { id: 1, from: 'Maya Chen', initials: 'MC', tone: 'bg-chart-1/20 text-chart-1', subject: 'Design review notes', preview: 'Attached are the comments from today’s session…', time: '9:41', read: false, pinned: false },
-  { id: 2, from: 'Linear', initials: 'LN', tone: 'bg-chart-5/20 text-chart-5', subject: 'Weekly digest: 12 issues closed', preview: 'Your team shipped more than last week. Highlights…', time: '8:15', read: false, pinned: false },
-  { id: 3, from: 'Jonas Weber', initials: 'JW', tone: 'bg-chart-4/25 text-chart-4', subject: 'Re: Q1 roadmap', preview: 'Thanks, that works for me. Let’s lock the scope…', time: 'Yesterday', read: true, pinned: false },
+  { id: 1, from: 'Maya Chen', initials: 'MC', tone: 'bg-chart-1/20 text-foreground', subject: 'Design review notes', preview: 'Attached are the comments from today’s session…', time: '9:41', read: false, pinned: false },
+  { id: 2, from: 'Linear', initials: 'LN', tone: 'bg-chart-5/20 text-foreground', subject: 'Weekly digest: 12 issues closed', preview: 'Your team shipped more than last week. Highlights…', time: '8:15', read: false, pinned: false },
+  { id: 3, from: 'Jonas Weber', initials: 'JW', tone: 'bg-chart-4/25 text-foreground', subject: 'Re: Q1 roadmap', preview: 'Thanks, that works for me. Let’s lock the scope…', time: 'Yesterday', read: true, pinned: false },
   { id: 4, from: 'GitHub', initials: 'GH', tone: 'bg-muted text-muted-foreground', subject: 'PR #482 was merged', preview: 'ui-live-dictionary: Add drag lift feedback…', time: 'Yesterday', read: false, pinned: false },
-  { id: 5, from: 'Priya Nair', initials: 'PN', tone: 'bg-chart-3/25 text-chart-3', subject: 'Lunch on Thursday?', preview: 'There’s a new place near the office. Are you in?', time: 'Mon', read: true, pinned: false },
+  { id: 5, from: 'Priya Nair', initials: 'PN', tone: 'bg-chart-3/25 text-foreground', subject: 'Lunch on Thursday?', preview: 'There’s a new place near the office. Are you in?', time: 'Mon', read: true, pinned: false },
 ]
 
 const EXIT = { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
@@ -353,7 +353,7 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
       tabIndex={restSide ? 0 : -1}
       onClick={() => run(id)}
       style={{ width: aw }}
-      className={cn('flex h-full shrink-0 flex-col items-center justify-center gap-1 text-white outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white', compact ? 'text-[10px]' : 'text-[11px]', 'font-semibold', tone, extra)}
+      className={cn('flex h-full shrink-0 flex-col items-center justify-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current', compact ? 'text-[10px]' : 'text-[11px]', 'font-semibold', tone, extra)}
     >
       {icon}
       {t(label)}
@@ -364,17 +364,17 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
   return (
     <li ref={wrapRef} className={cn('relative m-0 list-none overflow-hidden border-b border-separator last:border-b-0', compact ? 'h-[46px]' : ROW_HEIGHT)}>
       {/* Leading actions (swipe right) — the first action sits at the edge and commits on a full swipe. */}
-      <div ref={leadRef} data-demo={`lead-${row.id}`} data-armed="false" style={{ width: 0, visibility: 'hidden' }} className="group/lead absolute inset-y-0 left-0 overflow-hidden bg-accent-blue">
+      <div ref={leadRef} data-demo={`lead-${row.id}`} data-armed="false" style={{ width: 0, visibility: 'hidden' }} className="group/lead absolute inset-y-0 left-0 overflow-hidden bg-accent-blue-solid">
         <div className="flex h-full" style={{ minWidth: aw * 2 }}>
-          {actionBtn('read', row.read ? 'Unread' : 'Read', row.read ? <MailIcon className={iconCls} /> : <MailOpenIcon className={iconCls} />, 'bg-accent-blue', 'group-data-[armed=true]/lead:flex-1')}
-          {actionBtn('pin', row.pinned ? 'Unpin' : 'Pin', row.pinned ? <PinOffIcon className={iconCls} /> : <PinIcon className={iconCls} />, 'bg-[color-mix(in_oklch,var(--warning)_92%,black)]', 'group-data-[armed=true]/lead:hidden')}
+          {actionBtn('read', row.read ? 'Unread' : 'Read', row.read ? <MailIcon className={iconCls} /> : <MailOpenIcon className={iconCls} />, 'bg-accent-blue-solid text-white', 'group-data-[armed=true]/lead:flex-1')}
+          {actionBtn('pin', row.pinned ? 'Unpin' : 'Pin', row.pinned ? <PinOffIcon className={iconCls} /> : <PinIcon className={iconCls} />, 'bg-warning text-warning-foreground', 'group-data-[armed=true]/lead:hidden')}
         </div>
       </div>
       {/* Trailing actions (swipe left). Row-reverse puts the first action at the right edge. */}
-      <div ref={trailRef} data-demo={`trail-${row.id}`} data-armed="false" style={{ width: 0, visibility: 'hidden' }} className="group/trail absolute inset-y-0 right-0 overflow-hidden bg-[color-mix(in_oklch,var(--success)_90%,black)]">
+      <div ref={trailRef} data-demo={`trail-${row.id}`} data-armed="false" style={{ width: 0, visibility: 'hidden' }} className="group/trail absolute inset-y-0 right-0 overflow-hidden bg-success">
         <div className="ml-auto flex h-full flex-row-reverse" style={{ minWidth: aw * 2 }}>
-          {actionBtn('archive', 'Archive', <ArchiveIcon className={iconCls} />, 'bg-[color-mix(in_oklch,var(--success)_90%,black)]', 'group-data-[armed=true]/trail:flex-1')}
-          {actionBtn('delete', 'Delete', <Trash2Icon className={iconCls} />, 'bg-error', 'group-data-[armed=true]/trail:hidden')}
+          {actionBtn('archive', 'Archive', <ArchiveIcon className={iconCls} />, 'bg-success text-success-foreground', 'group-data-[armed=true]/trail:flex-1')}
+          {actionBtn('delete', 'Delete', <Trash2Icon className={iconCls} />, 'bg-error text-error-foreground', 'group-data-[armed=true]/trail:hidden')}
         </div>
       </div>
       <div

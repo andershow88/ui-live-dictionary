@@ -78,7 +78,7 @@ export const steps: StepDefinition[] = [ … ]   // only when supports.stepThrou
 - `mode` — `'automatic' | 'manual' | 'step' | 'thumbnail'`.
 - `variant` — `'enhanced'` (the pattern) or `'baseline'` (the "without / abrupt / poor" version for comparison).
 - `step` — Step Through index (render that stage when `mode === 'step'`).
-- `size` — `'card'` (library card preview, ~320×190 px, non-interactive) or `'stage'` (inspector canvas, ~600–1000 × 420–560 px; in Compare two stages sit side by side down to **480 × 400 px** each). Every stage layout must work from 480 × 400 px up — no clipped controls, no overlapping content; use `@container` queries on the `demo` container (width and height) to drop secondary text or compact the layout. Those two sizes are guaranteed: a stage smaller than 480 × 400 px (a phone, Quick Look in a short window) shows the 480 × 400 layout scaled down as a whole, and a card smaller than 300 × 187 px (compact density, a list row) does the same with the card layout, so a demo never has to cope with less (`STAGE_LAYOUT` and `CARD_LAYOUT` in `DemoStage.tsx`). The responsive preview is the exception: there the demo is laid out at the chosen viewport size and has to respond to it. A scaled stage is also why a demo never writes a distance measured on screen (`getBoundingClientRect()`, `clientX`/`clientY`) straight into a style or compares it with a pixel constant: take boxes from `layoutBox(element, root)` and pointer positions from `layoutPoint(event, root)` (both in layout pixels, from `@/engine`), and divide a distance between two pointer positions by `screenScale(root)`. Ratios of two screen measurements need no conversion. Check a demo that measures anything at zoom 50 % and 150 % (canvas toolbar). Card previews must be legible and informative **while idle**. Hide secondary chrome in card size.
+- `size` — `'card'` (library card preview, ~320×190 px, non-interactive) or `'stage'` (inspector canvas, 816 px wide in a window of 1440 px and **up to 1132 px** in a large one, 420–560 px high; in Compare two stages sit side by side down to **480 × 400 px** each). Every stage layout must work from 480 × 400 px up to 1132 × 560 px (the largest stage outside of full screen, which makes it larger still: 1696 × 999 px on a screen of 1728 × 1117), at every size in between and not only at the two ends — no clipped controls, no overlapping content, no area that scrolls sideways: a comparison in a window of 1440 × 900 gives each stage 562 × 468 px, one stage there is 816 × 504, and a threshold written for one end can cut a note off in between (`tests/e2e/layout.spec.ts` draws every demonstration at 20 sizes in both languages and fails on what is cut off or covered; German texts are the longer ones). At 1132 px a script that drags by a fixed distance needs a layout with a largest width (`max-w-…`), or the drag changes nothing in a large window. Use `@container` queries on the `demo` container (width and height) to drop secondary text or compact the layout, and drop a note that says a result is simulated or illustrative last: it stays wherever there is room for it. Those two sizes are guaranteed: a stage smaller than 480 × 400 px (a phone, Quick Look in a short window) shows the 480 × 400 layout scaled down as a whole, and a card smaller than 300 × 187 px (compact density, a list row) does the same with the card layout, so a demo never has to cope with less (`STAGE_LAYOUT` and `CARD_LAYOUT` in `DemoStage.tsx`). The responsive preview is the exception: there the demo is laid out at the chosen viewport size and has to respond to it. A scaled stage is also why a demo never writes a distance measured on screen (`getBoundingClientRect()`, `clientX`/`clientY`) straight into a style or compares it with a pixel constant: take boxes from `layoutBox(element, root)` and pointer positions from `layoutPoint(event, root)` (both in layout pixels, from `@/engine`), and divide a distance between two pointer positions by `screenScale(root)`. Ratios of two screen measurements need no conversion. Check a demo that measures anything at zoom 50 % and 150 % (canvas toolbar). Card previews must be legible and informative **while idle**. Hide secondary chrome in card size.
 
 The component fills its container (`className="relative flex size-full …"`). The container is a CSS
 size container named `demo`, so `@container` queries work for responsive demos.
@@ -103,7 +103,7 @@ the demo, translated where they are shown, inside one sentence per date format (
 
 ### Styling
 - Tailwind classes with the semantic tokens: `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`,
-  `bg-muted`, `bg-accent-blue`, `text-success`, `ring-card`, `shadow-md`, `rounded-xl`… The canvas can be forced
+  `bg-muted`, `bg-accent-blue`, `text-success-text`, `ring-card`, `shadow-md`, `rounded-xl`… The canvas can be forced
   light/dark, so **use tokens, not hard-coded greys**. Avoid `dark:` variants unless a token cannot express it.
 - Demonstrations may be more expressive than the shell (colour, larger motion) — but stay tasteful: no neon, no
   heavy gradients, no flashing.
@@ -124,10 +124,19 @@ The simulated pointer dispatches **real** `pointerover/enter/move/down/up/out/le
    container `data-demo="scroller"` (or similar) so the script can target it.
 7. No portals, no `position: fixed` (it escapes the canvas), no global CSS, no `document.body` changes,
    no changes to the application theme. A theme demo toggles `.dark`/`.light` on its **own** element.
+   An element whose children stand at different depths (`transform-style: preserve-3d`, `translateZ`) has no
+   `overflow: hidden`, no `opacity` below 1 and no `filter`: each of them flattens it without a word, and the depth
+   does nothing.
 8. Add `data-demo="…"` attributes to elements the script or Step Through needs to target.
 9. `data-sim-ignore` hides an element and its subtree from the simulated pointer's hit test (the overlay and the
    stage shield use it). Only put it on decoration the pointer should pass through — never on controls a script
    clicks: the click would land on whatever lies behind.
+10. The clipboard is the person's. A demo whose "Copy" really copies writes to the clipboard for a person's press
+    only: `if (event.isTrusted) void navigator.clipboard?.writeText(…)`. A press of the script shows everything
+    else the copy does (the confirmation, the announcement). Without the check, a demonstration that plays would
+    replace what the person copied somewhere else: a browser lets the page in front write to the clipboard
+    unasked, and the desktop application always does. A demo never reads the clipboard
+    (`src/registry/focus-conventions.test.ts` checks both).
 
 ### Accessibility checklist
 Every demo is audited with axe in both themes and both variants (`tests/e2e/a11y.spec.ts`). The rules
@@ -143,8 +152,21 @@ that matter most in demo code:
    With `outline-none` on the element, write `focus-visible:outline-solid` explicitly next to
    `focus-visible:outline-2`.
 4. **Target size.** Interactive targets are at least 24 × 24 px and are not covered by other elements.
-5. **Contrast.** Body text ≥ 4.5 : 1. For blue text use `text-accent-blue-text`; `accent-blue` is for fills,
-   borders and icons.
+5. **Contrast.** Text ≥ 4.5 : 1 (from 24 px, or from 18.66 px in bold, ≥ 3 : 1), in both themes and in every state
+   the demonstration goes through.
+   - A colour as text uses its text tone: `text-accent-blue-text`, `text-success-text`, `text-warning-text`,
+     `text-error-text`. The plain tones (`accent-blue`, `success`, …) are for fills, borders and icons.
+   - White text on the accent stands on `bg-accent-blue-solid`. Text on a surface filled with a status colour is
+     `text-success-foreground`, `text-warning-foreground` or `text-error-foreground`: it is dark where the fill is
+     light. Initials on a tint of a chart colour are `text-foreground`.
+   - An element that holds text is not dimmed with `opacity`, which dims the text as well: let the fill, the border
+     or the icon lose its colour instead.
+   - Text on a picture or a gradient stands on a scrim that is dark enough at the height of the text.
+   - A colour class names a colour of the theme (`@theme inline` in `src/index.css`). Tailwind writes no rule for any
+     other name and says nothing (`src/styles/colour-classes.test.ts` does). A token without such a name is written
+     out: `bg-[var(--highlight)]`.
+   - A row that is highlighted or selected needs more than the faintest text tone: `text-tertiary` on `bg-chip-on`
+     does not reach 4.5 : 1 in the light theme, `text-muted-foreground` does.
 6. **State.** Toggles use `aria-pressed`/`aria-checked`; menus, tabs, listboxes follow the WAI-ARIA APG
    keyboard patterns; asynchronous results are announced through a polite live region inside the demo.
 

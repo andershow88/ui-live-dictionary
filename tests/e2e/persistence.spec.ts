@@ -105,7 +105,11 @@ test('a complete backup exports, and imports back after the data was deleted', a
   expect(download.suggestedFilename()).toMatch(/^ui-live-dictionary-backup-\d{4}-\d{2}-\d{2}\.json$/)
   const path = await download.path()
   const backup = JSON.parse(await readFile(path, 'utf8'))
-  expect(backup.version).toBe(1)
+  expect(backup.version).toBe(2)
+  expect(backup.settings).toBeTruthy()
+  expect(Array.isArray(backup.assistant.conversations)).toBe(true)
+  // Never a key, never the statistics.
+  expect(JSON.stringify(backup)).not.toMatch(/api[-_]?key|sk-ant-|ledger/i)
   expect(Object.keys(backup.data.favorites)).toContain('odometer')
 
   // Delete everything, confirm the favourite is gone.

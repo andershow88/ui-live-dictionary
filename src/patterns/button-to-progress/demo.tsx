@@ -185,8 +185,8 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
             'relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium outline-none will-change-[width] focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)]',
             compact ? 'text-[13px]' : 'text-sm',
             tone === 'neutral' && 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900',
-            tone === 'success' && 'bg-success text-white dark:text-neutral-900',
-            tone === 'error' && 'bg-destructive text-white',
+            tone === 'success' && 'bg-success text-success-foreground',
+            tone === 'error' && 'bg-destructive text-error-foreground',
             tone === 'neutral' && shown === 'idle' && hover && 'bg-neutral-800 dark:bg-neutral-100',
             phase === 'idle' && hover ? 'shadow-[0_2px_4px_rgb(0_0_0/0.2),0_10px_24px_rgb(0_0_0/0.2)]' : 'shadow-[0_1px_2px_rgb(0_0_0/0.2),0_4px_14px_rgb(0_0_0/0.14)]',
             pressed && phase === 'idle' && 'scale-[0.97]',
@@ -227,7 +227,7 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
           className={cn(
             'h-5 text-center tabular-nums transition-colors duration-200',
             compact ? 'text-[11.5px]' : 'text-[12.5px]',
-            tone === 'success' ? 'text-success' : tone === 'error' ? 'text-error' : 'text-muted-foreground',
+            tone === 'success' ? 'text-success-text' : tone === 'error' ? 'text-error-text' : 'text-muted-foreground',
           )}
         >
           {caption}

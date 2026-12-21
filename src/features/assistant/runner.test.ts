@@ -442,6 +442,18 @@ describe('partsOf', () => {
     expect(parts[2]).toEqual({ type: 'text', text: ` A later text counts its sources anew${citationMark(1, b)}`, sources: [{ url: b, title: `Title of ${b}` }] })
   })
 
+  it('takes only an address of the web as a source: anything else an answer names is no link', () => {
+    // A source is shown as a link. What is kept here is also what a backup is held to when it is read.
+    const odd = ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/hosts', 'ui-live-dictionary://app/settings', '//example.com', ' https://example.com', '', 7, null]
+    const [part] = partsOf([
+      { type: 'text', text: 'Cited.', citations: [...odd.map((url) => ({ type: 'web_search_result_location', url, title: 'T' })), { type: 'web_search_result_location', url: 'https://example.com/a', title: 'A' }] },
+    ])
+    expect(part).toEqual({ type: 'text', text: `Cited.${citationMark(1, 'https://example.com/a')}`, sources: [{ url: 'https://example.com/a', title: 'A' }] })
+    const search: ApiBlock = { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'q' } }
+    const result: ApiBlock = { type: 'web_search_tool_result', tool_use_id: 's1', content: [...odd.map((url) => ({ type: 'web_search_result', url, title: 'T' })), { type: 'web_search_result', url: 'HTTP://example.com/b', title: 'B' }] }
+    expect(partsOf([search, result])).toEqual([{ type: 'activity', id: 's1', state: 'done', activity: { tool: 'web_search', query: 'q', sources: [{ url: 'HTTP://example.com/b', title: 'B' }], failed: false } }])
+  })
+
   it('shows a web search as running, done or failed', () => {
     const search: ApiBlock = { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'q' } }
     expect(partsOf([search])).toMatchObject([{ state: 'running', activity: { tool: 'web_search', query: 'q', failed: false } }])

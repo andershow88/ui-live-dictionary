@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { PatternConfig } from '@/registry/types'
 import { LEARNING_STATES, PERSONAL_STATUSES } from '@/registry/taxonomy'
 import type { LearningState, PersonalStatus } from '@/registry/taxonomy'
-import { STORAGE_PREFIX, asNumber, asString, asStringArray, createId, isRecord, safeStorage } from '@/lib/storage'
+import { STORAGE_PREFIX, asNumber, asString, asStringArray, asTime, createId, entriesOf, isRecord, safeStorage } from '@/lib/storage'
 import type { LibraryFilters } from './filters'
 import { sanitizeFilters } from './filters'
 import { translate } from '@/i18n/core'
@@ -97,10 +97,15 @@ interface LibraryActions {
   resetAll: () => void
 }
 
+/**
+ * What is read from storage or from a file, made into library data. Every time in it is a moment a date can hold
+ * (`asTime`), and no name in it is one that every object has already (`entriesOf`): a page that shows the data
+ * never fails on it.
+ */
 export function sanitizeLibrary(raw: unknown): LibraryData {
   const s = isRecord(raw) ? raw : {}
   const favorites: Record<string, number> = {}
-  if (isRecord(s.favorites)) for (const [slug, at] of Object.entries(s.favorites)) favorites[slug] = asNumber(at, Date.now())
+  for (const [slug, at] of entriesOf(s.favorites)) favorites[slug] = asTime(at, Date.now())
 
   const seenIds = new Set<string>()
   const collections: Collection[] = Array.isArray(s.collections)
@@ -109,48 +114,45 @@ export function sanitizeLibrary(raw: unknown): LibraryData {
         id: ((id) => (id && !seenIds.has(id) ? (seenIds.add(id), id) : ((id = createId('col')), seenIds.add(id), id)))(asString(c.id)),
         name: asString(c.name, 'Untitled Collection').slice(0, 80) || 'Untitled Collection',
         slugs: Array.from(new Set(asStringArray(c.slugs))),
-        createdAt: asNumber(c.createdAt, Date.now()),
-        updatedAt: asNumber(c.updatedAt, Date.now()),
+        createdAt: asTime(c.createdAt, Date.now()),
+        updatedAt: asTime(c.updatedAt, Date.now()),
       }))
     : []
 
   const notes: LibraryData['notes'] = {}
-  if (isRecord(s.notes))
-    for (const [slug, note] of Object.entries(s.notes)) {
-      if (isRecord(note) && typeof note.text === 'string') notes[slug] = { text: note.text.slice(0, 10000), updatedAt: asNumber(note.updatedAt, Date.now()) }
-    }
+  for (const [slug, note] of entriesOf(s.notes)) {
+    if (isRecord(note) && typeof note.text === 'string') notes[slug] = { text: note.text.slice(0, 10000), updatedAt: asTime(note.updatedAt, Date.now()) }
+  }
 
+  // A status is one the application has: one of its own names, not one that every object has (`constructor`).
   const statuses: LibraryData['statuses'] = {}
-  if (isRecord(s.statuses))
-    for (const [slug, status] of Object.entries(s.statuses)) if (typeof status === 'string' && status in PERSONAL_STATUSES) statuses[slug] = status as PersonalStatus
+  for (const [slug, status] of entriesOf(s.statuses)) if (typeof status === 'string' && Object.hasOwn(PERSONAL_STATUSES, status)) statuses[slug] = status as PersonalStatus
 
   const learning: LibraryData['learning'] = {}
-  if (isRecord(s.learning))
-    for (const [slug, state] of Object.entries(s.learning)) if (typeof state === 'string' && state in LEARNING_STATES) learning[slug] = state as LearningState
+  for (const [slug, state] of entriesOf(s.learning)) if (typeof state === 'string' && Object.hasOwn(LEARNING_STATES, state)) learning[slug] = state as LearningState
 
   const recent = Array.isArray(s.recent)
     ? s.recent
         .filter(isRecord)
-        .map((r) => ({ slug: asString(r.slug), at: asNumber(r.at, 0) }))
+        .map((r) => ({ slug: asString(r.slug), at: asTime(r.at, 0) }))
         .filter((r) => r.slug)
         .slice(0, RECENT_LIMIT)
     : []
 
   const viewCounts: Record<string, number> = {}
-  if (isRecord(s.viewCounts)) for (const [slug, n] of Object.entries(s.viewCounts)) viewCounts[slug] = Math.max(0, Math.floor(asNumber(n, 0)))
+  for (const [slug, n] of entriesOf(s.viewCounts)) viewCounts[slug] = Math.max(0, Math.floor(asNumber(n, 0)))
 
   const presets: LibraryData['presets'] = {}
-  if (isRecord(s.presets))
-    for (const [slug, list] of Object.entries(s.presets)) {
-      if (!Array.isArray(list)) continue
-      presets[slug] = list.filter(isRecord).map((p) => ({
-        id: asString(p.id) || createId('preset'),
-        name: asString(p.name, 'Untitled Preset').slice(0, 80) || 'Untitled Preset',
-        values: sanitizeValues(p.values),
-        createdAt: asNumber(p.createdAt, Date.now()),
-        updatedAt: asNumber(p.updatedAt, Date.now()),
-      }))
-    }
+  for (const [slug, list] of entriesOf(s.presets)) {
+    if (!Array.isArray(list)) continue
+    presets[slug] = list.filter(isRecord).map((p) => ({
+      id: asString(p.id) || createId('preset'),
+      name: asString(p.name, 'Untitled Preset').slice(0, 80) || 'Untitled Preset',
+      values: sanitizeValues(p.values),
+      createdAt: asTime(p.createdAt, Date.now()),
+      updatedAt: asTime(p.updatedAt, Date.now()),
+    }))
+  }
 
   const savedFilters: SavedFilter[] = Array.isArray(s.savedFilters)
     ? s.savedFilters.filter(isRecord).map((f) => ({
@@ -158,12 +160,12 @@ export function sanitizeLibrary(raw: unknown): LibraryData {
         name: asString(f.name, 'Saved Filter').slice(0, 80),
         filters: sanitizeFilters(f.filters),
         query: asString(f.query).slice(0, 200),
-        createdAt: asNumber(f.createdAt, Date.now()),
+        createdAt: asTime(f.createdAt, Date.now()),
       }))
     : []
 
   const noticeOverrides: Record<string, boolean> = {}
-  if (isRecord(s.noticeOverrides)) for (const [slug, v] of Object.entries(s.noticeOverrides)) if (typeof v === 'boolean') noticeOverrides[slug] = v
+  for (const [slug, v] of entriesOf(s.noticeOverrides)) if (typeof v === 'boolean') noticeOverrides[slug] = v
 
   return {
     favorites,
@@ -183,8 +185,7 @@ export function sanitizeLibrary(raw: unknown): LibraryData {
 /** Preset values are validated against the pattern schema when applied; here only primitives pass. */
 export function sanitizeValues(raw: unknown): PatternConfig {
   const out: PatternConfig = {}
-  if (!isRecord(raw)) return out
-  for (const [key, value] of Object.entries(raw)) {
+  for (const [key, value] of entriesOf(raw)) {
     if (typeof value === 'number' && Number.isFinite(value)) out[key] = value
     else if (typeof value === 'string' && value.length <= 200) out[key] = value
     else if (typeof value === 'boolean') out[key] = value
@@ -326,7 +327,10 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
             presets[slug] = [...existing, ...list.filter((p) => !ids.has(p.id))]
           }
           const statuses = { ...(data.statuses ?? {}), ...state.statuses }
-          return { favorites, collections: collections.map((c) => ({ ...c })), notes, presets, statuses }
+          const learning = { ...(data.learning ?? {}), ...state.learning }
+          const savedFilters = state.savedFilters.slice()
+          for (const incoming of data.savedFilters ?? []) if (!savedFilters.some((f) => f.id === incoming.id || f.name === incoming.name)) savedFilters.push(incoming)
+          return { favorites, collections: collections.map((c) => ({ ...c })), notes, presets, statuses, learning, savedFilters }
         }),
       resetAll: () => set({ ...EMPTY_LIBRARY }),
     }),

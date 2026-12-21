@@ -854,7 +854,7 @@ function Baseline({ config, compact }: { config: TimeSlotPickerConfig; compact: 
           {t('Book')}
         </button>
         <div data-demo="outcome" aria-live="polite" className={cn(compact ? 'min-h-[28px] text-[10.5px]' : 'min-h-[40px] text-[13px]')}>
-          {outcome ? <p className={cn('leading-snug', outcome.kind === 'error' ? 'text-error' : 'text-success')}>{outcome.text}</p> : null}
+          {outcome ? <p className={cn('leading-snug', outcome.kind === 'error' ? 'text-error-text' : 'text-success-text')}>{outcome.text}</p> : null}
         </div>
       </form>
     </div>

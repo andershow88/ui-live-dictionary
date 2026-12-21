@@ -677,6 +677,27 @@ test.describe('a demonstration that is shown scaled', () => {
  *    later keys went to the wrong element and steps were skipped. And a click on a control of the shell blurred
  *    the field a demonstration was typing into, which saved or closed it in the middle of the run.
  */
+/*
+ * "Depth Layers" of the Tilt Card did nothing for a while: overflow: hidden on the card flattens what stands in it,
+ * and translateZ has no effect on a flat card. Only the place of the layers on the screen tells.
+ */
+test('the layers of the Tilt Card float above the tilted card, and lie on it without depth', async ({ page }) => {
+  await seedSettings(page, { previewAutoplay: 'off' })
+  const places: Record<string, number> = {}
+  for (const depth of ['1', '0']) {
+    await page.goto(`/patterns/tilt-card?mode=manual&depth=${depth}`)
+    const demo = stage(page)
+    const area = (await demo.locator('[data-demo="tilt-area"]').boundingBox())!
+    await page.mouse.move(area.x + 24, area.y + 24, { steps: 4 })
+    const left = async () => (await demo.getByText('Meridian', { exact: true }).boundingBox())!.x
+    let last = NaN
+    await expect.poll(async () => { const now = await left(); const still = now === last && now !== area.x + 24; last = now; return still }).toBe(true)
+    places[depth] = last
+  }
+  // The logo floats 34 px above the card, which is turned by about 12°: it moves several pixels to the side.
+  expect(Math.abs(places['1'] - places['0'])).toBeGreaterThan(4)
+})
+
 test.describe('the shell while a demonstration plays', () => {
   test.describe.configure({ timeout: 120_000 })
 

@@ -586,9 +586,28 @@ describe('statistics page', () => {
   })
 
   it('skips what is not a record instead of failing on it', async () => {
-    server.records = [...RECORDS, null, 'text', { v: 2, id: 'future' }, { ...record('bad', NOW), cost: -1 }, { ...record('worse', NOW), effort: 'heroic' }]
+    // Also a time no date can hold: placing it on a day would fail.
+    server.records = [...RECORDS, null, 'text', { v: 2, id: 'future' }, { ...record('bad', NOW), cost: -1 }, { ...record('worse', NOW), effort: 'heroic' }, { ...record('never', NOW), at: 1e20 }, { ...record('late', NOW), at: 8.64e15 + 2 }]
     const view = open()
     await ready(view)
     expect(view.tile('Requests').value).toBe('5')
+  })
+
+  it('treats a model whose name every object has as any other model that is not on the list', async () => {
+    const user = userEvent.setup()
+    // What a ledger that was edited by hand can name.
+    server.records = [...RECORDS, record('odd-1', at(2026, 12, 19, 11), { model: 'constructor', cost: null }), record('odd-2', at(2026, 12, 19, 12), { model: 'toString', cost: null })]
+    const view = open()
+    await ready(view)
+    expect(view.tile('Requests').value).toBe('7')
+    const rows = [...screen.getByRole('region', { name: 'By model' }).querySelectorAll('[data-ranked-row]')].map((row) => row.textContent ?? '')
+    expect(rows.filter((row) => /^(constructor|toString)no estimate1 request/.test(row))).toHaveLength(2)
+    // In the chart they share the one line of the models that are not on the list, in its colour.
+    const card = screen.getByRole('region', { name: 'Requests over time' })
+    await user.click(within(card).getByRole('button', { name: 'Show as table' }))
+    expect(within(within(card).getByRole('table')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Period', 'Claude Fable 5.2', 'Claude Opus 5.5', 'Claude Haiku 5.5', 'Other models', 'Total'])
+    const last = within(within(card).getByRole('table')).getAllByRole('row').at(-1)!
+    // One request with Fable, none with Opus, one with Haiku, the two others together, and their sum.
+    expect(last.textContent).toBe('Sat, Dec 19, 202610124')
   })
 })

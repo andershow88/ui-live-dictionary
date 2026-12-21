@@ -54,13 +54,31 @@
   --text-tertiary: oklch(0.545 0 0);
   --separator: oklch(0.94 0 0);
   --accent-blue: var(--chart-1);
-  --accent-blue-foreground: #ffffff;
-  /* Accent as text: #2a78d6 is 4.4:1 on white; this deeper tone keeps ≥ 4.5:1 on white and --muted. */
-  --accent-blue-text: #1f6ac6;
-  --success: oklch(0.56 0.14 150);
+  /* Accent as text: #2a78d6 is 4.4:1 on white. This deeper tone keeps ≥ 4.5:1 on white, on --muted, on the canvas
+     and on the tints of the accent itself up to 20 % (a chip, an avatar, a highlighted row). */
+  --accent-blue-text: #1a5cb0;
+  /* Accent as a filled surface under white text (accent button, step label): white on #2a78d6 is 4.4:1; on this
+     tone it is 4.9:1, and 5.3:1 on the tone a pointer over it shows. */
+  --accent-blue-solid: #2470ce;
+  --accent-blue-solid-hover: #1f6ac6;
+  --success: oklch(0.545 0.14 150);
   --warning: oklch(0.7 0.15 70);
   --error: var(--destructive);
+  /* Text on a surface filled with a status colour (a badge with a count, a button that reports its result). */
+  --success-foreground: #ffffff;
+  --warning-foreground: oklch(0.145 0 0);
+  --error-foreground: #ffffff;
+  /* Status colours as text. The tones above are for marks and fills: as text, success is 3.9:1 on its own 14 % tint,
+     warning 2.8:1 on white and error 4.0:1 on its own 10 % tint. Mixed toward the foreground they keep ≥ 4.5:1 on
+     --card, on --muted and on the tints of their own colour (success 14 %: 7.2:1, warning 18 %: 5.0:1, error 20 %:
+     5.7:1). */
+  --success-text: color-mix(in oklch, var(--success), var(--foreground) 35%);
+  --warning-text: color-mix(in oklch, var(--warning), var(--foreground) 35%);
+  --error-text: color-mix(in oklch, var(--destructive), var(--foreground) 30%);
   --highlight: color-mix(in oklab, var(--chart-4) 32%, transparent);
+  /* Find on this page: every match and the current one; the text keeps --foreground on both (≥ 7:1 and ≥ 8:1). */
+  --find-match: color-mix(in oklab, var(--chart-4) 40%, transparent);
+  --find-current: oklch(0.74 0.17 60);
 
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.05);
@@ -111,11 +129,25 @@
   --canvas-border: oklch(1 0 0 / 9%);
   --text-tertiary: oklch(0.65 0 0);
   --separator: oklch(1 0 0 / 7%);
-  --accent-blue-foreground: #ffffff;
   --accent-blue-text: #6aa6f0;
+  /* White on this theme's accent (#3987e5) is 3.6:1. This tone keeps 4.9:1 and stays ≥ 3:1 against --card,
+     --background and --muted. */
+  --accent-blue-solid: #2470ce;
+  --accent-blue-solid-hover: #1f6ac6;
   --success: oklch(0.72 0.15 150);
   --warning: oklch(0.8 0.14 75);
+  /* The status colours of this theme are light: text on a surface filled with one of them is dark. */
+  --success-foreground: oklch(0.145 0 0);
+  --warning-foreground: oklch(0.145 0 0);
+  --error-foreground: oklch(0.145 0 0);
+  /* Status colours as text, as in the light theme: ≥ 4.5:1 on --card, on --muted and on the tints of their own
+     colour (success 14 %: 8.2:1, warning 18 %: 8.1:1, error 30 %: 5.3:1). */
+  --success-text: color-mix(in oklch, var(--success), var(--foreground) 35%);
+  --warning-text: color-mix(in oklch, var(--warning), var(--foreground) 35%);
+  --error-text: color-mix(in oklch, var(--destructive), var(--foreground) 30%);
   --highlight: color-mix(in oklab, var(--chart-4) 40%, transparent);
+  --find-match: color-mix(in oklab, var(--chart-4) 30%, transparent);
+  --find-current: oklch(0.5 0.13 55);
 
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.25);

@@ -69,7 +69,7 @@ function Row({ index, rowH, compact, active, ring, id, count, style }: { index: 
           </span>
         ) : null}
       </span>
-      <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', tx.amount > 0 ? 'text-success' : 'text-foreground', compact ? 'text-[10px]' : 'text-[13px] font-medium')}>
+      <span className={cn('flex shrink-0 items-center gap-1 tabular-nums', tx.amount > 0 ? 'text-success-text' : 'text-foreground', compact ? 'text-[10px]' : 'text-[13px] font-medium')}>
         {compact ? null : tx.amount > 0 ? <ArrowDownLeftIcon aria-hidden className="size-3" /> : <ArrowUpRightIcon aria-hidden className="size-3 text-muted-foreground" />}
         {fmt().money.format(tx.amount)}
       </span>
@@ -222,7 +222,7 @@ export default function VirtualizedListDemo({ config, variant, size }: DemoProps
         <aside data-demo="panel" aria-label={t('Render window')} className="flex w-[210px] shrink-0 flex-col rounded-2xl border border-border bg-card p-3 shadow-md @max-[559px]/demo:w-[190px] @max-[559px]/demo:p-2.5">
           <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Render window')}</div>
           <div data-demo="rendered" className="mt-2 flex items-baseline gap-1.5">
-            <span className={cn('text-[28px] leading-none font-semibold tracking-tight tabular-nums', virtual ? 'text-accent-blue-text' : 'text-warning')}>{int.format(mounted)}</span>
+            <span className={cn('text-[28px] leading-none font-semibold tracking-tight tabular-nums', virtual ? 'text-accent-blue-text' : 'text-warning-text')}>{int.format(mounted)}</span>
             <span className="text-[12px] text-muted-foreground tabular-nums">{t('rows of {total}', { total: int.format(total) })}</span>
           </div>
           <div className="mt-0.5 text-[11.5px] text-muted-foreground">{virtual ? t('Rendered rows (in the DOM)') : count < total ? t('Rendered rows, capped at {cap}', { cap: int.format(BASELINE_CAP) }) : t('Rendered rows (in the DOM)')}</div>

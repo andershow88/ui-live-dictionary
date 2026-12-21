@@ -185,4 +185,12 @@ describe('expand', () => {
   it('says so when an image is gone', () => {
     expect(expand([user(imageRef('gone'))], {})[0].content).toEqual([text('[An attached image is no longer available.]')])
   })
+
+  it('takes no image for a reference that names what every object has', () => {
+    // A conversation holds its images under their ids: `constructor` is none of them, whatever an object answers to it.
+    for (const id of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+      expect(expand([user(imageRef(id))], { i1: image })[0].content, id).toEqual([text('[An attached image is no longer available.]')])
+    }
+    expect(expand([user({ type: 'image', source: { type: 'ref' } })], { i1: image })[0].content).toEqual([text('[An attached image is no longer available.]')])
+  })
 })

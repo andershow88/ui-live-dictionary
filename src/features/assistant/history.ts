@@ -1,4 +1,5 @@
 import { WEB_SEARCH_TOOL, WEB_SEARCH_TYPE } from './protocol'
+import { ownValue } from '@/lib/storage'
 import type { ApiBlock, ApiMessage, Conversation, StoredImage } from './types'
 
 /**
@@ -151,7 +152,7 @@ export function expand(messages: readonly ApiMessage[], images: Record<string, S
       content: message.content.map((block) => {
         const source = block.source as { type?: string; id?: string } | undefined
         if (block.type !== 'image' || source?.type !== 'ref') return block
-        const image = images[source.id ?? '']
+        const image = ownValue(images, source.id)
         if (!image) return { type: 'text', text: '[An attached image is no longer available.]' }
         return { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } }
       }),

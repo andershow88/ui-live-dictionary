@@ -104,8 +104,10 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
   }
 
   const rowH = compact ? 'h-[26px]' : 'h-10'
-  const cellPad = compact ? 'px-2.5' : 'px-4 @max-[559px]/demo:px-2'
-  const text = compact ? 'text-[10px]' : 'text-[13px]'
+  // Five columns fit side by side from a stage of 480 px up, in both languages: short dates and narrow cells below
+  // 640 px (the German headers and dates are the longest), and one size smaller type below 560 px.
+  const cellPad = compact ? 'px-2.5' : 'px-4 @max-[639px]/demo:px-2'
+  const text = compact ? 'text-[10px]' : 'text-[13px] @max-[559px]/demo:text-[12px]'
 
   return (
     <div className={cn('relative flex size-full items-center justify-center overflow-hidden', compact ? 'p-2.5' : 'p-5 @max-[559px]/demo:p-2')}>
@@ -140,7 +142,7 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
                       className={cn(
                         'sticky top-0 z-10 border-b border-border bg-card font-medium whitespace-nowrap',
                         cellPad,
-                        compact ? 'h-6 text-[9px]' : 'h-10 text-[12px]',
+                        compact ? 'h-6 text-[9px]' : 'h-10 text-[12px] @max-[559px]/demo:text-[11px]',
                         column.numeric && 'text-right',
                         enhanced && active ? 'text-foreground' : 'text-muted-foreground',
                       )}
@@ -197,8 +199,8 @@ export default function SortableTableDemo({ config, variant, size }: DemoProps<S
                     if (column.key === 'due')
                       return (
                         <td key={column.key} className={cn(common, 'whitespace-nowrap text-muted-foreground tabular-nums')}>
-                          <span className="@max-[559px]/demo:hidden">{dateLong(row.due)}</span>
-                          <span className="hidden @max-[559px]/demo:inline">{dateShort(row.due)}</span>
+                          <span className="@max-[639px]/demo:hidden">{dateLong(row.due)}</span>
+                          <span className="hidden @max-[639px]/demo:inline">{dateShort(row.due)}</span>
                         </td>
                       )
                     return (

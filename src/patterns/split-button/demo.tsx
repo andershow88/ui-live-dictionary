@@ -184,7 +184,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
 
   const h = compact ? 'h-8' : 'h-10'
   const mainBase = cn(
-    'inline-flex items-center gap-2 bg-accent-blue font-medium text-accent-blue-foreground transition-[filter,transform] duration-100 select-none',
+    'inline-flex items-center gap-2 bg-accent-blue-solid font-medium text-white transition-[filter,transform,background-color] duration-100 select-none',
     h,
     compact ? 'px-3 text-[12px]' : 'px-4 text-[13.5px]',
   )
@@ -202,12 +202,12 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
         onPointerDown={() => { setKeyboard(false); setPressed('main') }}
         onPointerUp={() => setPressed(null)}
         onKeyDown={() => setKeyboard(true)}
-        className={cn(mainBase, 'rounded-l-lg', ring('main'), hover === 'main' && 'brightness-110', pressed === 'main' && 'brightness-95')}
+        className={cn(mainBase, 'rounded-l-lg', ring('main'), hover === 'main' && 'bg-accent-blue-solid-hover', pressed === 'main' && 'brightness-95')}
       >
         <GitMergeIcon className="size-4" aria-hidden />
         <span data-demo="main-label">{t(current.label)}</span>
       </button>
-      <span aria-hidden className="w-px bg-accent-blue-foreground/35" />
+      <span aria-hidden className="w-px bg-[color-mix(in_srgb,white_35%,var(--accent-blue-solid))]" />
       <button
         ref={arrowRef}
         type="button"
@@ -223,7 +223,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
         onPointerLeave={() => { setHover(null); setPressed(null) }}
         onPointerDown={() => { setKeyboard(false); setPressed('arrow') }}
         onPointerUp={() => setPressed(null)}
-        className={cn('inline-flex items-center justify-center rounded-r-lg bg-accent-blue text-accent-blue-foreground transition-[filter] duration-100', h, compact ? 'w-8' : 'w-10', ring('arrow'), (hover === 'arrow' || open) && 'brightness-110', pressed === 'arrow' && 'brightness-95')}
+        className={cn('inline-flex items-center justify-center rounded-r-lg bg-accent-blue-solid text-white transition-[filter,background-color] duration-100', h, compact ? 'w-8' : 'w-10', ring('arrow'), (hover === 'arrow' || open) && 'bg-accent-blue-solid-hover', pressed === 'arrow' && 'brightness-95')}
       >
         <ChevronDownIcon className={cn('size-4 transition-transform', open && !reduced && 'rotate-180')} style={{ transitionDuration: `${duration}ms` }} aria-hidden />
       </button>
@@ -243,7 +243,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
         onPointerEnter={() => setHover('main')}
         onPointerLeave={() => setHover(null)}
         onPointerDown={() => setKeyboard(false)}
-        className={cn(mainBase, 'rounded-lg', ring('main'), (hover === 'main' || open) && 'brightness-110')}
+        className={cn(mainBase, 'rounded-lg', ring('main'), (hover === 'main' || open) && 'bg-accent-blue-solid-hover')}
       >
         <GitMergeIcon className="size-4" aria-hidden />
         {t('Merge')}

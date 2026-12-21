@@ -1,5 +1,29 @@
-import type { IncomingMessage } from 'node:http'
+import type { IncomingHttpHeaders } from 'node:http'
 import { CLIENT_HEADER, CLIENT_ID, type ErrorCode } from '../../src/features/assistant/protocol.ts'
+
+/**
+ * What the endpoints need of a request and of its answer, and nothing more. Node's HTTP objects have it (the
+ * Vite dev and preview servers), and so has the bridge of the desktop application, which hands requests over
+ * without a network (desktop/bridge.ts).
+ */
+export interface AssistantRequest extends AsyncIterable<unknown> {
+  method?: string
+  /** Path and query. */
+  url?: string
+  headers: IncomingHttpHeaders
+  socket: { remoteAddress?: string }
+}
+
+export interface AssistantResponse {
+  statusCode: number
+  setHeader(name: string, value: string): unknown
+  write(chunk: string): unknown
+  end(chunk?: string): unknown
+  /** `close`: the answer is over, or whoever asked stopped listening. */
+  on(event: 'close', listener: () => void): unknown
+  readonly headersSent: boolean
+  readonly destroyed: boolean
+}
 
 /**
  * The assistant endpoints spend the user's API credit and write files, so they answer only the application
@@ -39,7 +63,7 @@ function hostname(host: string): string {
   return host.split(':')[0]
 }
 
-export function assertLocalApplication(request: IncomingMessage): void {
+export function assertLocalApplication(request: AssistantRequest): void {
   const host = request.headers.host ?? ''
   if (!LOOPBACK_ADDRESSES.has(request.socket.remoteAddress ?? '') || !LOOPBACK_HOSTS.has(hostname(host).toLowerCase())) {
     throw new Refusal(403, 'not_local', 'The assistant is only available on the computer that runs the application.')
@@ -59,8 +83,29 @@ export function assertLocalApplication(request: IncomingMessage): void {
   if (request.headers[CLIENT_HEADER] !== CLIENT_ID) throw new Refusal(403, 'forbidden', 'This endpoint is for the application only.')
 }
 
+/**
+ * The same promise in the desktop application, where no network is involved: its pages come from a protocol of
+ * its own, which exists inside the application only (no other program and no website reaches it), and the
+ * bridge names the address that was asked. A request must be for the application's address and, where the
+ * browser engine says where a request comes from, come from the application's own pages.
+ */
+export function assertDesktopApplication(request: AssistantRequest, origin: string): void {
+  let host = ''
+  try {
+    host = new URL(origin).host
+  } catch {
+    /* no origin: refused below */
+  }
+  if (!host || request.headers.host !== host) throw new Refusal(403, 'not_local', 'The assistant is only available inside the application.')
+  const from = request.headers.origin
+  if (from !== undefined && from !== origin) throw new Refusal(403, 'forbidden', 'Requests from other origins are not accepted.')
+  const site = request.headers['sec-fetch-site']
+  if (site !== undefined && site !== 'same-origin') throw new Refusal(403, 'forbidden', 'Requests from other sites are not accepted.')
+  if (request.headers[CLIENT_HEADER] !== CLIENT_ID) throw new Refusal(403, 'forbidden', 'This endpoint is for the application only.')
+}
+
 /** Reads a JSON body up to `limit` bytes. */
-export async function readJson(request: IncomingMessage, limit: number): Promise<unknown> {
+export async function readJson(request: AssistantRequest, limit: number): Promise<unknown> {
   if (!/^application\/json\b/i.test(request.headers['content-type'] ?? '')) throw new Refusal(415, 'bad_request', 'Expected a JSON request.')
   const declared = Number(request.headers['content-length'])
   if (Number.isFinite(declared) && declared > limit) throw new Refusal(413, 'too_large', 'The request is too large.')

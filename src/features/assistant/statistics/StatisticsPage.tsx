@@ -14,7 +14,9 @@ import { useMediaQuery } from '@/hooks/use-media'
 import { useT, type Translator } from '@/i18n'
 import { isoDate, parseIsoDate } from '@/lib/calendar'
 import { downloadJson, downloadText } from '@/lib/clipboard'
+import { desktopApp } from '@/lib/desktop-app'
 import { cn } from '@/lib/utils'
+import { restartText } from '../wording'
 import { clearUsage } from '../api'
 import { useAssistantPreferences } from '../preferences'
 import { PRICES_AS_OF, type UsageRecord } from '../protocol'
@@ -302,15 +304,19 @@ export function StatisticsPage() {
           {t('Loading…')}
         </p>
       ) : state.phase === 'unavailable' ? (
-        <EmptyState
-          icon={<ServerOffIcon />}
-          title={t('The statistics need the local server')}
-          description={t.rich('Start the application with <code>npm run dev</code> or <code>npm run preview</code>. Requests are counted by the local server, so a static copy of the site has no statistics.', {
-            code: (children) => <code className="rounded bg-muted px-1 py-px font-mono text-[12px]">{children}</code>,
-          })}
-        />
+        desktopApp ? (
+          <EmptyState icon={<ServerOffIcon />} title={t('The statistics could not be loaded')} description={restartText(t)} />
+        ) : (
+          <EmptyState
+            icon={<ServerOffIcon />}
+            title={t('The statistics need the local server')}
+            description={t.rich('Start the application with <code>npm run dev</code> or <code>npm run preview</code>. Requests are counted by the local server, so a static copy of the site has no statistics.', {
+              code: (children) => <code className="rounded bg-muted px-1 py-px font-mono text-[12px]">{children}</code>,
+            })}
+          />
+        )
       ) : state.phase === 'failed' ? (
-        <EmptyState icon={<TriangleAlertIcon />} title={t('The statistics could not be loaded')} description={t('The local server did not answer as expected.')}>
+        <EmptyState icon={<TriangleAlertIcon />} title={t('The statistics could not be loaded')} description={desktopApp ? t('The application did not answer as expected.') : t('The local server did not answer as expected.')}>
           <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={refreshing}>
             {t('Try again')}
           </Button>

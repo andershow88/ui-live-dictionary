@@ -114,8 +114,10 @@ export default {
   'The original supplied name of every pattern stays searchable, including its original spelling.':
     'Der ursprünglich gelieferte Name jedes Patterns bleibt durchsuchbar, auch in seiner ursprünglichen Schreibweise.',
   'Privacy & data': 'Datenschutz & Daten',
-  'Everything runs locally in your browser. Favorites, collections, notes, presets and settings are stored in this browser’s local storage — there is no account, no server, no analytics and no tracking. Use <link>Settings → Data</link> to export or import your data as JSON.':
-    'Alles läuft lokal in deinem Browser. Favoriten, Sammlungen, Notizen, Voreinstellungen und Einstellungen liegen im lokalen Speicher dieses Browsers – es gibt kein Konto, keinen Server, keine Analyse und kein Tracking. Unter <link>Einstellungen → Daten</link> kannst du deine Daten als JSON exportieren oder importieren.',
+  'Everything runs locally in your browser. Favorites, collections, notes, presets, settings and the conversations with the assistant are stored in this browser — there is no account, no analytics and no tracking. Use <link>Settings → Data</link> to export or import your data as JSON.':
+    'Alles läuft lokal in deinem Browser. Favoriten, Sammlungen, Notizen, Voreinstellungen, Einstellungen und die Gespräche mit dem Assistenten liegen in diesem Browser – es gibt kein Konto, keine Analyse und kein Tracking. Unter <link>Einstellungen → Daten</link> kannst du deine Daten als JSON exportieren oder importieren.',
+  'The one exception is the assistant: what you send to it, and the images you attach, go to the Anthropic API to be answered. Nothing else leaves this computer.':
+    'Die eine Ausnahme ist der Assistent: Was du ihm schickst, samt angehängten Bildern, geht zur Beantwortung an die Anthropic-API. Sonst verlässt nichts diesen Computer.',
   Design: 'Design',
   'The interface follows the shared design language of the MyUsage, Agent Dashboard and News-Site applications: the same neutral oklch palette, blue accent, radius scale, sidebar proportions and Geist typeface.':
     'Die Oberfläche folgt der gemeinsamen Designsprache der Anwendungen MyUsage, Agent Dashboard und News-Site: dieselbe neutrale oklch-Palette, derselbe blaue Akzent, dieselbe Radius-Skala, dieselben Proportionen der Seitenleiste und dieselbe Schrift Geist.',

@@ -199,7 +199,7 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
               {t('Northwind turns usage, sessions and requests into one calm overview, so you can spot trends before your customers do.')}
             </p>
             <div className={cn('flex items-center gap-2', compact ? 'mt-2' : 'mt-5 gap-3')}>
-              <button type="button" data-demo="cta" data-fk="cta" className={cn('rounded-lg bg-accent-blue font-semibold text-white', compact ? 'px-2.5 py-1 text-[10px]' : 'px-4 py-2 text-[13px]', ring('cta'))}>
+              <button type="button" data-demo="cta" data-fk="cta" className={cn('rounded-lg bg-accent-blue-solid font-semibold text-white', compact ? 'px-2.5 py-1 text-[10px]' : 'px-4 py-2 text-[13px]', ring('cta'))}>
                 {t('Start free trial')}
               </button>
               <a href={`#${uid}-demo`} data-fk="demo-link" onClick={stop} className={cn('rounded-md font-medium text-accent-blue-text', compact ? 'text-[10px]' : 'px-1 py-1 text-[13px]', ring('demo-link'))}>
@@ -209,9 +209,9 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
             {compact ? null : (
               <div className="mt-8 grid grid-cols-3 gap-3">
                 {FEATURES.map((feature) => (
-                  <div key={feature.title} className="rounded-xl bg-background p-4 shadow-[var(--ring-card)]">
+                  <div key={feature.title} className="min-w-0 rounded-xl bg-background p-4 shadow-[var(--ring-card)] @max-[639px]/demo:p-3">
                     <div className="mb-3 h-1.5 w-8 rounded-full bg-accent-blue" />
-                    <h2 className="text-[13px] font-semibold text-foreground">{t(feature.title)}</h2>
+                    <h2 className="text-[13px] font-semibold text-foreground [overflow-wrap:anywhere]">{t(feature.title)}</h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(feature.text)}</p>
                   </div>
                 ))}
@@ -229,14 +229,14 @@ export default function SkipLinkDemo({ config, variant, mode, step, size }: Demo
           data-demo="counter"
           role="group"
           aria-label={t('Tab press counter')}
-          className={cn(compact ? 'pointer-events-none absolute right-2 bottom-2 z-20 rounded-xl bg-foreground/90 px-2 py-1 text-[9px] text-background shadow-md' : 'flex shrink-0 items-center justify-between gap-4 border-t border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground')}
+          className={cn(compact ? 'pointer-events-none absolute right-2 bottom-2 z-20 rounded-xl bg-foreground/90 px-2 py-1 text-[9px] text-background shadow-md' : 'flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground @max-[559px]/demo:px-3')}
         >
           {compact ? (
             <span className="font-medium tabular-nums">{t('Tab presses: {count}', { count: stats.presses })}</span>
           ) : (
             <>
               <span className="whitespace-nowrap">{t.rich('Without skip link <b>{count} Tab presses</b>', { b: (children) => <b className="font-semibold text-foreground tabular-nums">{children}</b> }, { count: tabs })}</span>
-              <span className="whitespace-nowrap @max-[559px]/demo:hidden">{t.rich('With skip link <b>1 Tab + Enter</b>', { b: (children) => <b className="font-semibold text-foreground tabular-nums">{children}</b> })}</span>
+              <span className="whitespace-nowrap @max-[639px]/demo:hidden">{t.rich('With skip link <b>1 Tab + Enter</b>', { b: (children) => <b className="font-semibold text-foreground tabular-nums">{children}</b> })}</span>
               <span className="rounded-full bg-card px-2.5 py-1 whitespace-nowrap shadow-[var(--ring-card)]">
                 {withSkip ? t('This run (with link)') : t('This run (no link)')} <b className="font-semibold text-foreground tabular-nums" data-demo="presses">{t.n(stats.presses, '{count} press', '{count} presses')}</b>
               </span>

@@ -1,0 +1,18 @@
+/* Find on this page: the colours of the matches (tokens in src/styles/tokens.css, contrast in DESIGN_SYSTEM.md). */
+::highlight(uld-find) {
+  background-color: var(--find-match);
+  color: var(--foreground);
+}
+
+::highlight(uld-find-current) {
+  background-color: var(--find-current);
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+@media (forced-colors: active) {
+  ::highlight(uld-find-current) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}

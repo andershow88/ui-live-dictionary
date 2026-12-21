@@ -410,18 +410,18 @@ export default function ComboboxDemo({ config, mode, step, variant, size }: Demo
 
 function MeetingRows({ selected }: { selected: ZoneOption | null }) {
   return (
-    <div className="mt-4 flex flex-col gap-3 [@container_demo_(max-height:440px)]:mt-3 [@container_demo_(max-height:440px)]:gap-2">
+    <div className="mt-4 flex flex-col gap-3 [@container_demo_(max-height:459px)]:mt-3 [@container_demo_(max-height:459px)]:gap-2">
       {[
         ['Repeats', 'Every Monday'],
         ['Reminder', '10 minutes before'],
         ['Attendees', '6 people'],
       ].map(([name, text]) => (
-        <div key={name} className="flex h-9 items-center justify-between rounded-lg border border-separator px-3 text-[12.5px] [@container_demo_(max-height:440px)]:h-8">
+        <div key={name} className="flex h-9 items-center justify-between rounded-lg border border-separator px-3 text-[12.5px] [@container_demo_(max-height:459px)]:h-8">
           <span className="text-muted-foreground">{t(name)}</span>
           <span className="text-foreground">{t(text)}</span>
         </div>
       ))}
-      <div data-demo="summary" className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5 text-[12.5px] [@container_demo_(max-height:440px)]:py-2">
+      <div data-demo="summary" className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5 text-[12.5px] [@container_demo_(max-height:459px)]:py-2">
         <span className="text-muted-foreground">{t('Mondays at 10:00')}</span>
         <span className={cn('font-medium', selected ? 'text-foreground' : 'text-tertiary')}>{selected ? `${t(selected.label)} · ${selected.offset}` : t('No time zone selected')}</span>
       </div>
@@ -461,7 +461,7 @@ function BaselineSelect({ compact }: { compact: boolean }) {
           size={compact ? 5 : 8}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className={cn('w-full rounded-lg border border-border bg-card p-1 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'text-[12px]' : 'text-[13px] [@container_demo_(max-height:440px)]:h-[104px]')}
+          className={cn('w-full rounded-lg border border-border bg-card p-1 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'text-[12px]' : 'text-[13px] [@container_demo_(max-height:469px)]:h-[120px] [@container_demo_(max-height:459px)]:h-[104px]')}
         >
           {GROUPS.map((group) => (
             <optgroup key={group} label={t(group)}>

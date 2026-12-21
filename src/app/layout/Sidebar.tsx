@@ -27,6 +27,7 @@ import { useSettings } from '@/stores/settings'
 import { useUi } from '@/stores/ui'
 import { Tip, Shortcut } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/menu'
+import { desktopApp } from '@/lib/desktop-app'
 import { cn, decodeSegment, MOD } from '@/lib/utils'
 import { LANGUAGES, changeLanguage, useT } from '@/i18n'
 
@@ -86,6 +87,18 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 
   return (
     <div className="flex h-full flex-col">
+      {desktopApp ? (
+        // The window buttons of the desktop application sit here, and the window is moved by this strip. The rail
+        // is narrower than the buttons: up here it gives way to the top bar, which then runs across the window.
+        <div
+          data-window-strip
+          data-window-drag
+          className={cn(
+            'h-(--window-bar) shrink-0 transition-colors duration-(--duration-panel) ease-(--ease-out)',
+            collapsed && '-mr-px border-b border-separator bg-background',
+          )}
+        />
+      ) : null}
       <div className={cn('flex shrink-0 items-start gap-2.5 px-4 pt-4 pb-3', collapsed && 'justify-center px-0')}>
         <AppMark />
         {!collapsed ? (

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { MenuIcon, SearchIcon } from 'lucide-react'
@@ -17,8 +17,12 @@ import { ignoreScriptedEscape, useShortcuts } from '@/lib/shortcuts'
 import { Button } from '@/components/ui/button'
 import { RouteFallback } from './RouteFallback'
 import { cn } from '@/lib/utils'
+import { desktopApp } from '@/lib/desktop-app'
 import { applyThemeToDocument } from '@/lib/theme-transition'
 import { useT } from '@/i18n'
+
+/* What the desktop application adds to the window (menu commands, find on this page). Never loaded in a browser. */
+const DesktopIntegration = lazy(() => import('@/features/desktop/DesktopIntegration').then((m) => ({ default: m.DesktopIntegration })))
 
 /** Keeps <html> in sync with theme, density and motion preferences (spec §19, §25, §27). */
 function AppearanceSync() {
@@ -103,11 +107,11 @@ export function AppShell() {
   })
 
   return (
-    <div className="flex h-svh w-full overflow-hidden bg-background text-foreground">
+    <div data-app-shell data-sidebar={isDesktop ? (collapsed ? 'collapsed' : 'expanded') : 'none'} className="flex h-svh w-full overflow-hidden bg-background text-foreground">
       <AppearanceSync />
       <a
         href="#main"
-        className="sr-only z-[80] rounded-md bg-foreground px-3 py-2 text-sm text-background focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-[80] rounded-md bg-foreground px-3 py-2 text-sm text-background focus:not-sr-only focus:fixed focus:top-2 focus:left-2 desktop:focus:left-[max(0.5rem,var(--window-controls-width))]"
       >
         {t('Skip to content')}
       </a>
@@ -141,7 +145,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {!isDesktop ? (
-          <header className="sticky top-0 z-30 flex h-(--topbar-height) shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur-md">
+          <header data-window-bar data-window-drag className="sticky top-0 z-30 flex h-(--topbar-height) shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur-md">
             <Button variant="ghost" size="icon-sm" aria-label={t('Open navigation')} onClick={() => setMobileNavOpen(true)}>
               <MenuIcon />
             </Button>
@@ -170,20 +174,28 @@ export function AppShell() {
       <CommandPalette />
       <QuickLook />
       <ShortcutsDialog />
-      <Toaster
-        theme={theme}
-        position="bottom-right"
-        gap={8}
-        visibleToasts={4}
-        toastOptions={{
-          duration: 3200,
-          classNames: {
-            toast: '!rounded-xl !border-border !bg-popover !text-popover-foreground !shadow-popover !text-[13px] !font-sans',
-            description: '!text-muted-foreground',
-            actionButton: '!bg-foreground !text-background !rounded-md',
-          },
-        }}
-      />
+      {desktopApp ? (
+        <Suspense fallback={null}>
+          <DesktopIntegration app={desktopApp} />
+        </Suspense>
+      ) : null}
+      {/* A notice is gone after a moment: "Find on this page" does not count it (src/features/find/search.ts). The wrapper has no box of its own. */}
+      <div data-find-ignore="" className="contents">
+        <Toaster
+          theme={theme}
+          position="bottom-right"
+          gap={8}
+          visibleToasts={4}
+          toastOptions={{
+            duration: 3200,
+            classNames: {
+              toast: '!rounded-xl !border-border !bg-popover !text-popover-foreground !shadow-popover !text-[13px] !font-sans',
+              description: '!text-muted-foreground',
+              actionButton: '!bg-foreground !text-background !rounded-md',
+            },
+          }}
+        />
+      </div>
     </div>
   )
 }

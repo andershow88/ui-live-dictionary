@@ -88,8 +88,8 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
   }
 
   return (
-    <div className={cn('relative size-full', compact ? 'p-2' : 'p-4')}>
-      <div className="relative size-full overflow-hidden rounded-xl bg-card shadow-[var(--ring-card)]">
+    <div className={cn('relative flex size-full flex-col', compact ? 'p-2' : 'p-4')}>
+      <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-xl bg-card shadow-[var(--ring-card)]">
         <div data-demo="scroller" tabIndex={0} role="region" aria-label={t('Dashboard content')} onScroll={onScroll} className="size-full overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
           <header
             data-demo="header"
@@ -134,7 +134,7 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
                       'rounded-md px-2 font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
                       compact ? 'py-1 text-[11px]' : 'py-1.5 text-[13px]',
                       translucent && !scrolled
-                        ? active === link ? 'bg-white/20 text-white' : 'text-white/80'
+                        ? active === link ? 'bg-black/20 text-white' : 'text-white'
                         : active === link ? 'bg-muted text-foreground' : 'text-muted-foreground',
                     )}
                   >
@@ -144,15 +144,15 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
               </nav>
               <div className="flex items-center gap-2">
                 {compact ? null : <SearchIcon className={cn('size-4 @max-[559px]/demo:hidden', translucent && !scrolled ? 'text-white/80' : 'text-muted-foreground')} />}
-                <span className={cn('flex items-center justify-center rounded-full bg-accent-blue font-semibold text-white', compact ? 'size-5 text-[9px]' : 'size-7 text-[11px]')}>{'AK'}</span>
+                <span className={cn('flex items-center justify-center rounded-full bg-accent-blue-solid font-semibold text-white', compact ? 'size-5 text-[9px]' : 'size-7 text-[11px]')}>{'AK'}</span>
               </div>
             </div>
           </header>
 
-          <div className={cn('bg-accent-blue text-white', compact ? 'px-3 pt-4 pb-5' : 'px-8 pt-12 pb-10', translucent && (compact ? 'pt-[72px]' : 'pt-[104px]'))}>
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-white/70 uppercase">{t('December report')}</div>
+          <div className={cn('bg-accent-blue-solid text-white', compact ? 'px-3 pt-4 pb-5' : 'px-8 pt-12 pb-10', translucent && (compact ? 'pt-[72px]' : 'pt-[104px]'))}>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-white uppercase">{t('December report')}</div>
             <h2 className={cn('mt-1 font-semibold tracking-tight', compact ? 'text-base' : 'text-3xl')}>{t('Insights that keep up with you')}</h2>
-            {compact ? null : <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-white/80">{t('Usage, activity and requests across every workspace, refreshed as they happen.')}</p>}
+            {compact ? null : <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-white">{t('Usage, activity and requests across every workspace, refreshed as they happen.')}</p>}
           </div>
 
           <div className={cn('mx-auto space-y-5', compact ? 'p-3' : 'max-w-[720px] space-y-8 px-8 py-8')}>
@@ -191,10 +191,16 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
           </div>
         </div>
       </div>
-      {compact || !sticky ? null : (
-        <div className="pointer-events-none absolute bottom-8 left-8 flex items-center gap-1.5 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-medium text-background shadow-md" data-demo="status">
-          {direction === 'up' ? <ArrowUpIcon className="size-3" /> : direction === 'down' ? <ArrowDownIcon className="size-3" /> : <span className="size-3" />}
-          {direction ? (direction === 'up' ? t('Scrolling up') : t('Scrolling down')) : t('At rest')} · {hiddenNow ? t('header hidden') : t('header visible')}
+      {/* The readout has a row of its own under the page, so it never lies on the page's text; the baseline keeps the
+          row empty and stays as tall as the enhanced side. */}
+      {compact ? null : (
+        <div className="mt-2 flex h-6 shrink-0 items-center">
+          {sticky ? (
+            <div className="pointer-events-none flex items-center gap-1.5 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-medium text-background shadow-md" data-demo="status">
+              {direction === 'up' ? <ArrowUpIcon className="size-3" /> : direction === 'down' ? <ArrowDownIcon className="size-3" /> : <span className="size-3" />}
+              {direction ? (direction === 'up' ? t('Scrolling up') : t('Scrolling down')) : t('At rest')} · {hiddenNow ? t('header hidden') : t('header visible')}
+            </div>
+          ) : null}
         </div>
       )}
     </div>

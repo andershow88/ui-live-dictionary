@@ -103,3 +103,17 @@ server/assistant/        the Assistant's local server part (a Vite plugin on the
     gets the real focus, emulates a complete one for everybody else, and keeps the person's focus changes from a
     demo that is being driven. Corrected in the engine and the shell, each with tests
     (`PROGRESS.md` § Final verification, `docs/ARCHITECTURE.md` § Pointer simulation, The focus of a demonstration).
+12. ✅ Desktop application for macOS (fourth session, 2026-12-20; on the branch `mac-app`) — the ordinary build in
+    one window, packaged with Electron for this Mac (Apple Silicon), signed locally and updated by building it
+    again (`npm run app:build`). The window loads the application from a protocol of its own, so stored data
+    survives restarts and new builds; the assistant's endpoints are the code of `server/assistant/` inside the
+    main process, reached through a bridge, and nothing listens on a network port. The API key stays in the main
+    process and is read from the shared key file chosen in the settings. Mac integration: integrated title bar,
+    a menu bar in both languages, find on this page, a context menu, saving through the system's dialog, a
+    remembered window, links that open the application. The complete backup now carries settings, the
+    assistant's preferences and whole conversations, so everything can be moved from a browser. The package is
+    hardened (it cannot be used as Node, no debugger attaches, it refuses a debugging port), names nobody, and
+    is checked by `npm run app:check`; the automated tests run against a variant made for them, every start with
+    a home of its own and the scripted assistant (`docs/ARCHITECTURE.md` § Desktop application,
+    `PROGRESS.md` § Phase 12). Not included: Windows and Linux, the Mac App Store, automatic updates, an icon in
+    the menu bar, a system-wide shortcut.

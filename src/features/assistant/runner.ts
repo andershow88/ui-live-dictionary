@@ -2,6 +2,7 @@ import { AssistantError } from './api'
 import { openChat, type OpenChat } from './chat'
 import { addUsage, EMPTY_USAGE, type ApiUsage } from './cost'
 import { clientToolCalls, echo, dropUnfinishedExchange, expand, hasThinking, withoutThinking } from './history'
+import { isWebAddress } from '@/lib/storage'
 import { WEB_SEARCH_TOOL, type ChatRequest, type Effort, type ModelId } from './protocol'
 import { runTool, type ToolContext, type ToolOutcome } from './tools'
 import type { Activity, ApiBlock, AssistantItem, AssistantState, Conversation, Part, Source, TurnError } from './types'
@@ -35,7 +36,8 @@ const sourcesOf = (block: ApiBlock): Source[] => {
   const seen = new Set<string>()
   const sources: Source[] = []
   for (const citation of (Array.isArray(block.citations) ? block.citations : []) as Array<Record<string, unknown>>) {
-    if (typeof citation.url !== 'string' || seen.has(citation.url)) continue
+    // A source is shown as a link: an address of the web, or it is none (a backup holds the same to it).
+    if (!isWebAddress(citation.url) || seen.has(citation.url)) continue
     seen.add(citation.url)
     sources.push({ url: citation.url, title: typeof citation.title === 'string' && citation.title ? citation.title : citation.url })
   }
@@ -65,7 +67,7 @@ function webSearch(block: ApiBlock, content: readonly ApiBlock[]): Part {
   const result = content.find((entry) => entry.type === 'web_search_tool_result' && entry.tool_use_id === block.id)
   const query = typeof inputOf(block).query === 'string' ? (inputOf(block).query as string) : ''
   const found = result && Array.isArray(result.content) ? (result.content as Array<Record<string, unknown>>) : null
-  const sources = (found ?? []).filter((entry) => entry.type === 'web_search_result' && typeof entry.url === 'string').map((entry) => ({ url: entry.url as string, title: typeof entry.title === 'string' && entry.title ? entry.title : (entry.url as string) }))
+  const sources = (found ?? []).filter((entry) => entry.type === 'web_search_result' && isWebAddress(entry.url)).map((entry) => ({ url: entry.url as string, title: typeof entry.title === 'string' && entry.title ? entry.title : (entry.url as string) }))
   const activity: Activity = { tool: 'web_search', query, sources, failed: !!result && !found }
   return { type: 'activity', id: String(block.id), state: !result ? 'running' : found ? 'done' : 'failed', activity }
 }

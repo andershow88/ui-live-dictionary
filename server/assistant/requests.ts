@@ -16,6 +16,8 @@ export interface RequestLocation {
   root: string
   /** The folder with the request files. */
   directory: string
+  /** Asked instead of the folder <root>/src/patterns where there is none (the desktop application). */
+  hasPattern?: (slug: string) => Promise<boolean>
 }
 const MARKER = 'source: ui-live-dictionary-assistant'
 
@@ -23,7 +25,8 @@ const README = `# Pattern requests
 
 Each file in this folder is a pattern that was noted in the assistant of UI Live Dictionary to be added to the
 library. It contains a description and a prompt. To build the pattern, paste the prompt into Claude Code in
-this repository; the prompt follows docs/PATTERN_AUTHORING.md and ends with the checks the pattern must pass.
+the repository of the library; the prompt follows docs/PATTERN_AUTHORING.md and ends with the checks the
+pattern must pass.
 Delete the file once the pattern exists (the assistant then lists it as part of the library).
 `
 
@@ -74,7 +77,7 @@ export async function listRequests({ directory }: RequestLocation): Promise<Patt
   return requests
 }
 
-export async function addRequest({ root, directory }: RequestLocation, input: unknown): Promise<PatternRequest> {
+export async function addRequest({ root, directory, hasPattern }: RequestLocation, input: unknown): Promise<PatternRequest> {
   const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const { slug, name, language, markdown } = body
   if (typeof slug !== 'string' || typeof name !== 'string' || typeof markdown !== 'string') throw new Refusal(400, 'bad_request', 'slug, name and markdown are required.')
@@ -82,7 +85,8 @@ export async function addRequest({ root, directory }: RequestLocation, input: un
   if (!markdown.trim() || markdown.length > LIMITS.requestMarkdownChars) throw new Refusal(400, 'bad_request', 'The description is empty or too long.')
   const file = fileOf(directory, slug)
   // The same check as in the browser, repeated where the file is written: never a second entry for a pattern.
-  if (await exists(path.join(root, 'src', 'patterns', slug))) throw new Refusal(409, 'conflict', `The library already has a pattern "${slug}".`)
+  const inLibrary = hasPattern ? await hasPattern(slug) : await exists(path.join(root, 'src', 'patterns', slug))
+  if (inLibrary) throw new Refusal(409, 'conflict', `The library already has a pattern "${slug}".`)
   if (await exists(file)) throw new Refusal(409, 'conflict', `"${slug}" is already noted.`)
   const request: PatternRequest = { slug, name: name.trim(), created: new Date().toISOString().slice(0, 10), language: language === 'de' ? 'de' : 'en', markdown: markdown.trim() }
   await mkdir(directory, { recursive: true })

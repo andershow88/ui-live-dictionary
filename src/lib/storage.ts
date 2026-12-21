@@ -62,6 +62,41 @@ export const asString = (value: unknown, fallback = ''): string => (typeof value
 export const asNumber = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
 
+/** The earliest and the latest moment a date can hold: 8.64e15 ms before and after the beginning of 1970. */
+export const MAX_TIME = 8.64e15
+
+/**
+ * Whether a number is a moment in time. A number beyond what a date can hold is none: formatting it as a date
+ * throws, so a time from a file or from storage is checked with this before it is kept.
+ */
+export const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_TIME
+
+export const asTime = (value: unknown, fallback: number): number => (isTime(value) ? value : fallback)
+
+/**
+ * Whether a name from a file or from storage can be a key of a record. The names every object has already
+ * (`constructor`, `__proto__`, `toString`…) cannot: looking one up finds something that was never stored, and
+ * storing one changes the object instead of adding to it.
+ */
+export const isOwnKey = (key: string): boolean => !(key in Object.prototype)
+
+/** The entries of a record from a file or from storage, without keys that cannot be keys (`isOwnKey`). */
+export const entriesOf = (value: unknown): Array<[string, unknown]> => (isRecord(value) ? Object.entries(value).filter(([key]) => isOwnKey(key)) : [])
+
+/**
+ * What a record holds under a key of its own. A name can come from the address bar or from a file: one that
+ * every object has already (`constructor`) finds nothing here, where `record[key]` would find a function.
+ */
+export const ownValue = <T>(record: Readonly<Record<string, T>>, key: string | null | undefined): T | undefined =>
+  key !== null && key !== undefined && Object.hasOwn(record, key) ? record[key] : undefined
+
+/**
+ * Whether a text is an address of the web. What arrives with an answer or with a file and is shown as a link
+ * leads to the web or is no link: no other kind of address (`javascript:`, `data:`, `file:`, the application's
+ * own) is kept as one.
+ */
+export const isWebAddress = (value: unknown): value is string => typeof value === 'string' && /^https?:\/\//i.test(value)
+
 export const asBoolean = (value: unknown, fallback: boolean): boolean => (typeof value === 'boolean' ? value : fallback)
 
 export function asEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

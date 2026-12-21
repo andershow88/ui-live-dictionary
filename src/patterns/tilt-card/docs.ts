@@ -41,7 +41,7 @@ const documentation: PatternDocumentation = {
     whenToUse: ['A single hero element that benefits from a physical feel', 'Showcase pages and visual product presentations'],
     whenNotToUse: ['Lists or grids of many text-heavy cards', 'Dense dashboards', 'Cards that are mostly text or contain small controls — rotation makes aiming harder'],
     recommendedBehavior: ['Keep tilt between 8° and 15°', 'Pair with a subtle scale (1.02–1.05) and a shifting shadow', 'Return smoothly rather than snapping', 'Use a perspective of 800–1200 px for natural depth'],
-    commonMistakes: ['Computing the pointer position on the rotated element, which makes the tilt jitter', 'Very small perspective values that distort the card strongly', 'Glare that washes out the content', 'Applying the effect to every card on a page'],
+    commonMistakes: ['Computing the pointer position on the rotated element, which makes the tilt jitter', 'Very small perspective values that distort the card strongly', 'Glare that washes out the content', 'overflow: hidden on the card, which flattens the layers that should float above it', 'Applying the effect to every card on a page'],
     mobile: ['Use @media (hover: hover) and (pointer: fine) to enable the effect only for precise pointers.'],
     reducedMotion: 'Keep the card flat; optionally keep a static highlight or a slight shadow change on hover.',
   },

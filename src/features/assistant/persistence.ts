@@ -31,6 +31,22 @@ export function summaryOf(conversation: Conversation): ConversationSummary {
   return { id: conversation.id, title: conversation.title, updated: conversation.updated, imageOnly: !!first && first.kind === 'user' && !first.text.trim() && first.images.length > 0 }
 }
 
+/**
+ * Which of the incoming conversations are stored and which are left alone. A conversation is added when the device has
+ * none with its id, or when the incoming one was updated later; `locked` ids (a turn is running in them) are never
+ * replaced. Whole conversations only: nothing is merged inside one (history.ts).
+ */
+export function planMerge(existing: ReadonlyMap<string, number>, incoming: readonly Conversation[], locked: ReadonlySet<string> = new Set()): { add: Conversation[]; keep: Conversation[] } {
+  const add: Conversation[] = []
+  const keep: Conversation[] = []
+  for (const conversation of incoming) {
+    const have = existing.get(conversation.id)
+    if (have === undefined || (conversation.updated > have && !locked.has(conversation.id))) add.push(conversation)
+    else keep.push(conversation)
+  }
+  return { add, keep }
+}
+
 const done = <T>(request: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
@@ -134,10 +150,15 @@ export function memoryStore(): ConversationStore {
 /**
  * The device's store. If IndexedDB fails while it is used, the session continues in memory, so a broken
  * database never stops the assistant; `persistent` tells the interface which one is active.
+ *
+ * `failed` says more: the device has a database, and it could not be used. What it holds is out of reach for
+ * this session, so a list of "all conversations" is then a list of this session's only (a backup says so).
+ * Where there is no database at all, nothing was ever stored and nothing is out of reach.
  */
-export function createConversationStore(): ConversationStore & { persistent: () => boolean } {
+export function createConversationStore(indexedDatabase: () => ConversationStore | null = () => (typeof indexedDB === 'undefined' ? null : indexedStore())): ConversationStore & { persistent: () => boolean; failed: () => boolean } {
   const memory = memoryStore()
-  let indexed: ConversationStore | null = typeof indexedDB === 'undefined' ? null : indexedStore()
+  let indexed: ConversationStore | null = indexedDatabase()
+  let failed = false
   const attempt = async <T>(run: (store: ConversationStore) => Promise<T>): Promise<T> => {
     if (indexed) {
       try {
@@ -145,6 +166,7 @@ export function createConversationStore(): ConversationStore & { persistent: () 
       } catch (error) {
         console.warn('[assistant] Conversations cannot be saved on this device; keeping them for this session only.', error)
         indexed = null
+        failed = true
       }
     }
     return run(memory)
@@ -156,5 +178,6 @@ export function createConversationStore(): ConversationStore & { persistent: () 
     remove: (id) => attempt((store) => store.remove(id)),
     clear: () => attempt((store) => store.clear()),
     persistent: () => indexed !== null,
+    failed: () => failed,
   }
 }

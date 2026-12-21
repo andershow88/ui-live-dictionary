@@ -375,7 +375,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
                 className={cn(
                   'flex min-w-0 flex-1 items-center justify-between rounded-md px-2 outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-focus',
                   compact ? 'h-[24px] text-[11px]' : 'h-8 text-[13px]',
-                  openGroup === g ? 'bg-accent-blue text-accent-blue-foreground ring-accent-blue' : 'bg-secondary/70 text-foreground',
+                  openGroup === g ? 'bg-accent-blue-solid text-white ring-accent-blue-solid' : 'bg-secondary/70 text-foreground',
                 )}
               >
                 <span className="truncate">{t(g)}</span>
@@ -442,9 +442,9 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
       </span>
     ) : current.phase === 'feedback' && lastResult ? (
       lastResult.ok ? (
-        <span className="inline-flex items-center gap-1 text-success"><CheckIcon className="size-3.5" /> {fmt(lastResult.rt)}{' ms'}</span>
+        <span className="inline-flex items-center gap-1 text-success-text"><CheckIcon className="size-3.5" /> {fmt(lastResult.rt)}{' ms'}</span>
       ) : (
-        <span className="inline-flex items-center gap-1 text-destructive"><XIcon className="size-3.5" /> {t('It was “{target}”', { target: t(targetId ?? '') })}</span>
+        <span className="inline-flex items-center gap-1 text-error-text"><XIcon className="size-3.5" /> {t('It was “{target}”', { target: t(targetId ?? '') })}</span>
       )
     ) : (
       <span>
@@ -481,7 +481,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
                 type="button"
                 data-demo="start"
                 onClick={(event) => (current.phase === 'done' ? (restart(), undefined) : start(event))}
-                className={cn('inline-flex shrink-0 items-center gap-1 rounded-md bg-accent-blue font-medium text-accent-blue-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]', compact ? 'h-5 px-2 text-[11px]' : 'h-7 px-3 text-[12.5px]')}
+                className={cn('inline-flex shrink-0 items-center gap-1 rounded-md bg-accent-blue-solid font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]', compact ? 'h-5 px-2 text-[11px]' : 'h-7 px-3 text-[12.5px]')}
               >
                 {current.phase === 'done' ? (<><RotateCcwIcon className="size-3" /> {t('Again')}</>) : t('Start')}
               </button>
@@ -516,7 +516,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
       </div>
 
       {compact ? null : (
-        <div data-demo="results" className="flex min-h-0 shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 @max-[699px]/demo:p-2.5 ring-1 ring-border @max-[559px]/demo:w-[170px] @max-[559px]/demo:text-[10.5px] @min-[560px]/demo:w-[240px] @min-[700px]/demo:w-[300px]">
+        <div data-demo="results" className="flex min-h-0 shrink-0 flex-col gap-2 rounded-xl bg-card p-3.5 @max-[699px]/demo:p-2.5 ring-1 ring-border @max-[559px]/demo:w-[170px] @max-[559px]/demo:text-[10.5px] @min-[560px]/demo:w-[240px] @min-[700px]/demo:w-[260px] @min-[780px]/demo:w-[300px]">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{simulatedView ? t('Simulated results') : t('Your results')}</div>
             {shownRuns.length ? (
@@ -526,7 +526,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
             ) : null}
           </div>
           {simulatedView ? (
-            <div className="rounded-md bg-warning/12 px-2 py-1 text-[11px] leading-snug text-foreground ring-1 ring-warning/30">
+            <div className="rounded-md bg-warning/12 px-2 py-1 text-[11px] leading-snug text-foreground ring-1 ring-warning/30 @min-[700px]/demo:[@container_demo_(max-height:479px)]:hidden">
               {t('Simulated trials — run it yourself in Manual mode. The pointer’s delay is scripted with a log₂(n + 1) term, so this trend is built in and is not evidence.')}
             </div>
           ) : null}
@@ -555,7 +555,7 @@ export default function HickDemo({ config, mode, variant, size }: DemoProps<Hick
             </tbody>
           </table>
           <div className="hidden @min-[700px]/demo:block"><RtPlot runs={shownRuns} simulated={simulatedView} /></div>
-          <div className="hidden text-[11.5px] leading-snug text-muted-foreground tabular-nums @min-[700px]/demo:block">
+          <div className="hidden text-[11.5px] leading-snug text-muted-foreground tabular-nums @min-[700px]/demo:block [@container_demo_(max-height:479px)]:hidden">
             {fit
               ? t.rich('Fit ({layout}): <i>a</i> ≈ {a} ms, <i>b</i> ≈ {b} ms/bit. Not a validated estimate.', { i: (children) => <i>{children}</i> }, { layout: t(LAYOUT_LABEL[shownRuns[shownRuns.length - 1].layout]), a: fmt(fit.a), b: fmt(fit.b) })
               : t.rich('Run two or more sizes (try the Sweep protocol) to fit <i>a</i> and <i>b</i>. RT is the mean of correct trials and includes search and pointing.', { i: (children) => <i>{children}</i> })}

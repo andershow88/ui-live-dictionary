@@ -11,6 +11,7 @@ import { getCategory } from '@/registry/categories'
 import { usePatternLookup } from '@/registry/localize'
 import type { AnyPattern } from '@/registry/types'
 import { AssistantError } from './api'
+import { notRunningText } from './wording'
 import { buildPrompt } from './request-template'
 import { useAssistant } from './store'
 import type { Part } from './types'
@@ -96,7 +97,7 @@ export function ProposalCard({ conversationId, part, onShowRequests }: { convers
     try {
       await confirm(conversationId, part.id)
     } catch (error) {
-      toast.error(t('The request could not be saved'), { description: error instanceof AssistantError && error.code === 'unavailable' ? t('The assistant server is not running.') : error instanceof Error ? error.message : undefined })
+      toast.error(t('The request could not be saved'), { description: error instanceof AssistantError && error.code === 'unavailable' ? notRunningText(t) : error instanceof Error ? error.message : undefined })
     } finally {
       setSaving(false)
     }
@@ -124,7 +125,7 @@ export function ProposalCard({ conversationId, part, onShowRequests }: { convers
       {state === 'duplicate' ? (
         <div className="border-t bg-[color-mix(in_oklch,var(--warning)_9%,transparent)] px-4 py-3">
           <div className="flex items-start gap-2 text-[13.5px]">
-            <CircleSlashIcon className="mt-0.5 size-4 shrink-0 text-[color-mix(in_oklch,var(--warning),var(--foreground)_35%)]" aria-hidden />
+            <CircleSlashIcon className="mt-0.5 size-4 shrink-0 text-warning-text" aria-hidden />
             <div className="min-w-0">
               <div className="font-medium">
                 {check.exact?.kind === 'request'
@@ -190,7 +191,7 @@ export function ProposalCard({ conversationId, part, onShowRequests }: { convers
               <p className="mt-1 text-[13px] text-muted-foreground">{t('The check found no similar pattern in the library.')}</p>
             )}
             {check.requested.length ? (
-              <p className="mt-2 text-[13px] text-[color-mix(in_oklch,var(--warning),var(--foreground)_35%)]">{t('Similar requests are already noted: {names}', { names: check.requested.map((request) => request.name).join(', ') })}</p>
+              <p className="mt-2 text-[13px] text-warning-text">{t('Similar requests are already noted: {names}', { names: check.requested.map((request) => request.name).join(', ') })}</p>
             ) : null}
           </div>
 
@@ -208,7 +209,7 @@ export function ProposalCard({ conversationId, part, onShowRequests }: { convers
               </>
             ) : state === 'saved' ? (
               <>
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success-text">
                   <CheckCircle2Icon className="size-4" aria-hidden />
                   {t('Saved as a request')}
                 </span>

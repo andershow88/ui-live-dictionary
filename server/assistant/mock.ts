@@ -21,6 +21,7 @@ import { Refusal } from './guard.ts'
  *   mock:mixed            a web search called together with search_library: the search is answered in the next answer
  *   mock:markdown         formatted text
  *   mock:slow             a long answer, for the stop button
+ *   mock:wait             nothing for a long while before the answer starts, for stopping before the first event
  *   mock:refusal          a declined request
  *   mock:fallback         an answer that another model took over
  *   mock:error            fails before the answer starts
@@ -120,7 +121,7 @@ function webSearchOffered(chat: ChatRequest, messages: Message[]): boolean {
   return offered
 }
 
-function plan(chat: ChatRequest, messages: Message[]): { parts: Part[]; stop: string; details?: Block; slow?: boolean; fail?: 'before' | 'during'; model?: string } {
+function plan(chat: ChatRequest, messages: Message[]): { parts: Part[]; stop: string; details?: Block; slow?: boolean; wait?: boolean; fail?: 'before' | 'during'; model?: string } {
   const turns = messages.filter((message) => message.role !== 'system')
   // What the user typed: text blocks other than the application's own context note. An unanswered turn can hold
   // several questions (see history.ts `appendUser`); the newest one chooses the script.
@@ -157,6 +158,7 @@ function plan(chat: ChatRequest, messages: Message[]): { parts: Part[]; stop: st
       model: 'claude-opus-4-8',
     }
   }
+  if (text.includes('mock:wait')) return { ...say('The answer after a long wait.'), wait: true }
   if (text.includes('mock:slow')) return { ...say(Array.from({ length: 240 }, (_, index) => `Sentence ${index + 1} of a long scripted answer.`).join(' ')), slow: true }
   if (text.includes('mock:markdown')) {
     return say(['## Scripted heading', '', 'A paragraph with **bold**, *emphasis*, `inline code` and a [link](https://example.com/).', '', '- first item', '- second item', '', '| Pattern | Use |', '| --- | --- |', '| Tooltip | Short hints |', '', '```ts', 'const answer = 42', '```'].join('\n'))
@@ -277,6 +279,9 @@ const chunks = (text: string, size: number) => text.match(new RegExp(`[\\s\\S]{1
 /** Reasoning is billed as output whether its summary is returned or not: a scripted answer that reasons counts this much. */
 const THINKING_TOKENS = 48
 
+/** How long `mock:wait` lets the first event wait, in milliseconds: far longer than a test waits for a stop to arrive. */
+export const WAIT_BEFORE_ANSWER = 20_000
+
 export function mockEvents(chat: ChatRequest): AsyncIterable<unknown> & { abort: () => void } {
   let aborted = false
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -288,6 +293,12 @@ export function mockEvents(chat: ChatRequest): AsyncIterable<unknown> & { abort:
     const script = plan(chat, messages)
     if (script.fail === 'before') throw new Refusal(429, 'rate_limited', 'Mock API: scripted failure before the answer.')
     const delay = script.slow ? 30 : 6
+    if (script.wait) {
+      // As the API while the model has not begun to answer: no event arrives. A request that is given up
+      // meanwhile ends without one.
+      for (let waited = 0; waited < WAIT_BEFORE_ANSWER && !aborted; waited += 20) await pause(20)
+      if (aborted) return
+    }
     const turn = messages.filter((message) => message.role === 'assistant').length
     const inputTokens = Math.ceil((chat.system.length + JSON.stringify(chat.messages).length) / 4)
     let output = 0

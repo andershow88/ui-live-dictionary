@@ -21,7 +21,9 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { CopyButton } from '@/components/ui/misc'
 import { Tip } from '@/components/ui/tooltip'
 import { formatCurrency, formatNumber, useT, type Translator } from '@/i18n'
+import { ownValue } from '@/lib/storage'
 import { cn } from '@/lib/utils'
+import { notRunningText, serverErrorText } from './wording'
 import { usePatternLookup } from '@/registry/localize'
 import { PatternStrip, ProposalCard, PromptCard, PromptDraft } from './cards'
 import { imageUrl } from './images'
@@ -52,7 +54,7 @@ const hostOf = (url: string) => {
 const UserMessage = memo(function UserMessage({ item, images }: { item: UserItem; images: Record<string, StoredImage> }) {
   const t = useT()
   const [zoomed, setZoomed] = useState<StoredImage | null>(null)
-  const attached = item.images.map((id) => images[id]).filter((image): image is StoredImage => !!image)
+  const attached = item.images.map((id) => ownValue(images, id)).filter((image): image is StoredImage => !!image)
   return (
     <div className="flex flex-col items-end gap-1.5" data-message="user">
       <span className="sr-only">{t('You')}:</span>
@@ -144,7 +146,7 @@ function ActivityRow({ part }: { part: Extract<Part, { type: 'activity' }> }) {
     </>
   )
   return (
-    <div className={cn('text-[13px]', failed ? 'text-[color-mix(in_oklch,var(--warning),var(--foreground)_35%)]' : 'text-muted-foreground')} data-activity={activity.tool} data-state={state}>
+    <div className={cn('text-[13px]', failed ? 'text-warning-text' : 'text-muted-foreground')} data-activity={activity.tool} data-state={state}>
       {sources.length ? (
         <>
           <button type="button" className="flex max-w-full items-center gap-2 rounded-md py-0.5 text-left transition-colors duration-(--duration-hover) hover:text-foreground" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -225,13 +227,13 @@ function errorText(t: Translator, error: TurnError): string {
     case 'network':
       return t('The Anthropic API could not be reached. Check the internet connection.')
     case 'unavailable':
-      return t('The assistant server is not running.')
+      return notRunningText(t)
     case 'interrupted':
       return t('The answer broke off before it was complete.')
     case 'conflict':
     case 'not_found':
     case 'server':
-      return t('The assistant server reported an error.')
+      return serverErrorText(t)
   }
 }
 

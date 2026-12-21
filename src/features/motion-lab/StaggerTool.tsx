@@ -174,7 +174,7 @@ export function StaggerTool() {
                   return (
                     <div
                       key={i}
-                      className="flex items-center justify-center rounded-lg bg-accent-blue font-mono text-[10px] text-white"
+                      className="flex items-center justify-center rounded-lg bg-accent-blue-solid font-mono text-[10px] text-white"
                       style={{ opacity: o, transform: `translate(${dx}px, ${dy}px) scale(${s})`, height: itemH, minHeight: itemH }}
                     >
                       {itemH && itemH < 14 ? null : i + 1}
@@ -246,12 +246,18 @@ export function StaggerTool() {
                 </Button>
               ) : null}
             </div>
-            <div className={cn('space-y-1.5', gridOnly && 'opacity-50')}>
+            <div className="space-y-1.5">
               <div className="flex items-baseline justify-between">
                 <span className="text-[13px] font-medium">{t('Origin')}</span>
                 <span className="text-xs text-muted-foreground">{gridOnly ? t('Grid-based only') : t('Delay radiates from here')}</span>
               </div>
-              <div role="radiogroup" aria-label={t('Origin cell')} className="grid w-[84px] grid-cols-3 gap-1 rounded-lg border p-1.5">
+              {/* Only what cannot be used is dimmed: the words that say why stay readable. */}
+              <div
+                role="radiogroup"
+                aria-label={t('Origin cell')}
+                aria-disabled={gridOnly || undefined}
+                className={cn('grid w-[84px] grid-cols-3 gap-1 rounded-lg border p-1.5', gridOnly && 'opacity-50')}
+              >
                 {origins.map(([x, y]) => {
                   const on = origin[0] === x && origin[1] === y
                   return (

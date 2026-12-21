@@ -486,7 +486,7 @@ function DemoFailure({ message, onRetry, compact, details }: { message: string; 
   const t = useT()
   return (
     <div className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center" role="alert">
-      <AlertTriangleIcon className="size-5 text-warning" />
+      <AlertTriangleIcon className="size-5 text-warning-text" />
       <div className="text-sm font-medium">{t('This demonstration could not be loaded.')}</div>
       {!compact ? (
         <>

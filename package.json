@@ -1,8 +1,11 @@
 {
   "name": "ui-live-dictionary",
+  "productName": "UI Live Dictionary",
+  "description": "An interactive reference library for UI patterns, microinteractions, motion and UX principles.",
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "main": "dist-desktop/main.cjs",
   "engines": {
     "node": ">=22.13"
   },
@@ -11,12 +14,19 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "lint": "oxlint src server scripts tests",
+    "lint": "oxlint src server desktop scripts tests",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "pattern:create": "node scripts/create-pattern.mjs",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "app:compile": "node scripts/build-desktop.mjs",
+    "app:dev": "npm run build && npm run app:compile && electron .",
+    "app:icon": "node scripts/build-icon.mjs",
+    "app:build": "npm run build && npm run app:compile && node scripts/package-desktop.mjs",
+    "app:check": "node scripts/check-release.mjs",
+    "app:test": "npm run build && npm run app:compile && playwright test -c playwright.app.config.ts",
+    "app:test:packaged": "npm run build && npm run app:compile && node scripts/package-desktop.mjs --test && ULD_APP=packaged playwright test -c playwright.app.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
@@ -46,6 +56,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "jsdom": "^31.3.0",
     "oxlint": "^1.98.0",
     "tailwindcss": "^4.3.5",

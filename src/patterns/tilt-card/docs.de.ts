@@ -57,6 +57,7 @@ const documentation: DocsTranslation<TiltCardConfig>['documentation'] = {
       'Die Zeigerposition am gedrehten Element berechnen, wodurch die Neigung zittert',
       'Sehr kleine perspective-Werte, die die Karte stark verzerren',
       'Ein Lichtreflex, der den Inhalt überstrahlt',
+      'overflow: hidden auf der Karte, was die Ebenen flachdrückt, die über ihr schweben sollen',
       'Den Effekt auf jede Karte einer Seite anwenden',
     ],
     mobile: ['@media (hover: hover) and (pointer: fine) verwenden, um den Effekt nur für präzise Zeiger zu aktivieren.'],

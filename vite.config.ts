@@ -38,7 +38,11 @@ export default defineConfig({
     globals: false,
     setupFiles: ['./src/tests/setup.ts'],
     // Server tests run in Node (each names its environment in its first line).
-    include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts', 'desktop/**/*.test.ts'],
+    // One process per test file. The tests of the server part give their process a home folder of its own to check
+    // how paths are shown (~/…); a worker thread cannot change the home folder of its process. Where a test reads
+    // or writes, the folder is passed to the code (the context's configDirectory), so no pool reaches a real one.
+    pool: 'forks',
     css: false,
   },
 })

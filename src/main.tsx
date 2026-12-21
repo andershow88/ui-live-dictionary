@@ -3,7 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { App } from './app/App'
 import { loadLanguage } from './i18n'
+import { desktopApp } from './lib/desktop-app'
 import { useSettings } from './stores/settings'
+
+// In the desktop application the window has no title bar of its own: the page makes room for the window buttons
+// before it is first drawn (src/index.css, Desktop application).
+if (desktopApp) document.documentElement.dataset.desktop = desktopApp.platform
 
 // The texts of the saved language are loaded before the first paint, so the application never flashes English.
 // If they cannot be loaded the application starts in English instead of not starting at all.

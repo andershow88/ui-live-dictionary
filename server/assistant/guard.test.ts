@@ -2,7 +2,7 @@
 import { Readable } from 'node:stream'
 import type { IncomingMessage } from 'node:http'
 import { describe, expect, it } from 'vitest'
-import { Refusal, assertLocalApplication, readJson, redact } from './guard.ts'
+import { Refusal, assertDesktopApplication, assertLocalApplication, readJson, redact } from './guard.ts'
 
 /** A key-shaped text, assembled here so that no file of the repository contains one. */
 const fakeKey = () => ['sk', 'ant', 'api03', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6'].join('-')
@@ -78,6 +78,52 @@ describe('assertLocalApplication', () => {
   it('refuses a request that does not carry the application’s header', () => {
     expect(refusal(() => assertLocalApplication(request({ host: local.host })))).toEqual({ status: 403, code: 'forbidden' })
     expect(refusal(() => assertLocalApplication(request({ ...local, 'x-assistant-client': 'something-else' })))).toEqual({ status: 403, code: 'forbidden' })
+  })
+})
+
+describe('assertDesktopApplication', () => {
+  const ORIGIN = 'ui-live-dictionary://app'
+  // What the window of the desktop application sends: its protocol carries neither Origin nor Sec-Fetch-Site.
+  const own = { host: 'app', 'x-assistant-client': 'ui-live-dictionary' }
+  // No network is involved: a request has no remote address.
+  const fromWindow = (headers: Record<string, string | undefined>) => Object.assign(Readable.from([]), { headers, socket: {} }) as unknown as IncomingMessage
+  const asked = (headers: Record<string, string | undefined>) => refusal(() => assertDesktopApplication(fromWindow(headers), ORIGIN))
+
+  it('accepts the application’s own window', () => {
+    expect(asked(own)).toBeNull()
+    expect(asked({ ...own, origin: ORIGIN, 'sec-fetch-site': 'same-origin' })).toBeNull()
+  })
+
+  it('refuses a request for another address', () => {
+    expect(asked({ ...own, host: 'other' })).toEqual({ status: 403, code: 'not_local' })
+    expect(asked({ ...own, host: 'app.evil.example' })).toEqual({ status: 403, code: 'not_local' })
+    expect(asked({ ...own, host: 'app:8080' })).toEqual({ status: 403, code: 'not_local' })
+    expect(asked({ ...own, host: '127.0.0.1:5317' })).toEqual({ status: 403, code: 'not_local' })
+    expect(asked({ ...own, host: '' })).toEqual({ status: 403, code: 'not_local' })
+    expect(asked({ ...own, host: undefined })).toEqual({ status: 403, code: 'not_local' })
+  })
+
+  it('refuses a request that says it comes from elsewhere', () => {
+    expect(asked({ ...own, origin: 'https://evil.example' })).toEqual({ status: 403, code: 'forbidden' })
+    expect(asked({ ...own, origin: 'ui-live-dictionary://other' })).toEqual({ status: 403, code: 'forbidden' })
+    expect(asked({ ...own, origin: 'http://app' })).toEqual({ status: 403, code: 'forbidden' })
+    expect(asked({ ...own, origin: 'null' })).toEqual({ status: 403, code: 'forbidden' })
+    expect(asked({ ...own, 'sec-fetch-site': 'cross-site' })).toEqual({ status: 403, code: 'forbidden' })
+    expect(asked({ ...own, 'sec-fetch-site': 'same-site' })).toEqual({ status: 403, code: 'forbidden' })
+    expect(asked({ ...own, 'sec-fetch-site': 'none' })).toEqual({ status: 403, code: 'forbidden' })
+  })
+
+  it('refuses a request that does not carry the application’s header', () => {
+    // Content from elsewhere cannot add it: the protocol answers no preflight.
+    expect(asked({ host: 'app' })).toEqual({ status: 403, code: 'forbidden' })
+    expect(asked({ ...own, 'x-assistant-client': 'something-else' })).toEqual({ status: 403, code: 'forbidden' })
+  })
+
+  it('refuses everything when it is not told the application’s address', () => {
+    for (const origin of ['', 'not an address', 'ui-live-dictionary:']) {
+      expect(refusal(() => assertDesktopApplication(fromWindow({ ...own, host: '' }), origin)), origin).toEqual({ status: 403, code: 'not_local' })
+      expect(refusal(() => assertDesktopApplication(fromWindow(own), origin)), origin).toEqual({ status: 403, code: 'not_local' })
+    }
   })
 })
 

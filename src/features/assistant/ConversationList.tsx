@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/controls'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/menu'
 import { useT } from '@/i18n'
+import { desktopApp } from '@/lib/desktop-app'
 import { cn, formatRelativeTime } from '@/lib/utils'
 import { useAssistant } from './store'
 import type { ConversationSummary } from './types'
@@ -86,7 +87,7 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
       ) : (
         <p className="px-4 py-5 text-[13px] text-muted-foreground">{t('No conversations yet. What you ask is kept here, on this device.')}</p>
       )}
-      {persistent ? null : <p className="shrink-0 border-t px-4 py-2.5 text-xs text-muted-foreground">{t('This browser does not allow saving here: conversations are kept only until the tab is closed.')}</p>}
+      {persistent ? null : <p className="shrink-0 border-t px-4 py-2.5 text-xs text-muted-foreground">{desktopApp ? t('Conversations cannot be saved right now: they are kept only until the application is closed.') : t('This browser does not allow saving here: conversations are kept only until the tab is closed.')}</p>}
 
       <Dialog open={!!renaming} onOpenChange={(open) => !open && setRenaming(null)}>
         <DialogContent className="max-w-sm" aria-describedby={undefined}>

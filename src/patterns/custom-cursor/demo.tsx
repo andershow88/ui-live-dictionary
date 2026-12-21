@@ -184,9 +184,9 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
             style={{ background: 'linear-gradient(140deg, var(--chart-1), var(--chart-3) 70%, var(--chart-4))' }}
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,rgb(255_255_255/0.35),transparent_55%)]" />
-            <div className={cn('absolute bottom-0 left-0 bg-gradient-to-t from-black/45 to-transparent', compact ? 'w-full p-2' : 'w-full p-4')}>
+            <div className={cn('absolute bottom-0 left-0 bg-gradient-to-t from-black/70 via-black/50 to-transparent', compact ? 'w-full p-2 pt-5' : 'w-full p-4 pt-12')}>
               <div className={cn('font-semibold tracking-tight', compact ? 'text-[11px]' : 'text-lg')}>{'Aurora'}</div>
-              <div className={cn('text-white/80', compact ? 'text-[9px]' : 'text-xs')}>{t('Short film · 12 min')}</div>
+              <div className={cn(compact ? 'text-[9px]' : 'text-xs')}>{t('Short film · 12 min')}</div>
             </div>
           </div>
           {!compact ? (
@@ -194,9 +194,9 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
               {TILES.map((tile, index) => (
                 <div key={tile.title} data-cursor="media" data-cursor-label="View" data-demo={`media-${index + 1}`} className={tileClass('cursor-pointer')} style={{ background: tile.art }}>
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_15%,rgb(255_255_255/0.3),transparent_55%)]" />
-                  <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/40 to-transparent p-3">
+                  <div className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-black/70 via-black/50 to-transparent p-3 pt-10">
                     <div className="text-sm font-semibold">{tile.title}</div>
-                    <div className="text-[11px] text-white/80">{t(tile.meta)}</div>
+                    <div className="text-[11px]">{t(tile.meta)}</div>
                   </div>
                 </div>
               ))}

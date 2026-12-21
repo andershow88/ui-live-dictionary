@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { FieldLabel, Input } from '@/components/ui/controls'
 import { SectionLabel } from '@/components/ui/misc'
 import { useExternalUrl, useUrlWriter } from '@/hooks/use-url-state'
+import { desktopApp } from '@/lib/desktop-app'
 import { cn } from '@/lib/utils'
 import { formatNumber, msg, useT } from '@/i18n'
 import { THRESHOLDS, checks, composite, contrastRatio, formatRatio, parseHex, suggestForeground, toHex, type Rgb, type Suggestion } from './contrast'
@@ -190,8 +191,8 @@ function ColorField({
           className="font-mono text-[13px]"
         />
       </div>
-      <p id={hintId} className={cn('min-h-4 text-xs', resolved ? 'text-muted-foreground' : 'text-destructive')}>
-        {resolved ? (value.trim().toLowerCase() === hex && resolved.a === 1 ? ' ' : measured) : t('Not a colour this browser understands.')}
+      <p id={hintId} className={cn('min-h-4 text-xs', resolved ? 'text-muted-foreground' : 'text-error-text')}>
+        {resolved ? (value.trim().toLowerCase() === hex && resolved.a === 1 ? ' ' : measured) : desktopApp ? t('Not a colour this application understands.') : t('Not a colour this browser understands.')}
       </p>
     </div>
   )
@@ -229,10 +230,10 @@ function Verdict({ pass }: { pass: boolean }) {
     <span
       className={cn(
         'inline-flex h-6 items-center gap-1 rounded-full px-2 text-[12px] font-medium',
-        // Text mixed toward the foreground so the small labels keep ≥ 4.5 : 1 on their tint in both themes.
+        // The text tones of the status colours keep ≥ 4.5 : 1 on their tint in both themes.
         pass
-          ? 'bg-[color-mix(in_oklch,var(--success)_14%,transparent)] text-[color-mix(in_oklch,var(--success),var(--foreground)_35%)]'
-          : 'bg-[color-mix(in_oklch,var(--destructive)_12%,transparent)] text-[color-mix(in_oklch,var(--destructive),var(--foreground)_30%)]',
+          ? 'bg-[color-mix(in_oklch,var(--success)_14%,transparent)] text-success-text'
+          : 'bg-[color-mix(in_oklch,var(--destructive)_12%,transparent)] text-error-text',
       )}
     >
       {pass ? <CheckIcon className="size-3.5" aria-hidden /> : <XIcon className="size-3.5" aria-hidden />}

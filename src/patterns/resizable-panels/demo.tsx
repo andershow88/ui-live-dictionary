@@ -107,14 +107,15 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
   }
 
   // Keep the panes within their limits when the container changes size: the preview gives way first, then the explorer.
+  // Each open pane aims at the size chosen last (at first the default), so a pane that gave way in a narrow stage takes
+  // its size back when the stage grows again; a collapsed pane stays collapsed.
   useEffect(() => {
     setSizes((current) => {
       const room = Math.max(0, width - 2 * SEPARATOR - L.editorMin)
-      let left = Math.min(current.left, L.leftMax)
-      let right = Math.min(current.right, L.rightMax)
+      let left = current.left === 0 ? 0 : Math.min(lastOpen.current.left, L.leftMax)
+      let right = current.right === 0 ? 0 : Math.min(lastOpen.current.right, L.rightMax)
       if (left + right > room) {
         right = right === 0 ? 0 : Math.max(Math.min(L.rightMin, right), room - left)
-        right = Math.min(current.right, right)
         if (left + right > room) left = left === 0 ? 0 : Math.max(Math.min(L.leftMin, left), room - right)
       }
       return left === current.left && right === current.right ? current : { left, right }
@@ -308,9 +309,9 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
             ))}
           </pre>
           {!compact ? (
-            <div className="absolute inset-x-0 bottom-0 flex h-7 items-center justify-between gap-3 border-t border-border bg-card px-3 text-[11px] @max-[559px]/demo:px-2 text-muted-foreground tabular-nums">
-              <span className="truncate @max-[559px]/demo:hidden">{'TypeScript React'}</span>
-              <span data-demo="readout" className="shrink-0 whitespace-nowrap @max-[559px]/demo:text-[10px]">
+            <div className="absolute inset-x-0 bottom-0 flex h-7 items-center justify-between gap-3 border-t border-border bg-card px-3 text-[11px] @max-[639px]/demo:px-2 text-muted-foreground tabular-nums">
+              <span className="truncate @max-[599px]/demo:hidden">{'TypeScript React'}</span>
+              <span data-demo="readout" className="shrink-0 whitespace-nowrap @max-[639px]/demo:text-[10px]">
                 {t('Explorer {left} px · Preview {right} px', { left: Math.round(fixed.left), right: Math.round(fixed.right) })}
               </span>
             </div>
@@ -328,7 +329,7 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
             <div className={compact ? 'p-2' : 'p-5'}>
               <div className={cn('rounded-lg border border-border bg-background', compact ? 'p-1.5' : 'p-4')}>
                 <div className={cn('font-semibold whitespace-nowrap text-foreground', compact ? 'text-[9px]' : 'text-[16px]')}>{'Hello, Aria'}</div>
-                <div className={cn('text-muted-foreground @min-[560px]/demo:whitespace-nowrap', compact ? 'mt-0.5 text-[7.5px]' : 'mt-1 text-[12px]')}>{t('Welcome back to Aurora.')}</div>
+                <div className={cn('text-muted-foreground', compact ? 'mt-0.5 text-[7.5px]' : 'mt-1 text-[12px]')}>{t('Welcome back to Aurora.')}</div>
               </div>
             </div>
           </div>

@@ -264,7 +264,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
                   className={cn(
                     'relative flex touch-none items-center gap-3 rounded-xl border bg-card text-card-foreground outline-none select-none',
                     'shadow-[0_1px_2px_rgb(0_0_0/0.06)] will-change-transform focus-visible:ring-2 focus-visible:ring-focus',
-                    compact ? 'h-[40px] px-2.5' : 'h-[58px] px-3',
+                    compact ? 'h-[40px] px-2.5' : 'h-[58px] px-3 [@container_demo_(max-height:419px)]:h-[52px]',
                     isActive ? 'cursor-grabbing border-accent-blue/60' : 'cursor-grab border-border',
                     badge?.id === id && enhanced && 'border-success/60',
                   )}
@@ -284,7 +284,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
                     ) : null}
                   </div>
                   {badge?.id === id ? (
-                    <span className="flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success animate-in fade-in zoom-in-95">
+                    <span className="flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success-text animate-in fade-in zoom-in-95">
                       <CheckIcon className="size-3" /> {compact ? `#${badge.position}` : t('Moved to #{position}', { position: badge.position })}
                     </span>
                   ) : null}
@@ -297,7 +297,7 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
           })}
         </ul>
         {!compact ? (
-          <div className="mt-3 h-4 px-1 text-xs text-muted-foreground" data-demo="status">
+          <div className="mt-3 h-4 px-1 text-xs text-muted-foreground [@container_demo_(max-height:419px)]:h-8" data-demo="status">
             {lifted && heldTitle ? <span className="text-foreground">{t('Holding “{title}”', { title: t(heldTitle) })}</span> : t('Press and drag a task, or focus one and press Space.')}
           </div>
         ) : null}

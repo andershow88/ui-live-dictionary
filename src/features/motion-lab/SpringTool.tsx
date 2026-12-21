@@ -342,7 +342,7 @@ function SpringStage({ position }: { position: number }) {
       <div className="relative h-14 overflow-hidden rounded-md">
         <div className="absolute inset-x-0 top-1/2 h-px bg-border" />
         <div className="absolute top-2 bottom-2 w-px border-l border-dashed border-success/70" style={{ left: '80%' }} />
-        <div className="absolute top-0.5 text-[10px] text-success" style={{ left: 'calc(80% + 5px)' }}>
+        <div className="absolute top-0.5 text-[10px] text-success-text" style={{ left: 'calc(80% + 5px)' }}>
           {t('target')}
         </div>
         <div className="absolute top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-blue shadow-[0_2px_8px_rgb(0_0_0/0.25)]" style={{ left: `${x}%` }} />

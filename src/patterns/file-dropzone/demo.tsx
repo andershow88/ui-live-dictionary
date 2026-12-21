@@ -288,7 +288,7 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
                   <span className="w-8 text-right text-[11px] text-muted-foreground tabular-nums">{formatPercent(Math.round(item.progress) / 100)}</span>
                 </div>
               ) : (
-                <div className={cn('truncate', compact ? 'text-[10.5px] leading-tight' : 'text-[11.5px]', bad ? 'font-medium text-error' : 'text-muted-foreground')}>
+                <div className={cn('truncate', compact ? 'text-[10.5px] leading-tight' : 'text-[11.5px]', bad ? 'font-medium text-error-text' : 'text-muted-foreground')}>
                   {item.status === 'done' && t('Uploaded · {size}', { size: formatSize(item.spec.size) })}
                   {item.status === 'rejected' && item.reason}
                   {item.status === 'error' && t('Upload interrupted at {percent}', { percent: formatPercent(Math.round(item.progress) / 100) })}
@@ -355,7 +355,7 @@ export default function FileDropzoneDemo({ config, variant, size }: DemoProps<Fi
       <div
         id={`${uid}-hint`}
         data-demo="hint"
-        className={cn(compact ? 'text-[10.5px] leading-tight' : 'text-[12px]', over === 'reject' ? 'font-medium text-error' : 'text-muted-foreground')}
+        className={cn(compact ? 'text-[10.5px] leading-tight' : 'text-[12px]', over === 'reject' ? 'font-medium text-error-text' : 'text-muted-foreground')}
       >
         {over === 'reject' && overHint ? overHint : compact ? t('PDF, PNG, JPG · {max} MB max', { max: config.maxSizeMb }) : t('PDF, PNG or JPG · up to {max} MB', { max: config.maxSizeMb })}
       </div>

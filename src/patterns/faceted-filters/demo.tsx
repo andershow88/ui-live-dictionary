@@ -71,7 +71,7 @@ type Exit = { ghost: HTMLElement; rect: DOMRect }
 
 function Option({ checked, disabled, label, count, demo, onToggle, compact, showCount }: { checked: boolean; disabled: boolean; label: string; count: number; demo: string; onToggle: () => void; compact: boolean; showCount: boolean }) {
   return (
-    <label className={cn('flex items-center gap-2', compact ? 'h-[18px]' : 'h-7 [@container_demo_(max-height:440px)]:h-6', disabled ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer text-foreground')}>
+    <label className={cn('flex items-center gap-2', compact ? 'h-[18px]' : 'h-7 [@container_demo_(max-height:500px)]:h-6', disabled ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer text-foreground')}>
       <span className={cn('relative flex shrink-0 items-center justify-center', compact ? 'size-4' : 'size-6')}>
         <input
           type="checkbox"
@@ -86,7 +86,7 @@ function Option({ checked, disabled, label, count, demo, onToggle, compact, show
           className={cn(
             'pointer-events-none flex items-center justify-center rounded-[4px] border transition-colors duration-150',
             compact ? 'size-3' : 'size-4',
-            checked ? 'border-accent-blue bg-accent-blue text-accent-blue-foreground' : disabled ? 'border-border bg-muted' : 'border-muted-foreground/70 bg-background',
+            checked ? 'border-accent-blue-solid bg-accent-blue-solid text-white' : disabled ? 'border-border bg-muted' : 'border-muted-foreground/70 bg-background',
           )}
         >
           {checked ? <CheckIcon className={compact ? 'size-2' : 'size-3'} strokeWidth={3} /> : null}
@@ -208,7 +208,7 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
     <aside aria-label={t('Filters')} className={cn('flex shrink-0 flex-col overflow-y-auto rounded-2xl border border-border bg-card shadow-md', compact ? 'w-[104px] p-2' : 'w-[200px] p-3 @max-[559px]/demo:w-[156px] @max-[559px]/demo:p-2')}>
       <form onSubmit={(event) => event.preventDefault()} className="flex min-h-0 flex-col">
         {groups.map(({ key, label, options }) => (
-          <fieldset key={key} className={cn('m-0 min-w-0 border-0 p-0', compact ? 'mb-1' : 'mb-3 last:mb-0 [@container_demo_(max-height:440px)]:mb-1')}>
+          <fieldset key={key} className={cn('m-0 min-w-0 border-0 p-0', compact ? 'mb-1' : 'mb-3 last:mb-0 [@container_demo_(max-height:500px)]:mb-1')}>
             <legend className={cn('mb-0.5 p-0 font-semibold text-foreground', compact ? 'text-[9px] tracking-[0.04em] uppercase' : 'text-[12px]')}>{t(label)}</legend>
             {options.map((value) => {
               const count = enhanced ? optionCount(key, value) : 0
@@ -220,8 +220,8 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
           </fieldset>
         ))}
         {!enhanced ? (
-          <div className="mt-3 flex items-center gap-2 [@container_demo_(max-height:440px)]:mt-1.5">
-            <button type="button" data-demo="apply" onClick={apply} className={cn('rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3 text-[12.5px] [@container_demo_(max-height:440px)]:h-7')}>
+          <div className="mt-3 flex items-center gap-2 [@container_demo_(max-height:500px)]:mt-1.5">
+            <button type="button" data-demo="apply" onClick={apply} className={cn('rounded-lg bg-foreground font-medium text-background outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card', compact ? 'h-6 px-2 text-[10px]' : 'h-8 px-3 text-[12.5px] [@container_demo_(max-height:500px)]:h-7')}>
               {t('Apply filters')}
             </button>
           </div>
@@ -268,7 +268,7 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={gridRef} data-demo="results" role="region" aria-label={t('Results')} tabIndex={0} className={cn('min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset', compact ? 'p-1.5' : 'p-3')}>
           {results.length ? (
-            <ul className={cn('m-0 grid list-none p-0', compact ? 'grid-cols-1 gap-1' : 'grid-cols-2 gap-2.5 @max-[559px]/demo:grid-cols-1 @max-[559px]/demo:gap-2')}>
+            <ul className={cn('m-0 grid list-none p-0', compact ? 'grid-cols-1 gap-1' : 'grid-cols-2 gap-2.5 @max-[639px]/demo:grid-cols-1 @max-[559px]/demo:gap-2')}>
               {results.map((product) => (
                 <li
                   key={product.id}
@@ -303,8 +303,9 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
   )
 
   return (
-    <div className={cn('relative flex size-full items-center justify-center overflow-hidden', compact ? 'p-2.5' : 'p-5 @max-[559px]/demo:p-2')}>
-      <div className={cn('flex h-full w-[min(780px,100%)] gap-3 @max-[559px]/demo:gap-2', compact ? '' : 'max-h-[440px]')}>
+    <div className={cn('relative flex size-full items-center justify-center overflow-hidden', compact ? 'p-2.5' : 'p-5 @max-[559px]/demo:p-2 [@container_demo_(max-height:440px)]:p-2')}>
+      {/* Every filter and the Apply button of the baseline are in view without scrolling, from a stage of 400 px up. */}
+      <div className={cn('flex h-full w-[min(780px,100%)] gap-3 @max-[559px]/demo:gap-2', compact ? '' : 'max-h-[480px]')}>
         {sidebar}
         {main}
       </div>

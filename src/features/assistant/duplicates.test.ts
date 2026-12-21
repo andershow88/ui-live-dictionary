@@ -4,6 +4,12 @@ import { bundleOf } from '@/i18n/core'
 import { PATTERNS, getPattern } from '@/registry/patterns'
 import { checkDuplicate, nameKeys, slugOf } from './duplicates'
 
+/**
+ * A test that asks about every name of every pattern takes as long as the library is large (some seconds), and
+ * longer while the other test files run beside it: it gets more time than the few seconds of an ordinary test.
+ */
+const WHOLE_LIBRARY = { timeout: 60_000 }
+
 const proposal = (name: string, extra: { slug?: string; aliases?: string[]; closest?: string[] } = {}) => ({ name, slug: extra.slug ?? slugOf(name), aliases: extra.aliases ?? [], closest: extra.closest ?? [] })
 
 describe('checkDuplicate against the library', () => {
@@ -26,7 +32,7 @@ describe('checkDuplicate against the library', () => {
     }
   })
 
-  it('finds a name that is one of a pattern’s other names, for every pattern', () => {
+  it('finds a name that is one of a pattern’s other names, for every pattern', WHOLE_LIBRARY, () => {
     // Other names are not unique across the library (two patterns can share a loose synonym), so the check
     // only has to find *a* pattern for each of them.
     for (const pattern of PATTERNS) {
@@ -36,7 +42,7 @@ describe('checkDuplicate against the library', () => {
     }
   })
 
-  it('finds every pattern by its own name and slug', () => {
+  it('finds every pattern by its own name and slug', WHOLE_LIBRARY, () => {
     for (const pattern of PATTERNS) {
       expect(checkDuplicate(proposal(pattern.name, { slug: 'a-new-slug' }), []).exact?.kind, pattern.name).toBe('pattern')
       expect(checkDuplicate(proposal('Zyx Qwv', { slug: pattern.slug }), []).exact).toMatchObject({ slug: pattern.slug, reason: 'slug' })
@@ -95,7 +101,7 @@ describe('checkDuplicate with the German names', () => {
     await loadLanguage('de')
   })
 
-  it('finds a pattern by its German name and its German other names', () => {
+  it('finds a pattern by its German name and its German other names', WHOLE_LIBRARY, () => {
     const german = bundleOf('de')
     expect(german).toBeTruthy()
     let named = 0

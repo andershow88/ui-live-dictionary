@@ -17,6 +17,8 @@ export function TooltipContent({ className, sideOffset = 6, children, ...props }
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
         collisionPadding={8}
+        // Shown for a moment and gone with the pointer: "Find on this page" does not count it (src/features/find/search.ts).
+        data-find-ignore=""
         className={cn(
           'z-[60] inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-snug text-background shadow-popover',
           'data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-[state=instant-open]:animate-in data-[state=instant-open]:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',

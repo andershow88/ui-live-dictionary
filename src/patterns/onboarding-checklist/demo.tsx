@@ -216,7 +216,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
                     >
                       <span
                         aria-hidden
-                        className={cn('grid shrink-0 place-items-center rounded-full border-[1.5px] transition-colors', compact ? 'size-4' : 'size-6', isDone ? 'border-success bg-success text-background' : isNext ? 'border-accent-blue' : 'border-border')}
+                        className={cn('grid shrink-0 place-items-center rounded-full border-[1.5px] transition-colors', compact ? 'size-4' : 'size-6', isDone ? 'border-success bg-success text-success-foreground' : isNext ? 'border-accent-blue' : 'border-border')}
                         style={{ transitionDuration: animate ? '220ms' : '0ms' }}
                       >
                         <Check checked={isDone} animate={animate} ms={config.checkMs} className={compact ? 'size-3' : 'size-4'} />

@@ -11,9 +11,17 @@ import type { KeySource } from '../../src/features/assistant/protocol.ts'
  *   2. the ANTHROPIC_API_KEY variable of the server process
  *   3. an env file shared with other tools, named by ASSISTANT_ENV_FILE (read on every request, never copied)
  */
-/** The application's folder in the user's configuration folder: the key file and the usage ledger live here, outside the repository. */
+/**
+ * The application's folder in the user's configuration folder: the key file and the usage ledger live here, outside
+ * the repository.
+ *
+ * Only the application itself names this constant, where it sets the endpoints up (plugin.ts, desktop/main.ts).
+ * Everything below takes the folder as an argument instead of asking for the home folder: a test passes a
+ * temporary folder and can then never reach the real one, whatever the environment of its process says.
+ */
 export const CONFIG_DIRECTORY = path.join(homedir(), '.config', 'ui-live-dictionary')
-const OWN_KEY_FILE = path.join(CONFIG_DIRECTORY, 'assistant.json')
+/** The key saved through the settings, in the given configuration folder. */
+const ownKeyFile = (directory: string) => path.join(directory, 'assistant.json')
 
 export interface ResolvedKey {
   key: string
@@ -22,16 +30,17 @@ export interface ResolvedKey {
   location: string
 }
 
-const tilde = (file: string) => (file.startsWith(homedir()) ? `~${file.slice(homedir().length)}` : file)
+/** A path as it is shown to the user: the home folder shortened to ~. */
+export const tilde = (file: string) => (file.startsWith(homedir()) ? `~${file.slice(homedir().length)}` : file)
 const expand = (file: string) => (file === '~' || file.startsWith('~/') ? path.join(homedir(), file.slice(1)) : path.resolve(file))
 
 function plausible(key: unknown): key is string {
   return typeof key === 'string' && /^[\x21-\x7e]{20,400}$/.test(key)
 }
 
-async function ownKey(): Promise<string | null> {
+async function ownKey(directory: string): Promise<string | null> {
   try {
-    const parsed: unknown = JSON.parse(await readFile(OWN_KEY_FILE, 'utf8'))
+    const parsed: unknown = JSON.parse(await readFile(ownKeyFile(directory), 'utf8'))
     const key = parsed && typeof parsed === 'object' ? (parsed as { apiKey?: unknown }).apiKey : null
     return plausible(key) ? key : null
   } catch {
@@ -58,9 +67,10 @@ async function keyFromEnvFile(file: string): Promise<string | null> {
   return null
 }
 
-export async function resolveKey(envFile: string | undefined): Promise<ResolvedKey | null> {
-  const own = await ownKey()
-  if (own) return { key: own, source: 'settings', location: tilde(OWN_KEY_FILE) }
+/** `directory` is the configuration folder that holds the key of the settings. */
+export async function resolveKey(envFile: string | undefined, directory: string): Promise<ResolvedKey | null> {
+  const own = await ownKey(directory)
+  if (own) return { key: own, source: 'settings', location: tilde(ownKeyFile(directory)) }
   const fromEnvironment = process.env.ANTHROPIC_API_KEY
   if (plausible(fromEnvironment)) return { key: fromEnvironment, source: 'environment', location: 'ANTHROPIC_API_KEY' }
   if (envFile) {
@@ -75,13 +85,22 @@ export function isPlausibleKey(key: unknown): key is string {
   return plausible(key)
 }
 
-export async function saveOwnKey(key: string): Promise<void> {
-  await mkdir(CONFIG_DIRECTORY, { recursive: true, mode: 0o700 })
-  await writeFile(OWN_KEY_FILE, `${JSON.stringify({ apiKey: key })}\n`, { mode: 0o600 })
-  // writeFile's mode only applies when the file is created.
-  await chmod(OWN_KEY_FILE, 0o600)
+/**
+ * Whether a dotenv file can be read and holds a usable ANTHROPIC_API_KEY. The desktop application asks before it
+ * remembers a file as the shared key file; the key itself stays in the file.
+ */
+export async function envFileHasKey(file: string): Promise<boolean> {
+  return (await keyFromEnvFile(file)) !== null
 }
 
-export async function removeOwnKey(): Promise<void> {
-  await rm(OWN_KEY_FILE, { force: true })
+export async function saveOwnKey(key: string, directory: string): Promise<void> {
+  const file = ownKeyFile(directory)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  await writeFile(file, `${JSON.stringify({ apiKey: key })}\n`, { mode: 0o600 })
+  // writeFile's mode only applies when the file is created.
+  await chmod(file, 0o600)
+}
+
+export async function removeOwnKey(directory: string): Promise<void> {
+  await rm(ownKeyFile(directory), { force: true })
 }

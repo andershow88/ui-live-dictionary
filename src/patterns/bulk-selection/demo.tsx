@@ -78,7 +78,7 @@ function Checkbox({
         aria-hidden
         className={cn(
           'pointer-events-none flex size-4 items-center justify-center rounded-[5px] border transition-colors duration-150',
-          checked || indeterminate ? 'border-accent-blue bg-accent-blue text-accent-blue-foreground' : 'border-muted-foreground/70 bg-background',
+          checked || indeterminate ? 'border-accent-blue-solid bg-accent-blue-solid text-white' : 'border-muted-foreground/70 bg-background',
           ring && 'outline-2 outline-offset-2 outline-solid outline-focus',
         )}
       >

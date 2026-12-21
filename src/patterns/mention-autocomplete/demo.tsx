@@ -16,11 +16,11 @@ export type Mention = { id: string; start: number; end: number }
 
 export const TEAM: Teammate[] = [
   { id: 'maya', name: 'Maya Lindqvist', role: 'Product Designer', tone: 'bg-accent-blue/15 text-accent-blue-text' },
-  { id: 'marcus', name: 'Marcus Oyelaran', role: 'Engineering Manager', tone: 'bg-success/15 text-success' },
+  { id: 'marcus', name: 'Marcus Oyelaran', role: 'Engineering Manager', tone: 'bg-success/15 text-success-text' },
   { id: 'priya', name: 'Priya Raman', role: 'Staff Engineer', tone: 'bg-warning/20 text-foreground' },
   { id: 'tomas', name: 'Tomás Herrera', role: 'Data Analyst', tone: 'bg-chart-3/20 text-foreground' },
   { id: 'elena', name: 'Elena Voss', role: 'Support Lead', tone: 'bg-accent-blue/15 text-accent-blue-text' },
-  { id: 'jonas', name: 'Jonas Weber', role: 'QA Engineer', tone: 'bg-success/15 text-success' },
+  { id: 'jonas', name: 'Jonas Weber', role: 'QA Engineer', tone: 'bg-success/15 text-success-text' },
   { id: 'amara', name: 'Amara Nwosu', role: 'Product Manager', tone: 'bg-warning/20 text-foreground' },
   { id: 'hiro', name: 'Hiro Tanabe', role: 'Design Engineer', tone: 'bg-chart-3/20 text-foreground' },
 ]

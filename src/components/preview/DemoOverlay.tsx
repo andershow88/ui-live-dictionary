@@ -209,8 +209,11 @@ function NoticeCallout({
 function NoticeLabel({ text }: { text: string }) {
   const t = useT()
   return (
-    <div className="rounded-lg border border-[color-mix(in_oklch,var(--chart-4)_45%,transparent)] bg-[color-mix(in_oklch,var(--popover)_94%,var(--chart-4))] px-2.5 py-1.5 text-[11.5px] leading-snug font-medium text-popover-foreground shadow-popover">
-      <span className="mr-1 font-semibold text-[color-mix(in_oklch,var(--chart-4),var(--foreground)_30%)]">{t('Notice')}</span>
+    <div
+      className="rounded-lg border border-[color-mix(in_oklch,var(--chart-4)_45%,transparent)] bg-[color-mix(in_oklch,var(--popover)_94%,var(--chart-4))] px-2.5 py-1.5 text-[11.5px] leading-snug font-medium text-popover-foreground shadow-popover"
+      data-demo-notice=""
+    >
+      <span className="mr-1 font-semibold text-warning-text">{t('Notice')}</span>
       {text}
     </div>
   )
@@ -246,7 +249,9 @@ function StepHighlight({ selector, label, root, overlay }: { selector: string; l
           style={{ left: r.x - 5, top: r.y - 5, width: r.w + 10, height: r.h + 10 }}
         >
           {index === 0 && label ? (
-            <span className="absolute -top-6 left-0 rounded-md bg-accent-blue px-1.5 py-0.5 font-mono text-[10.5px] whitespace-nowrap text-white">{label}</span>
+            <span className="absolute -top-6 left-0 rounded-md bg-accent-blue-solid px-1.5 py-0.5 font-mono text-[10.5px] whitespace-nowrap text-white" data-demo-step-label="">
+              {label}
+            </span>
           ) : null}
         </div>
       ))}

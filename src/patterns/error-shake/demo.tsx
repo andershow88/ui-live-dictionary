@@ -114,7 +114,7 @@ export default function ErrorShakeDemo({ config, variant, size }: DemoProps<Erro
         </div>
         <div className={cn('flex flex-col', compact ? 'min-h-[20px]' : 'min-h-[40px]')}>
           {error ? (
-            <p id={errorId} role="alert" data-demo="error" className={cn('text-destructive', compact ? 'mt-1 text-[9px] leading-3' : 'mt-1.5 text-[12.5px] leading-4')}>
+            <p id={errorId} role="alert" data-demo="error" className={cn('text-error-text', compact ? 'mt-1 text-[9px] leading-3' : 'mt-1.5 text-[12.5px] leading-4')}>
               {compact ? t('Incorrect password. Try again.') : t('Incorrect password. Check Caps Lock or reset your password.')}
             </p>
           ) : null}
@@ -127,7 +127,7 @@ export default function ErrorShakeDemo({ config, variant, size }: DemoProps<Erro
           className={cn(
             'inline-flex w-full items-center justify-center gap-2 rounded-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card',
             compact ? 'mt-0.5 h-7 text-[10px]' : 'mt-1 h-10 text-[14px]',
-            phase === 'success' ? 'bg-success text-white' : 'bg-primary text-primary-foreground',
+            phase === 'success' ? 'bg-success text-success-foreground' : 'bg-primary text-primary-foreground',
             phase === 'checking' && 'opacity-80',
           )}
         >

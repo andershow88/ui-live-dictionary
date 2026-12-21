@@ -7,7 +7,10 @@ import { Badge, EmptyState, Kbd } from '@/components/ui/misc'
 import { Tip } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks/use-media'
 import { formatNumber, useT, type Translator } from '@/i18n'
+import { desktopApp } from '@/lib/desktop-app'
+import { ownValue } from '@/lib/storage'
 import { MOD, cn } from '@/lib/utils'
+import { notRunningText, restartText } from './wording'
 import { Composer, type ComposerHandle } from './Composer'
 import { ConversationList } from './ConversationList'
 import { useAssistantPreferences } from './preferences'
@@ -36,7 +39,7 @@ function starters(t: Translator) {
 function blockedText(t: Translator, server: ServerState, otherRunning: boolean): string | null {
   const reason = blockedBy(server)
   if (reason === 'loading') return t('Connecting to the assistant…')
-  if (reason === 'unavailable') return t('The assistant server is not running.')
+  if (reason === 'unavailable') return notRunningText(t)
   if (reason === 'no-key') return t('No API key is configured.')
   return otherRunning ? t('Another conversation is still being answered.') : null
 }
@@ -50,11 +53,13 @@ function ServerNotice({ server }: { server: ServerState }) {
       <div className="flex items-start gap-3 rounded-xl border bg-muted/40 px-4 py-3 text-[13.5px]" role="status" data-notice="unavailable">
         <ServerOffIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
         <div className="leading-relaxed">
-          <div className="font-medium">{t('The assistant needs the local server of this application.')}</div>
+          <div className="font-medium">{desktopApp ? notRunningText(t) : t('The assistant needs the local server of this application.')}</div>
           <div className="text-muted-foreground">
-            {t.rich('Start the application with <code>npm run dev</code> or <code>npm run preview</code>. A static copy of the site has no assistant, because the API key must never reach the browser.', {
-              code: (children) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px] text-foreground">{children}</code>,
-            })}
+            {desktopApp
+              ? restartText(t)
+              : t.rich('Start the application with <code>npm run dev</code> or <code>npm run preview</code>. A static copy of the site has no assistant, because the API key must never reach the browser.', {
+                  code: (children) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px] text-foreground">{children}</code>,
+                })}
           </div>
         </div>
       </div>
@@ -89,7 +94,8 @@ export function AssistantPage() {
   const stop = useAssistant((state) => state.stop)
   const ready = useAssistant((state) => state.ready)
   const runningId = useAssistant((state) => state.running)
-  const conversation = useAssistant((state) => (conversationId ? state.loaded[conversationId] : undefined))
+  // The id is what the address says: a name that every object has already (`constructor`) is no conversation.
+  const conversation = useAssistant((state) => ownValue(state.loaded, conversationId))
   const hasHistory = useAssistant((state) => state.summaries.length > 0)
   const requestCount = useAssistant((state) => state.requests.length)
   const server = useAssistantServer((state) => state.server)
@@ -278,7 +284,7 @@ export function AssistantPage() {
 
         {conversationId ? (
           missing ? (
-            <EmptyState icon={<MessagesSquareIcon />} title={t('This conversation no longer exists')} description={t('It may have been deleted, or it was started in another browser.')}>
+            <EmptyState icon={<MessagesSquareIcon />} title={t('This conversation no longer exists')} description={desktopApp ? t('It may have been deleted, or it was started outside this application.') : t('It may have been deleted, or it was started in another browser.')}>
               <Button asChild variant="outline" size="sm">
                 <Link to="/assistant">{t('New conversation')}</Link>
               </Button>
@@ -373,7 +379,12 @@ export function AssistantPage() {
       ) : null}
 
       <Dialog open={listDialog && !wide} onOpenChange={setListDialog}>
-        <DialogContent className={cn('top-0 left-0 h-svh max-h-svh w-[min(320px,88vw)] max-w-none translate-x-0 translate-y-0 rounded-none border-y-0 border-l-0')} showClose={false} aria-describedby={undefined}>
+        <DialogContent
+          // Full height at the window's left edge. In the desktop application the window buttons lie over its top left corner.
+          className="top-0 left-0 h-svh max-h-svh w-[min(320px,88vw)] max-w-none translate-x-0 translate-y-0 rounded-none border-y-0 border-l-0 desktop:max-h-svh desktop:pt-(--window-bar)"
+          showClose={false}
+          aria-describedby={undefined}
+        >
           <DialogTitle className="sr-only">{t('Conversations')}</DialogTitle>
           {list(() => setListDialog(false))}
         </DialogContent>

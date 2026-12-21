@@ -85,7 +85,7 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
     void run.promise.then((done) => done && finish())
   }
 
-  const text = compact ? 'text-[10.5px] leading-[2.1]' : 'text-[12.5px] leading-[2] @min-[520px]:text-[14.5px] @min-[520px]:leading-[2.2]'
+  const text = compact ? 'text-[10.5px] leading-[2.1]' : 'text-[12.5px] leading-[2] @min-[520px]:text-[14.5px] @min-[520px]:leading-[2.2] @min-[520px]:[@container_demo_(max-height:440px)]:text-[13.5px] @min-[520px]:[@container_demo_(max-height:440px)]:leading-[2]'
   const chipSize = compact ? 'h-[18px] min-w-[18px] text-[10px]' : 'h-6 min-w-6 text-[12px]'
   const activeN = preview?.n ?? null
 
@@ -128,7 +128,7 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
                     'mx-0.5 inline-flex items-center justify-center rounded-md border align-baseline font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-focus',
                     !reduced && 'transition-colors duration-150',
                     ringed === sentence.src && 'ring-2 ring-focus',
-                    activeN === sentence.src ? 'border-accent-blue bg-accent-blue text-accent-blue-foreground' : 'border-transparent bg-accent-blue/15 text-accent-blue-text',
+                    activeN === sentence.src ? 'border-accent-blue-solid bg-accent-blue-solid text-white' : 'border-transparent bg-accent-blue/15 text-accent-blue-text',
                   )}
                 >
                   {sentence.src}
@@ -169,7 +169,7 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
       role="region"
       aria-label={t('Sources')}
       data-demo="sources"
-      className={cn('relative overflow-y-auto overscroll-contain rounded-lg border border-border bg-background outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-[62px]' : 'h-[96px] @min-[520px]:h-[128px]')}
+      className={cn('relative overflow-y-auto overscroll-contain rounded-lg border border-border bg-background outline-none focus-visible:ring-2 focus-visible:ring-focus', compact ? 'h-[62px]' : 'h-[96px] @min-[520px]:h-[128px] [@container_demo_(max-height:440px)]:h-[84px] @min-[520px]:[@container_demo_(max-height:440px)]:h-[84px]')}
     >
       <ol className="divide-y divide-border">
         {SOURCES.map((source) => (
@@ -180,10 +180,10 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
             tabIndex={-1}
             className={cn('flex items-start gap-2.5 outline-none', compact ? 'px-2 py-1.5' : 'px-3 py-2.5', !reduced && 'transition-colors duration-200', selected === source.n && 'bg-[var(--highlight)] shadow-[inset_3px_0_0_var(--focus)]')}
           >
-            <span className={cn('mt-px grid shrink-0 place-items-center rounded-md bg-accent-blue/15 font-semibold text-accent-blue-text tabular-nums', compact ? 'size-4 text-[9px]' : 'size-5 text-[11px]')}>{source.n}</span>
+            <span className={cn('mt-px grid shrink-0 place-items-center rounded-md font-semibold tabular-nums', selected === source.n ? 'bg-accent-blue-solid text-white' : 'bg-accent-blue/15 text-accent-blue-text', compact ? 'size-4 text-[9px]' : 'size-5 text-[11px]')}>{source.n}</span>
             <div className="min-w-0">
               <div className={cn('font-medium', compact ? 'truncate text-[10px] leading-4' : 'text-[12.5px] leading-5')}>{t(source.doc)}</div>
-              {!compact ? <div className="text-[12px] leading-[1.45] text-muted-foreground">{t(source.snippet)}</div> : null}
+              {!compact ? <div className={cn('text-[12px] leading-[1.45]', selected === source.n ? 'text-foreground' : 'text-muted-foreground')}>{t(source.snippet)}</div> : null}
             </div>
           </li>
         ))}
@@ -202,7 +202,7 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
 
   return (
     <div className="relative flex size-full items-center justify-center overflow-hidden" data-demo="root" onKeyDownCapture={() => (keyboard.current = true)} onPointerDownCapture={() => (keyboard.current = false)}>
-      <div className={cn('flex flex-col border border-border bg-card shadow-md', compact ? 'w-[92%] gap-1.5 rounded-xl p-2.5' : 'w-[min(94%,660px)] gap-3 rounded-2xl p-5')}>
+      <div className={cn('flex flex-col border border-border bg-card shadow-md', compact ? 'w-[92%] gap-1.5 rounded-xl p-2.5' : 'w-[min(94%,660px)] gap-3 rounded-2xl p-5 [@container_demo_(max-height:440px)]:gap-2 [@container_demo_(max-height:440px)]:p-3.5')}>
         {!compact ? (
           <>
             <div className="hidden items-center gap-2 @min-[520px]:flex">

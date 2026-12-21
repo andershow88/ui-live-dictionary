@@ -211,6 +211,18 @@ describe('the ledger file', () => {
   })
 })
 
+describe('a record of the ledger', () => {
+  it('has a time a date can hold: a line with any other number is no record', async () => {
+    const { parseUsageRecord } = await import('../../src/features/assistant/protocol.ts')
+    const line = { v: 1, id: 'a', at: 1_797_000_000_000, ms: 1, model: 'm', effort: 'low', input: 0, cacheRead: 0, cacheWrite: 0, output: 0, searches: 0, cost: null, outcome: 'ok' }
+    expect(parseUsageRecord(line)).toEqual(line)
+    expect(parseUsageRecord({ ...line, at: 0 })).not.toBeNull()
+    expect(parseUsageRecord({ ...line, at: 8.64e15 })).not.toBeNull()
+    // The statistics place every record on a day: a number that is no moment in time would break the page.
+    for (const at of [8.64e15 + 2, 1e20, Number.MAX_VALUE, -1, '1797000000000', null]) expect(parseUsageRecord({ ...line, at }), String(at)).toBeNull()
+  })
+})
+
 describe('parseLedger', () => {
   it('reads Windows line ends and a missing last line break', () => {
     const line = JSON.stringify({ v: 1, id: 'a', at: 1, ms: 1, model: 'm', effort: 'low', input: 0, cacheRead: 0, cacheWrite: 0, output: 0, searches: 0, cost: null, outcome: 'failed', error: 'network' })

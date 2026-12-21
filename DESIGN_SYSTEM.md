@@ -40,10 +40,53 @@ unchanged. Ratios are WCAG contrast ratios computed from the token values.
 | `--muted-foreground` (light) | `oklch(0.556 0 0)` | `oklch(0.51 0 0)` | on `--muted` 4.34 → 5.27; on white 4.73 → 5.75 |
 | `--text-tertiary` (light) | `oklch(0.64 0 0)` (own fallback token) | `oklch(0.545 0 0)` | on white 3.36 → 4.96; on `--muted` 3.08 → 4.54 |
 | `--text-tertiary` (dark) | `oklch(0.58 0 0)` | `oklch(0.65 0 0)` | on card 4.18 → 5.54 |
-| `--accent-blue-text` (new) | — (`#2a78d6` was used for text) | light `#1f6ac6`, dark `#6aa6f0` | light on white 4.42 → 5.34; dark on card 4.92 → 7.10 |
+| `--accent-blue-text` (new) | — (`#2a78d6` was used for text) | light `#1a5cb0` (`#1f6ac6` until the second audit), dark `#6aa6f0` | light on white 4.42 → 6.56, on a 15 % tint of the accent 3.66 → 5.43 (`#1f6ac6`: 4.42); dark on card 4.92 → 7.11 |
 
 `--accent-blue` itself keeps the reference value `#2a78d6` / `#3987e5`: icons, borders, fills and focus
 rings need 3 : 1, which it meets. Focus indicators are 2 px outlines or rings in `--focus`.
+
+That first audit saw less than it seemed to. axe decides the colour contrast only of text it can see, and the
+pages scroll inside the shell: what lay below the first screen of a page was left out without a word, and so was
+everything a page shows only for a while (the notice of a playing demonstration, the label of a step, an open
+menu or dialog). A second audit (2026-12-20) made the window as tall as each page (`unfold` in
+`tests/e2e/helpers.ts`), covered every page, every pattern in both modes, every documentation tab and the
+passing states, and found the status colours and the accent used where they do not reach 4.5 : 1. The base
+tokens stay as they are, for marks and fills; text and surfaces under text use these:
+
+| Token | Before | Used here | Contrast before → after |
+|---|---|---|---|
+| `--accent-blue-solid` (new), `--accent-blue-solid-hover` | `--accent-blue` under white text | `#2470ce` in both themes; under the pointer `#1f6ac6` | white on it: light 4.42 → 4.90, dark 3.64 → 4.90 (under the pointer 5.34) |
+| `--success` (light) | `oklch(0.56 0.14 150)` | `oklch(0.545 0.14 150)` | white on it 4.39 → 4.64 |
+| `--success-text` (new) | `--success` as text | `--success` mixed 35 % toward `--foreground` | light: on white 4.39 → 8.68, on its 14 % tint 3.66 → 7.23 |
+| `--warning-text` (new) | `--warning` as text, or the same mix written out | `--warning` mixed 35 % toward `--foreground` | light: on white 2.75 → 5.96; on its 18 % tint 5.02 |
+| `--error-text` (new) | `--destructive` as text | `--destructive` mixed 30 % toward `--foreground` | light: on its 10 % tint 3.97 → 6.84, on `--muted` 4.38 → 7.53; dark: on its 30 % tint 3.84 → 5.30 |
+| `--success-foreground`, `--warning-foreground`, `--error-foreground` (new) | white on every filled status surface | light: white on success and error, near-black on warning; dark: near-black on all three | light: on warning 2.75 → 7.21; dark: on success 2.34 → 8.45, on warning 1.91 → 10.37, on error 2.89 → 6.85 |
+| `--code-comment` (light) | `#6e7781` | `#656d76` | on `--code-bg` 4.43 → 5.11 |
+
+Where they are used: the `accent` and `destructive` buttons, the `success` and `warning` badges, a destructive
+menu item, the notice and the step label of a stage, the values of the Motion Lab, the messages of the assistant
+and the find bar. Icons keep the base tokens (3 : 1 is what they need). In the Motion Lab's stagger tool only the
+control that cannot be used is dimmed; the words that say why keep their contrast.
+
+Inside the stages both audits had said next to nothing. The layer of the simulated pointer lies over every stage, so
+axe could not tell what is behind a text: of about 11,700 texts it decided 26 and listed the others as undecided,
+which fails nothing. Without that layer and without the pattern of the canvas it decided about 10,000 and reported 160
+in 27 of the 114 demonstrations: the accent or a status colour as text on its own tint, white on the accent, and
+`text-accent-blue-foreground`, a class the theme had no colour for, which left dark text on the accent in ten of
+them. What axe never decides (text on a picture or a gradient, behind a faded ancestor, a placeholder) was measured
+from pixels: a stage once with its texts and once with the texts transparent, at rest, at every single step and every
+600 ms of the playback, in both themes. That led to these corrections:
+
+- Text on a picture or a gradient stands on a darker part of it: Tilt Card, Custom Cursor, Cover Flow.
+- An element that holds text is not dimmed with `opacity`; its fill, border or icon loses the colour instead (the
+  people who are away in Live Cursors).
+- A row that is highlighted or selected raises its faint text: the shortcut in the context menu, the source a
+  citation leads to.
+- A placeholder is `--text-tertiary`. Tailwind shows it in half the colour of the text (3.7 : 1 in the light theme).
+
+Dimmed on purpose, and not counted: controls that cannot be used, the covers beside the front one in Cover Flow, what
+lies behind the backdrop of a dialog or a sheet, text at the fading edge of a scrolling area, and text that is just
+fading in or out.
 
 ## Design reference summary
 
@@ -71,12 +114,15 @@ rings need 3 : 1, which it meets. Focus indicators are 2 px outlines or rings in
 Surfaces: `--background` (app), `--sidebar`, `--card` (main surface), `--surface-elevated`, `--popover`,
 `--canvas` (preview canvas). Text: `--foreground`, `--muted-foreground` (secondary), `--text-tertiary`.
 Lines: `--border`, `--separator`, `--canvas-border`, `--input`. Accent: `--accent-blue` (= `--chart-1`, for
-fills, borders and icons), `--accent-blue-text` (blue *text*), `--focus`, `--chip-on`, `--chip-on-border`. Status: `--success`, `--warning`, `--error`/`--destructive`.
+fills, borders and icons), `--accent-blue-text` (blue *text*), `--accent-blue-solid` and `--accent-blue-solid-hover`
+(a filled surface under white text), `--focus`, `--chip-on`, `--chip-on-border`. Status: `--success`, `--warning`,
+`--error`/`--destructive` (marks and fills), `--success-text`, `--warning-text`, `--error-text` (text).
 Shadows: `--shadow-xs|sm|md|popover|dialog`, `--ring-card`.
 
 Tailwind names (via `@theme inline` in `src/index.css`): `bg-background bg-card bg-elevated bg-canvas bg-muted
-bg-secondary bg-sidebar bg-accent-blue text-foreground text-muted-foreground text-tertiary text-success
-text-warning text-error border-border border-separator shadow-popover shadow-dialog rounded-lg rounded-xl …`
+bg-secondary bg-sidebar bg-accent-blue bg-accent-blue-solid text-foreground text-muted-foreground text-tertiary
+text-accent-blue-text text-success-text text-warning-text text-error-text text-success text-warning text-error
+(the last three for icons) border-border border-separator shadow-popover shadow-dialog rounded-lg rounded-xl …`
 
 ## Spacing
 Tailwind's 4 px scale = the specified scale: 2 (`0.5`), 4 (`1`), 6 (`1.5`), 8 (`2`), 12 (`3`), 16 (`4`), 20 (`5`),
@@ -126,6 +172,13 @@ category › category › page) and the theme toggle. The sidebar groups the 19 
 (Interaction, Motion & Effects, Components, Product Patterns, Foundations); main categories and the Library,
 Categories and Tools sections expand and collapse, and their state persists. In the rail, a main category is an
 icon that opens a menu of its categories.
+
+## Find on this page
+`--find-match` and `--find-current` colour the matches of the find bar (CSS Custom Highlight API, `src/features/find/find.css`).
+The highlighted text is set in `--foreground`, so the contrast is that of `--foreground` on the highlight over the
+page surfaces: 15.5 : 1 / 8.2 : 1 (match / current) in light, 7.0 : 1 / 6.0 : 1 in dark, measured as WCAG
+relative luminance with the highlight blended over `--background`, `--card` and `--muted`. The current match also
+carries an underline, so it does not rest on colour alone.
 
 ## Density
 `data-density` = `compact | comfortable | spacious` on `<html>` scales `--row-height`, `--card-preview-height`,

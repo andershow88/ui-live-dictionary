@@ -22,7 +22,7 @@ const EVENTS = [
   'moved to the new region',
 ]
 const PEOPLE = ['Mara Lindqvist', 'Tomas Reyes', 'Ines Okafor', 'Jonas Weber', 'Priya Nair', 'Callum Doyle', 'Sofia Marin', 'Henrik Aalto']
-const TONES = ['bg-accent-blue/15 text-accent-blue-text', 'bg-success/15 text-success', 'bg-warning/20 text-foreground', 'bg-muted text-muted-foreground']
+const TONES = ['bg-accent-blue/15 text-accent-blue-text', 'bg-success/15 text-success-text', 'bg-warning/20 text-foreground', 'bg-muted text-muted-foreground']
 
 type Update = { id: number; title: string; author: string; initials: string; time: string; tone: string }
 

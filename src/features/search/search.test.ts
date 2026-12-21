@@ -85,7 +85,8 @@ describe('spec §12 / §41C search queries', () => {
     expect(top('odometr')).toContain('odometer')
   })
 
-  it('finds every pattern by its original supplied name and by every alias', () => {
+  // Every name of every pattern: some seconds, and more while other test files run beside it.
+  it('finds every pattern by its original supplied name and by every alias', { timeout: 60_000 }, () => {
     for (const pattern of PATTERNS) {
       if (pattern.originalName) expect(top(pattern.originalName, 5), `original name “${pattern.originalName}”`).toContain(pattern.slug)
       for (const alias of pattern.aliases) expect(top(alias, 6), `alias “${alias}” of ${pattern.slug}`).toContain(pattern.slug)

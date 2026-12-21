@@ -50,9 +50,9 @@ function applyFilters(orders: Order[], f: Filters) {
 const countActive = (f: Filters) => f.status.length + f.method.length + f.region.length + (f.range === 'any' ? 0 : 1)
 
 const STATUS_TONE: Record<string, string> = {
-  Paid: 'bg-success/15 text-success',
+  Paid: 'bg-success/15 text-success-text',
   Pending: 'bg-chart-4/20 text-foreground',
-  Overdue: 'bg-destructive/12 text-destructive',
+  Overdue: 'bg-destructive/12 text-error-text',
   Refunded: 'bg-muted text-muted-foreground',
 }
 

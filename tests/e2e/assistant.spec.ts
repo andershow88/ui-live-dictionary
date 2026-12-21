@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { seedSettings } from './helpers.ts'
+import { seedSettings, settled, unfold } from './helpers.ts'
 
 /**
  * The assistant, end to end, against the scripted server (`ASSISTANT_MOCK=1`, set for the preview server in
@@ -55,6 +55,18 @@ async function ask(page: Page, text: string) {
   await expect(page.locator('[data-stop]')).toHaveCount(0)
 }
 
+/** The whole page, not only its first screen: axe leaves out what a scrolling area hides (`unfold`). */
+async function audit(page: Page) {
+  const fold = await unfold(page)
+  try {
+    return (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map(
+      (v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`,
+    )
+  } finally {
+    await fold()
+  }
+}
+
 /** A pattern name no other test and no other browser project uses. */
 const uniqueName = (label: string, project: string) => `E2E ${label} ${project} ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -104,19 +116,48 @@ test.describe('assistant: start', () => {
   })
 
   test('has no accessibility violations, empty and with a conversation', async ({ page }) => {
-    const audit = async () =>
-      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map(
-        (v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`,
-      )
     await seedSettings(page, { previewAutoplay: 'off' })
     await open(page)
     await page.waitForTimeout(400)
-    expect(await audit()).toEqual([])
+    expect(await audit(page)).toEqual([])
     await ask(page, 'Formatted text mock:markdown')
     await ask(page, 'Find it mock:search tooltip')
     await page.waitForTimeout(600)
-    expect(await audit()).toEqual([])
+    expect(await audit(page)).toEqual([])
   })
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`has no accessibility violations in the cards and notices of an answer (${theme})`, async ({ page }, testInfo) => {
+      await seedSettings(page, { theme, previewAutoplay: 'off' })
+      await open(page)
+      await ask(page, 'Write it mock:prompt')
+      await expect(answers(page).last().locator('[data-prompt-card]')).toBeVisible()
+      await ask(page, `Add this mock:propose ${uniqueName('Audit', testInfo.project.name)}`)
+      await expect(answers(page).last().locator('[data-proposal]')).toHaveAttribute('data-proposal', 'open')
+      await ask(page, 'Add this mock:propose Tooltip')
+      await expect(answers(page).last().locator('[data-proposal]')).toHaveAttribute('data-proposal', 'duplicate')
+      await ask(page, 'This fails mock:error')
+      await expect(answers(page).last()).toHaveAttribute('data-state', 'failed')
+      await page.waitForTimeout(600)
+      expect(await audit(page)).toEqual([])
+
+      // The menu of a conversation, with the keyboard on the item that deletes.
+      const list = page.getByRole('complementary', { name: 'Conversations' })
+      await list.getByRole('button', { name: /^Options for / }).first().click()
+      const remove = page.getByRole('menuitem', { name: 'Delete' })
+      await expect(remove).toBeVisible()
+      await page.keyboard.press('ArrowUp')
+      await expect(remove).toHaveAttribute('data-highlighted', '')
+      await settled(page)
+      // Only the menu. While it is open, the rest of the page is hidden from assistive technology and out of the
+      // keyboard's reach (the focus is kept in the menu): axe knows that of a dialog, not of a menu, and would
+      // report every control of the page as hidden and focusable.
+      const inMenu = await new AxeBuilder({ page }).include('[role="menu"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+      expect(inMenu.violations.map((v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+      expect(inMenu.passes.some((v) => v.id === 'color-contrast')).toBe(true)
+      await expect(remove).toHaveAttribute('data-highlighted', '')
+    })
+  }
 })
 
 test.describe('assistant: conversation', () => {

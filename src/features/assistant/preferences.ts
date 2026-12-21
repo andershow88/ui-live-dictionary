@@ -61,7 +61,8 @@ export const clampBudget = (value: number): number => (Number.isFinite(value) &&
 
 const isoDate = (value: unknown): string => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '')
 
-function sanitize(state: unknown): AssistantPreferences {
+/** What a persisted or imported value becomes: unknown values fall back to the default, numbers are clamped. */
+export function sanitize(state: unknown): AssistantPreferences {
   const s = isRecord(state) ? state : {}
   const d = DEFAULT_PREFERENCES
   return {

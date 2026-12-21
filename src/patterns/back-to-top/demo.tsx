@@ -175,8 +175,9 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
           <ArrowUpIcon className={compact ? 'size-3.5' : 'size-[18px]'} />
         </button>
       </div>
+      {/* Top right, beside the short heading: at rest no text of the page lies there, in any size of the stage. */}
       {compact ? null : (
-        <div className="pointer-events-none absolute bottom-8 left-8 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-medium text-background tabular-nums shadow-md" data-demo="status">
+        <div className="pointer-events-none absolute top-7 right-7 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-medium text-background tabular-nums shadow-md" data-demo="status">
           {visible ? t('Scrolled {offset} px · button shown', { offset }) : t('Scrolled {offset} px · button at {threshold} px', { offset, threshold })}
         </div>
       )}

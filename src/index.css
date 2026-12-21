@@ -16,6 +16,8 @@
 @custom-variant focus (&:is(:focus, [data-emulated-focus]));
 @custom-variant focus-visible (&:is(:focus-visible, [data-emulated-focus='visible']));
 @custom-variant focus-within (&:is(:focus-within, [data-emulated-focus], :where([data-demo-root] *):has([data-emulated-focus])));
+/* Inside the desktop application (the window buttons sit in the page there: see "Desktop application" below). */
+@custom-variant desktop (&:where([data-desktop] *));
 @custom-variant data-open {
   &:where([data-state='open']),
   &:where([data-open]:not([data-open='false'])) {
@@ -68,9 +70,17 @@
   --color-separator: var(--separator);
   --color-accent-blue: var(--accent-blue);
   --color-accent-blue-text: var(--accent-blue-text);
+  --color-accent-blue-solid: var(--accent-blue-solid);
+  --color-accent-blue-solid-hover: var(--accent-blue-solid-hover);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  --color-success-text: var(--success-text);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning-text: var(--warning-text);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-error-text: var(--error-text);
+  --color-error-foreground: var(--error-foreground);
   --color-chip-on: var(--chip-on);
   --color-chip-on-border: var(--chip-on-border);
   --radius-sm: calc(var(--radius) * 0.6);
@@ -129,6 +139,11 @@
   }
   button {
     cursor: default;
+  }
+  /* Tailwind's default is half of the text colour, which is 3.7:1 on white. */
+  ::placeholder {
+    color: var(--text-tertiary);
+    opacity: 1;
   }
   [hidden] {
     display: none !important;
@@ -212,6 +227,56 @@
 .canvas-neutral.dark {
   --canvas: oklch(0.3 0.004 250);
   --canvas-foreground: oklch(0.96 0 0);
+}
+
+/* ——— Desktop application (macOS): the window has no title bar of its own ———
+   The system draws the window buttons (close, minimise, zoom) over the top left corner of the page: 60 × 14 px
+   at 18/17, which is the middle of a bar as high as the top bar. `--window-bar` is the height of that bar above
+   the sidebar, `--window-controls-width` the width the buttons take with their margins. Neither exists in a
+   browser, and both are zero while the window fills the screen: the buttons are hidden then, and the page is
+   laid out as in a browser.
+
+   The window is moved by its top area (`data-window-drag`: the strip above the sidebar, the top bar). What can
+   be pressed there is left out, and so is the whole area while a dialog covers the page. */
+:root[data-desktop] {
+  --window-bar: var(--topbar-height);
+  --window-controls-width: 96px;
+}
+:root[data-desktop][data-window-fullscreen] {
+  --window-bar: 0px;
+  --window-controls-width: 0px;
+}
+:root[data-desktop] [data-window-drag] {
+  -webkit-app-region: drag;
+}
+:root[data-desktop] [data-window-drag] :is(a, button, input, select, textarea, summary, label, [role='button'], [role='link'], [tabindex]:not([tabindex='-1'])),
+:root[data-desktop] [data-radix-popper-content-wrapper],
+/* A dialog marks what it covers, element by element (`data-aria-hidden`, set with `aria-hidden` by Radix). */
+:root[data-desktop] :is([data-aria-hidden='true'], [inert]) [data-window-drag],
+:root[data-desktop] [data-window-drag]:is([data-aria-hidden='true'], [inert]) {
+  -webkit-app-region: no-drag;
+}
+:root[data-desktop][data-window-fullscreen] [data-window-strip] {
+  display: none;
+}
+/* Beside the collapsed sidebar the top bar starts to the right of the window buttons; without a sidebar (a narrow
+   window) so does the header. */
+:root[data-desktop] [data-window-bar] {
+  transition: padding-left var(--duration-panel) var(--ease-out);
+}
+:root[data-desktop] [data-sidebar='collapsed'] [data-window-bar] {
+  padding-left: max(var(--page-padding), calc(var(--window-controls-width) - var(--sidebar-collapsed)));
+}
+:root[data-desktop] [data-sidebar='none'] [data-window-bar] {
+  padding-left: max(0.75rem, var(--window-controls-width));
+}
+/* Before the application is drawn, and when it could not be drawn at all, the window can still be moved. */
+:root[data-desktop] body:not(:has([data-app-shell]))::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--window-bar);
+  -webkit-app-region: drag;
 }
 
 /* ——— Keyboard key chips ——— */
@@ -336,7 +401,8 @@
 :root {
   --code-bg: oklch(0.99 0 0);
   --code-plain: oklch(0.25 0 0);
-  --code-comment: #6e7781;
+  /* #6e7781 (4.4:1 on --code-bg) in the palette this follows; this tone keeps 5.1:1. */
+  --code-comment: #656d76;
   --code-string: #0a3069;
   --code-number: #0550ae;
   --code-keyword: #cf222e;

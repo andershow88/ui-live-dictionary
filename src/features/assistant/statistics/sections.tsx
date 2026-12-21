@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { useT, type Translator } from '@/i18n'
 import { firstOfMonth, monthKey } from '@/lib/calendar'
+import { desktopApp } from '@/lib/desktop-app'
+import { ownValue } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import { effortLabel } from '../EffortGauge'
 import { createConversationStore } from '../persistence'
@@ -29,7 +31,7 @@ import type { View } from './view'
  */
 const MODEL_COLORS: Record<string, string> = { 'claude-fable-5-2': 'var(--chart-1)', 'claude-opus-5-5': 'var(--chart-2)', 'claude-sonnet-5-5': 'var(--chart-3)', 'claude-haiku-5-5': 'var(--chart-4)' }
 const OTHER_COLOR = 'var(--muted-foreground)'
-const modelColor = (id: string) => MODEL_COLORS[id] ?? OTHER_COLOR
+const modelColor = (id: string) => ownValue(MODEL_COLORS, id) ?? OTHER_COLOR
 export const modelName = (id: string) => MODELS.find((model) => model.id === id)?.name ?? id
 const modelOrder = (id: string) => {
   const index = MODELS.findIndex((model) => model.id === id)
@@ -252,8 +254,10 @@ export function RequestsChart({ view }: { view: View }) {
   const t = useT()
   // One line per model on the list; models that are not on it share one line.
   const lines = useMemo(() => {
-    const known = [...view.series.byModel.keys()].filter((id) => id in MODEL_COLORS).sort((a, b) => modelOrder(a) - modelOrder(b))
-    const others = [...view.series.byModel.keys()].filter((id) => !(id in MODEL_COLORS))
+    // The name of a model is what the ledger file says: one that every object has already (`constructor`) is not on the list.
+    const listed = (id: string) => Object.hasOwn(MODEL_COLORS, id)
+    const known = [...view.series.byModel.keys()].filter(listed).sort((a, b) => modelOrder(a) - modelOrder(b))
+    const others = [...view.series.byModel.keys()].filter((id) => !listed(id))
     const count = (ids: string[]) => view.steps.map((_, index) => ids.reduce((sum, id) => sum + view.series.byModel.get(id)![index].requests, 0))
     return [...known.map((id) => ({ id, name: modelName(id), color: modelColor(id), values: count([id]) })), ...(others.length ? [{ id: 'other', name: others.length === 1 ? modelName(others[0]) : t('Other models'), color: OTHER_COLOR, values: count(others) }] : [])]
   }, [view.series, view.steps, t])
@@ -386,7 +390,7 @@ export function Breakdowns({ view }: { view: View }) {
             more > 0 || untitled ? (
               <>
                 {more > 0 ? <p>{t.n(more, 'and {count} more conversation', 'and {count} more conversations')}</p> : null}
-                {untitled ? <p>{t('A title is shown for conversations that are kept in this browser.')}</p> : null}
+                {untitled ? <p>{desktopApp ? t('A title is shown for conversations that are kept in this application.') : t('A title is shown for conversations that are kept in this browser.')}</p> : null}
               </>
             ) : undefined
           }
@@ -515,7 +519,7 @@ export function BudgetCard({ sorted, now }: { sorted: readonly UsageRecord[]; no
           </div>
           <Meter value={state.used} label={t('Share of the budget used this month')} className="mt-2.5" />
           {over || near ? (
-            <p className={cn('mt-2.5 flex items-center gap-1.5 text-xs font-medium', over ? 'text-destructive' : 'text-foreground')} data-budget-state={over ? 'over' : 'near'}>
+            <p className={cn('mt-2.5 flex items-center gap-1.5 text-xs font-medium', over ? 'text-error-text' : 'text-foreground')} data-budget-state={over ? 'over' : 'near'}>
               <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden />
               {over ? t('The budget is used up.') : t('Most of the budget is used.')}
             </p>

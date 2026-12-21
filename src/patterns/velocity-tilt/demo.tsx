@@ -46,7 +46,10 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
   const reduced = useReducedMotionAlternative()
   const [running, setRunning] = useState(false)
 
-  const cardW = compact ? 88 : 204
+  // The card is as wide as a lane allows (a lane is about 140 px wide in a narrow stage), never wider than 204 px.
+  const [laneInner, setLaneInner] = useState(228)
+  const cardW = compact ? 88 : clamp(laneInner - 24, 112, 204)
+  const tight = !compact && cardW < 170
   const cardH = compact ? 52 : 116
 
   const sim = useRef({
@@ -87,6 +90,20 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
     if (root && root.clientWidth > 0) s.board = { w: root.clientWidth, h: root.clientHeight }
     return { maxX: Math.max(4, s.board.w - cardW - 4), maxY: Math.max(4, s.board.h - cardH - 4) }
   }
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root || compact) return
+    const measure = () => {
+      const lane = root.querySelector<HTMLElement>('[data-demo="lane-1"]')
+      if (lane) setLaneInner(Math.round(layoutBox(lane, root).width))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [compact])
 
   // Place the card in the first lane once the layout is known.
   useLayoutEffect(() => {
@@ -212,7 +229,7 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
               <div className="mt-3 flex flex-col gap-2">
                 {index === 0 ? <div style={{ height: cardH }} aria-hidden className="rounded-lg border border-dashed border-border" /> : null}
                 {lane.ghosts.map((ghost) => (
-                  <div key={ghost} className="rounded-lg border border-border bg-card/70 px-3 py-2.5 text-[13px] text-muted-foreground">
+                  <div key={ghost} className="rounded-lg border border-border bg-card/70 px-3 py-2.5 text-[13px] break-words hyphens-auto text-muted-foreground">
                     {t(ghost)}
                   </div>
                 ))}
@@ -227,7 +244,7 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
         data-demo="card"
         className={cn(
           'absolute top-0 left-0 cursor-grab touch-none rounded-xl border border-border bg-card text-card-foreground will-change-transform active:cursor-grabbing',
-          compact ? 'p-2' : 'p-3.5',
+          compact ? 'p-2' : tight ? 'p-2.5' : 'p-3.5',
         )}
         style={{ width: cardW, height: cardH }}
         onPointerDown={onPointerDown}
@@ -235,17 +252,17 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm')}>{t('Ship onboarding v2')}</div>
-        <div className={cn('flex items-center gap-1.5', compact ? 'mt-1' : 'mt-2.5')}>
+        <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : tight ? 'text-[13px] leading-tight' : 'text-sm')}>{t('Ship onboarding v2')}</div>
+        <div className={cn('flex items-center gap-1.5', compact ? 'mt-1' : tight ? 'mt-1.5' : 'mt-2.5')}>
           <span className={cn('rounded-md bg-accent-blue/15 font-medium text-accent-blue-text', compact ? 'px-1 text-[7px]' : 'px-1.5 py-0.5 text-[11px]')}>{t('Design')}</span>
-          {!compact ? (
+          {!compact && !tight ? (
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
               <CalendarIcon className="size-3" /> {t('Due Fri')}
             </span>
           ) : null}
         </div>
         {!compact ? (
-          <div className="mt-3 flex items-center justify-between">
+          <div className={cn('flex items-center justify-between', tight ? 'mt-2' : 'mt-3')}>
             <div className="flex -space-x-1.5">
               {['var(--chart-1)', 'var(--chart-3)', 'var(--chart-5)'].map((color) => (
                 <span key={color} className="size-5 rounded-full ring-2 ring-card" style={{ background: color }} />

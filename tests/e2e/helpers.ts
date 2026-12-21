@@ -22,6 +22,102 @@ export async function seedSettings(page: Page, settings: Record<string, unknown>
   )
 }
 
+/**
+ * Waits until nothing fades, grows or changes colour any more: a contrast measured in the middle of that is the
+ * contrast of a moment, and on a busy computer the moment lasts. Scroll-driven animations follow a scroll position
+ * and endless ones never finish: neither is awaited. What ends may start something else (a card that appears after
+ * the one before it), so two looks in a row have to find nothing.
+ */
+export async function settled(page: Page) {
+  const moving = () =>
+    page.evaluate(async () => {
+      const running = document
+        .getAnimations()
+        .filter((animation) => animation.playState === 'running' && animation.timeline === document.timeline && animation.effect?.getComputedTiming().endTime !== Infinity)
+      await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)))
+      return running.length
+    })
+  for (let quiet = 0, looks = 0; quiet < 2 && looks < 30; looks++) {
+    quiet = (await moving()) === 0 ? quiet + 1 : 0
+    await page.waitForTimeout(60)
+  }
+}
+
+/** A window is never made taller than this for an audit, in pixels. The longest page (all patterns) needs about 9,500. */
+const UNFOLD_LIMIT = 16_000
+
+/**
+ * Makes the window as tall as the page, and returns the way back.
+ *
+ * axe decides the colour contrast only of text it can see. What a scrolling area holds below its visible part is
+ * left out without a word, so an audit of a page as it loads covers its first screen and nothing else (a button
+ * with 4.0 : 1 at the end of the settings page went unnoticed that way). With the window as tall as the page,
+ * nothing of the shell is hidden. An area with a height of its own, such as a code block, does not grow with the
+ * window: for the time of the audit it shows all it holds. What a demonstration scrolls is part of the
+ * demonstration and stays as it is. When it returns, nothing is moving any more (`settled`).
+ */
+export async function unfold(page: Page): Promise<() => Promise<void>> {
+  const before = page.viewportSize()
+  // A window Playwright did not open itself (Electron) has no size it knows: `setViewportSize` first gives it one.
+  if (!before) throw new Error('unfold: the size of the window is not known')
+  /** The most that a scrolling area of the shell still hides below its visible part, in pixels. */
+  const hidden = () =>
+    page.evaluate(() => {
+      let most = 0
+      for (const element of document.querySelectorAll<HTMLElement>('*')) {
+        const below = element.scrollHeight - element.clientHeight
+        if (below <= 1 || element.closest('[data-demo-root]')) continue
+        if (/(auto|scroll)/.test(getComputedStyle(element).overflowY)) most = Math.max(most, below)
+      }
+      return most
+    })
+  let changed = false
+  let last = -1
+  for (let round = 0; round < 12; round++) {
+    const below = await hidden()
+    if (below <= 1) break
+    if (below !== last) {
+      last = below
+      const size = page.viewportSize() ?? before
+      if (size.height >= UNFOLD_LIMIT) break
+      await page.setViewportSize({ width: size.width, height: Math.min(size.height + below, UNFOLD_LIMIT) })
+    } else {
+      // A taller window changed nothing: the area has a height of its own.
+      const opened = await page.evaluate(() => {
+        let count = 0
+        for (const element of document.querySelectorAll<HTMLElement>('*')) {
+          if (element.scrollHeight - element.clientHeight <= 1 || element.closest('[data-demo-root]')) continue
+          if (!/(auto|scroll)/.test(getComputedStyle(element).overflowY) || element.dataset.unfolded !== undefined) continue
+          element.dataset.unfolded = element.getAttribute('style') ?? ''
+          element.style.maxHeight = 'none'
+          element.style.height = 'auto'
+          element.style.overflowY = 'visible'
+          count++
+        }
+        return count
+      })
+      if (!opened) break
+      last = -1
+    }
+    changed = true
+    // What comes into view may be drawn only now: cards and previews are mounted when they are near the window.
+    await page.waitForTimeout(100)
+  }
+  if (changed) await page.waitForLoadState('networkidle')
+  await settled(page)
+  return async () => {
+    await page.evaluate(() => {
+      for (const element of document.querySelectorAll<HTMLElement>('[data-unfolded]')) {
+        const style = element.dataset.unfolded
+        if (style) element.setAttribute('style', style)
+        else element.removeAttribute('style')
+        delete element.dataset.unfolded
+      }
+    })
+    if (changed) await page.setViewportSize(before)
+  }
+}
+
 /** Collects uncaught exceptions and console errors for the whole test. */
 export function trackErrors(page: Page) {
   const errors: string[] = []

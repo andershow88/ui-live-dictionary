@@ -3,11 +3,11 @@
 _Last updated: 2026-12-20_
 
 ## Current phase
-Phases 9 to 11 of `IMPLEMENTATION_PLAN.md` are complete in the working copy: languages, search and preview
-stability, eight date patterns and the Assistant (9), the Assistant's statistics (10) and the final verification
-of the whole working copy (11), which found and corrected the defects listed under "Phase 11" below. 114 patterns
-in English and German. The results of the checks are in Verification. Phases 1–8 (106 patterns, the reorganised
-shell, the Contrast Checker) are on GitHub (`main`, `00e75be`); nothing since is committed.
+Phase 12 of `IMPLEMENTATION_PLAN.md`, the desktop application for macOS, is built and verified in the working
+copy on the branch `mac-app` ("Phase 12" and "Verification" below). Nothing of it is committed: the commit, the
+choice of the icon, a pass with a real mouse and keyboard, one real request to the API from the application and
+the copy into `/Applications` wait for the owner. Phases 1–11 (114 patterns in English and German, the Assistant
+and its statistics) are on GitHub (`main`, `93a468c`).
 
 ## Phase 7 — expansion (2026-12-18, second session)
 - **Patterns 39–105** (67 new; inventory in `PATTERN_CHECKLIST.md`): forms (one-time code, inline validation,
@@ -491,7 +491,219 @@ groups in `tests/e2e/regressions.spec.ts` (the shell while a demonstration plays
 part of the application that is fetched ahead). The tests of the glossary loader and of the fetch ahead were run
 against the old code as well and fail there.
 
-## Verification (2026-12-20, working copy)
+## Phase 12 — desktop application for macOS (2026-12-20, fourth session)
+The application as a program for the Mac: `npm run app:build` packages the ordinary build (`dist/`) with
+Electron 45 into `release/mac-arm64/UI Live Dictionary.app` and a disk image. Architecture and rules:
+`docs/ARCHITECTURE.md` § Desktop application and `CLAUDE.md` § Desktop application. The owner approved the plan
+before anything was built; its five decisions were taken as recommended:
+
+1. For the owner, on this Mac: signed locally (ad hoc), no Apple account, not notarised.
+2. The API key as before: read for each request from the shared key file, whose place is chosen once in the
+   settings with a dialog of the system. A key of one's own in the settings still works.
+3. Pattern requests go into `pattern-requests/` of the project folder chosen in the settings; without one, into
+   the application's data folder.
+4. An integrated title bar: the window buttons sit in the head of the sidebar.
+5. Updates by building again; no automatic update.
+
+**What was built**
+- `desktop/`, the only code that imports `electron`: the application's own protocol and the files it serves
+  (`protocol.ts`, `serve.ts`, `static.ts`), the bridge to the assistant's endpoints without a network port
+  (`bridge.ts`, `context.ts`), what the window may do (`security.ts`), the preload script and the checked
+  messages (`preload.ts`, `ipc.ts`, `channels.ts`), the menu bar, the context menu and their texts in both
+  languages, saving files, the remembered window, the look of the system's dialogs, the two settings of the
+  application, the end of the application (`leave.ts`), and the home and the hooks of the tests.
+- The page: `src/lib/desktop-app.ts` (`desktopApp`, `null` in a browser), `src/features/desktop/` (reports
+  language and theme, receives the commands of the menu bar), `src/features/find/` (find on this page, mounted in
+  the application only), `DesktopSettings.tsx`, the title bar in `src/index.css`, the build card on the About page.
+- The server part: the endpoints get every folder from their context and are written against the few parts of a
+  request and an answer they use. Their tests are one suite that runs over both ways of delivery
+  (`server/assistant/endpoints.suite.ts`: a local server, and the application's protocol).
+- The complete backup, version 2: settings, the assistant's preferences and whole conversations with their
+  images, so that everything can be moved from a browser into the application (`src/features/settings/backup.ts`).
+- Scripts and commands: `build-desktop.mjs` (`app:compile`), `package-desktop.mjs` (`app:build`),
+  `build-icon.mjs` (`app:icon`), `check-release.mjs` (`app:check`), and `app:dev`, `app:test`,
+  `app:test:packaged`.
+- Tests: unit tests beside every module of `desktop/`, and `tests/app/` (13 files), which drives the real
+  application with Playwright, from the project folder and against a packaged variant for tests.
+
+The three risks the plan named were settled before the rest was built: what is stored survives a restart (the
+address of the page never changes); an answer arrives in steps, and Stop reaches the endpoints (the part that
+did not work by itself is the first finding below); every pattern plays in the application's window without a
+press that misses.
+
+**What the work found, and what was done about it**
+- **Stop before the first word did not reach the endpoints.** Measured with Electron 45: while a handler of the
+  application's protocol has not answered yet, it is never told that the page gave the request up. The request
+  to the API would have run on, and been paid for, after Stop, after a closed window and after a reload. The
+  page now says so itself (`requestGivenUp`), and the main process hangs up what is open when the window closes,
+  is loaded again or the application quits (`docs/ARCHITECTURE.md`, When nobody waits any more).
+- **An incident with the tests, corrected.** A unit run of mine used worker threads (`--pool=threads`), where a
+  test cannot change the home folder of its process. A test that saves a key through the endpoints wrote its
+  made-up key into the real configuration folder (`assistant.json`), and two tests of the mode without the
+  scripted assistant then reached the API with it: a few requests with a made-up key and the tests' own text,
+  all refused (401), no cost, nothing in the usage ledger, nothing of the owner's overwritten. The file was
+  deleted 2 min 45 s after it appeared. Since then no code derives a folder from the home folder on its own:
+  every folder the endpoints read or write is in their context (`configDirectory`, `ledger`,
+  `requestsDirectory`), the tests name temporary ones, the pool is pinned to `forks`, a regression test holds
+  the rule, no test of the mode without the scripted assistant has a key any more, and after every run of these
+  tests the real folder was compared with what it was before (see Verification).
+- **A name every object has.** A conversation whose id was `constructor`, or a time from storage that no date
+  can hold, broke the page that showed it: `record[name]` finds what every object inherits, and `new Date()` of
+  such a number throws when it is formatted. What comes from storage, from a file or from the address bar is now
+  checked where it enters (`isTime`, `asTime`, `entriesOf`, `isOwnKey`, `ownValue` in `src/lib/storage.ts`),
+  dates are shown by functions that never throw, and the rule is in `CLAUDE.md`. The last place of this kind was
+  the language of a code block in an answer (`Markdown.tsx`).
+- **The backup.** Reading a file changes nothing until the whole file has been checked; conversations are
+  stored first, and the page says when the device did not store them; an export says when it is short (the
+  database could not be read); the dialog says that the assistant continues a conversation with the
+  instructions the file holds for it. The independent review at the end found that the application could write
+  a backup its own import refused (the import counted conversations, messages and pictures; the application
+  caps none of them). The import now has one limit, the size of the file (100 MiB), the export asks the import
+  whether it would read the file and says so if not, and a notice about the safety of data stays until it is
+  closed.
+- **What the window may load and save.** No file of `dist/` is served as a page but `index.html` with its
+  policy; a picture in SVG format runs nothing; a failed request over the bridge names no path; a file that is
+  saved is complete before the dialog asks where it goes, a download that breaks off is reported, and what a
+  run left behind is removed at the next start. The suggested name is only a name (measured on this Mac: APFS
+  takes 255 units of UTF-16; the name is kept to 200 bytes, which fits either way of counting).
+- **The package does not let itself be driven.** The installed application ends at once when it is asked for a
+  debugging port; it cannot be used as Node, and no debugger attaches. The automated tests need a debugger, so
+  they have a variant of their own, which starts only with a home of its own. The description of the
+  application claims nothing it does not use (camera, microphone, audio capture, Bluetooth and the exceptions
+  for connections that Electron adds by default are removed before signing).
+- **Find on this page** counted what the shell shows only for a moment (its own bar, tooltips, notices), and a
+  change the page made on its own moved the page. Both corrected (`data-find-ignore`; only a new query and a
+  step scroll).
+- **The end of the application.** A request that is cut off by quitting is noted in the usage ledger first. A
+  second ⌘Q in that moment went through and would have taken the process away while the note was written; every
+  request to quit now waits with the first (`leave.ts`).
+- **A request that was never sent was counted.** A request given up while it was still read, or while the key
+  was looked up, was handed to the SDK, stopped at once and noted as stopped with unknown numbers. It is now
+  not sent and not counted (`chat()` in `handler.ts`; `server/assistant/unsent.test.ts` holds both sides of the
+  line against a stand-in for the SDK).
+- **Two demonstrations wrote the clipboard when their script pressed Copy** (`chunking`,
+  `streaming-response`): in a browser nobody notices, because a browser refuses a page without a person's
+  press; the application's window does not. A press of the script now shows the copy and leaves the clipboard
+  alone (`tests/e2e/clipboard.spec.ts`).
+- **The About page said that everything runs locally and that there is no server.** It did not name the
+  assistant, whose messages and images go to the Anthropic API, nor the conversations among what is stored.
+  Corrected for the browser and for the application.
+- **The accessibility audits had seen very little.** A complete run of the browser suites failed in one audit of a
+  playing stage (the label of a notice, 4.37 : 1), and the question why no audit had ever reported it led further
+  than the label. axe decides the contrast and the size of a target only for what is on the screen. The pages
+  scroll inside the shell, so every audit so far had covered the first screen of a page; what is shown only for a
+  while (a notice, a step label, a menu, a dialog) had not been audited at all; and inside the stages, under the
+  layer of the simulated pointer, axe had decided 26 of about 11,700 texts and filed the others as undecided, which
+  fails nothing. "No findings" was true and said little. Now the window is made as tall as the page (`unfold`),
+  passing states are held still and audited, the layer comes off for the audit of a stage (`auditStages`), and what
+  axe never decides is measured from pixels (`tests/e2e/contrast.spec.ts`). What this found and what was corrected:
+  - In the shell: the notice and the step label of a stage, status colours and the accent as text, white on the
+    accent (4.42 : 1, in the dark theme 3.64), the destructive button, the comments in code, the links to the
+    categories (lower than 24 px), the parameter table and the comparison table that could not be scrolled with the
+    keyboard, and a group of the stagger tool that was dimmed together with the words that explain it.
+  - In 27 of the 114 demonstrations, 160 texts: the accent or a status colour as text on its own tint, white on the
+    accent, and a class without a rule. By pixels in five more: text on a picture or a gradient (Tilt Card, Custom
+    Cursor, Cover Flow), people dimmed as a whole (Live Cursors), and placeholders, which Tailwind shows in half the
+    colour of the text. While they play in two more: the shortcut on the highlighted row of the context menu, and the
+    source a citation leads to.
+  - New tokens for text on these colours and new numbers for three old ones; the reasons and the ratios are in
+    `DESIGN_SYSTEM.md`. Visible: the accent under white text is a deeper blue (most of all in the dark theme), blue
+    links, green and the status texts are a little darker in the light theme, badges and swipe actions carry dark
+    text where their fill is light, and the tilt card is a dark card.
+- **Two classes without a rule.** Tailwind writes nothing for a colour the theme does not have, and says nothing.
+  `text-accent-blue-foreground` left dark text on the accent in ten demonstrations, and `bg-highlight` made the flash
+  of the Segmented Date Field invisible, which is meant to show that the day was corrected. A test now compares
+  every colour class with the theme (`src/styles/colour-classes.test.ts`).
+- **An option that did nothing.** "Depth Layers" of the Tilt Card had no effect in either browser: `overflow: hidden`
+  on the card flattens what stands in it, so logo, number and name stayed in its plane with and without depth.
+  Found while the card was measured; corrected, and held by a test that compares their places on the screen.
+- **Layouts between the sizes they were written for.** The demonstrations had been laid out for the smallest
+  stage (480 × 400) and the usual one, and played to the end at both. A stage takes every size in between, and the
+  window decides which: the comparison in a window of 1440 × 900 gives each side 562 × 468 px. Drawn at sizes in
+  between (a sweep in steps of about 40 px, 15,960 views), 47 of 114 demonstrations showed something cut off or
+  covered somewhere; 18 of them had real defects, the rest show it on purpose (covers behind each other, a list
+  that goes on under an edge) or were limits of the measurement. The defects: a note cut off at the lower edge
+  (Chunking, in the comparison of a 1440 × 900 window), a tab, a toggle or a summary cut off at the side or
+  below, a readout lying on the text it reports on (Back to Top, Sticky Navigation), "Jump to latest" lying on a
+  button after the stage changed its size (Streaming Response), cards lying on each other in a narrow lane
+  (Velocity Tilt). In wide windows three more: the box of the Breadcrumbs stayed so wide after the drag that
+  nothing collapsed, the Apply button of the faceted filters was cut at most sizes above the smallest, and the
+  badge of the Von Restorff demonstration lay on a grey item. The permanent test made from it
+  (`tests/e2e/layout.spec.ts`: 20 sizes, both languages, the size changed while the demonstration stays open)
+  found three more on its first runs: the panes of Resizable Panels did not take their size back when the stage
+  grew again; the sortable table could be scrolled sideways, its amounts cut off, in the comparison of a
+  1440 × 900 window (more so in German); and the hidden "(unread)" of Master–Detail let its list move sideways by
+  4 px. All corrected; where a stage is too small for everything, secondary text goes first, and the notes that a
+  result is simulated or illustrative stay. Against the demonstrations as they were before, the test fails for
+  all 22 of these that a drawing shows; the Breadcrumbs, whose layout was right and whose drag led nowhere, are
+  caught by playing every demonstration in the widest stage (`patterns.spec.ts`).
+
+Each correction has a test, with one exception: what a demonstration shows only while it plays (the context menu's
+shortcut, the cited source) was measured, and is not measured again by the tests. For the corrections of the last
+review and for what the audits found it was checked that the tests fail without them: 55 defects were put
+back, one at a time, and every one was caught. The other way round, two audits were made blind again (without
+`unfold`, and with the layer over the stages in place): they passed with the defects on the page.
+
+**Deviations from the plan**
+- A link to the web opens in the person's browser for `https:`, `http:` and `mailto:` (the plan said `https`
+  only); nothing else opens anything.
+- Menus and dialogs of the system follow the theme of the application only while they are shown. Electron has
+  one switch for it, and what it forces the page would also see as the system's preference.
+- The tests run against a variant of the package made for them; the package itself refuses to be driven. The
+  release check starts the real one, with a home of its own and a temporary profile.
+- Added without being planned: a context menu (text fields, a selection, a link to the web), the notices of
+  the backup, and the classic icon format (`.icns`) from one of three drawings (`release/icon-variants.png`
+  shows them; C is built in, the owner's choice is open).
+- "Export downloaded" is not shown in the application: whether a file was saved is decided in the system's
+  dialog. The commands for finding on the page do nothing while a dialog or a menu of the application is open
+  (the bar could not be reached under it).
+- No file for automatic updates is written beside the disk image.
+
+**Not exercised** (said so that nobody takes it as checked)
+- Nothing was done with a real mouse and keyboard: the shortcuts of the menu bar, dragging the window by its
+  bar, the look of the system's menus and dialogs, a file dropped from the Finder, and a
+  `ui-live-dictionary://` link opened from another program are covered by the code paths behind them
+  (the menu's commands, the handlers, `routeOfLink`), not at the level of the system. This pass needs the
+  owner's approval.
+- No request from the application went to the API: every test runs against the scripted assistant.
+- The application was not copied to `/Applications`, and it was built and run on macOS 27.4 (Apple Silicon)
+  only. Logging out or shutting down while it runs was not tried.
+
+## Verification (2026-12-20, branch `mac-app`, working copy)
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | 0 errors, 489 warnings |
+| Unit / integration | `npm test` | 2,321 / 2,321 pass (88 files) |
+| Server and desktop modules in Electron's Node | Vitest run by Electron 45.8 as Node 24.24 (`server`, `desktop`) | 344 / 344 pass (25 files) |
+| End-to-end, browsers | `npm run test:e2e` | 2,344 tests in Chromium and WebKit: 1,773 pass, 0 fail, 571 skipped by design (14.5 min) |
+| Desktop application, from the project folder | `npm run app:test` (its tests, on the final build) | 85 pass, 1 skipped (it is for the package) |
+| Desktop application, packaged variant | `npm run app:test:packaged` (its steps, on the final build) | 86 pass |
+| The package | `npm run app:build`, `npm run app:check` | everything holds; signed locally (ad hoc, `local.ui-live-dictionary`), the signature is valid (`codesign --verify --deep --strict`); 258 MB, disk image 114 MB |
+| Every pattern in the application's window | (probe; the packaged variant for tests, a home of its own per start) | 114 patterns in five ways (English light and German dark at 1440 × 900, zoomed in and out, the comparison at 1280 × 760): no press missed, no warning, no error, no violation of the content policy |
+| The focus rules in the application's window | (probe) | the rules hold: a demonstration at rest takes no focus; after a click on Play its script takes the real focus; after a Tab the stage is inert and the focus emulated; a click gives the real focus back |
+| Started as the Finder starts it | `open` (LaunchServices), the variant for tests with a home of its own | it starts and shows the library with its 114 patterns, no Node in the window, the scripted assistant; it took no focus and left no process; afterwards no part of either build is registered with the system |
+| Accessibility, all WCAG A/AA rules, both themes | part of `npm run test:e2e` | pass (every page over its whole height, every tab of the documentation, every tool, every demonstration in both themes, the states shown only for a while; the texts of every stage measured from pixels) |
+| Secrets | `npm run check:secrets` | 1,066 files that git tracks or would add: nothing found (self-test: 39 samples behave as expected) |
+| The owner's configuration folder | compared before and after the runs of tests | unchanged: only `usage.jsonl`, 4 records, the same fingerprint, size and time; no profile of the application was made |
+
+The 571 skipped tests are checks made in one browser only, Chromium: every comparison at its narrowest size (114),
+the paste of a file (1), the contrast of the texts of every stage from pixels (114), the layout of every
+demonstration at 20 sizes in both languages (228) and every demonstration in the widest stage (114).
+
+The browser suites were run completely four times on this branch. The first two came before the work on the
+audits: 1,244 passed, 0 failed, 114 skipped; then 1,245 passed and 1 failed, the audit of Quick Look in WebKit,
+whose playing stage showed the label of a notice at 4.37 : 1. Why no audit had reported that label before led to
+the work described under Phase 12. The third ran with the audits that see whole pages, passing states and the
+stages: 1,429 passed, 2 failed, 229 skipped; both failures measured a colour while something was still fading
+in, and those tests wait now. The fourth is the one in the table, with the layout test and the widest stage added.
+
+Measured on the final state besides the suites (probes that play every one of the 114 patterns and report each
+scripted press that missed its target, every warning and every error): the comparison at 1440 × 900 in English and
+in German, the comparison in full screen at 1728 × 1117 in English (two stages of 842 × 963), and in the
+application's window as listed above. No finding in any of them.
+
+## Verification before the desktop application (2026-12-20, the state committed as `93a468c`)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | Pass |
@@ -633,8 +845,37 @@ Added with phases 9 and 10:
   window comes back to the front, when the day changes, and with the Refresh button); it does not update while
   a request is running elsewhere. On the day the clock is set back, the hour that comes twice is one step.
 
+Added with phase 12 (desktop application):
+- **Where it runs.** Built and run on macOS 27.4 (Apple Silicon) only. It is signed locally, so it runs on the Mac
+  that built it; it is not signed for distribution and not notarised. It contains the library as it was when it
+  was built, and its browser engine gets security updates only by building it again.
+- **Backup.** A backup over 100 MiB cannot be imported (the export says so when it writes one). One conversation
+  the import does not accept refuses the whole file; the export says that too, in the import's words. What a file
+  says about the instructions and the tools of a conversation cannot be told from the application's own, so the
+  dialog asks for a file of one's own.
+- **Find on this page** exists in the application only (a browser brings its own). It does not search the value
+  of a field, the selected option of a closed select, or text that is drawn (a canvas, an image), and it does not
+  normalise text (a letter with a combining mark does not match the same letter written as one character). It
+  shows at most 1,000 matches and says when there are more.
+- **Menus and dialogs of the system** follow the theme of the application only while they are shown.
+- **The automated tests of the application** start it with a window that takes no keyboard and lies beyond the
+  edge of the screen; one test (the remembered place of the window) shows an inactive window on screen for about
+  two seconds. Saving in the tests goes to a folder of the test without a dialog; two saves started at the same
+  instant could be given the same free name there (the tests wait for each save; the application itself asks
+  the system's dialog).
+- **Statistics.** A request that is given up before it was sent (while it is still read, or while the key is
+  looked up) is not counted: it never reached the API.
+- **Layout at every size.** `tests/e2e/layout.spec.ts` draws every demonstration at rest, at 20 stage sizes, in
+  Chromium. What a demonstration shows while it plays (a notice, a step in the middle of its script) was looked at
+  in pictures for the demonstrations that were corrected, not measured at every size; WebKit, whose fonts measure
+  slightly differently, plays every demonstration at one size and every comparison is played in Chromium only.
+  What a list holds below its edge is not judged (lists scroll by design), apart from the parts the test names.
+  A text that lies under the caption of a playing stage is hidden while the caption shows.
+
 ## Next steps
-1. Commit and push phases 9 to 11 (after the owner's approval; `npm run check:secrets` first).
+1. With the owner: the icon (`release/icon-variants.png`), one pass with a real mouse and keyboard, one real
+   request from the application, the copy into `/Applications`, and the commit of the branch `mac-app`
+   (`npm run check:secrets` first).
 2. Optional: split inspector-only pattern metadata out of the initial bundle (see Known limitations).
 3. Optional: Firefox in the Playwright matrix.
 4. New content via `npm run pattern:create`, `src/content/glossary/*`, `src/registry/categories.ts`

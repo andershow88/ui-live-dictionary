@@ -45,7 +45,7 @@ function MiniApp({ theme, compact, interactive, onToggle }: AppProps) {
         {!compact ? (
           <nav className="ml-3 flex items-center gap-0.5 text-[12px] font-medium text-muted-foreground">
             {['Overview', 'Activity', 'Analytics', 'Settings'].map((item, index) => (
-              <span key={item} className={cn('rounded-md px-2 py-1', index === 0 && 'bg-muted text-foreground')}>
+              <span key={item} className={cn('rounded-md px-2 py-1', index === 0 && 'bg-muted text-foreground', index > 1 && '@max-[559px]/demo:hidden')}>
                 {t(item)}
               </span>
             ))}
@@ -63,11 +63,11 @@ function MiniApp({ theme, compact, interactive, onToggle }: AppProps) {
         </button>
       </header>
 
-      <div className={cn('grid min-h-0 flex-1 gap-3 p-3', compact ? 'grid-cols-1 grid-rows-1' : 'grid-cols-5 grid-rows-[1fr_auto] p-4')}>
+      <div className={cn('grid min-h-0 flex-1 gap-3 p-3', compact ? 'grid-cols-1 grid-rows-1' : 'grid-cols-5 grid-rows-[1fr_auto] p-4 [@container_demo_(max-height:440px)]:gap-2 [@container_demo_(max-height:440px)]:p-3')}>
         <section className={cn('flex min-h-0 flex-col rounded-xl border border-border bg-card p-3 shadow-xs', !compact && 'col-span-3 p-4')}>
           <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             {t('Monthly Usage')}
-            <span className="flex items-center gap-1 rounded-full bg-success/15 px-1.5 py-0.5 text-[10.5px] tracking-normal text-success normal-case">
+            <span className="flex items-center gap-1 rounded-full bg-success/15 px-1.5 py-0.5 text-[10.5px] tracking-normal text-success-text normal-case">
               <TrendingUpIcon className="size-3" /> {t('12.4%')}
             </span>
           </div>
@@ -84,7 +84,7 @@ function MiniApp({ theme, compact, interactive, onToggle }: AppProps) {
         </section>
 
         {!compact ? (
-          <div className="col-span-2 flex min-h-0 flex-col gap-3">
+          <div className="col-span-2 flex min-h-0 flex-col gap-3 [@container_demo_(max-height:440px)]:gap-2">
             <section className="flex-1 rounded-xl border border-border bg-card p-3 shadow-xs">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
                 <ActivityIcon className="size-3" /> {t('Active Sessions')}
@@ -108,7 +108,7 @@ function MiniApp({ theme, compact, interactive, onToggle }: AppProps) {
             <SettingsIcon className="size-4 text-muted-foreground" />
             <div className="min-w-0 flex-1">
               <div className="text-[12.5px] font-medium">{t('Appearance')}</div>
-              <div className="text-[11.5px] text-muted-foreground">{t('Use the dark theme across the dashboard')}</div>
+              <div className="text-[11.5px] text-muted-foreground [@container_demo_(max-height:440px)]:truncate">{t('Use the dark theme across the dashboard')}</div>
             </div>
             <button
               type="button"

@@ -26,12 +26,13 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function downloadJson(filename: string, data: unknown) {
-  downloadText(filename, JSON.stringify(data, null, 2), 'application/json')
+/** Saves data as a JSON file. Returns the size of the file in bytes. */
+export function downloadJson(filename: string, data: unknown): number {
+  return downloadText(filename, JSON.stringify(data, null, 2), 'application/json')
 }
 
-/** Saves a text as a file through the browser's download. */
-export function downloadText(filename: string, text: string, type: string) {
+/** Saves a text as a file through the browser's download. Returns the size of the file in bytes. */
+export function downloadText(filename: string, text: string, type: string): number {
   const blob = new Blob([text], { type })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -41,6 +42,7 @@ export function downloadText(filename: string, text: string, type: string) {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return blob.size
 }
 
 export function readJsonFile(file: File): Promise<unknown> {

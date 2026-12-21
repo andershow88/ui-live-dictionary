@@ -144,7 +144,7 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
               'relative isolate w-full touch-none overflow-hidden rounded-xl font-medium outline-none select-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)]',
               'transition-[transform,background-color,color] duration-150',
               compact ? 'h-10 text-[13px]' : 'h-12 text-sm',
-              done ? 'bg-success text-white' : 'bg-destructive/10 text-destructive',
+              done ? 'bg-success text-success-foreground' : 'bg-destructive/10 text-error-text',
               enhanced && config.pressScale && !reduced && pressed && !done && 'scale-[0.97]',
             )}
             onPointerDown={(event) => {
@@ -174,7 +174,7 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
               <span
                 ref={fillRef}
                 aria-hidden
-                className={cn('absolute inset-0 z-10 flex items-center justify-center bg-destructive text-white', done && 'opacity-0 transition-opacity duration-200')}
+                className={cn('absolute inset-0 z-10 flex items-center justify-center bg-destructive text-error-foreground', done && 'opacity-0 transition-opacity duration-200')}
                 style={{ clipPath: 'inset(0 100% 0 0)' }}
               >
                 <Label done={false} ring={false} compact={compact} />
@@ -185,7 +185,7 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
             <p
               id={hintId}
               aria-live="polite"
-              className={cn('text-center text-muted-foreground transition-colors', compact ? 'text-[11px]' : 'text-[12.5px]', message === 'cancelled' && 'text-warning', message === 'done' && 'text-success')}
+              className={cn('text-center text-muted-foreground transition-colors', compact ? 'text-[11px]' : 'text-[12.5px]', message === 'cancelled' && 'text-warning-text', message === 'done' && 'text-success-text')}
             >
               {hint}
             </p>

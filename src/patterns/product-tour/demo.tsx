@@ -265,7 +265,7 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
                     <div className={cn('text-muted-foreground', compact ? 'text-[9px]' : 'text-xs')}>{t(stat.label)}</div>
                     <div className={cn('mt-0.5 flex flex-wrap items-baseline gap-x-1.5 font-semibold tracking-tight tabular-nums', compact ? 'text-sm' : 'text-xl')}>
                       {t(stat.value)}
-                      <span className={cn('font-medium text-success', compact ? 'text-[8px]' : 'text-[11px]')}>{t(stat.delta)}</span>
+                      <span className={cn('font-medium text-success-text', compact ? 'text-[8px]' : 'text-[11px]')}>{t(stat.delta)}</span>
                     </div>
                   </div>
                 ))}

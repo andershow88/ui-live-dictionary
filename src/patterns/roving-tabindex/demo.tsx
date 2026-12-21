@@ -251,7 +251,7 @@ export default function RovingTabindexDemo({ config, variant, mode, step, size }
           <button
             type="button"
             data-demo="share"
-            className={cn('rounded-lg bg-accent-blue font-semibold text-white', compact ? 'px-2.5 py-1 text-[10px]' : 'px-4 py-2 text-[13px]', ring('share'))}
+            className={cn('rounded-lg bg-accent-blue-solid font-semibold text-white', compact ? 'px-2.5 py-1 text-[10px]' : 'px-4 py-2 text-[13px]', ring('share'))}
           >
             {t('Share')}
           </button>

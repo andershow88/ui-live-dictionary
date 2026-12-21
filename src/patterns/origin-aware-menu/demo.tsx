@@ -329,7 +329,7 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
                 className={cn(
                   'flex cursor-default items-center gap-2.5 rounded-lg outline-none transition-colors duration-100',
                   compact ? 'h-7 px-2 text-[12px]' : 'h-8 px-2.5 text-[13px]',
-                  item.danger ? 'text-error' : 'text-popover-foreground',
+                  item.danger ? 'text-error-text' : 'text-popover-foreground',
                   highlighted && (item.danger ? 'bg-error/10' : 'bg-muted'),
                 )}
               >

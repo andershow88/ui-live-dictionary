@@ -593,7 +593,7 @@ function StrictField({ compact }: { compact: boolean }) {
         />
         <div id={`${uid}-message`} data-demo="message" className={cn(compact ? 'min-h-[38px] pt-1.5 text-[12px]' : 'min-h-[50px] pt-2 text-[13px]')}>
           {state === 'error' ? (
-            <span role="alert" className="text-destructive">
+            <span role="alert" className="text-error-text">
               {t('Invalid date. Use the format YYYY-MM-DD.')}
             </span>
           ) : state === 'saved' && saved !== null ? (

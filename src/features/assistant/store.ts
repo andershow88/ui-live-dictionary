@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import { getLanguage } from '@/i18n/language'
-import { createId } from '@/lib/storage'
+import { createId, ownValue } from '@/lib/storage'
 import { PATTERNS } from '@/registry/patterns'
 import { AssistantError, addRequest, listRequests, removeRequest as deleteRequest } from './api'
 import { contextNote } from './context'
 import { appendUser, imageRef, newConversation, openTurn, syncWebSearch } from './history'
-import { createConversationStore, summaryOf } from './persistence'
+import { createConversationStore, planMerge, summaryOf } from './persistence'
 import { useAssistantPreferences } from './preferences'
 import { buildSystemPrompt } from './prompt'
 import type { PatternRequest } from './protocol'
@@ -45,6 +45,17 @@ interface Actions {
   /** Runs the unanswered turn again. */
   retry: (id: string) => void
   stop: () => void
+  /** Every conversation on this device, whole (for the backup). */
+  /**
+   * Every conversation of this device, for a backup. `incomplete`: what is stored on the device could not be read,
+   * so the list holds only the conversations of this session.
+   */
+  exportConversations: () => Promise<{ conversations: Conversation[]; incomplete: boolean }>
+  /**
+   * Stores whole conversations from a backup: the newer one wins when the id exists. Returns how many were added
+   * and kept as they were, and whether they are stored on the device (`stored: false`: for this session only).
+   */
+  importConversations: (incoming: Conversation[]) => Promise<{ added: number; kept: number; stored: boolean }>
   confirmProposal: (id: string, partId: string) => Promise<void>
   dismissProposal: (id: string, partId: string) => void
   removeRequest: (slug: string) => Promise<void>
@@ -76,6 +87,11 @@ const updateParts = (items: Item[], partId: string, change: (part: Extract<Part,
   items.map((item) => (item.kind === 'assistant' && item.parts.some((part) => part.type === 'proposal' && part.id === partId) ? { ...item, parts: item.parts.map((part) => (part.type === 'proposal' && part.id === partId ? change(part) : part)) } : item))
 
 export const useAssistant = create<State & Actions>()((set, get) => {
+  /**
+   * The conversation in memory under an id. The id can come from the address bar (/assistant/<id>): a name that
+   * every object has already (`constructor`) is no conversation.
+   */
+  const held = (id: string) => ownValue(get().loaded, id)
   const put = (conversation: Conversation, save: boolean) => {
     set((state) => ({
       loaded: { ...state.loaded, [conversation.id]: conversation },
@@ -84,7 +100,7 @@ export const useAssistant = create<State & Actions>()((set, get) => {
     if (save) void device.save(conversation).then(() => set({ persistent: device.persistent() }))
   }
   const change = (id: string, update: (conversation: Conversation) => Conversation, save = false) => {
-    const current = get().loaded[id]
+    const current = held(id)
     if (current) put(update(current), save)
   }
 
@@ -97,7 +113,8 @@ export const useAssistant = create<State & Actions>()((set, get) => {
     change(id, (conversation) => ({ ...conversation, messages: syncWebSearch(conversation.messages, preferences.webSearch, conversation.tools) }), true)
     void runTurn(
       {
-        get: () => get().loaded[id],
+        // A turn runs in a conversation that is held: `send` and `retry` start it for one, and removing one stops its turn first.
+        get: () => held(id)!,
         update: (update, save) => change(id, update, save),
         requests: () => get().refreshRequests(),
       },
@@ -145,12 +162,12 @@ export const useAssistant = create<State & Actions>()((set, get) => {
     },
 
     open: async (id) => {
-      if (get().loaded[id]) return true
+      if (held(id)) return true
       const stored = await device.load(id).catch(() => null)
       if (!stored) return false
       const conversation = settle(stored)
       // A turn may have started this conversation in memory while it was loading.
-      if (!get().loaded[id]) put(conversation, conversation !== stored)
+      if (!held(id)) put(conversation, conversation !== stored)
       return true
     },
 
@@ -181,7 +198,7 @@ export const useAssistant = create<State & Actions>()((set, get) => {
       const body = text.trim()
       if (!body && !images.length) return null
       const now = Date.now()
-      const existing = id ? get().loaded[id] : null
+      const existing = id ? held(id) : null
       if (id && !existing) return null
       const preferences = useAssistantPreferences.getState()
       // Instructions and tools are fixed here for the whole conversation (history.ts), the search limit with them.
@@ -206,7 +223,7 @@ export const useAssistant = create<State & Actions>()((set, get) => {
     },
 
     retry: (id) => {
-      const conversation = get().loaded[id]
+      const conversation = held(id)
       if (get().running || !conversation || !openTurn(conversation.messages)) return
       const last = conversation.items.at(-1)
       if (!last || last.kind !== 'assistant' || last.state === 'streaming' || last.state === 'done') return
@@ -215,8 +232,41 @@ export const useAssistant = create<State & Actions>()((set, get) => {
 
     stop: () => controller?.abort(),
 
+    exportConversations: async () => {
+      const stored = await device.summaries().catch(() => [] as ConversationSummary[])
+      const ids = new Set([...stored.map((summary) => summary.id), ...get().summaries.map((summary) => summary.id)])
+      const conversations: Conversation[] = []
+      for (const id of ids) {
+        // What is in memory is at least as new as what is stored.
+        const conversation = held(id) ?? (await device.load(id).catch(() => null))
+        if (conversation) conversations.push(conversation)
+      }
+      // A database that cannot be read answers with what this session holds (persistence.ts): the backup would be
+      // short without saying so. Whoever writes it is told.
+      const incomplete = device.failed()
+      if (!device.persistent()) set({ persistent: false })
+      return { conversations: conversations.sort((a, b) => b.updated - a.updated), incomplete }
+    },
+
+    importConversations: async (incoming) => {
+      const existing = new Map<string, number>()
+      for (const summary of [...(await device.summaries().catch(() => [] as ConversationSummary[])), ...get().summaries]) existing.set(summary.id, Math.max(summary.updated, existing.get(summary.id) ?? 0))
+      for (const conversation of Object.values(get().loaded)) existing.set(conversation.id, Math.max(conversation.updated, existing.get(conversation.id) ?? 0))
+      const running = get().running
+      const { add, keep } = planMerge(existing, incoming, new Set(running ? [running] : []))
+      for (const conversation of add) await device.save(conversation)
+      set((state) => {
+        const loaded = { ...state.loaded }
+        for (const conversation of add) if (Object.hasOwn(loaded, conversation.id)) loaded[conversation.id] = settle(conversation)
+        const added = new Set(add.map((conversation) => conversation.id))
+        const summaries = [...add.map(summaryOf), ...state.summaries.filter((summary) => !added.has(summary.id))].sort((a, b) => b.updated - a.updated)
+        return { loaded, summaries, persistent: device.persistent() }
+      })
+      return { added: add.length, kept: keep.length, stored: device.persistent() }
+    },
+
     confirmProposal: async (id, partId) => {
-      const conversation = get().loaded[id]
+      const conversation = held(id)
       const part = conversation?.items.flatMap((item) => (item.kind === 'assistant' ? item.parts : [])).find((entry) => entry.type === 'proposal' && entry.id === partId)
       if (!conversation || !part || part.type !== 'proposal' || part.state !== 'open') return
       const { proposal, check } = part

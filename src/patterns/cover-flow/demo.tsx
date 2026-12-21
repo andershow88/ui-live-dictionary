@@ -189,10 +189,12 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
               style={{ width: W, height: W, marginLeft: -W / 2, marginTop: -W / 2 - W * 0.12, boxShadow: `0 ${18 * k}px ${40 * k}px rgb(0 0 0 / 0.3), 0 2px 6px rgb(0 0 0 / 0.2)` }}
             >
               <div className="absolute inset-0" style={{ background: `${ART[a.art]}, linear-gradient(145deg, ${a.from}, ${a.to})` }} />
+              {/* The artwork goes from light to dark; both lines of text get a shadow of their own to stand on. */}
+              <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.5),transparent_38%,transparent_52%,rgb(0_0_0/0.5))]" />
               <div className="absolute inset-0 flex flex-col-reverse justify-between text-white" style={{ padding: W * 0.07 }}>
                 <span className="leading-[1.02] font-bold tracking-tight" style={{ fontSize: W * 0.13, textShadow: '0 1px 8px rgb(0 0 0 / 0.25)' }}>{a.title}</span>
                 <span className="sr-only">{' '}{t('by')}{' '}</span>
-                <span className="font-semibold tracking-[0.12em] uppercase opacity-80" style={{ fontSize: Math.max(6, W * 0.045) }}>{a.artist}</span>
+                <span className="font-semibold tracking-[0.12em] uppercase" style={{ fontSize: Math.max(6, W * 0.045) }}>{a.artist}</span>
               </div>
               <div
                 ref={(node) => {

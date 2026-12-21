@@ -1,4 +1,3 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
 import Anthropic from '@anthropic-ai/sdk'
 import {
   API_BASE,
@@ -19,7 +18,7 @@ import {
   type UsageResponse,
 } from '../../src/features/assistant/protocol.ts'
 import { isPlausibleKey, removeOwnKey, resolveKey, saveOwnKey } from './credentials.ts'
-import { Refusal, assertLocalApplication, readJson, redact } from './guard.ts'
+import { Refusal, assertDesktopApplication, assertLocalApplication, readJson, redact, type AssistantRequest, type AssistantResponse } from './guard.ts'
 import { mockEvents } from './mock.ts'
 import { addRequest, listRequests, removeRequest } from './requests.ts'
 import { parseSeed, usageTap, type UsageEnd, type UsageLedger } from './usage.ts'
@@ -31,6 +30,11 @@ export interface AssistantContext {
   requestsDirectory: string
   /** A dotenv file that holds ANTHROPIC_API_KEY (ASSISTANT_ENV_FILE). */
   envFile: string | undefined
+  /**
+   * The configuration folder: the key saved through the settings is read from it and written into it. The
+   * application passes CONFIG_DIRECTORY (credentials.ts), a test a temporary folder of its own.
+   */
+  configDirectory: string
   /** ASSISTANT_MOCK=1: answer from a script instead of the API. For automated tests. */
   mock: boolean
   /**
@@ -38,11 +42,21 @@ export interface AssistantContext {
    * touches that file: it keeps its ledgers in memory, one per name, and a test names its own.
    */
   ledger: (name: string) => UsageLedger
+  /**
+   * Whether the library has a pattern with this slug. Without it the folder <root>/src/patterns answers; the
+   * desktop application has no such folder and asks the list of patterns it was built with.
+   */
+  hasPattern?: (slug: string) => Promise<boolean>
+  /**
+   * The desktop application: requests arrive through its own protocol instead of a local server, and must
+   * come from this origin (scheme and host of its pages).
+   */
+  desktop?: { origin: string }
 }
 
 type Next = (error?: unknown) => void
 
-function send(response: ServerResponse, status: number, body: unknown) {
+function send(response: AssistantResponse, status: number, body: unknown) {
   response.statusCode = status
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
   response.setHeader('Cache-Control', 'no-store')
@@ -199,7 +213,7 @@ function apiEvents(key: string, chat: ChatRequest): Events {
 }
 
 /** The ledger of this request. Only test mode has more than one, and only there the header is read. */
-function ledgerOf(request: IncomingMessage, context: AssistantContext): UsageLedger {
+function ledgerOf(request: AssistantRequest, context: AssistantContext): UsageLedger {
   const name = context.mock ? request.headers[LEDGER_HEADER] : undefined
   return context.ledger(typeof name === 'string' && /^[a-z0-9-]{1,64}$/i.test(name) ? name : '')
 }
@@ -210,16 +224,20 @@ function ledgerOf(request: IncomingMessage, context: AssistantContext): UsageLed
  * error response; one after it is a final `assistant_error` line.
  *
  * Every request that is sent is written into the usage ledger when it ends, however it ends: with the numbers
- * the API reported for it, and nothing of its content.
+ * the API reported for it, and nothing of its content. A request that is given up before it was sent (while it
+ * was read, or while the key was looked up) is not sent, and so it is not counted: nothing was asked of the model.
  */
-async function chat(request: IncomingMessage, response: ServerResponse, context: AssistantContext) {
+async function chat(request: AssistantRequest, response: AssistantResponse, context: AssistantContext) {
   const body = parseChat(await readJson(request, LIMITS.bodyBytes))
+  // `close` has been said already by then, and nobody says it twice: the answer itself is asked.
+  if (response.destroyed) return void response.end()
   let events: Events
   if (context.mock) {
     events = mockEvents(body)
   } else {
-    const key = await resolveKey(context.envFile)
+    const key = await resolveKey(context.envFile, context.configDirectory)
     if (!key) throw new Refusal(409, 'no_key', 'No API key is configured.')
+    if (response.destroyed) return void response.end()
     events = apiEvents(key.key, body)
   }
   const tap = usageTap(body, Date.now())
@@ -238,11 +256,13 @@ async function chat(request: IncomingMessage, response: ServerResponse, context:
   }
   let finished = false
   let stopped = false
-  response.on('close', () => {
+  const givenUp = () => {
     if (finished) return
     stopped = true
     events.abort?.()
-  })
+  }
+  // From here on the request is on its way: whoever gives it up now stops it, and it is counted as stopped.
+  response.on('close', givenUp)
   let started = false
   try {
     for await (const event of events) {
@@ -275,12 +295,13 @@ async function chat(request: IncomingMessage, response: ServerResponse, context:
 }
 
 async function status(context: AssistantContext): Promise<AssistantStatus> {
-  const key = context.mock ? null : await resolveKey(context.envFile)
+  const key = context.mock ? null : await resolveKey(context.envFile, context.configDirectory)
   return { ok: true, mock: context.mock, key: { configured: context.mock || !!key, source: key?.source ?? null, location: key?.location ?? null } }
 }
 
-async function route(request: IncomingMessage, response: ServerResponse, pathname: string, context: AssistantContext) {
-  assertLocalApplication(request)
+async function route(request: AssistantRequest, response: AssistantResponse, pathname: string, context: AssistantContext) {
+  if (context.desktop) assertDesktopApplication(request, context.desktop.origin)
+  else assertLocalApplication(request)
   const method = request.method ?? 'GET'
   const path = pathname.slice(API_BASE.length)
 
@@ -290,7 +311,7 @@ async function route(request: IncomingMessage, response: ServerResponse, pathnam
   if (path === '/test' && method === 'POST') {
     // Listing models costs nothing and proves that the key works.
     if (!context.mock) {
-      const key = await resolveKey(context.envFile)
+      const key = await resolveKey(context.envFile, context.configDirectory)
       if (!key) throw new Refusal(409, 'no_key', 'No API key is configured.')
       await new Anthropic({ apiKey: key.key }).models.list({ limit: 1 })
     }
@@ -303,15 +324,15 @@ async function route(request: IncomingMessage, response: ServerResponse, pathnam
     const body = await readJson(request, 4096)
     const apiKey = isObject(body) && typeof body.apiKey === 'string' ? body.apiKey.trim() : ''
     if (!isPlausibleKey(apiKey)) throw new Refusal(400, 'bad_request', 'This does not look like an API key.')
-    await saveOwnKey(apiKey)
+    await saveOwnKey(apiKey, context.configDirectory)
     return send(response, 200, await status(context))
   }
   if (path === '/key' && method === 'DELETE') {
-    await removeOwnKey()
+    await removeOwnKey(context.configDirectory)
     return send(response, 200, await status(context))
   }
 
-  const requests = { root: context.root, directory: context.requestsDirectory }
+  const requests = { root: context.root, directory: context.requestsDirectory, hasPattern: context.hasPattern }
   if (path === '/requests' && method === 'GET') return send(response, 200, { requests: await listRequests(requests) })
   if (path === '/requests' && method === 'POST') return send(response, 201, { request: await addRequest(requests, await readJson(request, LIMITS.requestMarkdownChars * 4)) })
   if (path.startsWith('/requests/') && method === 'DELETE') {
@@ -340,12 +361,17 @@ async function route(request: IncomingMessage, response: ServerResponse, pathnam
   throw new Refusal(404, 'not_found', 'Unknown assistant endpoint.')
 }
 
-/** Connect-style middleware for the Vite dev and preview servers. */
+/**
+ * Connect-style middleware: for the Vite dev and preview servers, and for the bridge of the desktop
+ * application (desktop/bridge.ts). For a request of its own it returns a promise that settles when the request
+ * is dealt with completely, the note in the usage ledger included (a server ignores it; the desktop application
+ * waits for it before it quits).
+ */
 export function createAssistantMiddleware(context: () => AssistantContext) {
-  return (request: IncomingMessage, response: ServerResponse, next: Next) => {
+  return (request: AssistantRequest, response: AssistantResponse, next: Next): void | Promise<void> => {
     const pathname = (request.url ?? '').split('?')[0]
     if (pathname !== API_BASE && !pathname.startsWith(`${API_BASE}/`)) return next()
-    route(request, response, pathname, context()).catch((error: unknown) => {
+    return route(request, response, pathname, context()).catch((error: unknown) => {
       if (response.headersSent) return void response.end()
       const failure = describe(error)
       send(response, failure.status, { error: failure.error } satisfies ErrorBody)

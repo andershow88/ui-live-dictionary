@@ -54,7 +54,7 @@ export function QuickLook() {
           // The demonstration inside presses Escape in its script: that Escape is not the person's.
           onEscapeKeyDown={ignoreScriptedEscape()}
           onKeyDown={(event) => keys.current?.(event)}
-          className="fixed top-1/2 left-1/2 z-50 flex max-h-[92svh] w-[calc(100vw-24px)] max-w-[920px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-popover shadow-dialog outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.96] data-open:duration-200 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.97] data-closed:duration-100"
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[92svh] w-[calc(100vw-24px)] max-w-[920px] desktop:max-h-[min(92svh,calc(100svh-var(--window-bar)*2))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-popover shadow-dialog outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.96] data-open:duration-200 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.97] data-closed:duration-100"
         >
           {pattern ? <QuickLookBody key={pattern.slug} pattern={pattern} hearKeys={hearKeys} /> : null}
         </DialogPrimitive.Content>

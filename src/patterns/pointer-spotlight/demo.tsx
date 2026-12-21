@@ -82,9 +82,9 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
   const glowGradient = spotlightGradient({ ...config, radius: config.radius * 1.15 }, Math.min(1, config.intensity * 3.2 + 0.25))
 
   return (
-    <div className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'gap-0 p-3' : 'gap-4 p-6 @max-[559px]/demo:gap-2 [@container_demo_(max-height:440px)]:gap-2 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3')}>
+    <div className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'gap-0 p-3' : 'gap-4 p-6 @max-[559px]/demo:gap-2 [@container_demo_(max-height:479px)]:gap-2 @max-[559px]/demo:p-3 [@container_demo_(max-height:479px)]:p-3')}>
       {!compact ? (
-        <div className="text-center @max-[559px]/demo:hidden [@container_demo_(max-height:440px)]:hidden">
+        <div className="text-center @max-[559px]/demo:hidden [@container_demo_(max-height:479px)]:hidden">
           <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Platform')}</div>
           <div className="mt-0.5 text-lg font-semibold tracking-tight">{t('Everything your team needs')}</div>
         </div>
@@ -108,7 +108,7 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
             className={cn(
               'relative overflow-hidden border bg-card text-card-foreground',
               enabled && reduced && hot === index ? 'border-accent-blue bg-muted' : 'border-border',
-              compact ? 'rounded-lg p-2' : 'rounded-2xl p-5 @max-[559px]/demo:p-3 [@container_demo_(max-height:440px)]:p-3',
+              compact ? 'rounded-lg p-2' : 'rounded-2xl p-5 @max-[559px]/demo:p-3 [@container_demo_(max-height:479px)]:p-3',
             )}
           >
             {enabled && !reduced ? (
@@ -130,11 +130,11 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
               </>
             ) : null}
             <div className="relative">
-              <div className={cn('grid place-items-center rounded-lg bg-muted text-accent-blue-text', compact ? 'mb-1.5 size-5' : 'mb-4 size-9 @max-[559px]/demo:mb-2 [@container_demo_(max-height:440px)]:mb-2 @max-[559px]/demo:size-7 [@container_demo_(max-height:440px)]:size-7')}>
+              <div className={cn('grid place-items-center rounded-lg bg-muted text-accent-blue-text', compact ? 'mb-1.5 size-5' : 'mb-4 size-9 @max-[559px]/demo:mb-2 [@container_demo_(max-height:479px)]:mb-2 @max-[559px]/demo:size-7 [@container_demo_(max-height:479px)]:size-7')}>
                 <feature.icon className={compact ? 'size-3' : 'size-[18px]'} />
               </div>
-              <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm @max-[559px]/demo:text-[13px] [@container_demo_(max-height:440px)]:text-[13px]')}>{t(feature.title)}</div>
-              {!compact ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground @max-[559px]/demo:text-[12px] [@container_demo_(max-height:440px)]:text-[12px]">{t(feature.text)}</p> : null}
+              <div className={cn('font-semibold tracking-tight', compact ? 'text-[10px] leading-tight' : 'text-sm @max-[559px]/demo:text-[13px] [@container_demo_(max-height:479px)]:text-[13px]')}>{t(feature.title)}</div>
+              {!compact ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground @max-[559px]/demo:text-[12px] [@container_demo_(max-height:479px)]:text-[12px]">{t(feature.text)}</p> : null}
             </div>
           </div>
         ))}

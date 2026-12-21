@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ChangeEvent, ClipboardEvent } from 'react'
+import type { ChangeEvent, ClipboardEvent, MouseEvent } from 'react'
 import { CopyIcon } from 'lucide-react'
 import { useDemoApi } from '@/engine'
 import type { ScriptFactory } from '@/engine'
@@ -122,10 +122,11 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
     event.clipboardData.setData('text/plain', clean(selected, format.alnum))
   }
 
-  const copyValue = () => {
+  const copyValue = (event: MouseEvent) => {
     setCopied(rawValue)
     setAnnounce(rawValue ? t('Copy yields {count} characters without separators', { count: rawValue.length }) : t('Nothing to copy'))
-    void navigator.clipboard?.writeText(rawValue).catch(() => undefined)
+    // The clipboard is the person's: a press of the script shows the copy and leaves what they copied alone.
+    if (event.isTrusted) void navigator.clipboard?.writeText(rawValue).catch(() => undefined)
   }
 
   useDemoApi({
@@ -209,7 +210,8 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
 
   return (
     <div className="relative flex size-full flex-row gap-5 overflow-hidden p-5 @max-[559px]/demo:gap-3 @max-[559px]/demo:p-3">
-      <section aria-label={t('Long strings')} className="flex min-w-0 flex-1 flex-col gap-3.5 @max-[559px]/demo:gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-3.5 @max-[559px]/demo:gap-2">
+      <section aria-label={t('Long strings')} className="flex flex-col gap-3.5 @max-[559px]/demo:gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2 @max-[559px]/demo:gap-1">
           <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Long strings')}</div>
           {chunked ? (
@@ -237,6 +239,12 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
         {strings}
         {field}
       </section>
+        {/* Under the column of strings, the shorter one: the content beside it fills its column in a low stage. Below
+            480 px the strings fill theirs too (the German hint takes four lines). */}
+        <p className="mt-auto text-[11.5px] leading-snug text-muted-foreground @max-[559px]/demo:hidden [@container_demo_(max-height:479px)]:hidden">
+          {t('Same facts, two structures. Laws of UX describes chunking as breaking information into pieces and grouping them into a meaningful whole. This is an illustration, not a measurement.')}
+        </p>
+      </div>
       <section aria-label={t('Content')} className="flex min-w-0 flex-1 flex-col gap-2.5 @max-[559px]/demo:gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2 @max-[559px]/demo:gap-1">
           <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{t('Content')}</div>
@@ -257,10 +265,10 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
             </div>
           ) : null}
         </div>
-        <article data-demo="content" className="rounded-xl border border-border bg-card p-4 @max-[559px]/demo:p-2.5">
+        <article data-demo="content" className="rounded-xl border border-border bg-card p-4 @max-[559px]/demo:p-2.5 [@container_demo_(max-height:440px)]:p-3">
           <h2 className="mb-2 text-[14px] font-semibold @max-[559px]/demo:mb-1 @max-[559px]/demo:text-[13px]">{t('Shipping and returns')}</h2>
           {!chunked || view === 'wall' ? (
-            <p data-demo="wall" className="text-[12.5px] leading-[1.5] text-foreground @max-[559px]/demo:text-[11.5px] @max-[559px]/demo:leading-[1.4]">{t(WALL)}</p>
+            <p data-demo="wall" className="text-[12.5px] leading-[1.5] text-foreground @max-[559px]/demo:text-[11.5px] @max-[559px]/demo:leading-[1.4] [@container_demo_(max-height:440px)]:text-[11.5px] [@container_demo_(max-height:440px)]:leading-[1.4]">{t(WALL)}</p>
           ) : (
             <div data-demo="chunks" className="flex flex-col gap-2.5 @max-[559px]/demo:gap-1.5">
               {CHUNKS.map((chunk) => (
@@ -274,9 +282,6 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
             </div>
           )}
         </article>
-        <p className="text-[11.5px] leading-snug text-muted-foreground @max-[559px]/demo:hidden">
-          {t('Same facts, two structures. Laws of UX describes chunking as breaking information into pieces and grouping them into a meaningful whole. This is an illustration, not a measurement.')}
-        </p>
       </section>
       <div className="sr-only" role="status" aria-live="polite">{announce}</div>
     </div>

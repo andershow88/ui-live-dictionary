@@ -115,8 +115,8 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
 
   const style = config.style
   const trackClass = {
-    pill: compact ? 'gap-0.5 rounded-full bg-muted/70 p-[3px]' : 'gap-1 rounded-full bg-muted/70 p-1 @max-[559px]/demo:gap-0.5',
-    underline: 'gap-1 border-b border-border @max-[559px]/demo:gap-0.5',
+    pill: compact ? 'gap-0.5 rounded-full bg-muted/70 p-[3px]' : 'gap-1 rounded-full bg-muted/70 p-1 @max-[639px]/demo:gap-0.5',
+    underline: 'gap-1 border-b border-border @max-[639px]/demo:gap-0.5',
     segmented: 'gap-0 rounded-[10px] bg-muted p-[3px]',
   }[style]
   const indicatorClass = {
@@ -126,7 +126,7 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
   }[style]
 
   return (
-    <div className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'gap-3 px-3' : 'gap-8 px-8 @max-[559px]/demo:gap-6 @max-[559px]/demo:px-3')}>
+    <div className={cn('relative flex size-full flex-col items-center justify-center overflow-hidden', compact ? 'gap-3 px-3' : 'gap-8 px-8 @max-[639px]/demo:gap-6 @max-[639px]/demo:px-3')}>
       <div className={cn('flex flex-col items-center gap-4', compact ? 'w-full' : 'w-full max-w-[640px]')}>
         <div
           ref={listRef}
@@ -175,11 +175,11 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
                 onClick={() => select(tabs.indexOf(tab), true)}
                 className={cn(
                   'relative z-10 flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap outline-none transition-colors duration-200',
-                  compact ? 'h-7 px-2 text-[12px]' : 'h-9 px-4 text-[13.5px] @max-[559px]/demo:px-2.5 @max-[559px]/demo:text-[13px]',
+                  compact ? 'h-7 px-2 text-[12px]' : 'h-9 px-4 text-[13.5px] @max-[639px]/demo:px-2.5 @max-[639px]/demo:text-[13px]',
                   style === 'pill' && 'rounded-full',
                   style === 'segmented' && 'rounded-[8px]',
                   style === 'underline' && 'rounded-t-md',
-                  config.equalWidths && (compact ? 'min-w-[72px]' : 'min-w-[112px] @max-[559px]/demo:min-w-[88px] @max-[559px]/demo:px-1.5 @max-[559px]/demo:text-[12px]'),
+                  config.equalWidths && (compact ? 'min-w-[72px]' : 'min-w-[112px] @max-[639px]/demo:min-w-[88px] @max-[639px]/demo:px-1.5 @max-[639px]/demo:text-[12px]'),
                   // Selected / hovered label colours (state-driven, not :hover, so the simulated pointer works).
                   isSelected
                     ? style === 'pill'
@@ -195,7 +195,7 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
                   'data-[keyboard=true]:focus-visible:ring-2 data-[keyboard=true]:focus-visible:ring-focus data-[keyboard=true]:focus-visible:ring-offset-1 data-[keyboard=true]:focus-visible:ring-offset-[var(--canvas)]',
                 )}
               >
-                {!compact && style !== 'segmented' ? <Icon className="size-3.5 opacity-80 @max-[559px]/demo:hidden" aria-hidden /> : null}
+                {!compact && style !== 'segmented' ? <Icon className="size-3.5 opacity-80 @max-[639px]/demo:hidden" aria-hidden /> : null}
                 {t(tab.label)}
               </button>
             )

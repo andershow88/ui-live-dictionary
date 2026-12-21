@@ -53,7 +53,7 @@ function Badge({ count, max, animate, compact, reduced }: { count: number; max: 
       ref={ref}
       aria-hidden
       data-demo="badge"
-      className={cn('absolute grid place-items-center rounded-full bg-destructive font-semibold text-white tabular-nums ring-2 ring-card', compact ? '-top-1 -right-1 h-3.5 min-w-3.5 px-0.5 text-[8px]' : '-top-1.5 -right-1.5 h-[18px] min-w-[18px] px-1 text-[10px]')}
+      className={cn('absolute grid place-items-center rounded-full bg-destructive font-semibold text-error-foreground tabular-nums ring-2 ring-card', compact ? '-top-1 -right-1 h-3.5 min-w-3.5 px-0.5 text-[8px]' : '-top-1.5 -right-1.5 h-[18px] min-w-[18px] px-1 text-[10px]')}
     >
       {count > max ? `${max}+` : count}
     </span>

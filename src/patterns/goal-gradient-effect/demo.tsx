@@ -40,16 +40,16 @@ function Panel({ title, note, steps, done, compact, nearGoal, demo, showBar }: P
   const complete = left === 0
   const pct = (done / total) * 100
   return (
-    <section data-demo={demo} aria-label={title} className={cn('flex min-w-0 flex-col rounded-xl border bg-card', compact ? 'p-2.5' : 'p-4', near ? 'border-accent-blue/60' : 'border-border')}>
+    <section data-demo={demo} aria-label={title} className={cn('flex min-w-0 flex-col rounded-xl border bg-card', compact ? 'p-2.5' : 'p-4 @max-[559px]/demo:p-3', near ? 'border-accent-blue/60' : 'border-border')}>
       <div className="flex items-baseline justify-between gap-2">
         <div className={cn('font-semibold', compact ? 'text-[11.5px]' : 'text-[13.5px]')}>{title}</div>
         {showBar ? (
-          <span data-demo={`${demo}-count`} className={cn('font-semibold tabular-nums', compact ? 'text-[11px]' : 'text-[13px]', near || complete ? 'text-accent-blue-text' : 'text-foreground')}>
+          <span data-demo={`${demo}-count`} className={cn('shrink-0 font-semibold whitespace-nowrap tabular-nums', compact ? 'text-[11px]' : 'text-[13px]', near || complete ? 'text-accent-blue-text' : 'text-foreground')}>
             {t('{done} of {total}', { done, total })}
           </span>
         ) : null}
       </div>
-      {!compact ? <p className="mt-0.5 text-[12px] text-muted-foreground">{note}</p> : null}
+      {!compact ? <p className="mt-0.5 text-[12px] text-muted-foreground @max-[559px]/demo:hidden">{note}</p> : null}
       {showBar ? (
         <>
           <div
@@ -71,7 +71,7 @@ function Panel({ title, note, steps, done, compact, nearGoal, demo, showBar }: P
         <div className={cn('mt-1 text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[12px]')}>{t('No progress shown.')}</div>
       )}
       {!compact ? (
-        <ul className="mt-3 flex flex-col gap-1">
+        <ul className="mt-3 flex flex-col gap-1 @max-[559px]/demo:mt-2">
           {steps.map((step, i) => (
             <li key={step} className={cn('flex items-center gap-2 text-[12.5px]', i < done ? 'text-muted-foreground' : 'text-foreground')}>
               {i < done ? <CheckIcon className="size-3.5 shrink-0 text-success" aria-label={t('Done')} /> : <CircleIcon className="size-3.5 shrink-0 text-muted-foreground/70" aria-label={t('To do')} />}
@@ -107,7 +107,7 @@ export default function GoalGradientDemo({ config, variant, size }: DemoProps<Go
   useDemoApi({ advance, reset })
 
   return (
-    <div className={cn('relative flex size-full flex-col overflow-hidden', compact ? 'justify-center gap-2 p-3' : 'justify-center gap-4 px-5 pt-5 pb-12')}>
+    <div className={cn('relative flex size-full flex-col overflow-hidden', compact ? 'justify-center gap-2 p-3' : 'justify-center gap-4 px-5 pt-5 pb-12 @max-[559px]/demo:gap-2 @max-[559px]/demo:px-3 @max-[559px]/demo:pt-3')}>
       <div className={cn('grid gap-3', baseline ? 'grid-cols-1' : 'grid-cols-2', compact && 'gap-2')}>
         {baseline ? (
           <Panel title={t('Profile setup')} note={t('A checklist with no progress indication.')} steps={tasks} done={taken} compact={compact} nearGoal={false} demo="panel-plain" showBar={false} />
@@ -136,7 +136,7 @@ export default function GoalGradientDemo({ config, variant, size }: DemoProps<Go
             data-demo="advance"
             disabled={finished}
             onClick={advance}
-            className={cn('inline-flex items-center rounded-lg bg-accent-blue px-3 font-medium text-accent-blue-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)] disabled:opacity-60', compact ? 'h-7 text-[11px]' : 'h-9 text-[12.5px]')}
+            className={cn('inline-flex items-center rounded-lg bg-accent-blue-solid px-3 font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)] disabled:opacity-60', compact ? 'h-7 text-[11px]' : 'h-9 text-[12.5px]')}
           >
             {finished ? t('Setup complete') : t('Complete next step')}
           </button>

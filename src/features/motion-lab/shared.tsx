@@ -281,8 +281,8 @@ export function Stat({ label, value, tone }: { label: string; value: React.React
       <div
         className={cn(
           'truncate font-mono text-[13px] font-medium tabular-nums',
-          tone === 'success' && 'text-success',
-          tone === 'warning' && 'text-warning',
+          tone === 'success' && 'text-success-text',
+          tone === 'warning' && 'text-warning-text',
           tone === 'accent' && 'text-accent-blue-text',
         )}
       >

@@ -49,6 +49,56 @@ describe('library data', () => {
     expect(sanitizeLibrary(null)).toEqual(EMPTY_LIBRARY)
   })
 
+  it('keeps only times a date can hold: any other number would break the page that shows it', () => {
+    const now = Date.now()
+    const result = sanitizeLibrary({
+      favorites: { tooltip: 1e20, 'toast-stack': 1_797_000_000_000, modal: -1e20, drawer: 8.64e15 },
+      collections: [{ id: 'c1', name: 'Ideas', slugs: [], createdAt: 1e300, updatedAt: -8.64e15 - 2 }],
+      notes: { tooltip: { text: 'A note', updatedAt: Number.MAX_VALUE } },
+      recent: [{ slug: 'tooltip', at: 9e15 }],
+      presets: { tooltip: [{ id: 'p1', name: 'Mine', values: {}, createdAt: 1e20, updatedAt: 5 }] },
+      savedFilters: [{ id: 'f1', name: 'Mine', filters: {}, query: '', createdAt: 1e20 }],
+    })
+    const sensible = (time: number) => time >= now && time <= Date.now()
+    expect(sensible(result.favorites.tooltip)).toBe(true)
+    expect(sensible(result.favorites.modal)).toBe(true)
+    expect(result.favorites['toast-stack']).toBe(1_797_000_000_000)
+    expect(result.favorites.drawer).toBe(8.64e15)
+    expect(sensible(result.collections[0].createdAt)).toBe(true)
+    expect(sensible(result.collections[0].updatedAt)).toBe(true)
+    expect(sensible(result.notes.tooltip.updatedAt)).toBe(true)
+    expect(result.recent).toEqual([{ slug: 'tooltip', at: 0 }])
+    expect(sensible(result.presets.tooltip[0].createdAt)).toBe(true)
+    expect(result.presets.tooltip[0].updatedAt).toBe(5)
+    expect(sensible(result.savedFilters[0].createdAt)).toBe(true)
+    // Every time that is left can be shown as a date.
+    for (const time of [...Object.values(result.favorites), result.collections[0].createdAt, result.notes.tooltip.updatedAt, result.recent[0].at]) {
+      expect(() => new Intl.DateTimeFormat('en-US').format(time)).not.toThrow()
+    }
+  })
+
+  it('takes no name that every object has already: not as a key, and not as a status', () => {
+    const stored = JSON.parse(
+      '{"favorites":{"__proto__":5,"constructor":5,"toString":5,"tooltip":5},"notes":{"__proto__":{"text":"x"},"hasOwnProperty":{"text":"x"},"tooltip":{"text":"kept"}},' +
+        '"statuses":{"tooltip":"constructor","modal":"toString","drawer":"__proto__","valueOf":"used"},"learning":{"tooltip":"hasOwnProperty","modal":"practiced","__proto__":"practiced"},' +
+        '"viewCounts":{"constructor":3,"tooltip":3},"presets":{"__proto__":[],"valueOf":[],"tooltip":[{"id":"p","name":"n","values":{"__proto__":1,"constructor":"x","size":2}}]},"noticeOverrides":{"toString":true,"tooltip":true}}',
+    ) as unknown
+    const result = sanitizeLibrary(stored)
+    expect(Object.keys(result.favorites)).toEqual(['tooltip'])
+    expect(Object.keys(result.notes)).toEqual(['tooltip'])
+    expect(result.statuses).toEqual({})
+    expect(result.learning).toEqual({ modal: 'practiced' })
+    expect(Object.keys(result.viewCounts)).toEqual(['tooltip'])
+    expect(Object.keys(result.presets)).toEqual(['tooltip'])
+    expect(result.presets.tooltip[0].values).toEqual({ size: 2 })
+    expect(Object.keys(result.noticeOverrides)).toEqual(['tooltip'])
+    // Every record is an ordinary one: nothing was put in the place of what all objects share.
+    for (const record of [result.favorites, result.notes, result.statuses, result.learning, result.viewCounts, result.presets, result.noticeOverrides, result.presets.tooltip[0].values]) {
+      expect(Object.getPrototypeOf(record)).toBe(Object.prototype)
+    }
+    expect(({} as Record<string, unknown>).text).toBeUndefined()
+  })
+
   it('toggles favorites and records history', () => {
     const lib = useLibrary.getState()
     expect(lib.toggleFavorite('odometer')).toBe(true)

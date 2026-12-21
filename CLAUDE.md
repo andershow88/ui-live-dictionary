@@ -19,16 +19,19 @@ not published with the repository).
 React 19 · TypeScript ~6.0 · Vite 8 · Tailwind CSS 4 · Radix UI (`radix-ui`) · lucide-react · zustand (persist) ·
 react-router 8 · sonner · Vitest + Testing Library · Playwright. Package manager: npm.
 Assistant only: `@anthropic-ai/sdk` · react-markdown · remark-gfm.
+Desktop application only (development dependencies): Electron · electron-builder.
 
 No hosted backend, no tracking, no accounts. One exception, requested by the owner: the **Assistant**
 (`src/features/assistant/`) talks to the Anthropic API through a local server part (`server/assistant/`, a Vite
-plugin on the dev and preview servers). Nothing else may call an external service, and the rest of the
-application must keep working without it.
+plugin on the dev and preview servers, and the same code inside the desktop application). Nothing else may call
+an external service, and the rest of the application must keep working without it.
 
 ## Commands
 - `npm run dev` (port 5317) · `npm run build` · `npm run preview` · `npm run typecheck` · `npm run lint`
 - `npm test` (Vitest) · `npm run test:e2e` (Playwright, builds first) · `npm run pattern:create -- "Name"`
 - `npm run check:secrets` (before every commit; also runs as the pre-commit hook in `.githooks/`)
+- Desktop application (macOS, Apple Silicon): `npm run app:build` (package into `release/`) · `npm run app:check`
+  (checks the package) · `npm run app:dev` · `npm run app:test` · `npm run app:test:packaged` · `npm run app:compile`
 - Dev harness for a single demo: `/__harness/<slug>`
 
 ## Architecture rules
@@ -41,6 +44,9 @@ application must keep working without it.
   distance measured on screen (`getBoundingClientRect()`, `clientX`/`clientY`) into a style or compare it with a pixel
   constant: use `layoutBox`, `layoutPoint` and `screenScale` from `@/engine`. Pixel values in scripts (`offset`,
   `dragBy`, `swipe`) are layout pixels; the engine converts them.
+- A stage layout holds at every size from 480 × 400 to 1132 × 560 px, not only at the two ends: nothing cut off
+  or covered, no area that scrolls sideways (`tests/e2e/layout.spec.ts`, 20 sizes, both languages). A note that a
+  result is simulated or illustrative is the last thing a small stage drops.
 - Global keyboard shortcuts ignore untrusted (synthetic) events and events from inputs/controls/demo roots.
 - What a script does in a demo is never the person's input for the shell (`docs/ARCHITECTURE.md`, Pointer
   simulation): every scripted event is dispatched with `dispatchScripted` (it ends at the document's root element);
@@ -57,12 +63,67 @@ application must keep working without it.
   runs the effects of a mount twice on the development server). The pattern contract mounts every demo in strict
   mode and checks the focus and the text.
 - Use design tokens only (`src/styles/tokens.css`); no ad-hoc colours in the shell.
+- A status colour or the accent as text uses its text tone (`text-success-text`, `text-warning-text`,
+  `text-error-text`, `text-accent-blue-text`), and a filled accent surface under white text is
+  `bg-accent-blue-solid`: the base tokens are for marks, fills and icons and do not reach 4.5 : 1 as text
+  (`DESIGN_SYSTEM.md`, Accessibility adjustments).
+- A colour class names a colour of the theme (`@theme inline` in `src/index.css`). For any other name Tailwind writes
+  no rule and says nothing (`src/styles/colour-classes.test.ts`).
+- Text on a picture or a gradient gets a dark part to stand on, and an element that holds text is never dimmed with
+  `opacity` (`docs/PATTERN_AUTHORING.md`, Contrast).
+- An accessibility audit makes the window as tall as the page first (`unfold` in `tests/e2e/helpers.ts`): axe
+  leaves out, without a word, what a scrolling area hides. What a page shows only for a while (a notice, a menu,
+  a dialog) is audited in that state, held still. A text axe cannot decide passes: inside the stages the overlay
+  comes off first (`auditStages`), and `tests/e2e/contrast.spec.ts` measures pixels. A result of "no findings" says
+  nothing until it is known how many texts were decided.
+- `overflow: hidden` (also `opacity` below 1 and `filter`) on an element with `transform-style: preserve-3d` flattens
+  it: `translateZ` of its children has no effect.
 - The application is bilingual. English is the source language and the key; every application-facing text goes
   through the translator (`useT`, `translate`, `msg`, `demoText`) and has a German translation. The coverage tests
   fail on a text without one (`docs/I18N.md`). Code, identifiers and documentation files stay English.
 - Do not fabricate references, standards, statistics or compatibility data.
 - Date demos use the shared day arithmetic in `src/lib/calendar.ts` and treat 18 December 2026 as “today”.
+- What comes from storage, from a file or from the address bar is checked before it is used: a time with
+  `isTime`/`asTime`, the keys of a record with `entriesOf`/`isOwnKey`, a lookup by such a name with `ownValue`
+  or `Object.hasOwn`, never with `record[name]` or `in` (`src/lib/storage.ts`; `constructor` is a name every
+  object has). Dates are shown with `formatDate`/`formatTime`, which never throw.
 - Do not modify the reference applications (MyUsage, Agent Dashboard, News-Site).
+
+## Desktop application
+The Mac application is the ordinary build (`dist/`) in one window (`docs/ARCHITECTURE.md`, Desktop application).
+- Only `desktop/` imports `electron`. The application in the window asks `desktopApp` (`src/lib/desktop-app.ts`),
+  which is `null` in a browser, and nothing else. The browser version stays as it is: a style that is meant for
+  the application stands under `:root[data-desktop]` (`src/index.css`) or uses the `desktop:` variant.
+- The window gets no Node, no path and no key. What it may ask for is listed in `desktop/preload.ts`, and every
+  message is checked where it arrives (`desktop/ipc.ts`): it comes from the application's own page, and what it
+  carries is parsed. A file or a folder is chosen with a dialog of the system, never named by the window.
+- Keep `desktop/security.ts` strict: one window, nothing from outside is loaded, a link to the web opens in the
+  person's browser (`https:`, `http:`, `mailto:` only), and a page is granted nothing but writing to the
+  clipboard and filling the screen.
+- Nothing listens on a network port. The assistant's endpoints are the code of `server/assistant/`, reached
+  through `desktop/bridge.ts`; their tests (`server/assistant/endpoints.suite.ts`) run over both ways.
+- The texts of the menu bar, the context menu and the dialogs of the system live in `desktop/labels.ts`, in both
+  languages (`src/i18n/desktop-labels.test.ts` compares them with the application's own texts). ⌘K and ⌘B belong
+  to the application in the window: the menu bar never claims them.
+- Imports inside `desktop/` name the file with its extension (`./look.ts`). A test there starts with
+  `// @vitest-environment node` and replaces `electron` where the module needs it.
+- An automated test or a probe never touches what belongs to the person who uses the computer: every start of
+  the application gets a home of its own (`ULD_TEST_HOME=<temporary folder>`) and the scripted assistant
+  (`ASSISTANT_MOCK=1`). A packaged application is never started without one (the one exception is the release
+  check's start with a debugging port, which the application must refuse: `refusesToBeDriven` in
+  `scripts/check-release.mjs`, with a temporary `HOME` and profile). A run from the project folder without a
+  test home (`npm run app:dev`) has a profile of its own ("UI Live Dictionary (Development)") and shares the
+  configuration folder, so it works with the real key and the real statistics: it is for the person, never for
+  a test. A test shows no menu and no dialog of the system, opens no browser and no Finder window, does not
+  write the clipboard and does not take the keyboard: what the application would do outside its window is on
+  record in `globalThis.__uldTest` (`desktop/test-hooks.ts`).
+- A protocol of the application is never told that the page gave up a request it has not answered yet. The page
+  says so itself (`requestGivenUp`), and the main process hangs up what is open when the window closes, is
+  loaded again or the application quits (`docs/ARCHITECTURE.md`, When nobody waits any more). Keep both when
+  changing the bridge or the chat: otherwise a request to the API runs on, and is paid for, after Stop.
+- The package names nobody: it is signed locally (never with a certificate from the keychain), and it holds no
+  author, no home path and no key. `npm run app:check` looks for all of them; run it after `npm run app:build`.
+- `dist-desktop/` and `release/` are build output and are not committed.
 
 ## Secrets and the assistant
 - Never commit an API key, token, `.env` file or a path into somebody's home folder. `npm run check:secrets` scans
@@ -73,6 +134,11 @@ application must keep working without it.
 - The local endpoints answer only this application on this computer (`server/assistant/guard.ts`) and forward
   only what the application is built to send (`server/assistant/handler.ts`). Keep both strict when extending them.
 - Automated tests never call the API: they run against the scripted server (`ASSISTANT_MOCK=1`, `server/assistant/mock.ts`).
+- A test never reaches the user's configuration folder (key file, usage ledger). Every folder the endpoints read or
+  write is passed to them in the context (`configDirectory`, `ledger`, `requestsDirectory`): a test names temporary
+  folders, and only the application itself names `CONFIG_DIRECTORY` (`server/assistant/plugin.ts`, `desktop/main.ts`).
+  Never let code derive such a folder from the home folder on its own: a test cannot change the home folder of its
+  process in every way of running (`--pool=threads` once wrote a test key into the real folder that way).
 - A conversation's history is append-only (`src/features/assistant/history.ts`); do not edit earlier turns, the
   system prompt or the tool list of a running conversation.
 - Whether a proposed pattern already exists is decided by code (`src/features/assistant/duplicates.ts`), never

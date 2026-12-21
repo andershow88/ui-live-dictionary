@@ -145,7 +145,7 @@ export default function ProximityDemo({ config, variant, size }: DemoProps<Proxi
           />
           <span
             aria-hidden
-            className={cn('pointer-events-none absolute right-0 rounded bg-accent-blue px-1.5 font-semibold text-accent-blue-foreground', compact ? '-top-[11px] text-[9px]' : '-top-[16px] text-[10px]')}
+            className={cn('pointer-events-none absolute right-0 rounded bg-accent-blue-solid px-1.5 font-semibold text-white', compact ? '-top-[11px] text-[9px]' : '-top-[16px] text-[10px]')}
             style={{ opacity: outline }}
           >
             {t(group.name)}

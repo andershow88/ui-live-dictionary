@@ -447,7 +447,7 @@ function SegmentedField({ config, compact }: { config: SegmentedDateFieldConfig;
                       active === segment ? 'bg-accent-blue/15 text-foreground ring-1 ring-accent-blue/45 ring-inset' : empty ? 'text-tertiary' : 'text-foreground',
                     )}
                   >
-                    {segment === 'day' ? <span ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 rounded-md bg-highlight opacity-0" /> : null}
+                    {segment === 'day' ? <span ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 rounded-md bg-[var(--highlight)] opacity-0" /> : null}
                     <span
                       ref={(element) => {
                         valueRefs.current[segment] = element

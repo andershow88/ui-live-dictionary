@@ -320,7 +320,7 @@ function FlipDemo() {
             key={step.name}
             className={cn(
               'rounded-full px-2 py-px text-[10px] font-semibold transition-colors',
-              i === active ? 'bg-accent-blue text-white' : 'bg-muted text-muted-foreground',
+              i === active ? 'bg-accent-blue-solid text-white' : 'bg-muted text-muted-foreground',
             )}
           >
             {step.name}
@@ -446,7 +446,7 @@ function LayoutShiftDemo() {
               <span className={cn('absolute top-0.5 size-2.5 rounded-full bg-white transition-[left]', reserve ? 'left-3' : 'left-0.5')} />
             </span>
           </button>
-          {shifted ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">{t('button jumped ↓')}</span> : null}
+          {shifted ? <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-error-text">{t('button jumped ↓')}</span> : null}
         </div>
       </div>
     </Stage>
@@ -874,7 +874,7 @@ function SkeletonDemo() {
           </div>
         </div>
         <div className={cn('absolute inset-0 flex items-start gap-3 transition-opacity duration-(--duration-panel)', loaded ? 'opacity-100' : 'opacity-0')}>
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-blue text-[15px] font-semibold text-white">{'AL'}</div>
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-blue-solid text-[15px] font-semibold text-white">{'AL'}</div>
           <div className="pt-0.5">
             <div className="text-[13px] font-semibold">{'Ada Lovelace'}</div>
             <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{t('Analyst and writer. Published the first algorithm intended for a machine.')}</div>

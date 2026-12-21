@@ -284,7 +284,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
         <div
           className={cn(
             'grid min-h-0 flex-1 content-start',
-            example === 'card' && (compact ? 'grid-cols-3 gap-2' : 'grid-cols-3 gap-3.5'),
+            example === 'card' && (compact ? 'grid-cols-3 gap-2' : 'grid-cols-3 grid-rows-2 gap-3.5'),
             example === 'thumbnail' && (compact ? 'grid-cols-4 gap-1.5' : 'grid-cols-4 gap-3'),
             example === 'list' && (compact ? 'grid-cols-1 gap-1' : 'grid-cols-1 gap-1.5'),
           )}
@@ -297,7 +297,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
                 data-src="media"
                 className={cn(
                   'shrink-0 transition-[box-shadow] duration-200',
-                  example === 'card' && 'aspect-[16/9] w-full rounded-lg',
+                  example === 'card' && (compact ? 'aspect-[16/9] w-full rounded-lg' : 'min-h-0 w-full flex-1 rounded-lg'),
                   example === 'thumbnail' && 'aspect-square w-full rounded-xl',
                   example === 'list' && (compact ? 'size-6 rounded-md' : 'size-10 rounded-lg'),
                   hovered && example === 'thumbnail' && 'shadow-md',
@@ -317,7 +317,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
                 onPointerLeave={() => setHoverId((current) => (current === project.id ? null : current))}
                 className={cn(
                   'text-left outline-none transition-[transform,box-shadow,background-color] duration-200 focus-visible:ring-2 focus-visible:ring-focus',
-                  example === 'card' && 'flex flex-col rounded-xl border border-border bg-card shadow-xs',
+                  example === 'card' && 'flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-xs',
                   example === 'card' && (compact ? 'p-1.5' : 'p-2'),
                   example === 'card' && hovered && '-translate-y-0.5 shadow-md',
                   example === 'thumbnail' && 'rounded-xl',
@@ -368,7 +368,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
             <div className={cn('relative flex size-full flex-col', compact ? 'p-3' : 'p-6 [@container_demo_(max-height:440px)]:p-4')}>
               <div data-reveal className="flex items-center justify-between">
                 {closeButton('back')}
-                {!compact ? <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-success">{t('Active')}</span> : null}
+                {!compact ? <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-success-text">{t('Active')}</span> : null}
               </div>
               <div data-dst="media" className={cn('mt-3 w-full rounded-2xl', compact ? 'min-h-0 flex-1' : 'h-[44%] shrink-0 [@container_demo_(max-height:440px)]:h-auto [@container_demo_(max-height:440px)]:min-h-0 [@container_demo_(max-height:440px)]:flex-1')} style={{ background: art(selected.hue) }} />
               <div data-dst="title" className={cn('w-fit font-semibold tracking-tight', compact ? 'mt-2 text-sm' : 'mt-5 text-[22px] leading-7 [@container_demo_(max-height:440px)]:mt-3 [@container_demo_(max-height:440px)]:text-lg [@container_demo_(max-height:440px)]:leading-6')}>
@@ -444,7 +444,7 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
                 className={cn('pointer-events-none absolute z-20 rounded-xl border-2 border-dashed', key === 'first' ? 'border-accent-blue' : 'border-warning')}
                 style={{ left: ghost[key]!.left, top: ghost[key]!.top, width: ghost[key]!.width, height: ghost[key]!.height }}
               >
-                <span className={cn('absolute -top-5 left-0 rounded px-1.5 py-0.5 text-[10px] font-semibold text-white', key === 'first' ? 'bg-accent-blue' : 'bg-warning')}>{key === 'first' ? 'First' : 'Last'}</span>
+                <span className={cn('absolute -top-5 left-0 rounded px-1.5 py-0.5 text-[10px] font-semibold', key === 'first' ? 'bg-accent-blue-solid text-white' : 'bg-warning text-warning-foreground')}>{key === 'first' ? 'First' : 'Last'}</span>
               </div>
             ) : null,
           )

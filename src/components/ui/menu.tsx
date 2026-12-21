@@ -26,7 +26,7 @@ const itemClass =
   "relative flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none select-none data-highlighted:bg-muted data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
 
 export function DropdownMenuItem({ className, destructive, ...props }: React.ComponentProps<typeof Menu.Item> & { destructive?: boolean }) {
-  return <Menu.Item className={cn(itemClass, destructive && 'text-destructive [&_svg]:text-destructive', className)} {...props} />
+  return <Menu.Item className={cn(itemClass, destructive && 'text-error-text [&_svg]:text-error-text', className)} {...props} />
 }
 
 export function DropdownMenuCheckboxItem({ className, children, ...props }: React.ComponentProps<typeof Menu.CheckboxItem>) {

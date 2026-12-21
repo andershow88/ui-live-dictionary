@@ -84,15 +84,20 @@ export default function TiltCardDemo({ config, variant, size }: DemoProps<TiltCa
         <div
           ref={cardRef}
           data-demo="card"
-          className={cn('relative size-full overflow-hidden text-white will-change-transform', compact ? 'rounded-xl p-3.5' : 'rounded-[20px] p-6')}
+          // No overflow-hidden here: it would flatten the card, and the layers could not float above it.
+          className={cn('relative size-full text-white will-change-transform', compact ? 'rounded-xl p-3.5' : 'rounded-[20px] p-6')}
           style={{
             transformStyle: 'preserve-3d',
-            background: 'linear-gradient(135deg, var(--chart-1) 0%, color-mix(in oklch, var(--chart-1) 55%, var(--chart-3)) 55%, var(--chart-3) 100%)',
+            // A dark card: the white text keeps its contrast on every part of it, also where the reflection lies.
+            background:
+              'linear-gradient(135deg, color-mix(in oklch, var(--chart-1) 46%, black) 0%, color-mix(in oklch, color-mix(in oklch, var(--chart-1) 55%, var(--chart-3)) 46%, black) 55%, color-mix(in oklch, var(--chart-3) 40%, black) 100%)',
             boxShadow: '0 14px 26px rgb(0 0 0 / 0.2), 0 2px 6px rgb(0 0 0 / 0.12)',
           }}
         >
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_-10%,rgb(255_255_255/0.28),transparent_50%)]" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_85%_-10%,rgb(255_255_255/0.28),transparent_50%)]" />
           <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-white/25 ring-inset" />
+          {/* The reflection lies on the card, under what is printed on it. */}
+          {enabled && config.glare > 0 ? <div ref={glareRef} aria-hidden data-demo="glare" className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0" /> : null}
           <div className="relative flex h-full flex-col justify-between" style={{ transformStyle: 'preserve-3d' }}>
             <div className="flex items-start justify-between" style={{ transform: z(34) }}>
               <span className={cn('font-semibold tracking-[0.04em]', compact ? 'text-xs' : 'text-lg')}>{'Meridian'}</span>
@@ -106,15 +111,14 @@ export default function TiltCardDemo({ config, variant, size }: DemoProps<TiltCa
               <div className={cn('font-mono tracking-[0.14em] tabular-nums', compact ? 'text-[10px]' : 'text-[17px]')}>•••• •••• •••• 4821</div>
             </div>
             <div className={cn('flex items-end justify-between uppercase', compact ? 'text-[8px]' : 'text-[11px]')} style={{ transform: z(26) }}>
-              <span className="tracking-[0.08em] opacity-90">{'Alex Morgan'}</span>
-              <span className="tracking-[0.08em] opacity-90">12 / 29</span>
+              <span className="tracking-[0.08em]">{'Alex Morgan'}</span>
+              <span className="tracking-[0.08em]">12 / 29</span>
             </div>
           </div>
-          {enabled && config.glare > 0 ? <div ref={glareRef} aria-hidden data-demo="glare" className="pointer-events-none absolute inset-0 opacity-0" /> : null}
         </div>
       </div>
       {!compact ? (
-        <div className="rounded-full bg-muted px-3 py-1 font-mono text-[11px] whitespace-pre text-muted-foreground">
+        <div className="relative rounded-full bg-muted px-3 py-1 font-mono text-[11px] whitespace-pre text-muted-foreground">
           {enabled ? <span ref={readoutRef}>{'rotateX   0.0°   rotateY   0.0°'}</span> : reduced ? t('Reduced motion: the card stays flat') : t('No tilt — the card does not react to the pointer')}
         </div>
       ) : null}

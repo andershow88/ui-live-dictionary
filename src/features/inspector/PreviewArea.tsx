@@ -157,7 +157,8 @@ export function PreviewArea({
       className={cn(
         '@container flex min-w-0 flex-col',
         fullscreen.active && 'bg-background p-4',
-        fullscreen.fallback && 'fixed inset-0 z-[70]',
+        // In the window of the desktop application the window buttons lie over the top left corner.
+        fullscreen.fallback && 'fixed inset-0 z-[70] desktop:pt-[max(1rem,var(--window-bar))]',
       )}
     >
       {mode === 'compare' ? (

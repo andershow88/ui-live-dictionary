@@ -37,3 +37,21 @@ describe('demos ask the engine for the focus', () => {
     expect(findings(/\[&?[^\]]*:focus|has-\[[^\]]*:focus|(group|peer)-\[[^\]]*:focus/)).toEqual([])
   })
 })
+
+/*
+ * The clipboard is the person's. A browser lets a page that is in front write to it without being asked, and the
+ * desktop application allows it always: a "Copy" that a script presses would replace what the person copied
+ * somewhere else, whenever a demonstration plays. A demo that copies for real does it for a person's press only.
+ */
+describe('demos leave the clipboard to the person', () => {
+  it('a demo writes to the clipboard only where it has checked that a person pressed (event.isTrusted)', () => {
+    const writes = findings(/\bclipboard\b\s*\??\.\s*write(Text)?\s*\(/)
+    expect(writes.filter((line) => !/\bisTrusted\b/.test(line))).toEqual([])
+    // The check finds what it is meant to find.
+    expect(writes.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('no demo reads the clipboard or copies through the document', () => {
+    expect(findings(/\bclipboard\b\s*\??\.\s*read(Text)?\s*\(|execCommand\s*\(/)).toEqual([])
+  })
+})

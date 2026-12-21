@@ -6,11 +6,17 @@ import { GLOSSARY } from '@/content/glossary/entries'
 import { useUi } from '@/stores/ui'
 import { Page, PageHeader } from '@/app/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { formatNumber, useT } from '@/i18n'
+import { formatDate, formatNumber, useT } from '@/i18n'
+import { desktopApp, type DesktopBuild } from '@/lib/desktop-app'
 
 export function AboutPage() {
   const t = useT()
   const setShortcutsOpen = useUi((s) => s.setShortcutsOpen)
+  const dataLink = (children: React.ReactNode) => (
+    <Link to="/settings" className="font-medium text-accent-blue-text underline decoration-current/35 underline-offset-2 hover:decoration-current">
+      {children}
+    </Link>
+  )
   return (
     <Page>
       <PageHeader
@@ -34,7 +40,11 @@ export function AboutPage() {
               'Every demonstration is a real, interactive component. Automatic playback moves a simulated pointer that dispatches genuine pointer, mouse, keyboard, wheel and input events into the demo — the same code paths you use in Manual mode. Playback speed and pause apply to the demo’s own clock and to its CSS and Web Animations.',
             )}
           </p>
-          <p>{t('Simulated events are marked as untrusted by the browser, so they never trigger the application’s keyboard shortcuts or leave the preview canvas.')}</p>
+          <p>
+            {desktopApp
+              ? t('Simulated events are marked as untrusted by the browser engine, so they never trigger the application’s keyboard shortcuts or leave the preview canvas.')
+              : t('Simulated events are marked as untrusted by the browser, so they never trigger the application’s keyboard shortcuts or leave the preview canvas.')}
+          </p>
         </Card>
         <Card title={t('Terminology')}>
           <p>{t('Names follow the most widely recognised technical term. Each entry shows how established its name is:')}</p>
@@ -49,17 +59,17 @@ export function AboutPage() {
         </Card>
         <Card title={t('Privacy & data')}>
           <p>
-            {t.rich(
-              'Everything runs locally in your browser. Favorites, collections, notes, presets and settings are stored in this browser’s local storage — there is no account, no server, no analytics and no tracking. Use <link>Settings → Data</link> to export or import your data as JSON.',
-              {
-                link: (children) => (
-                  <Link to="/settings" className="font-medium text-accent-blue-text underline decoration-current/35 underline-offset-2 hover:decoration-current">
-                    {children}
-                  </Link>
-                ),
-              },
-            )}
+            {desktopApp
+              ? t.rich(
+                  'Everything runs locally in this application. Favorites, collections, notes, presets, settings and the conversations with the assistant are stored on this computer — there is no account, no analytics and no tracking. Use <link>Settings → Data</link> to export or import your data as JSON.',
+                  { link: dataLink },
+                )
+              : t.rich(
+                  'Everything runs locally in your browser. Favorites, collections, notes, presets, settings and the conversations with the assistant are stored in this browser — there is no account, no analytics and no tracking. Use <link>Settings → Data</link> to export or import your data as JSON.',
+                  { link: dataLink },
+                )}
           </p>
+          <p>{t('The one exception is the assistant: what you send to it, and the images you attach, go to the Anthropic API to be answered. Nothing else leaves this computer.')}</p>
         </Card>
         <Card title={t('Design')}>
           <p>
@@ -74,8 +84,39 @@ export function AboutPage() {
             <KeyboardIcon /> {t('Keyboard shortcuts')}
           </Button>
         </Card>
+        {desktopApp ? <BuildCard build={desktopApp.build} /> : null}
       </div>
     </Page>
+  )
+}
+
+/**
+ * The desktop application is a copy of the library as it was when the application was built: this says how old
+ * the copy is. New patterns arrive with a new build.
+ */
+function BuildCard({ build }: { build: DesktopBuild | null }) {
+  const t = useT()
+  const built = build ? new Date(build.built) : null
+  const rows: Array<[label: string, value: string]> = []
+  if (build) rows.push([t('Version'), build.version])
+  if (built && !Number.isNaN(built.getTime())) rows.push([t('Built on'), formatDate(built, { dateStyle: 'long', timeStyle: 'short' })])
+  if (build?.commit) rows.push([t('Commit'), build.commit.endsWith('+') ? t('{commit}, with changes that were not committed', { commit: build.commit.slice(0, -1) }) : build.commit])
+  return (
+    <Card title={t('This application')}>
+      <p>{t('The desktop application contains the library as it was when the application was built. New patterns arrive with a new build.')}</p>
+      {rows.length ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" data-build>
+          {rows.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt>{label}</dt>
+              <dd className="font-medium text-foreground tabular">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p>{t('Nothing is known about this build.')}</p>
+      )}
+    </Card>
   )
 }
 

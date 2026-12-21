@@ -16,6 +16,7 @@ Contents:
 [Application shell](#application-shell) ·
 [Languages](#languages) ·
 [Assistant](#assistant) ·
+[Desktop application](#desktop-application) ·
 [Secrets](#secrets) ·
 [Testing](#testing) ·
 [How to…](#how-to) ·
@@ -29,7 +30,8 @@ UI Live Dictionary is a single-page application (React 19, TypeScript, Vite). Ev
 assistant runs in the browser alone: the build output in `dist/` is static and can be served by any static
 file host. The assistant additionally needs a small local server part, which the dev and preview servers
 provide (see [Assistant](#assistant)); on a static host its page says that it is not available, and the rest
-works as before. The application consists of:
+works as before. The same build also runs as a desktop application for macOS, which brings that server part
+with it (see [Desktop application](#desktop-application)). The application consists of:
 
 - an **application shell** (`src/app`) with sidebar, top bar (breadcrumbs, theme toggle), routing and
   global shortcuts,
@@ -39,7 +41,8 @@ works as before. The application consists of:
 - **stores** (`src/stores`) for settings and personal data, persisted to `localStorage`,
 - **content** (`src/content/glossary`) for the glossary,
 - **languages** (`src/i18n`): English in the code, German as a translation that is loaded on demand,
-- the **assistant** (`src/features/assistant`) and its local server part (`server/assistant`).
+- the **assistant** (`src/features/assistant`) and its local server part (`server/assistant`),
+- the **desktop application** (`desktop/`): the window, the menu bar and everything else around the same build.
 
 Routes (`src/app/router.tsx`):
 
@@ -402,11 +405,72 @@ Rules:
   ids are de-duplicated.
 - If stored JSON cannot be parsed, the raw value is copied to a `…:backup-<timestamp>` key and the store
   starts from defaults. The app never fails to start because of stored data.
+- Two things a page would fail on are checked wherever data comes from storage or from a file, with the
+  helpers of `src/lib/storage.ts`. A *time* is a number a date can hold (`isTime`, `asTime`: at most 8.64e15
+  milliseconds either way; formatting any other number throws). A *key* is never a name that every object has
+  already (`isOwnKey`, `entriesOf`: not `constructor`, not `__proto__`), and a record is asked for a key of its
+  own (`ownValue`, `Object.hasOwn`) instead of with `record[key]` or `in` wherever the key comes from a file,
+  from storage or from the address bar (`/assistant/constructor` is no conversation). `formatDate` and
+  `formatTime` show a dash for a value that is no moment in time instead of throwing.
 - Library filters and the search query live in the URL (`src/stores/filters.ts`), not in storage, so
   views are shareable.
-- Settings → Data exports favourites, collections, notes or a full backup as JSON
-  (`{ kind, version, exportedAt, … }`) and imports them by **merging** (`mergeImport` never overwrites
-  existing data). Reset clears everything after confirmation.
+- Settings → Data exports favourites, collections, notes or a complete backup as JSON
+  (`{ kind, version, exportedAt, … }`, code in `src/features/settings/backup.ts`). Reset clears everything
+  after confirmation.
+
+### The complete backup
+
+It exists so that everything can be moved to another browser or to the desktop app, which shows the application
+at another address and therefore starts with empty storage.
+
+| Version | Holds |
+|---|---|
+| 1 | `data`: favourites, collections, notes, statuses, learning progress, presets, saved filters |
+| 2 | version 1, plus the optional parts `settings` (the settings store), `assistant.preferences` (the assistant's preferences) and `assistant.conversations` (whole conversations as `types.ts` defines them, images included) |
+
+It does not hold recently viewed, view counts, an API key (the browser never has one) or the usage statistics (the
+local server keeps them outside the browser). A file of version 1 imports as before; a file of a newer version is
+refused with a message.
+
+- Import checks the whole file before it changes anything (`prepareImport`). Settings and preferences go through the
+  stores' own `sanitizeSettings` and `sanitize`. Conversations are checked structurally (messages, items, parts,
+  images): the id against `CONVERSATION_ID_PATTERN`, every time as a moment a date can hold, every image against
+  `LIMITS` (PNG, JPEG, WebP or GIF; at most `LIMITS.imageBytes` each), every source of an answer as an address of
+  the web (`isWebAddress`, because a source is shown as a link). An id or the key of an image is never a name that
+  every object has already, and a message refers only to an image the conversation holds itself. One conversation
+  that does not hold refuses the whole file, with its number and the field. The confirmation dialog lists what the
+  file holds.
+- A backup the application wrote is one it reads. The import therefore has one limit, the size of the file
+  (`BACKUP_LIMITS.fileBytes`, 100 MiB), and counts nothing else: not the conversations, and not the messages or
+  the pictures of a conversation. The application caps none of them itself (a request that is refused for its
+  size leaves its message and its pictures in the stored conversation), so a count here would refuse a file the
+  application had written. For the same reason what the import demands of a conversation is demanded where a
+  conversation is made: the runner takes only an address of the web as a source (`sourcesOf` and `webSearch` in
+  `runner.ts`). `backup.test.ts` reads back a conversation in every state the application stores.
+- Export asks the import (`importRefusal(backup, bytes)`: the size of the file, then `prepareImport`). The file
+  is written all the same. If the import would refuse it, the page says so in the import's own words, and for a
+  file that is too large it says what helps (delete conversations, export again). A backup over 100 MiB cannot
+  be imported; the limit is one of the import, not of what can be stored.
+- A notice about the safety of data (a backup that is incomplete, one that cannot be imported, conversations
+  that were not stored) stays until it is closed (`lasting()` in `SettingsPage.tsx`); the others go by themselves.
+- What a file says about a conversation is taken as it stands: its instructions (`system`) and its tools are part of
+  an append-only history, and an older conversation rightly has older ones, so the application cannot tell them from
+  its own. The tools are checked for their form only (a list of definitions with a name); what a tool may be is
+  decided where a request is sent (the endpoints check every tool of every request). This is the boundary of what
+  an import can promise, and the dialog says so when a file holds conversations: import only a backup you exported
+  yourself.
+- Conversations are stored first (`importConversations` in the assistant store): it is the one step that works with
+  the device and takes time, and if it fails nothing else has been changed. When the id exists, the conversation
+  with the later `updated` time wins (a tie keeps the one on the device, and so does a conversation whose turn is
+  running); nothing inside a conversation is edited, so the append-only history stays intact. Then library data is
+  merged as before (`mergeImport`; it also merges learning progress and saved filters, existing entries win), and
+  settings and assistant preferences are replaced by the file's; the language changes through `changeLanguage`.
+  The result reports how many conversations were added and kept, and whether the device stored them
+  (`stored: false`: they are there for this session only, and the page says so).
+- Export tells when it is short. If the database of the conversations cannot be read, the session goes on in
+  memory (`createConversationStore`), and a list of "all conversations" is then a list of this session's only:
+  `collectBackup()` returns `incomplete: true` (`failed()` of the store), the file is still written, and the page
+  says that the backup is incomplete.
 
 ## Design tokens
 
@@ -647,6 +711,217 @@ Rules the page follows:
   its colour wherever it appears; colours come from the chart tokens, text stays in the colours of text.
 - **The budget compares.** It is drawn into the running total of the current month and never stops a request.
 
+## Desktop application
+
+`npm run app:build` turns the application into a Mac application: one window that shows the ordinary build
+(`dist/`), with the assistant's endpoints running inside it. It is built with Electron, for this Mac (Apple
+Silicon), signed locally, and updated by building it again. Nothing in `src/` is written twice: the page in
+the window is the page a browser gets, and the few places where the two differ ask `desktopApp`
+(`src/lib/desktop-app.ts`), which is `null` in a browser.
+
+```
+ window (the build in dist/)                    main process (desktop/, bundled into dist-desktop/main.cjs)
+ ───────────────────────────                    ──────────────────────────────────────────────────────────
+ ui-live-dictionary://app/patterns/tooltip  ──▶ protocol.ts   the application's own protocol
+                                                 serve.ts        a file, a page, or an endpoint?
+                                                 static.ts       files of dist/, the page with its policy
+ fetch('/api/assistant/…')                  ──▶ bridge.ts     hands the request to server/assistant ──▶ Anthropic API
+                                                 context.ts      key file, requests folder, "already there?"
+ window.uldDesktop (preload.ts)             ──▶ ipc.ts        appearance, the two settings of the application
+        ◀── commands of the menu bar ────────    menu.ts · labels.ts · context-menu.ts
+                                                 security.ts     what the window may do
+                                                 downloads.ts    saving a file the page hands over
+                                                 leave.ts        the end: what is open is noted first
+                                                 window-state.ts where the window was, language and theme
+                                                 look.ts         dialogs and menus in the theme of the application
+```
+
+**One address.** The window loads `ui-live-dictionary://app/…`, a protocol that exists inside the application
+only (`protocol.ts` registers it as a standard, secure scheme with fetch and streaming). The address never
+changes, which is what keeps `localStorage` and IndexedDB across restarts and new builds. A request for a page
+gets `index.html` and the router shows the route; a script, a font or data that is missing is a 404, never the
+page (`static.ts`, `serve.ts`). The same address opens the application from outside: the share link the
+inspector copies is `ui-live-dictionary://app/patterns/<slug>…`, the package claims the scheme, and
+`routeOfLink` (`origin.ts`) reads the route of such a link (never an endpoint, never another host).
+
+**No server, no port.** The assistant's endpoints are the code of `server/assistant`, unchanged. They are
+written against the few parts of a request and an answer they use (`AssistantRequest`, `AssistantResponse` in
+`guard.ts`); Node's HTTP objects have them, and so has `bridge.ts`, which turns a request of the protocol into
+one and streams the answer back while it is written. `context.ts` answers what a project folder settles for
+the dev server: the shared key file is the one chosen in the settings (instead of `ASSISTANT_ENV_FILE`),
+pattern requests go into the chosen project folder or into the application's data folder, and "the library
+already has this pattern" is answered by the list of patterns the application was built with
+(`dist-desktop/patterns.json`) and, when a project folder is chosen, by that folder too. The key file, the
+usage ledger and `desktop.json` (the two chosen places, no secret) share the user's configuration folder with
+the dev server, so both count into one ledger. The endpoints' test suite
+(`server/assistant/endpoints.suite.ts`) runs over both ways of delivery.
+
+**When nobody waits any more.** On a web server a request that is given up closes its connection, and the
+endpoints stop the request to the API (`close`). A protocol of this kind has no connection to close. Measured
+with Electron 45: once an answer has begun, cancelling it reaches the handler (the stream of the answer is
+cancelled); but while the handler has not answered yet (the assistant is still waiting for the first event of
+the API), it is never told that the page gave the request up, not through the request's signal and not when
+the window is destroyed, and the request to the API would run on and be paid for. So the page says it itself:
+
+- `openChat` (`src/features/assistant/chat.ts`) names each chat request (`x-assistant-request`, a random id)
+  and, when its signal aborts before the answer has begun, sends that name over the bridge
+  (`desktopApp.requestGivenUp`, the one-way message `uld:assistant:given-up`, checked in `ipc.ts` like every
+  other message).
+- `serve.ts` keeps the answers that are still open by that name (`openAnswers()`): `hangUp(name)` ends one,
+  `hangUp()` ends all of them, and a name that arrives before its request is remembered for a moment. The
+  bridge (`passToAssistant`) turns a hang-up into what the endpoints know: the response is `destroyed` and
+  emits `close`.
+- `main.ts` hangs up everything when the window is closed, when its page stopped working and when the
+  application quits, and what the page before had asked when the window is loaded again.
+- The end of the application is `leave.ts`: the first request to quit is held up until what was open has its
+  note in the usage ledger (three seconds at most), and so is every further one in the meantime (a second ⌘Q),
+  because one that went through would take the process away while the note is written. Then the application
+  asks itself to quit once more, and that time it does.
+
+The chat endpoint (`chat()` in `handler.ts`) draws the line at the moment the request leaves for the API. A
+request that is given up before that, while it is read or while the key is looked up, is not sent and not
+counted: nothing was asked of the model, so there is nothing to stop and no cost that could be unknown. It
+asks `destroyed` at both moments, because a `close` that has happened is not repeated for a listener that
+comes later. From then on the request is on its way: giving it up stops it, and it is counted like any stopped
+request (`outcome: 'stopped'`, nothing known about its tokens). `server/assistant/unsent.test.ts` holds both
+sides of that line against a stand-in for the SDK. `globalThis.__uldTest.waiting()` tells a test how many
+answers are open.
+
+**Who may call** has a second form (`assertDesktopApplication`): the request must be for the application's
+host and carry the application's header, and where the browser engine names an origin or a site it must be the
+application's own. Measured with Electron 45 on a protocol of this kind: its handler gets neither `Host`,
+`Origin` nor `Sec-Fetch-*` for any request, also not for one of the application's own page (which is why the
+bridge names the host, and why `serve.ts` falls back to `Accept` to tell a page from a file); and a page of
+another origin cannot send the application's header, because the preflight for it fails before the handler is
+asked. So the promise rests on that header, on the protocol being unreachable for any other program or
+website, and on the window showing nothing but the application.
+
+**What the window may do** (`security.ts`, `static.ts`, the window's options in `main.ts`):
+
+- The page runs sandboxed, without Node, with context isolation. All it knows of the application around it is
+  `window.uldDesktop` (`preload.ts`): its build, its appearance to report, the commands of the menu bar to
+  receive, and the settings below. Each message is checked where it arrives (`ipc.ts`): it must come from the
+  top page of the application's own window, showing the application's own address, and what it carries is
+  parsed. The window never names a path and never gets the key.
+- The window never leaves the application. A link to the web or to mail opens in the person's browser or mail
+  program (`https:`, `http:`, `mailto:` and nothing else); a page of the application that is asked for in a
+  new window (a ⌘-click) is shown in the one window; a file dropped on the window is not opened; no second
+  window, no embedded content.
+- A page is granted nothing a website could ask for, with two exceptions for the application's own buttons:
+  writing to the clipboard, and filling the screen (the full-screen view of a demonstration).
+- It reaches no network: the content security policy of the page allows the application's own address only,
+  and the session cancels every request to `http`, `https`, `ws`, `wss`, `ftp` and `file` addresses whatever a
+  page says. The one connection of the application, to the Anthropic API, is made by the main process.
+- A file the page saves (a backup, the statistics as CSV) arrives as a download of a `blob:` address of the
+  application; `downloads.ts` writes it to a folder of the application's own data (`saving/`) and then asks
+  where it should go. Anything else that tries to download is cancelled, a download that breaks off is reported,
+  and what a run that ended in the middle left in that folder is removed at the next start. The name that is
+  suggested is only a name (`safeFileName`): no folder, nothing that cannot be seen (control characters, and the
+  characters that turn the direction of a text around and could show another ending than the file has), never
+  hidden, and at most 200 bytes, cut before its ending and never inside a character.
+- A page of the application is always `index.html` with its policy. No other file is served as a page: a
+  request for `/Index.html` or any `.html` file gets the page like every route does (`static.ts`), so nothing
+  in `dist/` can be shown without the content security policy. A picture in SVG format is served with a policy
+  of its own that runs nothing in it.
+- What a request over the bridge answers when it fails names no path: the real error goes to the log of the
+  main process, the window gets one fixed sentence (`FAILED` in `ipc.ts`).
+
+**Mac integration.**
+
+- *Title bar.* The window has no title bar of its own (`titleBarStyle: 'hidden'`); the window buttons sit in
+  the head of the sidebar. `src/main.tsx` sets `data-desktop="mac"` on `<html>`, and the section "Desktop
+  application" of `src/index.css` does the rest: `--window-bar` (the height of the top bar) and
+  `--window-controls-width` (96 px), a strip at the top of the sidebar, room for the buttons in the top bar
+  when the sidebar is collapsed or absent, and what can be dragged (`data-window-drag`; controls and anything
+  under an open dialog are not). While the window fills the screen (`data-window-fullscreen`) the buttons are
+  hidden and the layout is the one of the browser. In a browser none of these attributes exist and no rule
+  applies. Use the `desktop:` variant for a class that is meant for the application only.
+- *Menu bar.* `menu.ts` builds it from `labels.ts` (English and German). It follows the language of the
+  application: the page reports its language and its theme (`DesktopIntegration.tsx`), and the menu is rebuilt.
+  Its items are what the system does for every application, or a way into the page: a destination, back and
+  forward, zoom, find on this page, the keyboard shortcuts. A command reaches the page as a `DesktopCommand`
+  (`uld:command`). The application's own shortcuts ⌘K and ⌘B have no key in the menu bar, because the menu
+  would take the key before the page hears of it.
+- *Find on this page* (`src/features/find/`) replaces what a browser brings: it collects the matches as ranges
+  (what a person can read; see the limits documented in `search.ts`), colours them with the CSS Custom
+  Highlight API and follows the page while the bar is open. It is mounted only in the desktop application.
+  What the shell shows for a moment only is left out (`data-find-ignore`: the bar itself, every tooltip, the
+  notices), so the count does not change while nothing on the page did. Only a new query and a step scroll the
+  page; a change the page makes on its own (an answer that is being written) is counted and never moves it.
+- *Context menu.* `context-menu.ts` offers what people expect in a text field, for a selection and for a link
+  to the web, and nothing where there is nothing to offer.
+- *Light and dark.* The colour behind the page follows the theme the page reports, so the window never
+  flashes white. Menus and dialogs of the system are shown in the theme of the application for as long as they
+  are open (`look.ts`). The look is not kept forced: Electron has one switch for it
+  (`nativeTheme.themeSource`), and what it forces the page also sees as the system's preference, from which
+  the application resolves its "System" theme.
+- *Window.* `window-state.ts` remembers where the window was and how large (it comes back there if enough of
+  it is on a display that still exists), and the language and theme, so that the menu bar and the background
+  are right before the page has loaded. One window, one instance: a second start shows the first. A window
+  whose page stopped working is loaded again; if that happens twice within half a minute the person is told
+  instead. A start that fails ends the application with a message: it never runs on without a window, and no
+  window is opened any more once the application is quitting. A command of the menu bar for a page that is
+  still loading waits for it (`main.ts`, and once more in `preload.ts` for a page that does not listen yet).
+- *About.* The About page shows version, build time and commit (`dist-desktop/build.json`), because the
+  application contains the library as it was when it was built.
+
+**The two settings of the application** (Settings → AI assistant, `DesktopSettings.tsx`, `settings.ts`,
+`config.ts`): the *shared key file* (a dotenv file with `ANTHROPIC_API_KEY` that other tools use too; only its
+place is remembered, the key is read from it for each request) and the *project folder* (the working copy of
+the library; pattern requests are written into its `pattern-requests/`, where Claude Code finds them). Both
+are chosen with a dialog of the system, checked in the main process (the file must hold a key, the folder must
+be the project), and shown to the page with the home folder shortened to `~`. A key saved in the settings
+works as in the browser.
+
+**Build and package** (`scripts/`):
+
+| Command | Does |
+|---|---|
+| `npm run app:compile` | `build-desktop.mjs`: bundles `desktop/main.ts` and `desktop/preload.ts` into `dist-desktop/` (CommonJS, everything inlined except Electron), and writes `patterns.json` and `build.json` |
+| `npm run app:dev` | builds and starts the application from the project folder. It has a profile of its own ("UI Live Dictionary (Development)": favourites, settings, conversations), and it shares the configuration folder with the installed application and the dev server: the key file, the statistics and the two settings of the application |
+| `npm run app:build` | `package-desktop.mjs`: `release/mac-arm64/UI Live Dictionary.app` and a `.dmg`, signed locally |
+| `npm run app:check` | `check-release.mjs`: checks that package (see [Testing](#testing)) |
+| `npm run app:test` · `npm run app:test:packaged` | the application's end-to-end tests, from the project folder or against the packaged variant for tests |
+| `npm run app:icon -- <a\|b\|c>` | `build-icon.mjs`: builds `desktop/resources/icon.icns` from one of the drawings next to it |
+
+The package holds `dist/`, `dist-desktop/` and `package.json` in one archive, and no `node_modules`. Its
+switches (Electron fuses) are set so that it cannot be used as Node (`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`),
+no debugger attaches (`--inspect`), it runs its own archive and nothing else, and it checks that the archive is
+unchanged. The installed application is not driven from outside either: asked for a debugging port
+(`--remote-debugging-port`, `--remote-debugging-pipe`, `--remote-debugging-address`), it drops the switch and
+ends at once with a message instead of starting (`mayBeDriven` and `DRIVING_SWITCHES` in `security.ts`, the
+first lines of `main.ts`). Because the automated tests
+need a debugger, there is a second package for them (`--test`): the same application with that one switch the
+other way, under a name and an identifier of its own, claiming no links, and starting only with a home of its
+own (`desktop/test-entry.cjs`).
+
+The description of the application (`Info.plist`) claims only what the application uses. An Electron
+application says by default that it may ask for the camera, the microphone, audio capture and Bluetooth, and
+claims exceptions from the system's rules for connections; the packaging script removes all of these before
+the application is signed. No file for automatic updates is written beside the disk image.
+
+The signature is a local one ("ad hoc"): the application runs on the Mac that built it, without an Apple
+account. It is not signed for distribution and not notarised.
+
+**Tests never touch a person's data.** With `ULD_TEST_HOME=<folder>` (`test-home.ts`) the application takes
+that folder as its home: the configuration folder with the key file and the ledger, its profile and its
+downloads live there, and every `ANTHROPIC_*` variable of the environment is dropped. The folder must be one
+of a test's own: an absolute path to a folder that exists, and neither the home folder of the person who uses
+the computer nor a folder that holds it (`refusedTestHome`; otherwise the application ends with a message).
+Its window then opens without taking the keyboard and all but a corner of it beyond the edge of the screen
+(`ULD_TEST_WINDOW=onscreen` keeps it in view, `ULD_TEST_FOREGROUND=1` makes it an ordinary window). What the
+application would do outside its window is recorded instead of done (`test-hooks.ts`, `globalThis.__uldTest`
+in the main process): opened links, shown folders, saved files, context menus and messages; the answers of
+the file dialogs come from there too. `ASSISTANT_MOCK=1` selects the scripted assistant, as on the preview
+server. The tests' own start (`tests/app/fixtures.ts`) hands the application no `ANTHROPIC_*`, `ASSISTANT_*`
+or `ULD_*` variable but the ones it sets.
+
+One start has no home of a test, because it has to be the application as people start it: the release check
+asks the installed application for a debugging port, which it must refuse. Its `HOME` and its profile are
+temporary folders all the same, and the check compares the person's configuration folder with what it was
+before (names, sizes and times; nothing in it is opened) and makes sure that no profile of the installed
+application appeared.
+
 ## Secrets
 
 Nothing secret belongs in the repository. `.gitignore` excludes `.env`, `.env.*` (except `.env.example`),
@@ -661,20 +936,58 @@ working copy: `git config core.hooksPath .githooks`.
 | Layer | Location | Notes |
 |---|---|---|
 | Unit / integration | `src/**/*.test.ts(x)` | Vitest + jsdom. `src/tests/setup.ts` provides jsdom stubs for layout and animation APIs. |
-| Server | `server/**/*.test.ts` | Vitest in Node (`// @vitest-environment node`): the guard, request files, the usage ledger and the endpoints on a real local server, with temporary folders, without a key and without the API. |
+| Server | `server/**/*.test.ts` | Vitest in Node (`// @vitest-environment node`): the guard, request files, the usage ledger and the endpoints on a real local server, with temporary folders, without a key and without the API. Every folder the endpoints read or write is named in the context a test builds (`configDirectory`, `ledger`, `requestsDirectory`), so a test cannot reach the user's configuration folder whatever the home folder of its process is. The home folder is set only for how paths are shown (`~/…`), which is why the tests run with one process per file (`pool: 'forks'`). |
+| Desktop application | `desktop/**/*.test.ts` | Vitest in Node: the modules of the main process that decide something (what the protocol answers, the bridge, the two settings, downloads, menu bar, context menu and labels, window state, the rules of the window, the look of system parts, links that open the application), and the endpoints' suite once more through the bridge. Electron is replaced where a module needs it. `main.ts`, `preload.ts` and `protocol.ts` only connect these modules to Electron; the end-to-end tests of the application run them. |
 | Languages | `src/i18n/*.test.ts(x)` | Every text has a German translation; every pattern's German files match its English ones (see [I18N.md](I18N.md#checks)). |
 | Pattern contract | `src/tests/pattern-contract.tsx` | `describePatternContract(slug)` — run for every pattern by the registry test and by generated pattern tests. Mounts each demo in strict mode (as the development server does): it must not take the focus, and must show the same text as without strict mode. Use `renderDemo(slug, options)` for behaviour tests. |
-| Demo conventions | `src/registry/focus-conventions.test.ts` | Reads the source of every demo: none asks the browser for the focus directly (`document.activeElement`, `matches(':focus-visible')`, a focus selector written by hand). |
+| Demo conventions | `src/registry/focus-conventions.test.ts` | Reads the source of every demo: none asks the browser for the focus directly (`document.activeElement`, `matches(':focus-visible')`, a focus selector written by hand), and none writes to the clipboard except for a press of the person (`event.isTrusted`), reads it or copies through the document. |
 | End-to-end | `tests/e2e/*.spec.ts` | Playwright, Chromium and WebKit, against the production build (`playwright.config.ts` builds and serves on port 5399, with `ASSISTANT_MOCK=1`). |
+| End-to-end, desktop | `tests/app/*.spec.ts` | Playwright drives the application itself (`playwright.app.config.ts`, `npm run app:test`), each test with a home of its own and the scripted assistant. `npm run app:test:packaged` runs the same tests against the packaged variant for tests. |
+| The package | `scripts/check-release.mjs` | `npm run app:check`, after `npm run app:build`. It first tries its searches on files made for it (a search that finds nothing proves nothing otherwise), then checks what the packaged application says it is (name, identifier, links, no claim it does not use), its signature and switches, what is in it file by file (the two builds of this working copy and nothing else; no key, no home path, nobody's name, in the package, the whole application and the disk image), every link in it (each leads to something inside the application; the one link of the disk image that leaves it is the one to the Applications folder), that it starts with a temporary home and works (114 patterns, the scripted assistant, nothing reached outside, a demonstration plays), that the switches hold (`--inspect`, `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, and no start with a debugging port), and at the end that the configuration folder of the person who ran the check is as it was and that the check made no profile of the installed application. |
+
+An audit sees only what is on the screen. axe decides the colour contrast and the size of a target only for what
+is visible, and the pages scroll inside the shell (`main`), so an audit of a page as it loads covers the first
+screen and says nothing about the rest. Every audit therefore calls `unfold` (`tests/e2e/helpers.ts`) first: it
+makes the window as tall as the page, lets an area with a height of its own (a code block, the list of the
+command palette) show all it holds, waits for what is mounted only near the window and until nothing fades or
+changes colour any more (`settled`), and puts everything back afterwards. The application's own audits
+(`tests/app/a11y.spec.ts`) do the same after giving the window a size Playwright knows. What a page shows only for a
+while is audited in that state and held there: a demonstration is
+paused while its notice is up, a menu is audited with the keyboard on its item, a dialog while it is open. A
+status colour that is used as text has a text tone of its own for the same reason (`DESIGN_SYSTEM.md`,
+Accessibility adjustments).
+
+Inside a stage axe needs more help, because the layer of the simulated pointer covers everything and the canvas has
+a pattern: a text with either behind or over it is *undecided*, which fails nothing. `auditStages` (`a11y.spec.ts`)
+takes both away and lets axe decide the contrast of every demonstration. What axe never decides is measured from
+pixels in `contrast.spec.ts`: text on a picture or a gradient, behind a faded ancestor, a placeholder. It takes one
+picture of the stage with its texts and one with the texts transparent; where they differ there is a glyph, and the
+second picture shows what lies behind it. `src/styles/colour-classes.test.ts` fails on a class whose colour the theme
+does not have: Tailwind writes no rule for it and says nothing. The tests look at a demonstration at rest (and at the
+Tilt Card under the pointer). What it shows while it plays was measured the same way once, every 600 ms in both
+themes (`DESIGN_SYSTEM.md`), and is not part of the tests.
 
 End-to-end suites: `patterns` (every demo: automatic playback, pause/resume, finish, reset, manual mode;
-speed, loop, configuration, reduced motion, scroll-driven animations at 2×), `cards` (hover previews),
+speed, loop, configuration, reduced motion, scroll-driven animations at 2×; every demonstration played in the widest
+stage, 1132 px, with every press landing — Chromium only), `layout` (every demonstration, both sides of its
+comparison, drawn at 20 stage sizes from 482 × 400 to 1132 × 560 px in both languages and looked at by
+`inspectStages` (`layout.ts`): a control or a text cut off or covered, two texts on each other, an area that scrolls
+sideways, a part that must show whole; what a demonstration shows on purpose is listed with its reason —
+Chromium only), `cards` (hover previews),
 `library` (search, filters, shortcuts, palette, Quick Look), `shell` (theme toggle and circular reveal,
 sidebar groups and rail menu, breadcrumbs, contrast checker), `compare` (side-by-side sizes, focus isolation, and
 both sides of every comparison playing at their narrowest with every press landing — Chromium only), `persistence`,
 `journey` (the complete user journey), `a11y` (axe audits
-of every page and every demo in both themes, dialogs, focus), `responsive` (320–2560 px),
+of every page, every tab of the documentation, every tool of the Motion Lab and every demo in both themes; the
+notice of a playing demonstration and Quick Look, both held still; the step mode; dialogs; focus), `contrast` (the
+texts inside every stage measured from pixels, both themes, Chromium only),
+`responsive` (320–2560 px),
 `performance` (no frame loops while idle, cleanup after playback and navigation, off-screen pausing),
+`backup` (settings, preferences and conversations with their pictures through a backup and a delete; files that
+are refused before anything changes), `clipboard` (a Copy that the script of a demonstration presses shows the
+copy and writes nothing, the person's own press copies; what the page would write is recorded, never written),
+`find` (find on this page, with a stand-in for the desktop application: counting, stepping, what is not
+searched, tooltips and notices left out, no scrolling for a change the page made on its own, axe),
 `assistant` (the whole assistant against the scripted server; it skips itself when the server is not in test
 mode, so it can never run against a real key), `statistics` (the statistics page with a ledger of its own per
 test and a pinned clock and time zone: the ways in, key figures and charts, the readout under the pointer and
@@ -698,7 +1011,7 @@ failing without an error of the page).
 
 The scripted server (`server/assistant/mock.ts`) answers in the wire format of the Messages API and rejects
 requests the API would reject for their structure. A keyword in the message chooses the script
-(`mock:search`, `mock:propose`, `mock:web`, `mock:error`, …; the file lists them); any other message is
+(`mock:search`, `mock:propose`, `mock:web`, `mock:error`, `mock:wait` for an answer that does not begin, …; the file lists them); any other message is
 answered with what arrived: model, thinking mode, web search and its limit, and the context note.
 
 ---

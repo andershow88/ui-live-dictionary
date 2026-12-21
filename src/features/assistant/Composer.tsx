@@ -319,7 +319,7 @@ export const Composer = forwardRef<
               aria-disabled={empty || !!cannotSend}
               className={cn(
                 'flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,transform,opacity] duration-(--duration-hover) active:scale-95',
-                empty || cannotSend ? 'bg-secondary text-muted-foreground' : 'bg-accent-blue text-white hover:bg-accent-blue/90',
+                empty || cannotSend ? 'bg-secondary text-muted-foreground' : 'bg-accent-blue-solid text-white hover:bg-accent-blue-solid-hover',
               )}
               aria-label={t('Send')}
               data-send

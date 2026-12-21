@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { seedSettings } from './helpers.ts'
+import { seedSettings, unfold } from './helpers.ts'
 
 /**
  * Assistant → Statistics, end to end, against the scripted server (`ASSISTANT_MOCK=1`, set for the preview
@@ -126,10 +126,17 @@ async function expectInside(readout: Locator, chart: Locator) {
   expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width + 0.5)
 }
 
-const audit = async (page: Page) =>
-  (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map(
-    (v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`,
-  )
+/** The whole page, not only its first screen: axe leaves out what a scrolling area hides (`unfold`). */
+const audit = async (page: Page) => {
+  const fold = await unfold(page)
+  try {
+    return (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map(
+      (v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`,
+    )
+  } finally {
+    await fold()
+  }
+}
 
 test.describe('statistics: ways in', () => {
   test('is a sub-item of the assistant in the sidebar, and only one of the two is the current page', async ({ page }, info) => {

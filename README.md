@@ -35,6 +35,8 @@ threshold, chunking) as interactive experiments.
 - **Shell**: a sidebar with collapsible main categories, breadcrumbs, and one theme toggle (Light → Dark →
   System) that reveals the new theme as a circle growing from the button. Command palette (⌘K / Ctrl+K),
   keyboard shortcuts (press `?`), reduced-motion support, data export/import. No account, no tracking.
+- **Desktop application**: the same application as a Mac app with its own window, menu bar and built-in
+  assistant (see [Desktop application](#desktop-application-macos)).
 
 ## Technology stack
 
@@ -46,7 +48,8 @@ threshold, chunking) as interactive experiments.
 | Routing / state | react-router 8, zustand 5 with versioned, sanitised `localStorage` persistence |
 | Languages | English in the code, German as translation files next to it; no library (`src/i18n`) |
 | Assistant | `@anthropic-ai/sdk` in a local server part (a Vite plugin), react-markdown with remark-gfm for answers, IndexedDB for conversations |
-| Tests | Vitest + Testing Library (jsdom), Playwright (Chromium + WebKit) with axe-core |
+| Desktop application | Electron 45, packaged with electron-builder for macOS on Apple Silicon |
+| Tests | Vitest + Testing Library (jsdom), Playwright (Chromium + WebKit, and the desktop application itself) with axe-core |
 | Lint | oxlint |
 
 ## Requirements
@@ -54,6 +57,7 @@ threshold, chunking) as interactive experiments.
 - Node.js **22.13 or newer** (see `engines` in `package.json`)
 - npm (the repository uses `package-lock.json`)
 - For end-to-end tests only: Playwright's browsers — `npx playwright install chromium webkit`
+- For the desktop application only: a Mac with Apple Silicon
 
 ## Getting started
 
@@ -74,11 +78,16 @@ Everything except the assistant works right away. For the assistant see [Assista
 | `npm run build` | Type-checks the project (`tsc -b`) and builds the production bundle into `dist/`. |
 | `npm run preview` | Serves the production build from `dist/` (port 5318). Run `npm run build` first. |
 | `npm run typecheck` | TypeScript only, no output. |
-| `npm run lint` | oxlint over `src`, `server`, `scripts` and `tests`. |
+| `npm run lint` | oxlint over `src`, `server`, `desktop`, `scripts` and `tests`. |
 | `npm test` | Unit and integration tests (Vitest, single run). `npm run test:watch` for watch mode. |
 | `npm run test:e2e` | End-to-end tests (Playwright). Builds the app and serves it on port 5399 first, with the assistant in test mode (no API calls). |
 | `npm run pattern:create -- "Name"` | Scaffolds a new pattern in both languages (see [Adding a pattern](#adding-a-pattern)). |
 | `npm run check:secrets` | Scans every file git tracks or would add for keys, tokens, private paths and files that must not be committed. |
+| `npm run app:build` | Builds the desktop application: `release/mac-arm64/UI Live Dictionary.app` and a disk image (`.dmg`) next to it. |
+| `npm run app:check` | Checks that package: what it says it is, its signature, what is in it (no key, no private path), that it starts and works. |
+| `npm run app:dev` | Builds and starts the desktop application from the project folder, with a profile of its own (the key, the statistics and the two settings of the application are shared with the installed one). |
+| `npm run app:test` | End-to-end tests of the desktop application (Playwright), each with a home folder of its own and the assistant in test mode. `npm run app:test:packaged` runs them against a packaged variant. |
+| `npm run app:icon -- <a\|b\|c>` | Rebuilds the application icon from one of the drawings in `desktop/resources/`. |
 
 During development, `/__harness/<slug>` renders one demo in isolation (stage and card size, with play,
 reset and manual controls). The harness only exists in the development build.
@@ -105,10 +114,16 @@ src/
 ├── stores/              zustand stores: settings, library (favourites, collections, notes, presets…), filters, UI
 ├── styles/tokens.css    design tokens (light and dark)
 └── tests/               test setup and the shared pattern contract test
-server/assistant/            the assistant's local server part (a Vite plugin for the dev and preview servers)
+server/assistant/            the assistant's local server part (a Vite plugin for the dev and preview servers,
+                             and the same code inside the desktop application)
+desktop/                     the desktop application around the build: window, menu bar, its own protocol,
+                             the rules of the window, and resources/ with the icon
 scripts/create-pattern.mjs   the pattern generator
 scripts/check-secrets.mjs    the check for secrets (also the pre-commit hook in .githooks/)
-tests/e2e/                   Playwright suites
+scripts/build-desktop.mjs    bundles desktop/ into dist-desktop/ · package-desktop.mjs packages the application
+                             into release/ · check-release.mjs checks the package · build-icon.mjs builds the icon
+tests/e2e/                   Playwright suites (browser)
+tests/app/                   Playwright suites (desktop application)
 docs/                        developer documentation
 pattern-requests/            patterns noted through the assistant, one file each (created on first use)
 ```
@@ -145,9 +160,10 @@ The full developer documentation is in **[docs/ARCHITECTURE.md](docs/ARCHITECTUR
 
 ## Assistant
 
-The assistant needs two things: the dev or preview server (`npm run dev`, `npm run preview`), which carries
-its local server part, and an Anthropic API key. A build served from a static host has neither; the page
-then says that the assistant is not available.
+The assistant needs two things: something that carries its local server part, which is the dev or preview
+server (`npm run dev`, `npm run preview`) or the [desktop application](#desktop-application-macos), and an
+Anthropic API key. A build served from a static host has neither; the page then says that the assistant is not
+available.
 
 The key is looked for in this order:
 
@@ -179,6 +195,44 @@ Conversations and their pictures stay in your browser. A pattern you confirm is 
 `pattern-requests/<slug>.md` with a prompt for Claude Code that builds it; the application itself never
 generates pattern code.
 
+## Desktop application (macOS)
+
+The same application as a Mac app: one window, a menu bar in the language of the application, and the
+assistant built in, so there is no server to start.
+
+```bash
+npm run app:build      # release/mac-arm64/UI Live Dictionary.app, and a disk image next to it
+npm run app:check      # optional: checks the package and starts it once, away from your data
+```
+
+Copy `UI Live Dictionary.app` into the Applications folder. The application is built for Apple Silicon and
+signed locally, not with an Apple developer certificate, and it is not notarised: it is meant for the Mac it
+was built on. There is no automatic update: after a change, build it again and replace the copy. It contains
+the library as it was when it was built; About shows the version, the time of the build and the commit.
+
+What is different from the browser:
+
+- **Window and menu bar.** The window buttons sit in the head of the sidebar. The menu bar offers Settings
+  (⌘,), Back and Forward (⌘[ and ⌘]), zoom, Find on this page (⌘F, ⌘G for the next match) and the keyboard
+  shortcuts; ⌘K and ⌘B work as in the browser.
+- **Links.** The share link of a pattern starts with `ui-live-dictionary://` and opens the application at that
+  pattern. Links to the web open in your browser.
+- **Assistant.** It needs only a key: one saved under Settings → AI assistant, or a **shared key file**
+  chosen there once (a dotenv file with `ANTHROPIC_API_KEY` that other tools use too; only its place is
+  remembered). With a **project folder** chosen there, a pattern you confirm is written into the
+  `pattern-requests/` folder of your working copy; until then it is kept in the application's own data folder
+  (Show in Finder).
+- **Your data.** The application keeps its data in a profile of its own
+  (`~/Library/Application Support/UI Live Dictionary`), apart from every browser. To take favourites,
+  collections, notes, settings and the assistant's conversations from the browser into the application or
+  back, use Settings → Data → Complete backup: export in one, import in the other. The statistics need no
+  move: the application and the dev server count into the same file.
+
+`npm run app:dev` starts the application from the project folder with a profile of its own, so trying out a
+change never touches the favourites, settings and conversations of the installed application. What lies in the
+configuration folder is shared, as with the dev server: the key, the statistics and the two settings under
+AI assistant. A message sent to the assistant from there is a real request and is counted.
+
 ## Adding a pattern
 
 ```bash
@@ -202,6 +256,9 @@ are covered step by step in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#how-to).
 npm test                                   # Vitest: unit, integration and pattern contract tests
 npm run test:e2e                           # Playwright: all suites, Chromium and WebKit
 npx playwright test tests/e2e/journey.spec.ts --project=chromium   # one suite, one browser
+npm run app:test                           # Playwright: the desktop application (macOS), from the project folder
+npm run app:test:packaged                  # the same tests against a packaged variant made for them
+npm run app:check                          # checks the packaged application (after npm run app:build)
 ```
 
 - **Unit / integration (Vitest):** search ranking and typo tolerance, registry integrity, a contract test
@@ -225,28 +282,51 @@ npx playwright test tests/e2e/journey.spec.ts --project=chromium   # one suite, 
   invented zeros, the readout under the pointer and the arrow keys, the table view) and the page with its
   states.
 - **End-to-end (Playwright):** every pattern's automatic demo (play, pause, resume, finish, reset, every
-  scripted press reaching its target) and manual mode; both sides of every comparison at the narrowest
-  side-by-side size; card previews on hover; library search, filters, shortcuts, palette and Quick Look; the
+  scripted press reaching its target) and manual mode; every demonstration in the widest stage (1132 px); both
+  sides of every comparison at the narrowest side-by-side size; the layout of every demonstration at 20 stage
+  sizes from 482 × 400 to 1132 × 560 px in both languages (nothing cut off or covered, no area that scrolls
+  sideways); card previews on hover; library search, filters, shortcuts, palette and Quick Look; the
   theme toggle and its circular reveal, sidebar groups, breadcrumbs and the contrast checker;
   persistence across reloads and recovery from corrupt storage; the full user journey from the
-  specification; axe accessibility audits of every page and every demo in light and dark themes;
+  specification; axe accessibility audits of every page over its whole height, every documentation tab, every
+  Motion Lab tool and every demo in light and dark themes, and of what is shown only for a while (a notice of a
+  playing demonstration, the step mode, menus and dialogs); the contrast of every text inside the demos, measured
+  from pixels (text on pictures and gradients, placeholders);
   layouts from 320 px to 2560 px wide; performance (idle pages run no frame loop, finished or abandoned
   demonstrations leave nothing running, playback speed and pause reach CSS and Web Animations); the
   assistant against a scripted server (conversations, tools, proposals and duplicates, prompts, images,
   settings, failures), which never calls the API; the statistics page with a ledger of its own per test
   (periods, steps, charts by pointer and keyboard, budget, export, delete, phone and desktop widths, axe);
-  and regressions (scripted presses while the page scrolls
+  the complete backup (settings, preferences and conversations with their pictures through an export, a
+  delete and an import, and files that are refused before anything changes); the clipboard while a
+  demonstration plays (a scripted Copy writes nothing); Find on this page with a stand-in for the desktop
+  application; and regressions (scripted presses while the page scrolls
   during playback, the calendar heatmap on narrow stages, fast typing in the search field, the language
   switch in the sidebar, the rail and the mobile drawer, stages in small windows and shown scaled, and the
   application's menus, popovers, the command palette, Quick Look and its keys, the shortcuts and the keyboard
   focus while a demonstration plays: whose it is, and that a demonstration shows the same with a real and with
   an emulated focus).
+- **Desktop application (Vitest, Playwright, a check of the package):** the parts of the shell with stand-ins
+  for Electron (the delivery of files and its refusal of everything outside the build, the rules for windows,
+  links and permissions, the messages from the window, the menu bar in both languages, downloads, the two
+  settings, the remembered window), and the assistant's endpoint tests a second time over the application's
+  own delivery. Then the application itself, started for every test with a home of its own and the scripted
+  assistant: start and addresses, the main pages in both themes and both languages, the menu bar and its
+  commands, zoom, Find on this page, the title bar, links in and out, saving and reading files, the settings,
+  the assistant (a streamed answer, Stop before and after the answer has begun, a closed and a reloaded
+  window, a pasted and a dropped picture, a noted pattern, the statistics), a second start, what a page is
+  refused (no Node, no network: by the policy of the page and by the application itself), and axe. These
+  tests show no menu and no dialog of the system, open no browser and no Finder window, and leave the
+  clipboard and the keyboard alone. `npm run app:check` examines the package that `npm run app:build` made:
+  what it says it is, its signature, what is in it file by file (no key, no home path, nobody's name, also in
+  the disk image), that it starts and works with a temporary home, that it does not start when it is asked
+  for a debugging port, and that the configuration folder of whoever ran the check is as it was.
 
 ## Documentation
 
 | File | Contents |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Developer documentation: architecture, engine, registry, configuration, persistence, languages, assistant, how-tos |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Developer documentation: architecture, engine, registry, configuration, persistence, languages, assistant, desktop application, how-tos |
 | [docs/PATTERN_AUTHORING.md](docs/PATTERN_AUTHORING.md) | Writing a pattern: metadata rules, demo rules, scripts, docs, quality bar |
 | [docs/I18N.md](docs/I18N.md) | Languages: how texts are translated, the checks, German style and terms |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Design tokens and conventions, and the design reference summary |
@@ -258,7 +338,9 @@ npx playwright test tests/e2e/journey.spec.ts --project=chromium   # one suite, 
 
 Nothing is tracked, and there is no account. Without the assistant the application makes no network
 requests beyond loading its own files. All personal data stays in your browser (`localStorage`, and
-IndexedDB for the assistant's conversations); Settings → Data lets you export, import and delete it.
+IndexedDB for the assistant's conversations); Settings → Data lets you export, import and delete it. The
+desktop application keeps the same data in a profile of its own on your Mac, and its window can reach no
+address outside the application.
 
 The assistant is the one exception: what you write and attach in a conversation is sent to the Anthropic
 API, under your own API key, and is handled there under the terms of your Anthropic account. Web search is

@@ -8,13 +8,16 @@ import { SegmentedControl } from '@/components/ui/segmented'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { Group, Row, ToggleRow } from '@/features/settings/rows'
 import { LANGUAGES, formatNumber, useT, type Translator } from '@/i18n'
+import { desktopApp } from '@/lib/desktop-app'
 import { AssistantError, removeKey, saveKey, testConnection } from './api'
+import { ProjectFolderRow, SharedKeyFileRow, useDesktopSettings } from './DesktopSettings'
 import { EffortGauge } from './EffortGauge'
 import { modelNote } from './models'
 import { useAssistantPreferences } from './preferences'
 import { LIMITS, MODELS, type AssistantStatus, type ModelId } from './protocol'
 import { useAssistantServer } from './server'
 import type { AnswerLanguage } from './types'
+import { notRunningText, restartText, serverErrorText } from './wording'
 
 function keyOrigin(t: Translator, status: AssistantStatus): string {
   const { source, location } = status.key
@@ -30,11 +33,11 @@ function failureText(t: Translator, error: unknown): string {
   if (code === 'invalid_key') return t('The API key was not accepted.')
   if (code === 'forbidden') return t('The API key has no access to this model or feature.')
   if (code === 'network') return t('The Anthropic API could not be reached. Check the internet connection.')
-  if (code === 'unavailable') return t('The assistant server is not running.')
+  if (code === 'unavailable') return notRunningText(t)
   if (code === 'rate_limited') return t('The rate limit of the API was reached. Try again in a moment.')
   if (code === 'overloaded') return t('The API is overloaded right now. Try again in a moment.')
   if (code === 'bad_request') return t('This does not look like an Anthropic API key.')
-  return t('The assistant server reported an error.')
+  return serverErrorText(t)
 }
 
 /** Settings → AI assistant. The same values can be changed in the assistant's message field. */
@@ -49,6 +52,7 @@ export function AiSettings() {
   const [busy, setBusy] = useState<'save' | 'remove' | 'test' | null>(null)
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
   const [clearing, setClearing] = useState(false)
+  const [desktop, setDesktop] = useDesktopSettings(desktopApp)
   const section = useRef<HTMLDivElement>(null)
 
   useEffect(() => void refresh(), [refresh])
@@ -82,7 +86,9 @@ export function AiSettings() {
             server.phase === 'loading'
               ? t('Checking…')
               : server.phase === 'unavailable'
-                ? t('The local server is not running: the assistant is available when the application is started with npm run dev or npm run preview.')
+                ? desktopApp
+                  ? `${notRunningText(t)} ${restartText(t)}`
+                  : t('The local server is not running: the assistant is available when the application is started with npm run dev or npm run preview.')
                 : status!.mock
                   ? t('Test mode: the server answers from a script and calls no AI model.')
                   : keyOrigin(t, status!)
@@ -90,7 +96,7 @@ export function AiSettings() {
         >
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             {test ? (
-              <span className={test.ok ? 'inline-flex items-center gap-1.5 text-xs font-medium text-success' : 'inline-flex max-w-[260px] items-center gap-1.5 text-xs font-medium text-destructive'} role="status">
+              <span className={test.ok ? 'inline-flex items-center gap-1.5 text-xs font-medium text-success-text' : 'inline-flex max-w-[260px] items-center gap-1.5 text-xs font-medium text-error-text'} role="status">
                 {test.ok ? <CheckCircle2Icon className="size-3.5 shrink-0" aria-hidden /> : <CircleAlertIcon className="size-3.5 shrink-0" aria-hidden />}
                 {test.text}
               </span>
@@ -114,7 +120,11 @@ export function AiSettings() {
 
         <Row
           label={t('Own API key')}
-          description={t('Optional. Saved on this computer outside the project folder and never shown again. It takes precedence over a shared key, and it never reaches the browser after saving.')}
+          description={
+            desktopApp
+              ? t('Optional. Saved on this computer, in a file that only you can read, and never shown again. It takes precedence over a shared key.')
+              : t('Optional. Saved on this computer outside the project folder and never shown again. It takes precedence over a shared key, and it never reaches the browser after saving.')
+          }
         >
           <form
             className="flex flex-wrap items-center justify-end gap-2"
@@ -162,6 +172,8 @@ export function AiSettings() {
             ) : null}
           </form>
         </Row>
+
+        {desktopApp ? <SharedKeyFileRow app={desktopApp} settings={desktop} onChange={setDesktop} onKeyChange={() => void refresh()} /> : null}
 
         <Row label={t('Model')} description={modelNote(t, preferences.model)}>
           <Select
@@ -234,7 +246,16 @@ export function AiSettings() {
           </Button>
         </Row>
 
-        <Row label={t('Conversations')} description={t('Conversations and their images are stored in this browser, on this device. Answers are billed to the account behind the API key.')}>
+        {desktopApp ? <ProjectFolderRow app={desktopApp} settings={desktop} onChange={setDesktop} /> : null}
+
+        <Row
+          label={t('Conversations')}
+          description={
+            desktopApp
+              ? t('Conversations and their images are stored in this application, on this device. Answers are billed to the account behind the API key.')
+              : t('Conversations and their images are stored in this browser, on this device. Answers are billed to the account behind the API key.')
+          }
+        >
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => preferences.reset()}>
               {t('Reset AI settings')}

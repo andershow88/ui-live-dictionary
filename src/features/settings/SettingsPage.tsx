@@ -1,22 +1,21 @@
 import { useRef, useState } from 'react'
 import { DownloadIcon, HistoryIcon, MonitorIcon, MoonIcon, RotateCcwIcon, SettingsIcon, SunIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { getPattern } from '@/registry/patterns'
 import { useSettings, SORT_OPTIONS, SPEEDS } from '@/stores/settings'
 import type { CanvasBackground, Density, PreviewAutoplay, ReducedMotionPreference, SidebarBehavior, SortKey, ThemePreference, ViewMode } from '@/stores/settings'
-import { useLibrary, sanitizeLibrary } from '@/stores/library'
-import type { LibraryData } from '@/stores/library'
+import { useLibrary } from '@/stores/library'
 import { Page, PageHeader } from '@/app/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { downloadJson, readJsonFile } from '@/lib/clipboard'
+import { downloadJson } from '@/lib/clipboard'
+import { desktopApp } from '@/lib/desktop-app'
 import { changeTheme } from '@/lib/theme-transition'
-import { isRecord } from '@/lib/storage'
 import { LANGUAGES, changeLanguage, formatNumber, msg, translate, useT, type Language, type Translator } from '@/i18n'
 import { AiSettings } from '@/features/assistant/AiSettings'
 import { Group, Row, ToggleRow } from './rows'
+import { KIND_PREFIX, applyImport, collectBackup, importRefusal, prepareImport, readBackupFile, type ExportKind, type PendingImport, type SummaryItem } from './backup'
 
 /** macOS-style preferences (spec §27). Every control writes to the persisted settings store. */
 export function SettingsPage() {
@@ -207,9 +206,6 @@ function Labelled({ icon, text }: { icon: React.ReactNode; text: string }) {
 
 /* ——— Data: JSON export / import with validation and non-destructive merge ——— */
 
-type ExportKind = 'favorites' | 'collections' | 'notes' | 'backup'
-const KIND_PREFIX = 'ui-live-dictionary/'
-
 const IMPORT_TITLES: Record<ExportKind, string> = {
   favorites: msg('Import favorites?'),
   collections: msg('Import collections?'),
@@ -217,70 +213,45 @@ const IMPORT_TITLES: Record<ExportKind, string> = {
   backup: msg('Import backup?'),
 }
 
-/** What an import brings, counted; worded where it is shown, in the language of that moment. */
-interface SummaryItem {
-  what: 'favorite' | 'collection' | 'note' | 'preset'
-  count: number
-}
-
 function summaryLine(t: Translator, { what, count }: SummaryItem) {
   if (what === 'favorite') return t.n(count, '{count} favorite', '{count} favorites')
   if (what === 'collection') return t.n(count, '{count} collection', '{count} collections')
   if (what === 'note') return t.n(count, '{count} note', '{count} notes')
+  if (what === 'settings') return t('Application settings')
+  if (what === 'preferences') return t('Assistant preferences')
+  if (what === 'conversation') return t.n(count, '{count} assistant conversation', '{count} assistant conversations')
+  if (what === 'image') return t.n(count, '{count} image in the conversations', '{count} images in the conversations')
   return t.n(count, '{count} saved preset', '{count} saved presets')
 }
 
-interface PendingImport {
-  data: Partial<LibraryData>
-  summary: SummaryItem[]
-  skipped: number
+/** What the confirmation says will happen: only what the file contains. */
+function importDescription(t: Translator, pending: PendingImport | null) {
+  if (!pending?.settings && !pending?.preferences && !pending?.conversations.length) {
+    return t('Imported data is merged with what you already have — nothing existing is overwritten or deleted.')
+  }
+  return [
+    t('Library data is merged with what you already have — nothing there is overwritten or deleted.'),
+    pending.settings || pending.preferences ? t('Settings and assistant preferences in the file replace those on this device.') : '',
+    pending.conversations.length ? t('Conversations are added; when a conversation exists on both sides, the newer one is kept.') : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
-function knownSlug(slug: string) {
-  return !!getPattern(slug)
+/**
+ * A conversation of a file is shown as the file has it, and the assistant continues it with the instructions the
+ * file holds for it: the application cannot tell them from its own (an older conversation rightly has older
+ * ones). So a file with conversations is one to import only from oneself.
+ */
+function importCaution(t: Translator, pending: PendingImport | null) {
+  return pending?.conversations.length ? t('The assistant continues a conversation with the instructions the file holds for it. Import only a backup you exported yourself.') : null
 }
 
-function prepareImport(raw: unknown, expected: ExportKind): PendingImport {
-  if (!isRecord(raw)) throw new Error(translate('The file is not a UI Live Dictionary export.'))
-  const kind = typeof raw.kind === 'string' ? raw.kind.replace(KIND_PREFIX, '') : null
-  if (kind !== expected && kind !== 'backup') {
-    throw new Error(kind ? translate('This file contains “{kind}”, not “{expected}”.', { kind, expected }) : translate('The file does not identify its contents (missing “kind”).'))
-  }
-  const clean = sanitizeLibrary(raw.data ?? raw)
-  let skipped = 0
-  const data: Partial<LibraryData> = {}
-  const summary: SummaryItem[] = []
-  if (expected === 'favorites' || expected === 'backup') {
-    const favorites: Record<string, number> = {}
-    for (const [slug, at] of Object.entries(clean.favorites)) {
-      if (knownSlug(slug)) favorites[slug] = at
-      else skipped++
-    }
-    data.favorites = favorites
-    summary.push({ what: 'favorite', count: Object.keys(favorites).length })
-  }
-  if (expected === 'collections' || expected === 'backup') {
-    data.collections = clean.collections.map((c) => {
-      const slugs = c.slugs.filter(knownSlug)
-      skipped += c.slugs.length - slugs.length
-      return { ...c, slugs }
-    })
-    summary.push({ what: 'collection', count: data.collections.length })
-  }
-  if (expected === 'notes' || expected === 'backup') {
-    const notes: LibraryData['notes'] = {}
-    for (const [slug, note] of Object.entries(clean.notes)) (knownSlug(slug) ? (notes[slug] = note) : skipped++)
-    data.notes = notes
-    summary.push({ what: 'note', count: Object.keys(notes).length })
-  }
-  if (expected === 'backup') {
-    data.presets = Object.fromEntries(Object.entries(clean.presets).filter(([slug]) => knownSlug(slug)))
-    data.statuses = Object.fromEntries(Object.entries(clean.statuses).filter(([slug]) => knownSlug(slug)))
-    summary.push({ what: 'preset', count: Object.values(data.presets).reduce((n, list) => n + list.length, 0) })
-  }
-  if (summary.every((item) => item.count === 0)) throw new Error(translate('The file is valid but contains no data to import.'))
-  return { data, summary, skipped }
-}
+/**
+ * A notice about the person's own data stays until they close it. It can appear while they are busy elsewhere (the
+ * desktop application asks where a file goes at that very moment), and it says something they must not miss.
+ */
+const lasting = (t: Translator) => ({ duration: Infinity, action: { label: t('Close'), onClick: () => undefined } })
 
 function DataSection() {
   const library = useLibrary()
@@ -291,17 +262,32 @@ function DataSection() {
   const [confirm, setConfirm] = useState<'preferences' | 'recent' | 'everything' | null>(null)
   const t = useT()
 
-  const exportData = (kind: ExportKind) => {
+  const exportData = async (kind: ExportKind) => {
     const base = { kind: `${KIND_PREFIX}${kind}`, version: 1, exportedAt: new Date().toISOString() }
     const date = new Date().toISOString().slice(0, 10)
     if (kind === 'favorites') downloadJson(`ui-live-dictionary-favorites-${date}.json`, { ...base, favorites: library.favorites })
     if (kind === 'collections') downloadJson(`ui-live-dictionary-collections-${date}.json`, { ...base, collections: library.collections })
     if (kind === 'notes') downloadJson(`ui-live-dictionary-notes-${date}.json`, { ...base, notes: library.notes })
     if (kind === 'backup') {
-      const { favorites, collections, notes, statuses, learning, presets, savedFilters } = library
-      downloadJson(`ui-live-dictionary-backup-${date}.json`, { ...base, data: { favorites, collections, notes, statuses, learning, presets, savedFilters } })
+      try {
+        const { backup, incomplete } = await collectBackup()
+        const bytes = downloadJson(`ui-live-dictionary-backup-${date}.json`, backup)
+        // A backup that is short says so: nobody should rely on it for what it does not hold.
+        if (incomplete) toast.warning(t('The backup is incomplete'), { description: t('The conversations stored on this device could not be read: the backup holds only those of this session.'), ...lasting(t) })
+        // And so does one this application would not read again: the export asks the import while the data is still here.
+        const refusal = importRefusal(backup, bytes)
+        if (refusal) {
+          const description = refusal.tooLarge ? `${refusal.message} ${t('Delete conversations you no longer need and export again.')}` : refusal.message
+          toast.warning(t('This backup cannot be imported as it is'), { description, ...lasting(t) })
+        }
+      } catch (error) {
+        console.warn('[backup] The backup could not be created.', error)
+        toast.error(t('Export failed'), { description: t('The backup could not be created.') })
+        return
+      }
     }
-    toast.success(t('Export downloaded'))
+    // The desktop application asks where the file goes; whether it was saved is the person's decision there.
+    if (!desktopApp) toast.success(t('Export downloaded'))
   }
 
   const startImport = (kind: ExportKind) => {
@@ -316,7 +302,7 @@ function DataSection() {
         count={summaryLine(t, { what: 'favorite', count: Object.keys(library.favorites).length })}
         exportLabel={t('Export favorites')}
         importLabel={t('Import favorites')}
-        onExport={() => exportData('favorites')}
+        onExport={() => void exportData('favorites')}
         onImport={() => startImport('favorites')}
       />
       <DataRow
@@ -324,7 +310,7 @@ function DataSection() {
         count={summaryLine(t, { what: 'collection', count: library.collections.length })}
         exportLabel={t('Export collections')}
         importLabel={t('Import collections')}
-        onExport={() => exportData('collections')}
+        onExport={() => void exportData('collections')}
         onImport={() => startImport('collections')}
       />
       <DataRow
@@ -332,15 +318,15 @@ function DataSection() {
         count={summaryLine(t, { what: 'note', count: Object.values(library.notes).filter((n) => n.text.trim()).length })}
         exportLabel={t('Export personal notes')}
         importLabel={t('Import personal notes')}
-        onExport={() => exportData('notes')}
+        onExport={() => void exportData('notes')}
         onImport={() => startImport('notes')}
       />
       <DataRow
         label={t('Complete backup')}
-        count={t('Favorites, collections, notes, statuses, presets')}
+        count={t('Library (favorites, collections, notes, statuses, presets, filters), settings, assistant preferences and conversations')}
         exportLabel={t('Export complete backup')}
         importLabel={t('Import complete backup')}
-        onExport={() => exportData('backup')}
+        onExport={() => void exportData('backup')}
         onImport={() => startImport('backup')}
       />
       <Row label={t('Recently viewed')} description={t.n(library.recent.length, '{count} entry', '{count} entries')}>
@@ -370,7 +356,7 @@ function DataSection() {
           event.target.value = ''
           if (!file) return
           try {
-            setPending(prepareImport(await readJsonFile(file), importKind))
+            setPending(prepareImport(await readBackupFile(file), importKind))
           } catch (error) {
             toast.error(t('Import failed'), { description: error instanceof Error ? error.message : t('The file could not be read.') })
           }
@@ -381,7 +367,7 @@ function DataSection() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>{t(IMPORT_TITLES[importKind])}</DialogTitle>
-            <DialogDescription>{t('Imported data is merged with what you already have — nothing existing is overwritten or deleted.')}</DialogDescription>
+            <DialogDescription>{importDescription(t, pending)}</DialogDescription>
           </DialogHeader>
           <DialogBody>
             <ul className="space-y-1 text-[13px]">
@@ -394,17 +380,36 @@ function DataSection() {
                 {t.n(pending.skipped, '{count} entry for unknown patterns will be skipped.', '{count} entries for unknown patterns will be skipped.')}
               </p>
             ) : null}
+            {importCaution(t, pending) ? (
+              <p className="mt-3 text-xs text-muted-foreground" data-import-caution>
+                {importCaution(t, pending)}
+              </p>
+            ) : null}
           </DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setPending(null)}>
               {t('Cancel')}
             </Button>
             <Button
-              onClick={() => {
+              onClick={async () => {
                 if (!pending) return
-                library.mergeImport(pending.data)
-                toast.success(t('Import complete'), { description: pending.summary.map((item) => summaryLine(t, item)).join(', ') })
                 setPending(null)
+                try {
+                  const result = await applyImport(pending)
+                  // In the language that is active after the import: the settings may have changed it.
+                  const lines = pending.summary.filter((item) => item.what !== 'image').map((item) => summaryLine(translate, item))
+                  if (pending.conversations.length) {
+                    lines.push(
+                      translate.n(result.added, '{count} conversation added', '{count} conversations added'),
+                      translate.n(result.kept, '{count} conversation kept (the one on this device is newer or as new)', '{count} conversations kept (the ones on this device are newer or as new)'),
+                    )
+                  }
+                  toast.success(translate('Import complete'), { description: lines.join(', ') })
+                  if (!result.stored) toast.warning(translate('The conversations are not stored'), { description: translate('This device could not store them: they are available until this window is closed.'), ...lasting(translate) })
+                } catch (error) {
+                  console.warn('[backup] The import failed.', error)
+                  toast.error(translate('Import failed'), { description: translate('Some of the data could not be saved.') })
+                }
               }}
             >
               {t('Import')}

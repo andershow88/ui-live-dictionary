@@ -162,7 +162,7 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
 
           <div className={cn('mx-auto flex max-w-[560px] flex-col', compact ? 'gap-2 px-3 py-2.5' : 'gap-5 px-6 py-6')}>
             <section className="flex items-center gap-3">
-              <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-accent-blue font-semibold text-white', compact ? 'size-7 text-[10px]' : 'size-12 text-sm')}>{'MB'}</span>
+              <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-accent-blue-solid font-semibold text-white', compact ? 'size-7 text-[10px]' : 'size-12 text-sm')}>{'MB'}</span>
               <div className="flex items-center gap-2">
                 <button type="button" data-fk="change-photo" data-demo="change-photo" className={cn(button, compact && 'px-2 py-1 text-[10px]')}>{t('Change photo')}</button>
                 {compact ? null : <button type="button" data-fk="remove-photo" data-demo="remove-photo" className={cn(button, 'border-transparent bg-transparent text-muted-foreground')}>{t('Remove')}</button>}

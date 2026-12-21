@@ -162,7 +162,9 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
                   <span className={cn('truncate text-foreground', compact ? 'text-[11px]' : 'text-[13px]', isRead ? 'font-medium' : 'font-semibold')}>{t(m.from)}</span>
                   <span className={cn('shrink-0 text-muted-foreground', compact ? 'text-[9.5px]' : 'text-[11px]')}>{t(m.time)}</span>
                 </div>
-                <div className={cn('truncate text-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
+                {/* `relative`: the hidden "(unread)" is placed in the line it ends and cut with it; placed in the row, it
+                    lay past the end of the shortened subject and let the list scroll sideways. */}
+                <div className={cn('relative truncate text-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
                   {t(m.subject)}
                   {!isRead ? <span className="sr-only"> {t('(unread)')}</span> : null}
                 </div>

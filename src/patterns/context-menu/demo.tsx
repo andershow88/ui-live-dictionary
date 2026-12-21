@@ -409,7 +409,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
     cn(
       'flex items-center gap-2.5 rounded-lg outline-none select-none',
       compact ? 'h-[26px] px-2 text-[12px]' : 'h-8 px-2.5 text-[13px]',
-      destructive && 'text-destructive',
+      destructive && 'text-error-text',
       highlighted && 'bg-chip-on ring-1 ring-chip-on-border ring-inset',
     )
 
@@ -456,7 +456,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
               'flex items-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus',
               compact ? 'size-7 justify-center' : 'h-8 px-2.5 text-[12.5px]',
               disabled ? 'cursor-not-allowed text-tertiary' : 'text-foreground',
-              !disabled && action.id === 'trash' && 'text-destructive',
+              !disabled && action.id === 'trash' && 'text-error-text',
             )}
           >
             <Icon className="size-3.5" aria-hidden />
@@ -600,7 +600,7 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
                     <Icon className={cn('shrink-0', compact ? 'size-3.5' : 'size-4', entry.destructive ? '' : 'text-muted-foreground')} aria-hidden />
                     <span className="flex-1 truncate">{t(entry.label)}</span>
                     {entry.submenu ? <ChevronRightIcon className="size-3.5 text-muted-foreground" aria-hidden /> : null}
-                    {entry.hint && !compact ? <span className="text-[12px] text-tertiary">{entry.hint}</span> : null}
+                    {entry.hint && !compact ? <span className="text-[12px] text-muted-foreground">{entry.hint}</span> : null}
                   </div>
                 </div>
               )

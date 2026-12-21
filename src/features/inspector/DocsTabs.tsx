@@ -156,7 +156,7 @@ function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
 
 function KeyValue({ rows }: { rows: Array<[string, React.ReactNode]> }) {
   return (
-    <dl className="grid grid-cols-[minmax(110px,max-content)_1fr] gap-x-5 gap-y-2 text-[13px]">
+    <dl className="grid grid-cols-[minmax(110px,max-content)_1fr] items-baseline gap-x-5 gap-y-2 text-[13px]">
       {rows.map(([key, value]) => (
         <div key={key} className="contents">
           <dt className="text-muted-foreground">{key}</dt>
@@ -274,11 +274,12 @@ function OverviewTab({ pattern, docs }: { pattern: AnyPattern; docs: NonNullable
               ],
               [
                 t('Categories'),
-                <span key="cats" className="flex flex-wrap gap-1">
+                // Links side by side: each is a target of 24 px (WCAG 2.5.8), which the height of a line of text is not.
+                <span key="cats" className="flex flex-wrap gap-x-3">
                   {pattern.categories.map((id) => {
                     const category = getCategory(id)
                     return (
-                      <Link key={id} to={`/categories/${id}`} className="text-accent-blue-text hover:underline">
+                      <Link key={id} to={`/categories/${id}`} className="inline-flex min-h-6 min-w-6 items-center text-accent-blue-text hover:underline">
                         {category ? t(category.label) : null}
                       </Link>
                     )
@@ -304,7 +305,8 @@ function PlaygroundTab({ pattern, config }: { pattern: AnyPattern; config: Patte
         {t('The configuration is stored in the page URL, so the link reproduces exactly what you see.')}
       </p>
       {pattern.parameters.length ? (
-        <div className="overflow-x-auto rounded-xl ring-card">
+        // A table that is wider than its place scrolls sideways: the keyboard reaches what scrolls.
+        <div role="group" aria-label={t('Parameters')} tabIndex={0} className="overflow-x-auto rounded-xl ring-card">
           <table className="w-full min-w-[560px] text-left text-[13px]">
             <thead className="border-b bg-muted/40 text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
               <tr>

@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import type { CodeLanguage } from '@/registry/types'
 import { CodeBlock } from '@/components/ui/code-block'
 import { CopyButton } from '@/components/ui/misc'
+import { ownValue } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import { useT } from '@/i18n'
 
@@ -80,7 +81,8 @@ const components: Components = {
     const props = isValidElement<{ className?: string; children?: ReactNode }>(child) ? child.props : {}
     const code = textOf(props.children).replace(/\n$/, '')
     const name = /language-([\w-]+)/.exec(props.className ?? '')?.[1]?.toLowerCase()
-    const language = name ? LANGUAGES[name] : undefined
+    // The name is the model's (or a file's): `constructor` is a name every object has, and no language.
+    const language = ownValue(LANGUAGES, name)
     if (language) return <CodeBlock code={code} language={language} className="my-3" maxHeight={480} />
     // Text without a known language (a prompt, a file tree, another language): wrapped, since it is read, not run.
     return (

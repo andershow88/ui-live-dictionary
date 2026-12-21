@@ -8,6 +8,12 @@ export const CLIENT_HEADER = 'x-assistant-client'
 export const CLIENT_ID = 'ui-live-dictionary'
 /** Test mode only: names the usage ledger of one test, so that tests running side by side do not see each other's requests. */
 export const LEDGER_HEADER = 'x-assistant-ledger'
+/**
+ * The name a chat request gives itself in the desktop application, where the page has to say that it gave a
+ * request up (desktop/bridge.ts). A random id; the endpoints do not read it.
+ */
+export const REQUEST_HEADER = 'x-assistant-request'
+export const REQUEST_ID_PATTERN = /^[a-z0-9][a-z0-9-]{7,63}$/i
 
 /**
  * The models offered in the picker. Prices are USD per million tokens from Anthropic's price list as of
@@ -251,7 +257,8 @@ export function parseUsageRecord(value: unknown): UsageRecord | null {
   const r = value as Record<string, unknown>
   const count = (entry: unknown): entry is number => typeof entry === 'number' && Number.isFinite(entry) && entry >= 0
   const text = (entry: unknown, max: number): entry is string => typeof entry === 'string' && entry.length > 0 && entry.length <= max
-  if (r.v !== 1 || !text(r.id, 64) || !count(r.at) || !count(r.ms) || !text(r.model, 100)) return null
+  // A time beyond what a date can hold (8.64e15 ms) is no time: the statistics could not place it.
+  if (r.v !== 1 || !text(r.id, 64) || !count(r.at) || r.at > 8.64e15 || !count(r.ms) || !text(r.model, 100)) return null
   if (typeof r.effort !== 'string' || !(EFFORTS as readonly string[]).includes(r.effort)) return null
   if (!count(r.input) || !count(r.cacheRead) || !count(r.cacheWrite) || !count(r.output) || !count(r.searches)) return null
   if (r.cost !== null && !count(r.cost)) return null

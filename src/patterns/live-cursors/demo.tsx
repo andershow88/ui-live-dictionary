@@ -240,8 +240,13 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
                   key={person.id}
                   data-demo={`avatar-${person.id}`}
                   aria-label={phase[person.id] === 'active' ? t('{name}, active', { name: person.full }) : phase[person.id] === 'idle' ? t('{name}, idle', { name: person.full }) : t('{name}, not editing', { name: person.full })}
-                  className={cn('relative grid place-items-center rounded-full font-semibold text-foreground ring-2 ring-card transition-opacity duration-200', compact ? 'size-5 text-[8px]' : 'size-7 text-[10px]', phase[person.id] === 'active' ? 'opacity-100' : 'opacity-55')}
-                  style={{ background: `color-mix(in oklab, ${person.color} 30%, var(--card))`, boxShadow: `inset 0 0 0 1.5px ${person.color}` }}
+                  className={cn('relative grid place-items-center rounded-full font-semibold ring-2 ring-card transition-[background-color,box-shadow,color] duration-200', compact ? 'size-5 text-[8px]' : 'size-7 text-[10px]', phase[person.id] === 'active' ? 'text-foreground' : 'text-muted-foreground')}
+                  // Somebody who is away loses the colour, not the initial: a faded element would fade its text as well.
+                  style={
+                    phase[person.id] === 'active'
+                      ? { backgroundColor: `color-mix(in oklab, ${person.color} 30%, var(--card))`, boxShadow: `inset 0 0 0 1.5px ${person.color}` }
+                      : { backgroundColor: `color-mix(in oklab, ${person.color} 10%, var(--card))`, boxShadow: `inset 0 0 0 1.5px color-mix(in oklab, ${person.color} 45%, var(--card))` }
+                  }
                 >
                   {person.name.slice(0, 1)}
                 </li>

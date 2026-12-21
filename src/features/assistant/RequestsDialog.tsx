@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Badge, CopyButton } from '@/components/ui/misc'
 import { LANGUAGES, formatDate, useT } from '@/i18n'
+import { desktopApp } from '@/lib/desktop-app'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 import type { PatternRequest } from './protocol'
@@ -22,6 +23,7 @@ export function RequestsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const [expanded, setExpanded] = useState<string | null>(null)
   const [removing, setRemoving] = useState<PatternRequest | null>(null)
   const languageName = (id: string) => LANGUAGES.find((language) => language.id === id)?.label ?? id
+  const code = (children: React.ReactNode) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{children}</code>
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -29,9 +31,9 @@ export function RequestsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         <DialogHeader>
           <DialogTitle>{t('Pattern requests')}</DialogTitle>
           <DialogDescription>
-            {t.rich('Patterns you decided to add. Each is a file in <code>pattern-requests/</code> with a prompt: paste it into Claude Code in this repository to build the pattern.', {
-              code: (children) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{children}</code>,
-            })}
+            {desktopApp
+              ? t.rich('Patterns you decided to add. Each is a file in <code>pattern-requests/</code> with a prompt: paste it into Claude Code in the project of the library to build the pattern.', { code })
+              : t.rich('Patterns you decided to add. Each is a file in <code>pattern-requests/</code> with a prompt: paste it into Claude Code in this repository to build the pattern.', { code })}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
