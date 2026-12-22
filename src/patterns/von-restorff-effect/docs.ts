@@ -26,7 +26,7 @@ export const documentation: PatternDocumentation = {
     suggestedEasing: 'ease-out',
     performance: ['Only colours and shadows of three cards change; no animation runs at rest.'],
     accessibility: [
-      'Do not rely on colour alone to mark the distinct item (Laws of UX makes the same point); WCAG 2.2 SC 1.4.1 Use of Color covers this. The badge text and border weight carry the meaning here.',
+      'Do not rely on colour alone to mark the distinct item (Laws of UX makes the same point); WCAG 2.2 SC 1.4.1 Use of Color covers this. The badge text carries the meaning here.',
       'Screen reader users should also learn which item is recommended: put the information in text (“Recommended”), not only in styling.',
       'Consider users with motion sensitivity if motion is used as the cue; this demo uses none.',
       'The demo makes no conformance guarantee.',
@@ -94,7 +94,7 @@ export function Plans({ plans, highlighted = '${config.highlighted}' }: { plans:
       id: 'css',
       label: 'CSS',
       language: 'css',
-      explanation: 'The distinct style is a single modifier; the border weight is a second cue besides colour.',
+      explanation: 'The distinct style is a single modifier; the badge is a second cue that does not depend on colour.',
       code: `.plan { border: 2px solid var(--border); background: var(--card); transition: background-color 200ms, border-color 200ms; }
 .plan[data-distinct='true'] {
   border-color: var(--accent);
@@ -115,7 +115,7 @@ Content: a pricing row with three fictional plans (Starter $0, Pro $12, Team $29
 
 Controls: an Emphasis switch, a radio group to choose which plan stands out, a cue style radio group (Colour + badge / Colour only / Everything) and a Greyscale preview switch (CSS grayscale filter). Show short guidance: use restraint, do not rely on colour alone, and say plainly that this is an illustration, not a measurement.
 
-Do not claim percentages or study results. Accessibility: the distinct item must be identifiable by text (badge) and border weight, not by colour alone; visible focus; design tokens only. Transition colours over 200 ms; no continuous animation.`
+Do not claim percentages or study results. Accessibility: the distinct item must be identifiable by text (badge), not by colour alone; visible focus; design tokens only. Transition colours over 200 ms; no continuous animation.`
 }
 
 void ({ documentation, implementation, prompt } satisfies DocsModule<VonRestorffConfig>)

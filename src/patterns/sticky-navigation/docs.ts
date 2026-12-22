@@ -32,7 +32,7 @@ const documentation: PatternDocumentation = {
       'The scroll handler only does arithmetic, but keep state updates conditional so React does not re-render on every scroll event.',
     ],
     accessibility: [
-      'When the bar is hidden, move it out of the accessibility tree and tab order (visibility: hidden after the transition) and reveal it when something inside it receives focus.',
+      'When the bar is hidden, move it out of the accessibility tree and tab order (visibility: hidden after the transition) and reveal it again before the keyboard moves into it (when the scroll area is focused and on Tab), because a hidden bar cannot take focus.',
       'A sticky bar can cover the focused element when tabbing or following anchor links; use scroll-padding-top (or scroll-margin-top) equal to the bar height.',
       'Provide a visible way to reach navigation without scrolling up, for example a skip link or keyboard shortcut, if the bar hides.',
       'Keep translucent backgrounds above the WCAG contrast thresholds for the content that can pass beneath; text over a blurred background can fail contrast.',
@@ -149,13 +149,17 @@ scroller.addEventListener('scroll', () => {
   if (y <= 4) { header.dataset.hidden = 'false'; return }   // always visible at the top
   if (Math.abs(accumulated) < THRESHOLD) return
 
-  const goingDown = accumulated > 0
+${hides ? `  const goingDown = accumulated > 0
   if (goingDown && y > header.offsetHeight) header.dataset.hidden = 'true'
-  ${behavior === 'reveal-up' ? "else if (!goingDown) header.dataset.hidden = 'false'   // headroom: first upward scroll brings it back" : behavior === 'hide-down' ? "// 'Hide on scroll down' returns only at the top (handled above)." : '// This behaviour does not hide the header.'}
+  ${behavior === 'reveal-up' ? "else if (!goingDown) header.dataset.hidden = 'false'   // headroom: first upward scroll brings it back" : "// 'Hide on scroll down' returns only at the top (handled above)."}` : '  // This behaviour does not hide the header: nothing more to do here.'}
 }, { passive: true })
-
-// Never leave keyboard users with a hidden control.
-header.addEventListener('focusin', () => { header.dataset.hidden = 'false' })`
+${hides ? `
+// Never leave keyboard users with a hidden control. A hidden header (visibility: hidden) cannot take focus,
+// so bring it back before the keyboard moves into it: when the scroller is focused and on Tab.
+const reveal = () => { header.dataset.hidden = 'false' }
+scroller.addEventListener('focus', (event) => { if (event.target === scroller && scroller.matches(':focus-visible')) reveal() })
+scroller.addEventListener('keydown', (event) => { if (event.key === 'Tab') reveal() })
+header.addEventListener('focusin', reveal)` : ''}`
   const react = `import { useEffect, useRef, useState } from 'react'
 
 export function useScrollDirection(threshold = ${threshold}) {
@@ -200,7 +204,7 @@ function prompt(config: StickyNavigationConfig): string {
   const { behavior, threshold, condenseAt, duration } = config
   const behaviorText: Record<string, string> = {
     always: 'The header is always pinned to the top of the scroll container (position: sticky) and gains a subtle shadow once content has scrolled beneath it.',
-    'hide-down': `The header hides (translateY(-100%)) when the user scrolls down past its height, and reappears only when the user returns to the top of the content or focuses something inside it.`,
+    'hide-down': `The header hides (translateY(-100%)) when the user scrolls down past its height, and reappears only when the user returns to the top of the content or moves into it with the keyboard (Tab).`,
     'reveal-up': `The header hides when the user scrolls down past its height and reappears immediately on the first meaningful upward scroll (the "headroom" behaviour).`,
     condensed: `After ${condenseAt}px of scrolling the header condenses from 64px to 44px (logo and type shrink) without changing its layout box, and expands again near the top.`,
     translucent: `The header is transparent over the hero at the top. After ${condenseAt}px of scrolling it becomes a semi-transparent surface with a backdrop blur and a hairline border, with an opaque fallback where backdrop-filter is unsupported.`,

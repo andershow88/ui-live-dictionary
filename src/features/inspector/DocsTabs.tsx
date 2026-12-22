@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Tabs as TabsPrimitive } from 'radix-ui'
 import {
@@ -20,7 +20,7 @@ import { DIFFICULTIES, ENVIRONMENTS, LEARNING_STATES, MOTION_TYPES, NAME_STATUSE
 import type { LearningState, PersonalStatus } from '@/registry/taxonomy'
 import { describeConfig, formatValue } from '@/engine/configuration/schema'
 import { useDocsModule } from '@/components/preview/demo-module'
-import { useLibrary } from '@/stores/library'
+import { NOTE_LENGTH, useLibrary } from '@/stores/library'
 import { Button } from '@/components/ui/button'
 import { CodeBlock, LANGUAGE_LABELS } from '@/components/ui/code-block'
 import { CopyButton, SectionLabel } from '@/components/ui/misc'
@@ -627,18 +627,39 @@ function NotesTab({ pattern }: { pattern: AnyPattern }) {
   const setNote = useLibrary((s) => s.setNote)
   const setStatus = useLibrary((s) => s.setStatus)
   const setLearning = useLibrary((s) => s.setLearning)
-  const [draft, setDraft] = useState(note?.text ?? '')
-  const [savedAt, setSavedAt] = useState<number | null>(note?.updatedAt ?? null)
+  const stored = note?.text ?? ''
+  /** What is typed here. null: the field shows the note as it is stored, whichever window has written it. */
+  const [draft, setDraft] = useState<string | null>(null)
+  /** What is typed but not stored yet: only that is ever written. */
+  const unsaved = useRef<string | null>(null)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const t = useT()
 
+  const save = useCallback(() => {
+    if (unsaved.current === null) return
+    setNote(pattern.slug, unsaved.current)
+    unsaved.current = null
+    setSavedAt(Date.now())
+  }, [pattern.slug, setNote])
   useEffect(() => {
-    if (draft === (note?.text ?? '')) return
-    const timer = window.setTimeout(() => {
-      setNote(pattern.slug, draft)
-      setSavedAt(Date.now())
-    }, 500)
+    if (draft === null) return
+    const timer = window.setTimeout(save, 500)
     return () => window.clearTimeout(timer)
-  }, [draft, note?.text, pattern.slug, setNote])
+  }, [draft, save])
+  // The note is stored, here or in another window: the field shows it, unless something is being typed.
+  useEffect(() => {
+    if (unsaved.current === null) setDraft(null)
+  }, [stored])
+  // Whoever leaves the tab, the pattern or the window right after typing keeps what they wrote.
+  useEffect(() => {
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [save])
+  // An emptied note is gone, and with it its time: then it is the moment in which that was stored here.
+  const storedAt = note?.updatedAt ?? savedAt
 
   return (
     <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -648,16 +669,19 @@ function NotesTab({ pattern }: { pattern: AnyPattern }) {
             {t('Personal notes')}
           </label>
           <span className="text-xs text-muted-foreground" aria-live="polite">
-            {savedAt ? t('Saved {time}', { time: formatRelativeTime(savedAt) }) : t('Saved automatically on this device')}
+            {storedAt ? t('Saved {time}', { time: formatRelativeTime(storedAt) }) : t('Saved automatically on this device')}
           </span>
         </div>
         <Textarea
           id="pattern-note"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          value={draft ?? stored}
+          onChange={(event) => {
+            unsaved.current = event.target.value
+            setDraft(event.target.value)
+          }}
           placeholder={t('Ideas for using {name} — e.g. “Use on the MyUsage dashboard counters”, “Reduce damping for primary buttons”…', { name: pattern.name })}
           className="min-h-[220px] text-[13.5px] leading-relaxed"
-          maxLength={20000}
+          maxLength={NOTE_LENGTH}
         />
       </div>
       <div className="space-y-5">

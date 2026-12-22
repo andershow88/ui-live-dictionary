@@ -72,9 +72,11 @@ export default {
   'Each step is validated before moving on': 'Jeder Schritt wird geprüft, bevor es weitergeht',
   'Errors are attached to their fields and focus moves to the first one': 'Fehler stehen direkt bei ihren Feldern, und der Fokus springt zum ersten',
   Forward: 'Vorwärts',
+  'Moving forward shows the next step': 'Beim Vorwärtsgehen erscheint der nächste Schritt',
   'Moving forward slides the next step in from the right': 'Beim Vorwärtsgehen gleitet der nächste Schritt von rechts herein',
   'Focus moves to the new heading, which says “Step 2 of 4”': 'Der Fokus springt zur neuen Überschrift, die „Schritt 2 von 4“ lautet',
   'Completed steps are clickable, and nothing entered is lost': 'Abgeschlossene Schritte sind anklickbar, und keine Eingabe geht verloren',
+  'Going back: the data is still there': 'Zurück: Die Daten sind noch da',
   'Going back slides the other way — the data is still there': 'Beim Zurückgehen gleitet der Schritt in die andere Richtung – die Daten sind noch da',
 } satisfies Dictionary
 

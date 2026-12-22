@@ -81,6 +81,7 @@ export default {
   'The popover shows the position in the tour: “3 of 4”': 'Das Popover zeigt die Position in der Tour: „3 von 4“',
   'Done ends the tour and returns focus to the button that started it': '„Fertig“ beendet die Tour und gibt den Fokus an den Button zurück, der sie gestartet hat',
   Escape: 'Esc',
+  'Escape is switched off: only the buttons end the tour': 'Esc ist abgeschaltet: Nur die Buttons beenden die Tour',
   'Escape skips the tour at any time': 'Esc überspringt die Tour jederzeit',
 } satisfies Dictionary
 

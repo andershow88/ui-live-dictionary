@@ -73,7 +73,7 @@ describe('buildBackup', () => {
     const backup = sources([conversation('chat-a', 5)])
     expect(backup.kind).toBe('ui-live-dictionary/backup')
     expect(backup.version).toBe(BACKUP_VERSION)
-    expect(Object.keys(backup.data).sort()).toEqual(['collections', 'favorites', 'learning', 'notes', 'presets', 'savedFilters', 'statuses'])
+    expect(Object.keys(backup.data).sort()).toEqual(['collections', 'favorites', 'learning', 'notes', 'noticeOverrides', 'presets', 'savedFilters', 'statuses'])
     expect(backup.settings.theme).toBe('dark')
     expect(backup.assistant.preferences.webSearch).toBe(true)
     expect(backup.assistant.conversations).toHaveLength(1)
@@ -128,10 +128,15 @@ describe('prepareImport', () => {
   })
 
   it('sanitises settings and preferences like the stores do', () => {
-    const file = { ...roundTrip(sources()) as object, settings: { theme: 'neon', density: 'compact', defaultSpeed: 3, inspectorPanelWidth: 9000, language: 'fr' }, assistant: { preferences: { model: 'nope', webSearchMax: 99, budget: -4, webSearch: true } } }
+    const file = { ...roundTrip(sources()) as object, settings: { theme: 'neon', density: 'compact', defaultSpeed: 3, inspectorPanelWidth: 9000, language: 'fr' }, assistant: { preferences: { model: 'Not a model ID', webSearchMax: 99, budget: -4, webSearch: true } } }
     const pending = prepareImport(file, 'backup')
     expect(pending.settings).toMatchObject({ theme: DEFAULT_SETTINGS.theme, density: 'compact', defaultSpeed: DEFAULT_SETTINGS.defaultSpeed, inspectorPanelWidth: 420, language: DEFAULT_SETTINGS.language })
     expect(pending.preferences).toMatchObject({ model: DEFAULT_PREFERENCES.model, webSearchMax: LIMITS.webSearchMaxUses, budget: 0, webSearch: true })
+  })
+
+  it('keeps a chosen model that only the list of the other computer knows: what it stands for is decided when it is used', () => {
+    const file = { ...roundTrip(sources()) as object, assistant: { preferences: { model: 'claude-my-own-1' } } }
+    expect(prepareImport(file, 'backup').preferences).toMatchObject({ model: 'claude-my-own-1' })
   })
 
   it('refuses parts of the wrong type', () => {
@@ -193,6 +198,16 @@ describe('parseConversations', () => {
     for (const url of ['https://example.com/a?b=c#d', 'http://example.com', 'HTTPS://EXAMPLE.COM']) {
       expect(bad((c) => (partsOf(c)[0].sources![0].url = url)), url).not.toThrow()
     }
+  })
+
+  it('takes no activity of a tool the application does not have', () => {
+    type Parts = Array<{ activity?: Record<string, unknown> }>
+    const withActivity = (activity: Record<string, unknown>) => bad((c) => ((c.items as Array<{ parts: Parts }>)[1].parts[1].activity = activity))
+    for (const tool of ['brew_coffee', 'constructor', '__proto__', '', 7, null, undefined]) {
+      expect(withActivity({ tool, name: 'x' }), String(tool)).toThrow(/Conversation 1 .*parts\[1\]\.activity\.tool/)
+    }
+    // A tool the application did not know when it answered is stored as such, whatever its name.
+    expect(withActivity({ tool: 'other', name: 'constructor' })).not.toThrow()
   })
 
   it('takes only moments a date can hold as times', () => {
@@ -266,10 +281,10 @@ describe('a backup the application wrote is one it reads', () => {
     expect(Object.keys(withMany.images)).toHaveLength(600)
 
     // Pictures that are more in all than one request may be: each is as large as a picture may be.
-    expect(largest.length * 8).toBeGreaterThan(LIMITS.bodyBytes)
-    const heavy = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`image-${i}`, picture(`image-${i}`, largest)]))
+    const count = Math.ceil(LIMITS.bodyBytes / largest.length) + 1
+    const heavy = Object.fromEntries(Array.from({ length: count }, (_, i) => [`image-${i}`, picture(`image-${i}`, largest)]))
     const withHeavy = parseConversations([conversation('chat-c', 5, { images: heavy, items: [{ kind: 'user', id: 'q1', at: 1000, text: '', images: Object.keys(heavy) }] })])[0]
-    expect(Object.keys(withHeavy.images)).toHaveLength(8)
+    expect(Object.keys(withHeavy.images)).toHaveLength(count)
     // One picture is still held to what a picture may be.
     expect(() => parseConversations([conversation('chat-d', 5, { images: { 'image-1': picture('image-1', `${largest}AAAA`) } })])).toThrow(/Conversation 1 .*images\.image-1\.data/)
   })
@@ -379,7 +394,7 @@ describe('what the export asks the import', () => {
 
   it('a file larger than the import reads is refused, with the words of the import', () => {
     const backup = sources([conversation('chat-a', 5)])
-    expect(importRefusal(backup, BACKUP_LIMITS.fileBytes + 1)).toEqual({ message: 'The file is larger than 100 MB.', tooLarge: true })
+    expect(importRefusal(backup, BACKUP_LIMITS.fileBytes + 1)).toEqual({ message: 'The file is larger than 300 MB.', tooLarge: true })
   })
 
   it('and so is one that holds what the import would not take', () => {
@@ -428,7 +443,7 @@ describe('applyImport', () => {
 
     const result = await applyImport(prepareImport(file, 'backup'))
     // There is no database in this test environment: the conversations are kept for the session, and the result says so.
-    expect(result).toEqual({ added: 2, kept: 0, stored: false })
+    expect(result).toEqual({ added: 2, kept: 0, stored: false, notesTooLong: 0 })
     expect(useSettings.getState()).toMatchObject({ theme: 'dark', defaultSpeed: 2 })
     expect(useAssistantPreferences.getState()).toMatchObject({ webSearch: true, webSearchMax: 3, answerLanguage: 'de' })
     expect(useLibrary.getState().favorites['toast-stack']).toBeTypeOf('number')
@@ -441,21 +456,21 @@ describe('applyImport', () => {
   it('keeps the newer conversation and reports what was added and kept', async () => {
     await useAssistant.getState().importConversations([conversation('chat-a', 50, { title: 'device' }), conversation('chat-b', 5, { title: 'device' })])
     const result = await applyImport(prepareImport(roundTrip(sources([conversation('chat-a', 10, { title: 'file' }), conversation('chat-b', 9, { title: 'file' }), conversation('chat-c', 1, { title: 'file' })])), 'backup'))
-    expect(result).toEqual({ added: 2, kept: 1, stored: false })
+    expect(result).toEqual({ added: 2, kept: 1, stored: false, notesTooLong: 0 })
     const titles = Object.fromEntries((await useAssistant.getState().exportConversations()).conversations.map((c) => [c.id, c.title]))
     expect(titles).toEqual({ 'chat-a': 'device', 'chat-b': 'file', 'chat-c': 'file' })
   })
 
   it('a second import of the same file changes nothing', async () => {
     const file = roundTrip(sources([conversation('chat-a', 5)]))
-    expect(await applyImport(prepareImport(file, 'backup'))).toEqual({ added: 1, kept: 0, stored: false })
-    expect(await applyImport(prepareImport(file, 'backup'))).toEqual({ added: 0, kept: 1, stored: false })
+    expect(await applyImport(prepareImport(file, 'backup'))).toEqual({ added: 1, kept: 0, stored: false, notesTooLong: 0 })
+    expect(await applyImport(prepareImport(file, 'backup'))).toEqual({ added: 0, kept: 1, stored: false, notesTooLong: 0 })
     expect((await useAssistant.getState().exportConversations()).conversations).toHaveLength(1)
   })
 
   it('reports a file without conversations as stored: there was nothing to store', async () => {
     const file = roundTrip(sources())
-    expect(await applyImport(prepareImport(file, 'backup'))).toEqual({ added: 0, kept: 0, stored: true })
+    expect(await applyImport(prepareImport(file, 'backup'))).toEqual({ added: 0, kept: 0, stored: true, notesTooLong: 0 })
   })
 
   describe('when the conversations cannot be stored at all', () => {

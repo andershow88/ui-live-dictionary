@@ -610,7 +610,7 @@ export const script: ScriptFactory<HickConfig> = (b, { config, variant, size }) 
     if (!card) {
       items.push(
         b.notice(si === 0 ? 'Two choices: the smallest decision' : 'Sixteen choices: a longer decision — organisation changes how much longer', { target: '[data-demo="info"]', placement: 'bottom', hold: 1300 }),
-        b.wait(1100),
+        b.wait(1300),
       )
     }
   })
@@ -618,7 +618,7 @@ export const script: ScriptFactory<HickConfig> = (b, { config, variant, size }) 
     items.push(
       b.caption('Compare mean decision time per run; try other layouts yourself'),
       b.notice('Each row is one simulated run, not a measurement', { target: '[data-demo="results"]', placement: 'left', hold: 2000 }),
-      b.wait(700),
+      b.wait(1500),
       b.caption(null),
     )
   } else {

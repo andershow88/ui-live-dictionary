@@ -4,7 +4,7 @@ import type { DelayedSpinnerConfig } from './index'
 const documentation: DocsTranslation<DelayedSpinnerConfig>['documentation'] = {
   overview: {
     whatItIs:
-      'Ein verzögerter Ladeindikator erscheint nur, wenn eine Anfrage nach einer kurzen Schwelle noch läuft, und bleibt, sobald er gezeigt wird, eine Mindestzeit lang sichtbar. Er beseitigt das kurze Aufblitzen eines Spinners, das schnelle Antworten sonst verursachen würden.',
+      'Ein verzögerter Ladeindikator erscheint nur, wenn eine Anfrage nach Ablauf einer kurzen Schwelle noch läuft, und bleibt, sobald er gezeigt wird, eine Mindestzeit lang sichtbar. Er beseitigt das kurze Aufblitzen eines Spinners, das schnelle Antworten sonst verursachen würden.',
     howItWorks:
       'Startet eine Anfrage, wartet ein Timer die Verzögerung ab (zum Beispiel 400 ms). Trifft die Antwort zuerst ein, wird der Inhalt direkt gezeigt, und die Anzeige erscheint nie. Läuft die Verzögerung ab, wird die Anzeige gezeigt und merkt sich, wann sie erschienen ist; trifft die Antwort ein, wird sie erst entfernt, wenn die Mindestanzeigedauer vergangen ist, sodass ein Spinner, der gerade erst erschienen ist, nicht sofort wieder verschwindet.',
     trigger: 'Jeder asynchrone Vorgang mit unbekannter Dauer: Daten laden, speichern, navigieren.',

@@ -178,6 +178,7 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
   const leadRef = useRef<HTMLDivElement>(null)
   const trailRef = useRef<HTMLDivElement>(null)
   const session = useRef<Session | null>(null)
+  const afterDrag = useRef(false)
   const side = useRef<'leading' | 'trailing' | null>(null)
   const armed = useRef<'leading' | 'trailing' | null>(null)
   const [restSide, setRestSide] = useState<'leading' | 'trailing' | null>(null)
@@ -273,6 +274,7 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
     if (event.button !== 0) return
     capturePointer(event)
     spring.jump({ x: spring.get().x })
+    afterDrag.current = false
     session.current = { startX: event.clientX, startY: event.clientY, scale: screenScale(wrapRef.current), startOffset: spring.get().x, phase: 'pending', samples: [{ t: clock.time, x: event.clientX }], moved: false }
   }
 
@@ -311,6 +313,8 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
     if (!s) return
     releasePointer(event)
     if (s.phase !== 'drag') return
+    // A mouse drag is followed by a click on the row: it must not close what the drag opened.
+    afterDrag.current = true
     const first = s.samples[0]
     const last = s.samples[s.samples.length - 1]
     const dt = Math.max(16, last.t - first.t)
@@ -326,6 +330,10 @@ function SwipeRow({ reduced, row, config, compact, open, entering, onEntered, on
 
   const onClickCapture = () => {
     // A tap on an open row closes it instead of activating anything inside.
+    if (afterDrag.current) {
+      afterDrag.current = false
+      return
+    }
     if (side.current && !session.current?.moved) settle(0)
   }
 

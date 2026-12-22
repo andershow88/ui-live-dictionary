@@ -111,6 +111,8 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (baseline) return
+    // An input method that is composing owns Enter and Backspace (keyCode 229 on browsers that do not report isComposing).
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'Enter') {
       event.preventDefault()
       const label = text.trim()
@@ -278,20 +280,27 @@ export default function TagInputDemo({ config, variant, size }: DemoProps<TagInp
   )
 }
 
-export const script: ScriptFactory<TagInputConfig> = (b, { variant, size }) => {
+export const script: ScriptFactory<TagInputConfig> = (b, { variant, size, config }) => {
   const per = size === 'card' ? 70 : 100
   const paste = (text: string, ms = 600) => b.call(({ api }) => (api.paste as (t: string) => void)(text), { duration: ms })
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('The labels are one text, separated by commas'),
       b.pointer('mouse', { at: [0.8, 0.8] }),
       ...b.click(INPUT, { moveDuration: 700 }),
       b.type(INPUT, ', accessibility', { perChar: per }),
       b.wait(900),
       b.key('Enter'),
       b.type(INPUT, ', design', { perChar: per }),
-      b.wait(1100),
+      stage && b.notice('“design” is there twice now, and nothing objects', { target: INPUT, placement: 'bottom', hold: 1900 }),
+      b.wait(stage ? 1900 : 1100),
+      stage && b.caption('A pasted list joins the text as it is'),
       paste('docs, onboarding, QA', 700),
-      b.wait(1500),
+      stage && b.notice('A label can only be removed by editing the text', { target: INPUT, placement: 'bottom', hold: 1900 }),
+      b.wait(stage ? 1900 : 1500),
+      b.caption(null),
       b.hidePointer(),
     ]
   }
@@ -329,11 +338,15 @@ export const script: ScriptFactory<TagInputConfig> = (b, { variant, size }) => {
     b.notice('The existing chip flashes instead of a second copy being added', { target: '[data-demo="chip-design"]', placement: 'top', hold: 2000 }),
     b.wait(1400),
     b.mark('Remove'),
-    b.caption('Backspace on an empty field selects the last chip; again removes it'),
+    b.caption(config.confirmBackspace ? 'Backspace on an empty field selects the last chip; again removes it' : 'Backspace on an empty field removes the last chip'),
     b.key('Backspace'),
-    b.notice('The last chip is highlighted first, so nothing is deleted by accident', { target: '[data-demo="chip-api"]', placement: 'top', hold: 1900 }),
-    b.wait(900),
-    b.key('Backspace'),
+    ...(config.confirmBackspace
+      ? [
+          b.notice('The last chip is highlighted first, so nothing is deleted by accident', { target: '[data-demo="chip-api"]', placement: 'top', hold: 1900 }),
+          b.wait(900),
+          b.key('Backspace'),
+        ]
+      : []),
     b.wait(800),
     b.mark('Paste'),
     b.caption('Pasting a comma-separated list creates several chips'),

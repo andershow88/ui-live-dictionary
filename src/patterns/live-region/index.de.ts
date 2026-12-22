@@ -28,7 +28,7 @@ export default definePatternTranslation({
   },
   presets: {
     balanced: { name: 'Ausgewogen' },
-    immediate: { name: 'Sofort', description: 'Keine Entprellung: Jeder Tastendruck wird angesagt (meist zu gesprächig).' },
+    immediate: { name: 'Sofort', description: 'Keine Entprellung: Jede neue Zahl von Ergebnissen wird sofort angesagt (meist zu gesprächig).' },
     patient: { name: 'Geduldig', description: 'Wartet auf eine längere Pause, bevor die Ergebnisse angesagt werden.' },
     'polite-errors': { name: 'Höfliche Fehler' },
   },

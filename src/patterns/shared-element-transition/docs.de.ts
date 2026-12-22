@@ -43,7 +43,7 @@ const documentation: DocsTranslation<SharedElementConfig>['documentation'] = {
     ],
     compatibility: [
       'Element.animate() (Web Animations API) ist in aktuellen Evergreen-Browsern verfügbar.',
-      'Die View Transitions API: Übergänge innerhalb desselben Dokuments (document.startViewTransition) werden in Chromium-basierten Browsern und Safari 18+ unterstützt. Wo sie fehlt, einen Fallback bereitstellen (einen sofortigen Wechsel oder eine FLIP-Umsetzung).',
+      'Die View Transitions API: Übergänge innerhalb desselben Dokuments (document.startViewTransition) werden in Chromium-basierten Browsern, Safari 18+ und Firefox 144+ unterstützt. Wo sie fehlt, einen Fallback bereitstellen (einen sofortigen Wechsel oder eine FLIP-Umsetzung).',
     ],
   },
   bestPractices: {
@@ -103,7 +103,7 @@ function implementation(config: SharedElementConfig): ReturnType<DocsTranslation
       explanation:
         'Der Mechanismus der Plattform: Der Browser erstellt Schnappschüsse des alten und des neuen Zustands jedes Elements mit passendem view-transition-name und animiert zwischen ihnen.',
       notes: [
-        'View Transitions innerhalb desselben Dokuments sind in Chromium-basierten Browsern und Safari 18+ verfügbar; einen Fallback beibehalten.',
+        'View Transitions innerhalb desselben Dokuments sind in Chromium-basierten Browsern, Safari 18+ und Firefox 144+ verfügbar; einen Fallback beibehalten.',
         'view-transition-name nur am angeklickten Eintrag setzen (zum Beispiel im Klick-Handler), damit die Namen eindeutig bleiben.',
       ],
     },

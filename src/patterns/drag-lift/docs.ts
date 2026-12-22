@@ -75,6 +75,10 @@ const documentation: PatternDocumentation = {
 
 function implementation(config: DragLiftConfig) {
   const { liftScale, rotation, elevation, stiffness, damping, reorderDuration } = config
+  // A spring settles in about 8 / damping seconds (mass 1); below critical damping it overshoots, so the settle keeps a little bounce.
+  const settleMs = Math.round(8000 / damping)
+  const bouncy = damping / (2 * Math.sqrt(stiffness)) < 1
+  const settleEasing = bouncy ? 'cubic-bezier(0.34, 1.4, 0.64, 1)' : 'cubic-bezier(0.22, 1, 0.36, 1)'
   return [
     {
       id: 'react-ts',
@@ -87,7 +91,9 @@ const LIFT_SCALE = ${liftScale}
 const LIFT_ROTATION = ${rotation} // deg
 const ELEVATION = ${elevation}    // shadow blur in px
 const FLIP_MS = ${reorderDuration}
-const SETTLE = { stiffness: ${stiffness}, damping: ${damping} } // see the Motion tab for a spring implementation
+// Spring stiffness ${stiffness} / damping ${damping}, approximated by a duration and a curve with${bouncy ? '' : 'out'} overshoot (the Motion tab has a real spring)
+const SETTLE_MS = ${settleMs}
+const SETTLE_EASING = '${settleEasing}'
 
 export function SortableList({ initial }: { initial: { id: string; label: string }[] }) {
   const [items, setItems] = useState(initial)
@@ -116,6 +122,7 @@ export function SortableList({ initial }: { initial: { id: string; label: string
   }, [items, held])
 
   function onPointerDown(e: React.PointerEvent<HTMLLIElement>, id: string) {
+    if (e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     grab.current.offsetY = e.clientY - e.currentTarget.getBoundingClientRect().top
     setHeld(id)
@@ -127,7 +134,7 @@ export function SortableList({ initial }: { initial: { id: string; label: string
     const slotTop = el.offsetTop // layout position, unaffected by transforms
     const parentTop = el.parentElement!.getBoundingClientRect().top
     const y = e.clientY - grab.current.offsetY - parentTop - slotTop
-    el.style.transform = \`translateY(\${y}px) rotate(${rotation}deg) scale(${liftScale})\`
+    el.style.transform = \`translateY(\${y}px) rotate(\${LIFT_ROTATION}deg) scale(\${LIFT_SCALE})\`
 
     // Midpoint hit testing decides the target index.
     const centre = slotTop + y + el.offsetHeight / 2
@@ -152,7 +159,7 @@ export function SortableList({ initial }: { initial: { id: string; label: string
     // Settle: from the current offset back to the slot.
     el.animate(
       [{ transform: el.style.transform }, { transform: 'none' }],
-      { duration: 320, easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)' }, // slight overshoot, like a spring
+      { duration: SETTLE_MS, easing: SETTLE_EASING },
     )
     el.style.transform = ''
   }
@@ -166,6 +173,7 @@ export function SortableList({ initial }: { initial: { id: string; label: string
           onPointerDown={(e) => onPointerDown(e, item.id)}
           onPointerMove={(e) => onPointerMove(e, item.id)}
           onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
           style={{
             touchAction: 'none',
             cursor: held === item.id ? 'grabbing' : 'grab',

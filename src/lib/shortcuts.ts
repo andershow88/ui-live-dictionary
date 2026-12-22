@@ -78,12 +78,14 @@ export type ShortcutMap = Record<string, (event: KeyboardEvent) => void>
 
 /**
  * Key descriptors: "mod+k", "shift+r", "r", "space", "arrowleft", "escape", "?".
- * `mod` is ⌘ on macOS and Ctrl elsewhere.
+ * `mod` is ⌘ on macOS and Ctrl elsewhere. The other of the two is named as well: with it a key belongs to the system or
+ * the browser (Ctrl+F on a Mac moves the cursor), so it is no plain "f".
  */
 export function eventToDescriptor(event: KeyboardEvent) {
   const parts: string[] = []
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
   if (isMac ? event.metaKey : event.ctrlKey) parts.push('mod')
+  if (isMac ? event.ctrlKey : event.metaKey) parts.push(isMac ? 'ctrl' : 'meta')
   if (event.altKey) parts.push('alt')
   let key = event.key.toLowerCase()
   if (key === ' ') key = 'space'

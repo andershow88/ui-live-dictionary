@@ -88,9 +88,18 @@ export function implementation(config: ProgressiveImageConfig): ImplementationEx
     width="1600" height="900"
     alt="Cliffs above a calm sea at sunrise"
     ${lazy ? 'loading="lazy"' : 'loading="eager"'} decoding="async"
-    onload="this.dataset.loaded = ''"
   />
 </figure>
+<!-- Without JavaScript the picture must still show. -->
+<noscript><style>.pic img { opacity: 1 }</style></noscript>
+<script type="module">
+  // addEventListener instead of an inline onload attribute: it also works under a strict Content-Security-Policy
+  // (serve this as a file there), and the complete check covers an image that came from the cache before this ran.
+  for (const img of document.querySelectorAll('.pic img')) {
+    if (img.complete) img.dataset.loaded = ''
+    else img.addEventListener('load', () => (img.dataset.loaded = ''), { once: true })
+  }
+</script>
 
 <style>
 .pic { position: relative; overflow: hidden; border-radius: 12px; background: var(--dominant); }
@@ -98,13 +107,13 @@ export function implementation(config: ProgressiveImageConfig): ImplementationEx
 .pic img[data-loaded] { opacity: 1; }
 .pic__placeholder {
   position: absolute; inset: 0;
-  background: var(--dominant) url("data:image/jpeg;base64,/* ~20px wide thumbnail */") center / cover;
+  background: var(--dominant) url("data:image/jpeg;base64,REPLACE_WITH_THUMBNAIL_BASE64") center / cover;
   filter: blur(${blur}px);
   transform: scale(1.2);
 }
 @media (prefers-reduced-motion: reduce) { .pic img { transition-duration: 120ms; } }
 </style>`,
-      notes: ['Create the thumbnail data URI and the dominant colour when the image is uploaded or built, not in the browser.', 'If the image is cached it may be complete before onload is attached: also check img.complete on mount.'],
+      notes: ['Replace REPLACE_WITH_THUMBNAIL_BASE64 with a JPEG about 20 px wide, base64-encoded; create it and the dominant colour when the image is uploaded or built, not in the browser.', 'The script checks img.complete because a cached image may be loaded before the listener is attached.'],
     },
     {
       id: 'react',

@@ -48,8 +48,11 @@ export default {
   'Keyboard users cannot tell where they are': 'Tastaturnutzer können nicht erkennen, wo sie sind',
   'Tab switches to keyboard input: the ring appears and moves': 'Tab wechselt zur Tastatureingabe: Der Rahmen erscheint und wandert',
   'Nothing marks the focused field': 'Nichts markiert das fokussierte Feld',
+  'The ring is on the next control at once': 'Der Rahmen ist sofort auf dem nächsten Bedienelement',
   'The ring glides to the next control': 'Der Rahmen gleitet zum nächsten Bedienelement',
+  'Without scroll padding, the sticky header can cover the focus': 'Ohne Scroll-Padding kann der Sticky-Header den Fokus verdecken',
   'The container scrolls so the sticky header never covers the focus': 'Der Container scrollt, damit der Sticky-Header den Fokus nie verdeckt',
+  'The browser counts what lies under the header as visible': 'Für den Browser gilt auch als sichtbar, was unter dem Header liegt',
   'Scroll padding keeps the focused control clear of the header': 'Scroll-Padding hält das fokussierte Bedienelement vom Header frei',
 } satisfies Dictionary
 

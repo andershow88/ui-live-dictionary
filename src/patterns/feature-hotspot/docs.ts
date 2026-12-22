@@ -94,6 +94,7 @@ export function implementation(config: FeatureHotspotConfig): ImplementationExam
   border-radius: 50%;
   background: none;
 }
+.hotspot[hidden] { display: none; }   /* display: grid above would otherwise win over the hidden attribute */
 .hotspot .dot  { position: relative; width: ${beaconSize}px; height: ${beaconSize}px; border-radius: 50%; background: #2a78d6; box-shadow: 0 0 0 2px white; }
 .hotspot .ring {
   position: absolute;
@@ -138,6 +139,7 @@ function open() {
   if (!beacon.isConnected) return
   popover.hidden = false
   beacon.hidden = true
+  beacon.setAttribute('aria-expanded', 'true')
   gotIt.focus({ preventScroll: true })
 }
 
@@ -149,6 +151,7 @@ function close(markSeen: boolean) {
     feature.focus({ preventScroll: true })
   } else {
     beacon.hidden = false
+    beacon.setAttribute('aria-expanded', 'false')
     beacon.focus({ preventScroll: true })           // Escape keeps the dot
   }
 }

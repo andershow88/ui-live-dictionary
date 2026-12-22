@@ -23,7 +23,8 @@ const isSpace = (c: string) => c === ' ' || c === '\n'
 
 /** Order in which characters settle (0 = first). Spaces take no part in the order. */
 export function revealRanks(text: string, direction: TextScrambleConfig['direction'], seed: number): number[] {
-  const indices = [...text].map((_, i) => i).filter((i) => !isSpace(text[i]))
+  const chars = [...text] // by code point, like scrambleFrame: a character outside the basic plane is one position
+  const indices = chars.map((_, i) => i).filter((i) => !isSpace(chars[i]))
   const n = indices.length
   const order = new Map<number, number>()
   if (direction === 'left-to-right') indices.forEach((index, rank) => order.set(index, rank))

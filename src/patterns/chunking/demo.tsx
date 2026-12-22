@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ChangeEvent, ClipboardEvent, MouseEvent } from 'react'
+import type { ChangeEvent, ClipboardEvent, KeyboardEvent, MouseEvent } from 'react'
 import { CopyIcon } from 'lucide-react'
 import { useDemoApi } from '@/engine'
 import type { ScriptFactory } from '@/engine'
@@ -71,6 +71,7 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
   const [view, setView] = useState<'wall' | 'chunks'>(config.content === 'wall' ? 'wall' : 'chunks')
   const [copied, setCopied] = useState<string | null>(null)
   const [announce, setAnnounce] = useState('')
+  const [, redraw] = useState(0)
   const format = FORMATS[formatId]
 
   useEffect(() => {
@@ -89,6 +90,8 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
     const formatted = formatGroups(raw, format.groups, sep)
     caret.current = caretFor(formatted, Math.min(sig, raw.length), format.alnum)
     setValue(formatted)
+    // A rejected character leaves the value as it was and React puts the old text back: draw again so the caret goes back too.
+    redraw((n) => n + 1)
   }
 
   const handle = (event: ChangeEvent<HTMLInputElement>) => {
@@ -103,6 +106,12 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
       apply(raw.slice(0, sig - 1) + raw.slice(sig), sig - 1)
       return
     }
+    // Delete in front of a separator: remove the character after it instead.
+    if (chunked && nativeType === 'deleteContentForward' && clean(next, format.alnum) === clean(value, format.alnum)) {
+      const raw = clean(next, format.alnum)
+      apply(raw.slice(0, sig) + raw.slice(sig + 1), sig)
+      return
+    }
     apply(next, sig)
   }
 
@@ -111,7 +120,7 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
       inputRef.current.setSelectionRange(caret.current, caret.current)
       caret.current = null
     }
-  }, [value])
+  })
 
   const rawValue = clean(value, format.alnum)
   const onCopy = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -120,6 +129,32 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
     if (!selected || !chunked) return
     event.preventDefault()
     event.clipboardData.setData('text/plain', clean(selected, format.alnum))
+  }
+
+  const onCut = (event: ClipboardEvent<HTMLInputElement>) => {
+    const el = event.currentTarget
+    const from = el.selectionStart ?? 0
+    const to = el.selectionEnd ?? 0
+    if (from === to || !chunked) return
+    event.preventDefault()
+    event.clipboardData.setData('text/plain', clean(el.value.slice(from, to), format.alnum))
+    apply(el.value.slice(0, from) + el.value.slice(to), clean(el.value.slice(0, from), format.alnum).length)
+  }
+
+  const chooseFormat = (id: FormatId) => {
+    setFormatId(id)
+    setValue('')
+    setCopied(null)
+  }
+  // A radio group is one tab stop; the arrow keys move the choice (and the focus) inside it.
+  const onFormatKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    event.preventDefault()
+    const ids = Object.keys(FORMATS) as FormatId[]
+    const to = ids[(ids.indexOf(formatId) + step + ids.length) % ids.length]
+    chooseFormat(to)
+    event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-demo="format-${to}"]`)?.focus({ preventScroll: true })
   }
 
   const copyValue = (event: MouseEvent) => {
@@ -174,6 +209,7 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
           value={value}
           onChange={handle}
           onCopy={onCopy}
+          onCut={onCut}
           autoComplete="off"
           spellCheck={false}
           inputMode={format.alnum ? 'text' : 'numeric'}
@@ -223,11 +259,9 @@ export default function ChunkingDemo({ config, variant, size }: DemoProps<Chunki
                   role="radio"
                   aria-checked={formatId === f.id}
                   data-demo={`format-${f.id}`}
-                  onClick={() => {
-                    setFormatId(f.id)
-                    setValue('')
-                    setCopied(null)
-                  }}
+                  tabIndex={formatId === f.id ? 0 : -1}
+                  onClick={() => chooseFormat(f.id)}
+                  onKeyDown={onFormatKeyDown}
                   className={cn('h-7 rounded-md px-2.5 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus @max-[559px]/demo:px-1.5 @max-[559px]/demo:text-[11px]', formatId === f.id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground')}
                 >
                   {t(f.name)}

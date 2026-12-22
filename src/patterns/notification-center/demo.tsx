@@ -145,11 +145,15 @@ export default function NotificationCenterDemo({ config, variant, size }: DemoPr
     setNotes((current) => current.map((n) => ({ ...n, unread: false })))
     setAnnounce(t('All notifications marked as read'))
   }
+  const TABS = ['all', 'mentions'] as const
   const onTabKey = (event: KeyboardEvent) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault()
-      setTab((t) => (t === 'all' ? 'mentions' : 'all'))
-    }
+    const index = TABS.indexOf(tab)
+    const next = event.key === 'ArrowRight' ? (index + 1) % TABS.length : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : null
+    if (next === null) return
+    event.preventDefault()
+    setTab(TABS[next])
+    // The roving tab stop moves with the selection (the stage emulates the focus where the real one is not for the taking).
+    document.getElementById(`${uid}-tab-${TABS[next]}`)?.focus({ preventScroll: true })
   }
 
   const groups: Array<{ key: 'today' | 'earlier'; label: string }> = [{ key: 'today', label: 'Today' }, { key: 'earlier', label: 'Earlier' }]
@@ -294,12 +298,19 @@ export const script: ScriptFactory<NotificationCenterConfig> = (b, { config, var
       b.caption(null),
     ]
   }
+  // The panel opens with these unread notes; the badge only caps when there are more than the cap allows.
+  const capped = INITIAL.filter((n) => n.unread).length > config.badgeMax
   return [
     b.mark('Badge'),
-    b.caption('The bell badge counts unread notifications and caps at the maximum'),
+    b.caption(capped ? 'The bell badge counts unread notifications and caps at the maximum' : 'The bell badge counts unread notifications'),
     b.pointer('mouse', { at: [0.5, 0.7] }),
     b.wait(600),
-    b.notice('The badge reads 9+ once the count exceeds the cap; the button’s accessible name carries the same count', { target: '[data-demo="bell"]', placement: 'bottom', hold: 1800 }),
+    b.notice(
+      capped
+        ? t('The badge reads {max}+ once the count exceeds the cap; the button’s accessible name carries the same count', { max: config.badgeMax })
+        : 'The badge shows the number of unread notifications; the button’s accessible name carries the same count',
+      { target: '[data-demo="bell"]', placement: 'bottom', hold: 1800 },
+    ),
     ...b.click('[data-demo="bell"]', { moveDuration: 800 }),
     b.mark('Read'),
     b.caption('Clicking a notification marks it as read'),

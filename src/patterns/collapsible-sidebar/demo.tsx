@@ -384,7 +384,7 @@ export default function CollapsibleSidebarDemo({ config, variant, size }: DemoPr
 const TOGGLE = '[data-demo="toggle"]'
 const nav = (id: string) => `[data-demo="nav-${id}"]`
 
-export const script: ScriptFactory<CollapsibleSidebarConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<CollapsibleSidebarConfig> = (b, { config, size, variant }) => {
   const call = (name: string, ...args: unknown[]) => b.call(({ api }) => (api[name] as (...a: unknown[]) => void)(...args))
 
   if (size === 'card') {
@@ -440,10 +440,10 @@ export const script: ScriptFactory<CollapsibleSidebarConfig> = (b, { size, varia
     b.caption('Collapse the sidebar to an icon rail'),
     b.pointer('mouse', { at: [0.8, 0.8] }),
     ...b.click(TOGGLE, { moveDuration: 900 }),
-    b.notice('The width animates, labels fade, and the icons stay exactly where they were', { target: '[data-demo="sidebar"]', placement: 'right', hold: 2200 }),
+    b.notice(config.duration > 0 ? 'The width animates, labels fade, and the icons stay exactly where they were' : 'The labels are gone at once, and the icons stay exactly where they were', { target: '[data-demo="sidebar"]', placement: 'right', hold: 2200 }),
     b.wait(900),
-    b.mark('Tooltips'),
-    b.caption('In the rail, tooltips name each destination'),
+    b.mark(config.tooltips ? 'Tooltips' : 'Icon rail'),
+    b.caption(config.tooltips ? 'In the rail, tooltips name each destination' : 'Without tooltips, the icons in the rail have to speak for themselves'),
     b.moveTo(nav('inbox'), { duration: 700 }),
     b.wait(900),
     ...b.click(nav('reports'), { moveDuration: 500 }),

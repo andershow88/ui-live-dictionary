@@ -123,9 +123,6 @@ export default function ModalDialogDemo({ config, variant, size }: DemoProps<Mod
             type="button"
             data-demo="trigger"
             onClick={() => setOpen(true)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') setOpen(true)
-            }}
             {...track('trigger')}
             className={cn(buttonBase, 'shrink-0 bg-primary text-primary-foreground', compact ? 'h-7 px-2.5 text-[12px]' : 'h-9 px-3.5 text-[13px]', ring('trigger'))}
           >
@@ -310,6 +307,7 @@ export const script: ScriptFactory<ModalDialogConfig> = (b, { size, variant }) =
       ...b.click(TRIGGER, { moveDuration: 900 }),
       b.wait(700),
       b.notice('Focus stays on the button behind the dialog', { target: TRIGGER, placement: 'bottom', hold: 1800 }),
+      b.wait(1100),
       b.mark('Keyboard'),
       b.caption('Tab walks into the page behind the dialog'),
       b.tab(),

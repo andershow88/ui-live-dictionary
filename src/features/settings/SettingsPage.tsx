@@ -3,6 +3,7 @@ import { DownloadIcon, HistoryIcon, MonitorIcon, MoonIcon, RotateCcwIcon, Settin
 import { toast } from 'sonner'
 import { useSettings, SORT_OPTIONS, SPEEDS } from '@/stores/settings'
 import type { CanvasBackground, Density, PreviewAutoplay, ReducedMotionPreference, SidebarBehavior, SortKey, ThemePreference, ViewMode } from '@/stores/settings'
+import { removeCorruptCopies } from '@/lib/storage'
 import { useLibrary } from '@/stores/library'
 import { Page, PageHeader } from '@/app/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -157,7 +158,12 @@ export function SettingsPage() {
               options={SPEEDS.map((speed) => ({ value: String(speed), label: `${formatNumber(speed)}×` }))}
             />
           </Row>
-          <ToggleRow label={t('Loop demonstrations')} checked={s.loopDemos} onChange={(loopDemos) => update({ loopDemos })} />
+          <ToggleRow
+            label={t('Loop demonstrations')}
+            description={t('A finished demonstration starts again by itself, in the inspector and in Quick Look. Comparisons play once.')}
+            checked={s.loopDemos}
+            onChange={(loopDemos) => update({ loopDemos })}
+          />
           <ToggleRow label={t('Show simulated cursor')} checked={s.showCursor} onChange={(showCursor) => update({ showCursor })} />
           <ToggleRow
             label={t('Show click indicators')}
@@ -334,12 +340,12 @@ function DataSection() {
           <HistoryIcon /> {t('Clear')}
         </Button>
       </Row>
-      <Row label={t('Reset application preferences')} description={t('Restores every setting on this page. Favorites, collections and notes are kept.')}>
+      <Row label={t('Reset application preferences')} description={t('Restores every setting on this page except those of the AI assistant. Favorites, collections and notes are kept.')}>
         <Button variant="outline" size="sm" onClick={() => setConfirm('preferences')}>
           <RotateCcwIcon /> {t('Reset')}
         </Button>
       </Row>
-      <Row label={t('Delete all personal data')} description={t('Removes favorites, collections, notes, presets and history from this device.')}>
+      <Row label={t('Delete all personal data')} description={t('Removes favorites, collections, notes, presets and history from this device. Conversations with the assistant have their own button under AI assistant.')}>
         <Button variant="destructive" size="sm" onClick={() => setConfirm('everything')}>
           <Trash2Icon /> {t('Delete…')}
         </Button>
@@ -405,6 +411,12 @@ function DataSection() {
                     )
                   }
                   toast.success(translate('Import complete'), { description: lines.join(', ') })
+                  if (result.notesTooLong) {
+                    toast.warning(translate.n(result.notesTooLong, '{count} note was not added', '{count} notes were not added'), {
+                      description: translate('With the note that is there already the text would be too long. The one that is there was kept.'),
+                      ...lasting(translate),
+                    })
+                  }
                   if (!result.stored) toast.warning(translate('The conversations are not stored'), { description: translate('This device could not store them: they are available until this window is closed.'), ...lasting(translate) })
                 } catch (error) {
                   console.warn('[backup] The import failed.', error)
@@ -427,7 +439,7 @@ function DataSection() {
             ? t('Theme, density, library and demonstration settings return to their defaults.')
             : confirm === 'recent'
               ? t('The history list is cleared. Favorites, collections and notes are not affected.')
-              : t('Favorites, collections, notes, presets, statuses and history are permanently removed from this device. Export a backup first if you may need them.')
+              : t('Favorites, collections, notes, presets, statuses and history are permanently removed from this device. Conversations with the assistant stay. Export a backup first if you may need the data.')
         }
         confirmLabel={confirm === 'preferences' ? t('Reset') : confirm === 'recent' ? t('Clear') : t('Delete everything')}
         onConfirm={() => {
@@ -440,6 +452,7 @@ function DataSection() {
             toast.success(t('Recently viewed cleared'))
           } else {
             library.resetAll()
+            removeCorruptCopies()
             toast.success(t('Personal data deleted'))
           }
         }}

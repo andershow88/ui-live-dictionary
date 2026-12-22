@@ -182,6 +182,8 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
   }, running)
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // The right button opens a menu that keeps the release to itself: the card would stick to the pointer.
+    if (event.pointerType === 'mouse' && event.button !== 0) return
     const s = sim.current
     capturePointer(event)
     s.dragging = true
@@ -292,7 +294,8 @@ export default function VelocityTiltDemo({ config, variant, size }: DemoProps<Ve
 
 const CARD = '[data-demo="card"]'
 
-export const script: ScriptFactory<VelocityTiltConfig> = (b, { size }) => {
+export const script: ScriptFactory<VelocityTiltConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.9, 0.9] }),
@@ -314,19 +317,21 @@ export const script: ScriptFactory<VelocityTiltConfig> = (b, { size }) => {
     ...b.press(),
     b.wait(300),
     b.mark('Fast drag'),
-    b.caption('A fast drag makes the card lean into the movement'),
+    b.caption(plain ? 'The angle depends on where the card is, not on how fast it moves' : 'A fast drag makes the card lean into the movement'),
     b.drag({ selector: '[data-demo="lane-3"]', anchor: [0.5, 0.65] }, { duration: 750 }),
-    b.notice('Tilt grows with speed, in the direction of travel', { target: CARD, placement: 'top', hold: 2000 }),
+    b.notice(plain ? 'The further from the centre, the stronger the tilt' : 'Tilt grows with speed, in the direction of travel', { target: CARD, placement: 'top', hold: 2000 }),
     b.mark('Hold still'),
-    b.caption('Held still — the card straightens although it is far from where it started'),
-    b.wait(1500),
-    b.notice('Velocity is zero, so the tilt is zero. A position-based tilt would stay rotated here.', { target: CARD, placement: 'bottom', hold: 2600 }),
+    b.caption(plain ? 'Held still — the card stays tilted' : 'Held still — the card straightens although it is far from where it started'),
+    b.wait(1300),
+    // Read before the card moves on: what the notice points at would otherwise leave it behind.
+    b.notice(plain ? 'Nothing moves any more, and it still leans as if it did' : 'Velocity is zero, so the tilt is zero. A position-based tilt would stay rotated here.', { target: CARD, placement: 'bottom', hold: 2100 }),
+    b.wait(2100),
     b.mark('Slow drag'),
-    b.caption('A slow drag leans only slightly'),
+    b.caption(plain ? 'A slow drag tilts the card as much as a fast one' : 'A slow drag leans only slightly'),
     b.drag({ selector: '[data-demo="lane-2"]', anchor: [0.5, 0.35] }, { duration: 1600 }),
     b.wait(300),
     b.mark('Fling'),
-    b.caption('Released with momentum: it glides, and the lean fades as it slows'),
+    b.caption(plain ? (config.inertia ? 'Released with momentum: it glides and takes on the tilt of each place' : 'Released: it keeps the tilt of its place') : config.inertia ? 'Released with momentum: it glides, and the lean fades as it slows' : 'Released in motion: without inertia it stops where it is and straightens'),
     b.dragBy(-170, 50, { duration: 260, easing: (t) => t }),
     b.release({ click: false }),
     b.wait(2000),

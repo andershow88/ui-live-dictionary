@@ -36,6 +36,9 @@ export default {
   // Script (the typed queries “repo” and “road” are parts of file names and stay as they are)
   Expand: 'Aufklappen',
   'Click the search icon': 'Klicke auf das Suchsymbol',
+  'The field is there in a single frame; focus moves straight into the input': 'Das Feld ist in einem einzigen Bild da; der Fokus springt direkt in die Eingabe',
+  'The chosen file is opened, and the icon is back at once': 'Die gewählte Datei wird geöffnet, und das Icon ist sofort wieder da',
+  'An empty field is an icon again when it loses focus': 'Ein leeres Feld ist wieder ein Icon, wenn es den Fokus verliert',
   'The field grows from the icon and focus moves straight into the input': 'Das Feld wächst aus dem Icon, und der Fokus springt direkt ins Eingabefeld',
   'Typing filters the files live': 'Tippen filtert die Dateien live',
   'The matching part of each name is highlighted': 'Der passende Teil jedes Namens wird hervorgehoben',
@@ -44,6 +47,7 @@ export default {
   'The chosen file is opened and the field collapses back to an icon': 'Die gewählte Datei wird geöffnet, und das Feld klappt wieder zum Icon zusammen',
   Collapse: 'Einklappen',
   'An empty field collapses when it loses focus': 'Ein leeres Feld klappt zusammen, wenn es den Fokus verliert',
+  'An empty field stays open when it loses focus': 'Ein leeres Feld bleibt offen, wenn es den Fokus verliert',
 } satisfies Dictionary
 
 export const keep: Keep = [

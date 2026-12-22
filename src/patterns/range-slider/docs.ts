@@ -134,6 +134,7 @@ export function PriceRange({ histogramBuckets = [] as number[] }) {
   return (
     <div
       onPointerDown={(e) => {
+        if (e.button !== 0) return
         const hit = (e.target as Element).closest<HTMLElement>('[data-thumb]')
         box.current = track.current!.getBoundingClientRect()
         const value = valueAt(e.clientX)
@@ -144,6 +145,8 @@ export function PriceRange({ histogramBuckets = [] as number[] }) {
       }}
       onPointerMove={(e) => dragging && set(dragging, valueAt(e.clientX))}
       onPointerUp={() => setDragging(null)}
+      onPointerCancel={() => setDragging(null)}          // a cancelled touch must not leave the thumb "held"
+      onLostPointerCapture={() => setDragging(null)}
       style={{ touchAction: 'none' }}
     >
       ${histogram ? '{/* histogram: tint buckets whose centre lies inside [low, high] */}' : '{/* histogram omitted in this configuration */}'}
@@ -155,6 +158,7 @@ export function PriceRange({ histogramBuckets = [] as number[] }) {
             <div
               key={thumb}
               data-thumb={thumb}
+              data-dragging={dragging === thumb}
               role="slider"
               tabIndex={0}
               aria-label={thumb === 'min' ? 'Minimum price' : 'Maximum price'}

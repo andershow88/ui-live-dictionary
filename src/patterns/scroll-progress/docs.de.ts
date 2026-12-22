@@ -37,7 +37,7 @@ const documentation: DocsTranslation<ScrollProgressConfig>['documentation'] = {
       'Der Scroll-Container muss per Tastatur erreichbar sein, wenn er keine fokussierbaren Inhalte hat.',
     ],
     compatibility: [
-      'Scrollgesteuerte CSS-Animationen sind in aktuellen Chromium-basierten Browsern verfügbar, andere Engines fügen die Unterstützung hinzu. Die Unterstützung prüfen und die JavaScript-Ausweichlösung behalten, bis alle Zielbrowser sie haben.',
+      'Scrollgesteuerte CSS-Animationen sind in Chromium-basierten Browsern, in Safari ab Version 26 und in Firefox ab Version 159 verfügbar. Die Unterstützung prüfen und die JavaScript-Ausweichlösung behalten, bis alle Zielbrowser sie haben.',
     ],
   },
   bestPractices: {

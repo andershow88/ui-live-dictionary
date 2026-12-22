@@ -1,4 +1,5 @@
-import { WEB_SEARCH_TOOL, WEB_SEARCH_TYPE, type ChatRequest } from '../../src/features/assistant/protocol.ts'
+import { createHash } from 'node:crypto'
+import { MODELS, WEB_SEARCH_TOOL, WEB_SEARCH_TYPE, type AvailableModel, type ChatRequest } from '../../src/features/assistant/protocol.ts'
 import { Refusal } from './guard.ts'
 
 /**
@@ -21,6 +22,7 @@ import { Refusal } from './guard.ts'
  *   mock:mixed            a web search called together with search_library: the search is answered in the next answer
  *   mock:markdown         formatted text
  *   mock:slow             a long answer, for the stop button
+ *   mock:silent           a while of thinking without a word of it, then its summary and the answer (as Opus 5.6 and Sonnet 5.6 do)
  *   mock:wait             nothing for a long while before the answer starts, for stopping before the first event
  *   mock:refusal          a declined request
  *   mock:fallback         an answer that another model took over
@@ -28,6 +30,22 @@ import { Refusal } from './guard.ts'
  *   mock:break            fails in the middle of the answer
  *   anything else         echoes the text with the model, effort and switches that arrived
  */
+
+/**
+ * What the API would offer to a key: the built-in models, a newer one of a family that is on the list, one of an
+ * unknown family, one that lacks web search, and an older one that does not know the thinking modes. The names of
+ * models that do not exist are made up and look it.
+ */
+export function mockAvailableModels(): AvailableModel[] {
+  const line = (id: string) => id.split('-')[1]
+  return [
+    { id: 'claude-opus-99', name: 'Claude Opus 99 (scripted)', line: 'opus', released: '2099-01-15', deprecated: false, missing: [] },
+    { id: 'claude-scripted-1', name: 'Claude Scripted 1', line: null, released: null, deprecated: false, missing: ['search'] },
+    ...MODELS.map((model): AvailableModel => ({ id: model.id, name: model.name, line: line(model.id), released: '2026-12-01', deprecated: false, missing: [] })),
+    { id: 'claude-scripted-0', name: 'Claude Scripted 0', line: null, released: '2024-01-01', deprecated: true, missing: ['thinking', 'effort'] },
+  ]
+}
+
 type Block = Record<string, unknown>
 interface Message {
   role: string
@@ -41,6 +59,26 @@ type Part =
   | { kind: 'raw'; block: Block }
 
 const invalid = (message: string) => new Refusal(400, 'bad_request', `Mock API: ${message}`)
+
+/**
+ * What a reasoning block is tied to: the instructions, the tools and every message before it, exactly as they were sent
+ * when the model wrote it. The API keeps this in the signature of the block and refuses a request in which any of it has
+ * changed; the newest models do so for everybody. So does this server, which makes every test of a conversation a test
+ * of that rule too.
+ */
+const SIGNED = 'mock-signature:'
+const signature = (chat: ChatRequest, before: readonly unknown[]) => `${SIGNED}${createHash('sha256').update(JSON.stringify([chat.system, chat.tools, before])).digest('hex').slice(0, 24)}`
+
+function checkReasoning(chat: ChatRequest, messages: readonly Message[]) {
+  messages.forEach((message, index) => {
+    if (message.role !== 'assistant') return
+    message.content.forEach((block, position) => {
+      if (block.type !== 'thinking' || typeof block.signature !== 'string' || !block.signature.startsWith(SIGNED)) return
+      if (block.signature !== signature(chat, messages.slice(0, index)))
+        throw invalid(`messages.${index}.content.${position}: Invalid \`signature\` in \`thinking\` block. The block is bound to a different conversation.`)
+    })
+  })
+}
 
 const blocksOf = (message: Message, type: string) => message.content.filter((block) => block.type === type)
 
@@ -121,7 +159,7 @@ function webSearchOffered(chat: ChatRequest, messages: Message[]): boolean {
   return offered
 }
 
-function plan(chat: ChatRequest, messages: Message[]): { parts: Part[]; stop: string; details?: Block; slow?: boolean; wait?: boolean; fail?: 'before' | 'during'; model?: string } {
+function plan(chat: ChatRequest, messages: Message[]): { parts: Part[]; stop: string; details?: Block; slow?: boolean; silent?: boolean; wait?: boolean; fail?: 'before' | 'during'; model?: string } {
   const turns = messages.filter((message) => message.role !== 'system')
   // What the user typed: text blocks other than the application's own context note. An unanswered turn can hold
   // several questions (see history.ts `appendUser`); the newest one chooses the script.
@@ -146,6 +184,7 @@ function plan(chat: ChatRequest, messages: Message[]): { parts: Part[]; stop: st
     stop: 'tool_use',
   })
 
+  if (text.includes('mock:silent')) return { ...say('The answer after a long silence.'), silent: true }
   if (text.includes('mock:error')) return { parts: [], stop: 'end_turn', fail: 'before' }
   if (text.includes('mock:break')) return { ...say('This answer breaks off in the middle of the stream.'), fail: 'during' }
   if (text.includes('mock:refusal')) {
@@ -290,6 +329,7 @@ export function mockEvents(chat: ChatRequest): AsyncIterable<unknown> & { abort:
     const messages = chat.messages as Message[]
     validate(messages)
     validateWebSearchSwitch(chat, messages)
+    checkReasoning(chat, messages)
     const script = plan(chat, messages)
     if (script.fail === 'before') throw new Refusal(429, 'rate_limited', 'Mock API: scripted failure before the answer.')
     const delay = script.slow ? 30 : 6
@@ -315,8 +355,14 @@ export function mockEvents(chat: ChatRequest): AsyncIterable<unknown> & { abort:
         yield { type: 'content_block_start', index, content_block: part.block }
       } else if (part.kind === 'thinking') {
         yield { type: 'content_block_start', index, content_block: { type: 'thinking', thinking: '', signature: '' } }
+        // A sign of life about once a second is all these models give while they think.
+        for (let beat = 0; script.silent && beat < 6; beat++) {
+          if (aborted) return
+          await pause(250)
+          yield { type: 'content_block_delta', index, delta: { type: 'thinking_delta', thinking: '' } }
+        }
         if (part.text) yield { type: 'content_block_delta', index, delta: { type: 'thinking_delta', thinking: part.text } }
-        yield { type: 'content_block_delta', index, delta: { type: 'signature_delta', signature: `mock-signature-${turn}` } }
+        yield { type: 'content_block_delta', index, delta: { type: 'signature_delta', signature: signature(chat, chat.messages) } }
         reasoning += THINKING_TOKENS
         output += THINKING_TOKENS
       } else if (part.kind === 'text') {

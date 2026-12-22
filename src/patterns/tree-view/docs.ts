@@ -90,6 +90,12 @@ const INDENT = ${indent}
 const DURATION = ${duration}
 const TYPE_AHEAD_MS = ${typeAheadDelay}
 
+const ChevronIcon = ({ style }: { style?: React.CSSProperties }) => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden style={{ transition: 'rotate 150ms', ...style }}>
+    <path d="m9 18 6-6-6-6" />
+  </svg>
+)
+
 function flatten(nodes: Node[], open: Set<string>, level = 1, parent: string | null = null): Flat[] {
   return nodes.flatMap((node, i) => [
     { node, level, parent, setsize: nodes.length, pos: i + 1 },
@@ -138,7 +144,7 @@ export function Tree({ nodes }: { nodes: Node[] }) {
         <li key={node.key} ref={(el) => { el ? items.current.set(node.key, el) : items.current.delete(node.key) }}
             role="treeitem" aria-level={level} aria-setsize={list.length} aria-posinset={i + 1}
             aria-expanded={node.children ? isOpen : undefined} aria-selected={selected === node.key}
-            tabIndex={focusKey === node.key ? 0 : -1} onFocus={() => setFocusKey(node.key)}>
+            tabIndex={focusKey === node.key ? 0 : -1} onFocus={(e) => { if (e.target === e.currentTarget) setFocusKey(node.key) }}>
           <div style={{ paddingLeft: (level - 1) * INDENT }} onClick={() => { setSelected(node.key); node.children && toggle(node.key, !isOpen) }}>
             {node.children && <ChevronIcon style={{ rotate: isOpen ? '90deg' : '0deg' }} />} {node.name}
           </div>

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { CheckIcon, CircleAlertIcon, LoaderCircleIcon } from 'lucide-react'
 import { useDemoApi, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
@@ -61,6 +61,9 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
   const fieldsRef = useRef(fields)
   fieldsRef.current = fields
 
+  // A submit that arrived while the username was still being checked: it goes out when the check says "available".
+  const [waiting, setWaiting] = useState(false)
+
   const patch = (key: FieldKey, next: Partial<FieldState>) => setFields((f) => ({ ...f, [key]: { ...f[key], ...next } }))
 
   /** Runs the rules for one field. `delay` debounces the asynchronous availability lookup. */
@@ -93,6 +96,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
   }
 
   const onChange = (key: FieldKey, value: string) => {
+    setWaiting(false)
     if (baseline) {
       patch(key, { value, result: 'idle' })
       return
@@ -121,7 +125,12 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
     const errors: Array<[FieldKey, string]> = []
     if (emailError) errors.push(['email', emailError])
     if (nameError || takenError) errors.push(['username', nameError || takenError])
-    if (!baseline && !errors.length && current.username.result === 'checking') return
+    if (!baseline && !errors.length && current.username.result === 'checking') {
+      setWaiting(true)
+      setAnnounce(t('Waiting for the availability check, then your account is created.'))
+      return
+    }
+    setWaiting(false)
     if (errors.length) {
       setFields((f) => {
         const next = { ...f }
@@ -144,6 +153,14 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
     })
   }
 
+  useEffect(() => {
+    if (!waiting) return
+    const result = fields.username.result
+    if (result === 'valid') submit()
+    else if (result === 'invalid') setWaiting(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, fields.username.result])
+
   useDemoApi({ submit })
 
   const field = (key: FieldKey) => {
@@ -154,6 +171,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
     const inputId = `${uid}-${key}`
     const msgId = `${uid}-${key}-msg`
     const hintId = `${uid}-${key}-hint`
+    const statusId = `${uid}-${key}-status`
     const hint = key === 'email' ? t('We will send a confirmation link here.') : t('3–20 characters: letters, numbers, dots or underscores.')
     const baselineError = baseline && phase === 'editing' && summary.length > 0 && state.result === 'invalid'
     return (
@@ -173,7 +191,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
             readOnly={phase !== 'editing'}
             placeholder={key === 'email' ? 'name@company.com' : t('e.g. maya.k')}
             aria-invalid={showError || baselineError}
-            aria-describedby={[hintId, showError ? msgId : null].filter(Boolean).join(' ')}
+            aria-describedby={[hintId, showError ? msgId : null, checking ? statusId : null].filter(Boolean).join(' ')}
             onChange={(event) => onChange(key, event.target.value)}
             onBlur={() => onBlur(key)}
             className={cn(
@@ -193,7 +211,7 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
               <span>{state.error}</span>
             </p>
           ) : checking ? (
-            <p id={hintId} className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
+            <p id={statusId} className={cn('text-muted-foreground', compact ? 'text-[10.5px]' : 'text-[12.5px]')}>
               {t('Checking availability…')}
             </p>
           ) : (
@@ -252,9 +270,14 @@ export default function InlineValidationDemo({ config, variant, size }: DemoProp
                 type="submit"
                 data-demo="submit"
                 disabled={phase === 'submitting'}
+                aria-busy={waiting || undefined}
                 className="mt-4 [@container_demo_(max-height:440px)]:mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-[14px] font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60"
               >
-                {phase === 'submitting' ? (
+                {waiting ? (
+                  <>
+                    <LoaderCircleIcon className="size-4 animate-spin" aria-hidden /> {t('Waiting for the check…')}
+                  </>
+                ) : phase === 'submitting' ? (
                   <>
                     <LoaderCircleIcon className="size-4 animate-spin" aria-hidden /> {t('Creating account…')}
                   </>
@@ -284,15 +307,21 @@ export const script: ScriptFactory<InlineValidationConfig> = (b, { config, varia
   const checked = b.wait(config.debounce + REQUEST_MS + 250)
 
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('The address is incomplete, and the form says nothing about it'),
       b.pointer('mouse', { at: [0.8, 0.85] }),
       ...b.click(EMAIL, { moveDuration: 700 }),
       b.type(EMAIL, 'maya@fjord', { perChar: per }),
       ...b.click(NAME, { moveDuration: 600 }),
       b.type(NAME, 'maya', { perChar: per }),
       b.wait(500),
+      stage && b.caption('Everything comes at once, after sending'),
       ...(size === 'card' ? [call('submit')] : b.click(SUBMIT, { moveDuration: 650 })),
-      b.wait(1700),
+      stage && b.notice('A list at the top: which field it means has to be looked up', { target: '[data-demo="summary"]', placement: 'right', hold: 2000 }),
+      b.wait(stage ? 2000 : 1700),
+      stage && b.caption('Whether it is right now shows only when it is sent again'),
       ...b.click(EMAIL, { moveDuration: 650 }),
       b.type(EMAIL, '.io', { perChar: per }),
       ...b.click(NAME, { moveDuration: 500 }),
@@ -301,6 +330,7 @@ export const script: ScriptFactory<InlineValidationConfig> = (b, { config, varia
       ...(size === 'card' ? [call('submit')] : b.click(SUBMIT, { moveDuration: 650 })),
       done,
       b.wait(1200),
+      b.caption(null),
       b.hidePointer(),
     ]
   }

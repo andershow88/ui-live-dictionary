@@ -35,7 +35,7 @@ const documentation: DocsTranslation<ResizablePanelsConfig>['documentation'] = {
     ],
     accessibility: [
       'Dem APG-Muster „Window Splitter“ folgen: fokussierbare Trennleiste, role="separator", ein Wert und Grenzen, ein zugänglicher Name und Unterstützung der Pfeiltasten.',
-      'Ziehen ist nicht der einzige Weg: WCAG 2.2 verlangt eine Alternative zum Ziehen, die mit einem einzelnen Zeiger auskommt; die Tastaturunterstützung und ein Umschalter zum Einklappen bieten sie.',
+      'Ziehen ist nicht der einzige Weg: WCAG 2.2 (2.5.7 Dragging Movements) verlangt eine Alternative, die mit einem einzelnen Zeiger auskommt, etwa Buttons, die den Bereich einklappen, wiederherstellen oder schrittweise ändern. Die Tastaturunterstützung deckt Tastaturnutzer ab; diese Demonstration bietet einen Klick auf eine eingeklappte Trennleiste (stellt wieder her) und einen Doppelklick (setzt zurück), aber keinen Button zum Einklappen mit dem Zeiger, den du ergänzen solltest.',
       'Die Trefferfläche ausreichend groß machen: eine dünne sichtbare Linie mit einer breiteren interaktiven Fläche, wo der Platz es zulässt mindestens 24 CSS-Pixel, und andere Ziele daraus fernhalten.',
       'Den Zustand auch als Text bereitstellen: aria-valuetext wie „Explorer 220 Pixel breit“ oder „Explorer eingeklappt“.',
       'Sich nicht allein auf die Pseudoklasse :hover oder den Mauszeiger verlassen, um zu zeigen, dass sich etwas in der Größe ändern lässt; auch das Aussehen der Trennleiste ändern, wenn sie den Fokus hat oder gehalten wird.',

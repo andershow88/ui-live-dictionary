@@ -90,12 +90,13 @@ function implementation(config: ContextMenuConfig): ImplementationExample[] {
       language: 'tsx',
       explanation:
         'A context menu for a list of files: contextmenu with preventDefault, keyboard opening, long-press for touch, placement that flips at the container edge and a submenu opened with ArrowRight.',
-      code: `import { useLayoutEffect, useRef, useState } from 'react'
+      code: `import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const LONG_PRESS_MS = ${longPressMs}
 const SUBMENU_DELAY_MS = ${submenuDelay}
 const FLIP_TO_FIT = ${flipToFit}
 const MARGIN = 10
+const MOVE_TOLERANCE = 10 // px a finger may drift before the long press is given up
 
 type Point = { x: number; y: number }
 
@@ -107,6 +108,10 @@ export function FileList({ files }: { files: { id: string; name: string }[] }) {
   const [position, setPosition] = useState<Point | null>(null)
   const [submenu, setSubmenu] = useState(false)
   const pressTimer = useRef<number>(0)
+  const pressStart = useRef<Point>({ x: 0, y: 0 })
+  const submenuTimer = useRef<number>(0)
+
+  useEffect(() => () => { clearTimeout(pressTimer.current); clearTimeout(submenuTimer.current) }, [])
 
   const openAt = (id: string, clientX: number, clientY: number) => {
     const box = surface.current!.getBoundingClientRect()
@@ -121,7 +126,7 @@ export function FileList({ files }: { files: { id: string; name: string }[] }) {
     const box = surface.current.getBoundingClientRect()
     const { offsetWidth: w, offsetHeight: h } = menu.current
     let { x, y } = point
-    if (${flipToFit ? 'true' : 'false'}) {
+    if (FLIP_TO_FIT) {
       if (x + w > box.width - MARGIN) x -= w // open to the left of the pointer
       if (y + h > box.height - MARGIN) y -= h // open above the pointer
       x = Math.max(MARGIN, Math.min(x, box.width - w - MARGIN))
@@ -162,11 +167,14 @@ export function FileList({ files }: { files: { id: string; name: string }[] }) {
             onPointerDown={(event) => {
               if (event.pointerType !== 'touch') return
               const { clientX, clientY } = event
+              pressStart.current = { x: clientX, y: clientY }
               pressTimer.current = window.setTimeout(() => openAt(file.id, clientX, clientY), LONG_PRESS_MS)
             }}
             onPointerUp={() => clearTimeout(pressTimer.current)}
             onPointerCancel={() => clearTimeout(pressTimer.current)}
-            onPointerMove={() => clearTimeout(pressTimer.current)}
+            onPointerMove={(event) => {
+              if (Math.hypot(event.clientX - pressStart.current.x, event.clientY - pressStart.current.y) > MOVE_TOLERANCE) clearTimeout(pressTimer.current)
+            }}
             style={{ touchAction: 'manipulation', WebkitTouchCallout: 'none' }}
           >
             {file.name}
@@ -184,7 +192,7 @@ export function FileList({ files }: { files: { id: string; name: string }[] }) {
             const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
             const index = items.indexOf(document.activeElement as HTMLElement)
             if (event.key === 'ArrowDown') items[(index + 1) % items.length].focus()
-            else if (event.key === 'ArrowUp') items[(index - 1 + items.length) % items.length].focus()
+            else if (event.key === 'ArrowUp') items[(index <= 0 ? items.length : index) - 1].focus()
             else if (event.key === 'ArrowRight' && items[index]?.dataset.submenu) setSubmenu(true)
             else if (event.key === 'Escape') {
               close()
@@ -204,9 +212,23 @@ export function FileList({ files }: { files: { id: string; name: string }[] }) {
           <div role="menuitem" tabIndex={-1}>Open</div>
           <div role="menuitem" tabIndex={-1}>Duplicate</div>
           <div role="separator" />
-          <div role="menuitem" tabIndex={-1} aria-haspopup="menu" aria-expanded={submenu} data-submenu>
+          <div
+            role="menuitem"
+            tabIndex={-1}
+            aria-haspopup="menu"
+            aria-expanded={submenu}
+            data-submenu
+            onPointerEnter={() => { submenuTimer.current = window.setTimeout(() => setSubmenu(true), SUBMENU_DELAY_MS) }}
+            onPointerLeave={() => clearTimeout(submenuTimer.current)}
+          >
             Move to
           </div>
+          {submenu ? (
+            <div role="menu" aria-label="Move to" style={{ position: 'absolute', left: '100%', top: 0 }}>
+              <div role="menuitem" tabIndex={-1}>Archive</div>
+              <div role="menuitem" tabIndex={-1}>Project Assets</div>
+            </div>
+          ) : null}
           <div role="separator" />
           <div role="menuitem" tabIndex={-1}>Move to Trash</div>
         </div>

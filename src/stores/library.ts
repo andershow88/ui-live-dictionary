@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { PatternConfig } from '@/registry/types'
 import { LEARNING_STATES, PERSONAL_STATUSES } from '@/registry/taxonomy'
 import type { LearningState, PersonalStatus } from '@/registry/taxonomy'
-import { STORAGE_PREFIX, asNumber, asString, asStringArray, asTime, createId, entriesOf, isRecord, safeStorage } from '@/lib/storage'
+import { STORAGE_PREFIX, asNumber, asString, asStringArray, asTime, createId, entriesOf, followOtherWindows, isRecord, safeStorage } from '@/lib/storage'
 import type { LibraryFilters } from './filters'
 import { sanitizeFilters } from './filters'
 import { translate } from '@/i18n/core'
@@ -68,6 +68,11 @@ export const EMPTY_LIBRARY: LibraryData = {
 }
 
 const RECENT_LIMIT = 30
+/** The longest note that is kept. The field takes no more than that, so nothing that was typed is cut off. */
+export const NOTE_LENGTH = 50_000
+
+/** The line an import puts between a note and what it adds to it, in whichever language that was (German sets shorter dashes). */
+const IMPORTED = /\n\n[—–] [^\n]+ [—–]\n/
 
 interface LibraryActions {
   toggleFavorite: (slug: string) => boolean
@@ -92,8 +97,11 @@ interface LibraryActions {
   deleteFilter: (id: string) => void
   setNoticeOverride: (slug: string, value: boolean | null) => void
   setLastCategory: (id: string | null) => void
-  /** Merges imported data without overwriting existing entries. */
-  mergeImport: (data: Partial<LibraryData>) => void
+  /**
+   * Merges imported data without overwriting existing entries. Returns how many notes were left out, because together
+   * with the note that is there already they would be longer than a note can be.
+   */
+  mergeImport: (data: Partial<LibraryData>) => number
   resetAll: () => void
 }
 
@@ -121,7 +129,7 @@ export function sanitizeLibrary(raw: unknown): LibraryData {
 
   const notes: LibraryData['notes'] = {}
   for (const [slug, note] of entriesOf(s.notes)) {
-    if (isRecord(note) && typeof note.text === 'string') notes[slug] = { text: note.text.slice(0, 10000), updatedAt: asTime(note.updatedAt, Date.now()) }
+    if (isRecord(note) && typeof note.text === 'string') notes[slug] = { text: note.text.slice(0, NOTE_LENGTH), updatedAt: asTime(note.updatedAt, Date.now()) }
   }
 
   // A status is one the application has: one of its own names, not one that every object has (`constructor`).
@@ -145,8 +153,10 @@ export function sanitizeLibrary(raw: unknown): LibraryData {
   const presets: LibraryData['presets'] = {}
   for (const [slug, list] of entriesOf(s.presets)) {
     if (!Array.isArray(list)) continue
+    const taken = new Set<string>()
     presets[slug] = list.filter(isRecord).map((p) => ({
-      id: asString(p.id) || createId('preset'),
+      // Unique like the ids of collections: a preset is renamed and deleted by its id.
+      id: ((id) => (id && !taken.has(id) ? (taken.add(id), id) : ((id = createId('preset')), taken.add(id), id)))(asString(p.id)),
       name: asString(p.name, 'Untitled Preset').slice(0, 80) || 'Untitled Preset',
       values: sanitizeValues(p.values),
       createdAt: asTime(p.createdAt, Date.now()),
@@ -221,7 +231,7 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
       setNote: (slug, text) =>
         set((state) => {
           const notes = { ...state.notes }
-          if (text.trim()) notes[slug] = { text: text.slice(0, 10000), updatedAt: Date.now() }
+          if (text.trim()) notes[slug] = { text: text.slice(0, NOTE_LENGTH), updatedAt: Date.now() }
           else delete notes[slug]
           return { notes }
         }),
@@ -305,20 +315,31 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
           return { noticeOverrides }
         }),
       setLastCategory: (id) => set({ lastCategory: id }),
-      mergeImport: (data) =>
+      mergeImport: (data) => {
+        let tooLong = 0
         set((state) => {
           const favorites = { ...state.favorites }
-          for (const [slug, at] of Object.entries(data.favorites ?? {})) if (!(slug in favorites)) favorites[slug] = at
-          const collections = state.collections.slice()
+          for (const [slug, at] of Object.entries(data.favorites ?? {})) if (!Object.hasOwn(favorites, slug)) favorites[slug] = at
+          const collections = state.collections.map((c) => ({ ...c }))
           for (const incoming of data.collections ?? []) {
             const match = collections.find((c) => c.id === incoming.id || c.name === incoming.name)
             if (match) match.slugs = Array.from(new Set([...match.slugs, ...incoming.slugs]))
-            else collections.push(incoming)
+            else collections.push({ ...incoming })
           }
           const notes = { ...state.notes }
           for (const [slug, note] of Object.entries(data.notes ?? {})) {
-            if (!notes[slug]) notes[slug] = note
-            else if (notes[slug].text !== note.text) notes[slug] = { text: `${notes[slug].text}\n\n${translate('— Imported —')}\n${note.text}`, updatedAt: Date.now() }
+            if (!Object.hasOwn(notes, slug)) {
+              notes[slug] = note
+              continue
+            }
+            // Only what is not there yet is added: the same file can be imported again.
+            const { text } = notes[slug]
+            const parts = text.split(IMPORTED)
+            const added = note.text.split(IMPORTED).filter((part) => part.trim() && !parts.includes(part))
+            if (!added.length) continue
+            const merged = [text, ...added].join(`\n\n${translate('— Imported —')}\n`)
+            if (merged.length > NOTE_LENGTH) tooLong += 1
+            else notes[slug] = { text: merged, updatedAt: Date.now() }
           }
           const presets = { ...state.presets }
           for (const [slug, list] of Object.entries(data.presets ?? {})) {
@@ -330,8 +351,11 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
           const learning = { ...(data.learning ?? {}), ...state.learning }
           const savedFilters = state.savedFilters.slice()
           for (const incoming of data.savedFilters ?? []) if (!savedFilters.some((f) => f.id === incoming.id || f.name === incoming.name)) savedFilters.push(incoming)
-          return { favorites, collections: collections.map((c) => ({ ...c })), notes, presets, statuses, learning, savedFilters }
-        }),
+          const noticeOverrides = { ...(data.noticeOverrides ?? {}), ...state.noticeOverrides }
+          return { favorites, collections, notes, presets, statuses, learning, savedFilters, noticeOverrides }
+        })
+        return tooLong
+      },
       resetAll: () => set({ ...EMPTY_LIBRARY }),
     }),
     {
@@ -358,3 +382,5 @@ export const useLibrary = create<LibraryData & LibraryActions>()(
     },
   ),
 )
+
+followOtherWindows(useLibrary)

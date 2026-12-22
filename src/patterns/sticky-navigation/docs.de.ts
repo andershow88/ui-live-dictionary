@@ -32,7 +32,7 @@ const documentation: DocsTranslation<StickyNavigationConfig>['documentation'] = 
       'Der Scroll-Handler rechnet nur, aber Zustandsänderungen bedingt halten, damit React nicht bei jedem Scroll-Ereignis neu rendert.',
     ],
     accessibility: [
-      'Ist die Leiste ausgeblendet, sie aus dem Accessibility-Tree und der Tab-Reihenfolge nehmen (visibility: hidden nach dem Übergang) und wieder einblenden, sobald etwas darin den Fokus erhält.',
+      'Ist die Leiste ausgeblendet, sie aus dem Accessibility-Tree und der Tab-Reihenfolge nehmen (visibility: hidden nach dem Übergang) und wieder einblenden, bevor die Tastatur hineinwechselt (wenn der Scrollbereich den Fokus erhält und bei Tab), denn eine ausgeblendete Leiste kann keinen Fokus annehmen.',
       'Eine Sticky-Leiste kann beim Tabben oder beim Folgen von Ankerlinks das fokussierte Element verdecken; scroll-padding-top (oder scroll-margin-top) in Höhe der Leiste verwenden.',
       'Wenn sich die Leiste ausblendet, einen sichtbaren Weg zur Navigation ohne Zurückscrollen anbieten, zum Beispiel einen Skip-Link oder ein Tastenkürzel.',
       'Durchscheinende Hintergründe für alle Inhalte, die darunter hindurchlaufen können, oberhalb der WCAG-Kontrastschwellen halten; Text über einem weichgezeichneten Hintergrund kann den Kontrast verfehlen.',
@@ -110,7 +110,7 @@ function prompt(config: StickyNavigationConfig): string {
   const behaviorText: Record<string, string> = {
     always: 'Der Header ist immer oben am Scroll-Container angeheftet (position: sticky) und bekommt einen dezenten Schatten, sobald Inhalt unter ihm hindurchgescrollt ist.',
     'hide-down':
-      'Der Header wird ausgeblendet (translateY(-100%)), wenn über seine Höhe hinaus nach unten gescrollt wird, und erscheint erst wieder, wenn der Anfang des Inhalts erreicht ist oder etwas darin den Fokus erhält.',
+      'Der Header wird ausgeblendet (translateY(-100%)), wenn über seine Höhe hinaus nach unten gescrollt wird, und erscheint erst wieder, wenn der Anfang des Inhalts erreicht ist oder die Tastatur (Tab) hineinwechselt.',
     'reveal-up': 'Der Header wird ausgeblendet, wenn über seine Höhe hinaus nach unten gescrollt wird, und erscheint beim ersten nennenswerten Scrollen nach oben sofort wieder (das „Headroom“-Verhalten).',
     condensed: `Nach ${condenseAt} px Scrollen wird der Header von 64 px auf 44 px verkleinert (Logo und Schrift schrumpfen), ohne seine Layout-Box zu ändern, und nahe dem Anfang wieder vergrößert.`,
     translucent: `Ganz oben ist der Header über dem Hero-Bereich transparent. Nach ${condenseAt} px Scrollen wird er zu einer halbtransparenten Fläche mit Backdrop-Blur und einer haarfeinen Trennlinie, mit einem deckenden Fallback, wo backdrop-filter nicht unterstützt wird.`,

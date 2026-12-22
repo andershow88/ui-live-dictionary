@@ -74,7 +74,7 @@ function implementation(_config: LiveCursorsConfig): ReturnType<DocsTranslation<
   return {
     typescript: {
       explanation: 'Gedrosseltes, normalisiertes Senden und ein Empfänger, der zur jeweils neuesten Position hin interpoliert. Die Frame-Schleife ruht, wenn sich nichts bewegt.',
-      notes: ['`channel` steht für einen beliebigen Echtzeit-Transport (WebSocket, ein Präsenzdienst); er ist hier nicht definiert.', '`createCursor(id)` aufrufen, um das DOM-Element zu erzeugen und in der Map zu registrieren.'],
+      notes: ['`channel` steht für einen beliebigen Echtzeit-Transport (WebSocket, ein Präsenzdienst): die Deklaration durch den eigenen ersetzen.', 'An jedem Zeiger die Custom Property --person für seine Farbe setzen und sein Element samt Eintrag in der Map entfernen, wenn die Person geht.'],
     },
     css: {
       explanation: 'Zeiger, Namensbeschriftung und Umrandung der Auswahl. Pointer-Events sind deaktiviert, damit entfernte Zeiger die lokale Person nie blockieren.',

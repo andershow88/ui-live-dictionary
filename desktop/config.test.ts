@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -96,6 +96,43 @@ describe('desktopConfigStore', () => {
     expect(store.get()).toEqual({})
     store.set({ envFile: '/shared/.env' })
     expect(JSON.parse(await readFile(file(), 'utf8'))).toEqual({ envFile: '/shared/.env' })
+  })
+
+  it('keeps what a newer version of the application has written into the file', async () => {
+    await mkdir(directory, { recursive: true })
+    await writeFile(file(), '{"envFile":"/shared/.env","later":{"a":1}}')
+    const store = desktopConfigStore(directory)
+    expect(store.get()).toEqual({ envFile: '/shared/.env' })
+    store.set({ projectFolder: '/work/library' })
+    store.set({ envFile: null })
+    expect(JSON.parse(await readFile(file(), 'utf8'))).toEqual({ later: { a: 1 }, projectFolder: '/work/library' })
+  })
+
+  it('never replaces a file it could not read: what was chosen before is still in it', async () => {
+    await mkdir(directory, { recursive: true })
+    await writeFile(file(), '{"envFile":"/shared/.env"}')
+    await chmod(file(), 0o000)
+    const store = desktopConfigStore(directory)
+    expect(store.get()).toEqual({})
+    expect(() => store.set({ projectFolder: '/work/library' })).toThrow()
+    await chmod(file(), 0o600)
+    expect(await readFile(file(), 'utf8')).toBe('{"envFile":"/shared/.env"}')
+    // As soon as it can be read, the choice is added to what is there.
+    expect(store.set({ projectFolder: '/work/library' })).toEqual({ envFile: '/shared/.env', projectFolder: '/work/library' })
+  })
+
+  it('keeps the file as it was when a choice cannot be written, and leaves nothing beside it', async () => {
+    const store = desktopConfigStore(directory)
+    store.set({ envFile: '/shared/.env' })
+    await chmod(directory, 0o500)
+    try {
+      expect(() => store.set({ projectFolder: '/work/library' })).toThrow()
+      expect(store.get()).toEqual({ envFile: '/shared/.env' })
+    } finally {
+      await chmod(directory, 0o700)
+    }
+    expect(JSON.parse(await readFile(file(), 'utf8'))).toEqual({ envFile: '/shared/.env' })
+    expect(await readdir(directory)).toEqual([DESKTOP_CONFIG_FILE])
   })
 
   it('hands out copies', () => {

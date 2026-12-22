@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, open, test, trackErrors } from './fixtures.ts'
+import { PATTERN_SLUGS } from '../e2e/helpers.ts'
 
 /*
  * Two behaviours that were broken once in the browser, checked in the window of the desktop application, where the
@@ -8,7 +9,7 @@ import { expect, open, test, trackErrors } from './fixtures.ts'
  * (tests/e2e/regressions.spec.ts) holds the same rules in Chromium and WebKit.
  */
 
-const PATTERNS = 114
+const PATTERNS = PATTERN_SLUGS.length
 const stage = (page: Page) => page.locator('[data-stage-size="stage"]').first()
 const misses = (scope: Locator) => scope.locator('[data-script-miss]').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-script-miss')))
 

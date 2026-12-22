@@ -18,7 +18,7 @@ import { RequestsDialog } from './RequestsDialog'
 import { blockedBy, useAssistantServer, type ServerState } from './server'
 import { useAssistant } from './store'
 import { Thread, type ThreadActions } from './Thread'
-import type { StoredImage } from './types'
+import type { Conversation, StoredImage } from './types'
 
 /** A header button with its label. Where the label is not shown, a tooltip carries it. */
 function Labelled({ label, compact, children }: { label: string; compact: boolean; children: (label: string) => React.ReactElement }) {
@@ -82,6 +82,31 @@ function ServerNotice({ server }: { server: ServerState }) {
   return null
 }
 
+/**
+ * Says for a screen reader that an answer is being written and that it is there. The text itself arrives in pieces
+ * nobody could follow; how an answer ended otherwise is said by the notice under it.
+ */
+function AnswerStatus({ conversation, running }: { conversation: Conversation | undefined; running: boolean }) {
+  const t = useT()
+  const [said, setSaid] = useState<'nothing' | 'writing' | 'done'>('nothing')
+  const last = conversation?.items.at(-1)
+  const complete = last?.kind === 'assistant' && (last.state === 'done' || last.state === 'truncated')
+  const id = conversation?.id
+  /** What was true when this was looked at last: only a change is worth a word. */
+  const before = useRef({ id, running })
+  useEffect(() => {
+    const { id: earlier, running: ran } = before.current
+    before.current = { id, running }
+    if (running && !ran) setSaid('writing')
+    else if (!running && ran) setSaid(earlier === id && complete ? 'done' : 'nothing')
+  }, [id, running, complete])
+  return (
+    <div role="status" className="sr-only" data-answer-status={said}>
+      {said === 'writing' ? t('The assistant is answering…') : said === 'done' ? t('The answer is complete.') : ''}
+    </div>
+  )
+}
+
 export function AssistantPage() {
   const t = useT()
   const { conversationId } = useParams()
@@ -94,11 +119,14 @@ export function AssistantPage() {
   const stop = useAssistant((state) => state.stop)
   const ready = useAssistant((state) => state.ready)
   const runningId = useAssistant((state) => state.running)
+  /** Another window of the application is receiving an answer in this conversation. */
+  const answeredElsewhere = useAssistant((state) => !!conversationId && state.elsewhere.includes(conversationId))
   // The id is what the address says: a name that every object has already (`constructor`) is no conversation.
   const conversation = useAssistant((state) => ownValue(state.loaded, conversationId))
   const hasHistory = useAssistant((state) => state.summaries.length > 0)
   const requestCount = useAssistant((state) => state.requests.length)
   const server = useAssistantServer((state) => state.server)
+  const lookAtServer = useAssistantServer((state) => state.look)
   const listOpen = useAssistantPreferences((state) => state.listOpen)
   const setPreferences = useAssistantPreferences((state) => state.set)
   const wide = useMediaQuery('(min-width: 1100px)')
@@ -132,6 +160,12 @@ export function AssistantPage() {
   const dragDepth = useRef(0)
 
   useEffect(() => void init(), [init])
+  // The key and the list of models may have been changed in another window, or in the other form of the application.
+  useEffect(() => {
+    const look = () => void lookAtServer()
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [lookAtServer])
 
   useEffect(() => {
     if (!conversationId) return
@@ -173,23 +207,26 @@ export function AssistantPage() {
   }, [conversationId, loaded, toEnd])
 
   const runningHere = !!conversationId && runningId === conversationId
-  const blocked = blockedText(t, server, !!runningId && !runningHere)
+  const blocked =
+    blockedText(t, server, !!runningId && !runningHere) ??
+    (answeredElsewhere ? t('This conversation is being answered in another window.') : conversationId && !conversation && !missing ? t('The conversation is still loading.') : null)
 
   const handleSend = useCallback(
-    (text: string, images: StoredImage[]) => {
+    (text: string, images: StoredImage[]): boolean => {
       const id = send(conversationId ?? null, { text, images })
-      if (!id) return
+      if (!id) return false
       pinned.current = true
       setAway(false)
       if (id !== conversationId) navigate(`/assistant/${id}`)
       else requestAnimationFrame(toEnd)
+      return true
     },
     [conversationId, navigate, send, setAway, toEnd],
   )
 
   const actions = useMemo<ThreadActions>(
     () => ({
-      onAsk: (text) => handleSend(text, []),
+      onAsk: (text) => void handleSend(text, []),
       onRetry: () => conversationId && retry(conversationId),
       onShowRequests: () => setRequestsOpen(true),
     }),
@@ -234,6 +271,7 @@ export function AssistantPage() {
       {wide && showList ? <aside className="w-[264px] shrink-0 border-r bg-sidebar/50" aria-label={t('Conversations')}>{list()}</aside> : null}
 
       <section className="flex min-w-0 flex-1 flex-col" aria-label={t('Assistant')}>
+        <AnswerStatus conversation={conversation} running={runningHere} />
         <header ref={header} className={cn('h-12 shrink-0 items-center gap-1.5 border-b px-3', hasHeader ? 'flex' : 'hidden')}>
           {hasHistory ? (
             <Tip label={wide && showList ? t('Hide conversations') : t('Show conversations')}>
@@ -304,7 +342,7 @@ export function AssistantPage() {
                   tabIndex={-1}
                 >
                   <div ref={content} className="mx-auto w-full max-w-[820px] px-(--page-padding) pt-6 pb-8">
-                    {conversation ? <Thread conversation={conversation} busy={!!runningId} actions={actions} /> : null}
+                    {conversation ? <Thread conversation={conversation} busy={!!runningId || answeredElsewhere} actions={actions} /> : null}
                   </div>
                 </div>
                 {away ? (

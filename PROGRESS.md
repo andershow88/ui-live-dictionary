@@ -3,10 +3,10 @@
 _Last updated: 2026-12-22_
 
 ## Current phase
-Phase 12 of `IMPLEMENTATION_PLAN.md`, the desktop application for macOS, is built, verified ("Phase 12" and
-"Verification" below) and on GitHub (`main`, `be1f578`), together with phases 1–11 (114 patterns in English and
-German, the Assistant and its statistics). The choice of the icon, a pass with a real mouse and keyboard, one
-real request to the API from the application and the copy into `/Applications` wait for the owner.
+Phase 13 of `IMPLEMENTATION_PLAN.md`: the models of the assistant as a list the owner changes in the settings, with
+Claude Opus 5.6 and Sonnet 5.6, and a review of the whole code with its corrections ("Phase 13" and "Verification
+(2026-12-22)" below). It is the commit on top of `757d624` on `main`. Both new models have answered a real question
+(Phase 13, Real requests).
 
 ## Phase 7 — expansion (2026-12-18, second session)
 - **Patterns 39–105** (67 new; inventory in `PATTERN_CHECKLIST.md`): forms (one-time code, inline validation,
@@ -668,6 +668,123 @@ back, one at a time, and every one was caught. The other way round, two audits w
 - The application was not copied to `/Applications`, and it was built and run on macOS 27.4 (Apple Silicon)
   only. Logging out or shutting down while it runs was not tried.
 
+## Phase 13 — models as data, and a review of everything (2026-12-22, fifth session)
+The owner asked for the Mac application in the Applications folder, for Claude Opus 5.6 and Sonnet 5.6 in the
+assistant with a way to change the models without a new version, and for a review of the whole code for errors,
+vulnerabilities and mistakes, with everything found corrected and tested.
+
+**Models** (`docs/ARCHITECTURE.md` § Assistant, Models)
+- Opus 5.6 and Sonnet 5.6 took the place of 5.5 in the built-in list; a choice of the older ones moves on by itself.
+  Prices and features were taken from Anthropic's documentation (22 December 2026).
+- The list is data: Settings → AI assistant → Models adds, changes, replaces and removes models, and *Look up at
+  Anthropic* lists what the key can use. An own list is a file in the configuration folder, valid for the browser
+  version and the Mac application alike; the endpoints ask no model that is not on it.
+- What is new in these models is handled: the summary of the reasoning that comes only at its end, the refusal of a
+  history that was changed, longer requests.
+
+**Real requests** (22 December, with the owner's word and key, through the assistant's page with its settings as they
+come: thinking mode High, fallback on). One question each to Claude Opus 5.6 and Claude Sonnet 5.6, one that makes the
+model read a pattern with `get_pattern`: two requests each, all four accepted, the answer correct, about five seconds.
+Each question took 37,890 tokens of input, 16,801 of them read from the cache by its second request, and 101 (Opus) and
+164 (Sonnet) tokens of output: estimated at $0.11 and $0.056. Sonnet showed its reasoning; Opus did not reason about so
+small a question. The four requests are counted in the owner's statistics, as every real request is.
+- One thing showed that no scripted answer could: asked in German what can be set, both models named the parameters in
+  English, as the tool had told them, while the German application shows German names. `get_pattern` now adds the names
+  the German application shows, for the pattern, its parameters and its presets, as `search_library` did for the name.
+  The real models were not asked again after that change.
+
+**The review.** Ten reviewers went through the code with a part each (the server part; the desktop application and the
+scripts; the assistant's page and its statistics; the engine and the inspector; the shell; the remaining screens; the
+114 patterns in four parts, with their documentation and examples), reproduced what they found and wrote it down. What
+they reported was corrected by the author and, for the patterns, by four helpers, each correction with a test that
+fails without it wherever a test can show it; the author read every patch before taking it over, and then looked for
+what the reviewers had missed. No way in for an outsider and no path for the key to leave the server part was found.
+The faults that mattered most:
+- *A person could not do what the script did.* In the week strip a click on a day did nothing: the strip captured the
+  pointer with every press, and a browser gives the click of a captured press to whoever captured it. The simulated
+  pointer did not, so every test was green. The same took the click from the handle of the bottom sheet; in the cover
+  flow an invisible plane lay before every cover but the first; a row opened by a mouse drag closed again at once.
+  The simulator now behaves as a browser does, and `tests/e2e/hands.spec.ts` presses, drags and walks through
+  every demonstration as a person.
+- *The keyboard focus could not be seen* on ten controls, three of them in the assistant: `outline-none` with
+  `focus-visible:outline-2` draws nothing. No reviewer and no audit had noticed; a walk with Tab that compares two
+  pictures of every stop did.
+- *Two windows of the assistant* undid each other's work, and an answer that was cut off while the API had paused it
+  could make a conversation unusable.
+- *The page and the run disagreed*: Play from Manual, a pause in Play All, a pattern changed while it played in
+  Compare, a parameter changed in the middle of a run, notes left within half a second.
+- *Input was refused or misread*: hex colours, decimal commas, minus signs in the curve editor.
+- *Code to copy was wrong* in many examples: a dismiss button that a captured press kept from working, a frame loop that
+  ran twice, an aborted request in strict mode, CSS a browser rejects, a comment that swallowed the closing brace behind
+  it, names that were defined nowhere. All 922 TypeScript examples are compiled now, for every setting, by a test of
+  their own; the 405 CSS and 61 HTML examples were parsed once. Three statements about browser support were out of date.
+- *What a demonstration says was not true everywhere.* Every one of the 760 single settings was tried: about sixty
+  captions and notices in 45 patterns described something that was switched off, and under five settings a scripted
+  press missed. In 29 comparisons the weak side said the sentences of the good one ("The same menu works from the
+  keyboard" next to a menu that does not), and ten weak sides said nothing. All of them now say what happens there, in
+  both languages.
+- *Notices could not be read*: in thirty scripts they lay on each other or stood for half a second. One stands at a time
+  now, for at least 1.2 seconds.
+- The check for secrets missed several kinds of tokens and very long lines; it knows them now (52 samples).
+- Ten known vulnerabilities (5 high, 5 moderate) in what the packaging tool brings along, none of them in the
+  application itself: closed with newer versions (`overrides` in `package.json`). `npm audit` finds none.
+
+**The corrections were reviewed as well**, by four reviewers who had not seen the work and, after what they found had
+been corrected, by two more. It was worth it: most of what they found had come in with the corrections.
+- A question after a declined one took the answer before it out of what the model sees.
+- Two windows with the notes of the same pattern wrote their texts over each other twice a second.
+- The assistant did not answer at all in a browser that stores nothing for a site: it refuses locks as well.
+- Two windows of the assistant could still lose something in a moment of a few milliseconds: a question asked in both at
+  once, one that was asked before the end of the other window's answer had been read, a new name, a decision about a
+  proposal, a conversation deleted while the other one was writing it. Each of these is a test now, and every one of the
+  tests was shown to fail without its correction.
+- Undo in the list of models brought back a whole older list; the list is changed as it is at that moment now, whoever
+  has changed it in between.
+- The arrow keys in a number field changed the value but not the field, which put the old value back when it was left.
+- A file of tests (`date-picker`) had been replaced instead of extended: 31 tests were gone, and nothing said so. They
+  are back; the number of tests in every other changed file was compared with the last commit.
+- The walk with Tab took a tooltip for a mark of the focus. Without tooltips it finds nothing missing either.
+- Sentences that were still not true for one setting or one side: in the toast stack, the menu that grows from its
+  trigger, the live region (a text that is announced again unchanged is not announced), the delayed spinner and others.
+
+## Verification (2026-12-22, the state committed on top of `757d624`)
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | 0 errors, 511 warnings |
+| Unit / integration | `npm test` | 2,896 pass, 1 skipped (154 files; `swipe-actions` has no comparison) |
+| Server and desktop modules in Electron's Node | Vitest run by Electron 45.8 (`server`, `desktop`) | 377 / 377 pass (28 files) |
+| End-to-end, browsers | `npm run test:e2e` | 2,950 tests in Chromium and WebKit: 2,121 pass, 0 fail, 829 skipped by design (19.7 min). After the last change (the German names in `get_pattern`) the tests of the assistant and its statistics once more: 153 pass, 3 skipped |
+| Desktop application, from the project folder | `npm run app:test` (its tests, on the final build) | 85 pass, 1 skipped (it is for the package) |
+| Desktop application, packaged variant | `npm run app:test:packaged` (its steps, on the final build) | 86 pass |
+| The package | `npm run app:build`, `npm run app:check` | everything holds (41 checks); signed locally, the signature is valid; 258 MB, disk image 114 MB |
+| Every pattern in the application's window | (probe; the packaged variant for tests, a home of its own per start) | 114 patterns in three ways (English light and German dark at 1440 × 900, the comparison at 1280 × 760): no press missed, no warning, no error, no violation of the content policy |
+| The focus rules in the application's window | (probe) | the rules hold, as on 20 December |
+| Secrets | `npm run check:secrets`, `-- --self-test` | nothing found in 1,140 files; 52 samples as expected |
+| Known vulnerabilities | `npm audit` | 0 |
+
+The last change, the German names in what `get_pattern` tells the model, came after the complete run in the browsers
+and after the two probes in the application's window; it touches no demonstration. Everything else in the table was
+run with it.
+
+Checked once, without a test that stays:
+- Each of the 760 single settings was played, alone and in the comparison, in German; the 77 settings of the eleven
+  patterns that were changed last once more, in both languages. No scripted press missed.
+- Every control of every demonstration was pressed in WebKit as well (897 presses and stops), and with a finger (507
+  controls); every button on 31 pages was pressed (1,018 controls), and 33 dialogs were walked through with Tab.
+- At each of the 388 stops of the Tab key in the demonstrations, the control itself changes its look with the focus, not
+  only something beside it.
+- Where the click of a captured press goes was compared with Chromium 161 and WebKit 27.2, in seven cases.
+- The assistant was used in a Chromium in which all data of sites is blocked: it answers, says that nothing is stored,
+  and a conversation can be deleted.
+- The motion examples were compiled once against the real `motion` package.
+
+The tests ran beside the owner's own application and left it, its profile and the configuration folder as they were.
+Only the four real requests added their records to the usage ledger there, written by the application itself.
+
+Not checked: a pass with the real mouse on the screen, Windows, a screen reader. Apart from the two real questions
+(Phase 13), everything runs against the scripted server.
+
 ## Verification (2026-12-20, the state committed as `be1f578`)
 | Check | Command | Result |
 |---|---|---|
@@ -803,14 +920,14 @@ default settings (0 frames).
   focus from each other; at rest and in manual mode both sides are ordinary. The "every comparison" e2e suite runs
   in Chromium only, to keep the run short; WebKit runs the other Compare tests and every other suite. Font and
   line-wrapping differences could still move a target in WebKit at the narrowest size.
-- Captions and notices were checked against the configurations that remove or move controls (and for `popover`
-  all 16 placement combinations), not every caption of every pattern against every parameter value.
+- Captions and notices were read against every single setting (each switch, each option and both ends of each number,
+  760 in all; for `popover` also all 16 placement combinations), not against combinations of several settings.
 - At playback speeds above 1×, simulated flick gestures are faster too, which can change momentum-based
   outcomes slightly.
 - Pattern metadata (all `index.ts`) is in the initial bundle by design: search and filters need it. With 114
-  patterns this chunk is ~523 kB (~143 kB gzip); splitting inspector-only metadata (parameters, presets,
-  relation reasons) into lazy chunks would reduce it. The German texts are a chunk of their own (~515 kB,
-  ~164 kB gzip) that is loaded only when German is chosen.
+  patterns this chunk is ~524 kB (~143 kB gzip); splitting inspector-only metadata (parameters, presets,
+  relation reasons) into lazy chunks would reduce it. The German texts are a chunk of their own (~533 kB,
+  ~168 kB gzip) that is loaded only when German is chosen.
 
 Added with phases 9 and 10:
 - **Small stages.** On a phone the whole demonstration is shown smaller (scale about 0.6 at 320 px, 0.75 at
@@ -842,7 +959,8 @@ Added with phases 9 and 10:
   wants to show a focus its own keys moved draws it from its state. The comparison of the two kinds of focus
   covers the default configuration of every pattern on its stage; presets, baselines and card previews follow
   the same rules but were compared by their own tests only (every press lands, every run finishes).
-- **Statistics.** Costs are estimates from the list prices in `protocol.ts` (as of 2026-11); the invoice is
+- **Statistics.** Costs are estimates from the list prices in `protocol.ts` (as of 2026-12) or in the owner's list of
+  models; the invoice is
   authoritative. A request that another model answered, and a request to a model without a list price in the
   table (Claude Haiku 5.5), has no estimate and is named as such. Titles of conversations are shown only in the
   browser that keeps them. The page shows what the ledger held when it was last read (on opening, when the
@@ -853,7 +971,7 @@ Added with phase 12 (desktop application):
 - **Where it runs.** Built and run on macOS 27.4 (Apple Silicon) only. It is signed locally, so it runs on the Mac
   that built it; it is not signed for distribution and not notarised. It contains the library as it was when it
   was built, and its browser engine gets security updates only by building it again.
-- **Backup.** A backup over 100 MiB cannot be imported (the export says so when it writes one). One conversation
+- **Backup.** A backup over 300 MiB cannot be imported (the export says so when it writes one). One conversation
   the import does not accept refuses the whole file; the export says that too, in the import's words. What a file
   says about the instructions and the tools of a conversation cannot be told from the application's own, so the
   dialog asks for a file of one's own.
@@ -877,8 +995,8 @@ Added with phase 12 (desktop application):
   A text that lies under the caption of a playing stage is hidden while the caption shows.
 
 ## Next steps
-1. With the owner: the icon (`release/icon-variants.png`), one pass with a real mouse and keyboard, one real
-   request from the application, and the copy into `/Applications`.
+1. With the owner: the icon (`release/icon-variants.png`), if another one is wanted; a pass with the real mouse on the
+   screen.
 2. Optional: split inspector-only pattern metadata out of the initial bundle (see Known limitations).
 3. Optional: Firefox in the Playwright matrix.
 4. New content via `npm run pattern:create`, `src/content/glossary/*`, `src/registry/categories.ts`

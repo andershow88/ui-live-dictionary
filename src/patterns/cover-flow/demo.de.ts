@@ -12,6 +12,10 @@ export default {
   // Script
   Drag: 'Ziehen',
   'Drag the covers sideways': 'Die Cover seitwärts ziehen',
+  'The centre cover faces you; neighbours turn and fade by their distance from the centre': 'Das mittlere Cover schaut dich an; seine Nachbarn drehen sich und verblassen mit dem Abstand zur Mitte',
+  'The centre cover is in front; neighbours recede and fade by their distance from the centre': 'Das mittlere Cover liegt vorn; seine Nachbarn treten zurück und verblassen mit dem Abstand zur Mitte',
+  'The centre cover stands out; neighbours fade by their distance from the centre': 'Das mittlere Cover sticht hervor; seine Nachbarn verblassen mit dem Abstand zur Mitte',
+  'Covers of equal size side by side, without depth or rotation': 'Gleich große Cover nebeneinander, ohne Tiefe und Drehung',
   'The centre cover faces you; neighbours turn, recede and fade by their distance from the centre':
     'Das mittlere Cover ist dir zugewandt; die Nachbarn drehen sich, treten zurück und verblassen je nach Abstand zur Mitte',
   Flick: 'Schnipsen',

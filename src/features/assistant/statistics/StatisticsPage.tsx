@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BotMessageSquareIcon, ChartColumnIcon, ChevronDownIcon, DownloadIcon, FlaskConicalIcon, RefreshCwIcon, ServerOffIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -19,9 +19,11 @@ import { cn } from '@/lib/utils'
 import { restartText } from '../wording'
 import { clearUsage } from '../api'
 import { useAssistantPreferences } from '../preferences'
+import { estimateNote, useCustomModels } from '../models'
 import { PRICES_AS_OF, type UsageRecord } from '../protocol'
+import { useAssistantServer } from '../server'
 import { MAX_CUSTOM_DAYS, daysIn } from './aggregate'
-import { exportName, toCsv } from './export'
+import { csvStyleOf, exportName, toCsv } from './export'
 import { dayLabel, rangeLabel, whole } from './format'
 import { RANGE_CHOICES, STEP_CHOICES, type RangeChoice, type StepChoice } from './options'
 import { Breakdowns, BudgetCard, CostChart, OutcomeCard, RequestsChart, RequestsTable, Tiles, TokensChart } from './sections'
@@ -174,10 +176,11 @@ function Filters({ view }: { view: View }) {
 /** Where the numbers come from and what they are not. */
 function Footnote({ view, mock, location }: { view: View; mock: boolean; location: string | null }) {
   const t = useT()
+  const custom = useCustomModels()
   return (
     <footer className="mt-6 space-y-1 border-t pt-4 text-xs text-pretty text-muted-foreground" data-statistics-footnote="">
       {view.first !== null ? <p>{t('Counted since {date}. Requests made before that are not included.', { date: dayLabel(view.first) })}</p> : null}
-      <p>{t('Cost estimated from the list prices of {date}. The invoice is authoritative.', { date: PRICES_AS_OF })}</p>
+      <p>{estimateNote(t, custom)}</p>
       <p>
         {t('A record holds numbers and settings only: never a message, an image or the API key.')}{' '}
         {mock || !location
@@ -216,6 +219,12 @@ function Dashboard({ view, mock, location, sorted }: { view: View; mock: boolean
 export function StatisticsPage() {
   const t = useT()
   const { state, refreshing, refresh, emptied } = useUsage()
+  const custom = useCustomModels()
+  // The names, the colours and the origin of the prices come from the list of models, which the assistant's status brings.
+  useEffect(() => {
+    const { server, refresh: load } = useAssistantServer.getState()
+    if (server.phase === 'loading') void load()
+  }, [])
   const choice = useAssistantPreferences((preferences) => preferences.statisticsRange)
   const from = useAssistantPreferences((preferences) => preferences.statisticsFrom)
   const to = useAssistantPreferences((preferences) => preferences.statisticsTo)
@@ -246,8 +255,8 @@ export function StatisticsPage() {
     emptied()
     toast.success(t('The statistics were deleted'))
   }
-  const exportCsv = () => view && downloadText(exportName(view.range, 'csv'), toCsv(view.records), 'text/csv;charset=utf-8')
-  const exportJson = () => view && downloadJson(exportName(view.range, 'json'), { exported: new Date().toISOString(), from: isoDate(view.range.from), to: isoDate(view.range.to), pricesAsOf: PRICES_AS_OF, records: view.records })
+  const exportCsv = () => view && downloadText(exportName(view.range, 'csv'), toCsv(view.records, csvStyleOf()), 'text/csv;charset=utf-8')
+  const exportJson = () => view && downloadJson(exportName(view.range, 'json'), { exported: new Date().toISOString(), from: isoDate(view.range.from), to: isoDate(view.range.to), pricesAsOf: custom ? null : PRICES_AS_OF, records: view.records })
 
   const counted = !!ready && ready.records.length > 0
   return (

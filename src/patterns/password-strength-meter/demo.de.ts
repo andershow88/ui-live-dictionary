@@ -40,12 +40,17 @@ export default {
   'Nothing reacts to what was typed: the rules stay the same': 'Nichts reagiert auf die Eingabe: Die Regeln bleiben gleich',
   'Longer password': 'Längeres Passwort',
   'There is no way to reveal the password to check it': 'Das Passwort lässt sich nicht einblenden, um es zu prüfen',
+  'Without the list of known passwords, only the length counts': 'Ohne die Liste bekannter Passwörter zählt nur die Länge',
   'A predictable password is flagged straight away': 'Ein vorhersehbares Passwort wird sofort markiert',
+  'The meter always has a text label, not only a colour': 'Die Anzeige hat immer eine Textbeschriftung, nicht nur eine Farbe',
   'The meter always has a text label, and the hint says what to do': 'Die Anzeige hat immer eine Textbeschriftung, und der Hinweis sagt, was zu tun ist',
   Reveal: 'Einblenden',
+  Hide: 'Verbergen',
+  'The toggle hides what you typed': 'Der Umschalter verbirgt, was du getippt hast',
   'The toggle reveals what you typed': 'Der Umschalter zeigt, was du getippt hast',
   Improve: 'Verbessern',
   'Length helps most: a few unrelated words beat a clever short one': 'Länge hilft am meisten: Ein paar zusammenhanglose Wörter schlagen ein cleveres kurzes Passwort',
+  'Each added word moves the meter': 'Jedes weitere Wort bewegt die Anzeige',
   'Each added word moves the meter and the hint follows': 'Jedes weitere Wort bewegt die Anzeige, und der Hinweis passt sich an',
 } satisfies Dictionary
 

@@ -791,7 +791,7 @@ export const script: ScriptFactory<CalendarHeatmapConfig> = (b, { config, varian
     b.wait(350),
     b.moveTo(day(11, 15), { duration: 400 }),
     b.notice('Values lead: the count first, then the date', { target: '[data-demo="tooltip"]', placement: 'top', hold: 1600 }),
-    b.wait(500),
+    b.wait(1000),
     ...b.click(day(11, 15), { moveDuration: 150 }),
     b.mark('Choose'),
     b.caption('Choosing a day lists its commits below'),

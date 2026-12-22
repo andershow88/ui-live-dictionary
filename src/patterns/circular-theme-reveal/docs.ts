@@ -36,7 +36,8 @@ const documentation: PatternDocumentation = {
       'Ensure both themes meet contrast requirements, as the user sees both at once during the transition.',
     ],
     compatibility: [
-      'The View Transitions API for same-document transitions is supported in Chromium-based browsers and in Safari 18 and later. Always feature-detect document.startViewTransition and fall back to an immediate theme change.',
+      // Looked up on 22 December 2026: MDN, release notes of Firefox 144; web.dev, same-document view transitions.
+      'The View Transitions API for same-document transitions is supported in Chromium-based browsers, in Safari 18 and later and in Firefox 144 and later. Always feature-detect document.startViewTransition and fall back to an immediate theme change.',
       'clip-path with circle() is widely supported, so the stacked-layer technique works without the View Transitions API.',
     ],
   },
@@ -71,8 +72,11 @@ function originCode(origin: CircularThemeRevealConfig['origin']) {
   const x = rect.left + rect.width / 2
   const y = rect.top + rect.height / 2`
     case 'pointer':
-      return `const x = event.clientX
-  const y = event.clientY`
+      return `const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  // A click from the keyboard (detail 0) has no pointer position: use the centre of the button instead.
+  const fromKeyboard = event.detail === 0
+  const x = fromKeyboard ? rect.left + rect.width / 2 : event.clientX
+  const y = fromKeyboard ? rect.top + rect.height / 2 : event.clientY`
     case 'center':
       return `const x = innerWidth / 2
   const y = innerHeight / 2`
@@ -102,7 +106,10 @@ function applyTheme(theme: Theme) {
   localStorage.setItem('theme', theme)
 }
 
+let busy = false // one transition at a time: a second click while it runs is ignored
+
 export async function toggleTheme(event: MouseEvent) {
+  if (busy) return
   const next: Theme = document.documentElement.classList.contains('dark') ? 'light' : 'dark'
   ${originCode(origin)}
 
@@ -115,14 +122,21 @@ export async function toggleTheme(event: MouseEvent) {
   // Radius that reaches the farthest corner from the origin.
   const endRadius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
 
+  busy = true
   const transition = document.startViewTransition(() => applyTheme(next))
-  await transition.ready
-
-  const circle = [\`circle(0px at \${x}px \${y}px)\`, \`circle(\${endRadius}px at \${x}px \${y}px)\`]
-  document.documentElement.animate(
-    { clipPath: ${expand ? 'circle' : 'circle.reverse()'} },
-    { duration: DURATION, easing: EASING, fill: 'both', pseudoElement: '${pseudo}' },
-  )
+  try {
+    await transition.ready
+    const circle = [\`circle(0px at \${x}px \${y}px)\`, \`circle(\${endRadius}px at \${x}px \${y}px)\`]
+    document.documentElement.animate(
+      { clipPath: ${expand ? 'circle' : 'circle.reverse()'} },
+      { duration: DURATION, easing: EASING, fill: 'both', pseudoElement: '${pseudo}' },
+    )
+    await transition.finished
+  } catch {
+    // A skipped transition rejects ready: the theme has been applied by the callback anyway.
+  } finally {
+    busy = false
+  }
 }`,
       notes: ['The toggle must be a real <button>. Call toggleTheme from its click handler so that event.clientX / clientY are available.', 'startViewTransition runs the callback after capturing the old state; update the DOM synchronously inside it (with React, use flushSync).'],
     },
@@ -185,6 +199,10 @@ export function ThemedPanel({ children }: { children: (theme: Theme, toggle: (e:
     const end = Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))
     const circle = [\`circle(0px at \${x}px \${y}px)\`, \`circle(\${end}px at \${x}px \${y}px)\`]
 
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTheme(next) // no motion: change at once
+      return
+    }
     setIncoming(next)
     requestAnimationFrame(() => {
       ${expand
@@ -194,10 +212,11 @@ export function ThemedPanel({ children }: { children: (theme: Theme, toggle: (e:
         { clipPath: ${expand ? 'circle' : 'circle.reverse()'} },
         { duration: ${duration}, easing: '${easing}', fill: 'both' },
       )
-      animation.finished.then(() => {
+      const done = () => {
         setTheme(next)
         setIncoming(null)
-      })
+      }
+      animation.finished.then(done, done) // a cancelled animation must not leave the layer behind
     })
   }
 

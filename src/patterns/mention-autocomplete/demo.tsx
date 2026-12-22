@@ -149,6 +149,7 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
   const [posted, setPosted] = useState<Comment[]>([])
   const [announce, setAnnounce] = useState('')
   const [place, setPlace] = useState({ left: 0, top: 0, maxHeight: 184 })
+  const [scrolled, setScrolled] = useState(0)
 
   const trigger = enhanced && focused ? findTrigger(text, caret, mentions) : null
   const matches = trigger ? matchTeammates(trigger.query).slice(0, config.maxResults) : []
@@ -170,6 +171,13 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
     setCaret(target)
   })
 
+  // The mirror follows the textarea when a long text scrolls it, so the tint and the list anchor stay on the real text.
+  useLayoutEffect(() => {
+    const area = areaRef.current
+    const mirror = mirrorRef.current
+    if (area && mirror && mirror.scrollTop !== area.scrollTop) mirror.scrollTop = area.scrollTop
+  })
+
   // Anchor the list under the line of the "@" (measured from an invisible marker in the mirror); flip above when there is no room.
   useLayoutEffect(() => {
     if (!open) return
@@ -182,13 +190,13 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
     const width = compact ? 196 : 280
     const wanted = compact ? 96 : Math.min(matches.length, 4) * 44 + 8
     const left = Math.max(4, Math.min(marker.offsetLeft + mirror.offsetLeft - 2, box.clientWidth - width - 4))
-    const lineTop = marker.offsetTop + mirror.offsetTop
+    const lineTop = marker.offsetTop - mirror.scrollTop + mirror.offsetTop
     // Layout pixels, like clientHeight and the offsets above (the stage may be shown scaled).
     const boxTop = layoutBox(box, root).top
     const below = root.clientHeight - (boxTop + lineTop + lineHeight + 4) - 8
     if (below >= wanted || below >= boxTop + lineTop - 8) setPlace({ left, top: lineTop + lineHeight + 4, maxHeight: Math.max(60, Math.min(wanted, below)) })
     else setPlace({ left, top: lineTop - Math.min(wanted, boxTop + lineTop - 8) - 4, maxHeight: Math.min(wanted, boxTop + lineTop - 8) })
-  }, [open, text, trigger?.at, compact, matches.length])
+  }, [open, text, trigger?.at, compact, matches.length, scrolled])
 
   // Keep the highlighted option visible inside the list.
   useLayoutEffect(() => {
@@ -238,6 +246,8 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const area = event.currentTarget
+    // An input method that is composing owns Enter, Tab and Backspace.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (open && enhanced) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault()
@@ -261,11 +271,13 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
     const start = area.selectionStart ?? 0
     const collapsed = start === (area.selectionEnd ?? 0)
     if (!collapsed) return
-    if (event.key === 'Backspace' && start > 0) {
+    const plain = !event.ctrlKey && !event.altKey && !event.metaKey
+    if (event.key === 'Backspace' && start > 0 && (plain || mentionAt(start))) {
       // Atomic tokens: Backspace next to (or inside) a mention removes the whole mention.
       event.preventDefault()
       const token = mentionAt(start)
-      const from = token ? token.start : start - 1
+      // One character is one code point, which can be two code units.
+      const from = token ? token.start : start - (Array.from(text.slice(Math.max(0, start - 2), start)).pop()?.length ?? 1)
       const to = token ? token.end : start
       const next = text.slice(0, from) + text.slice(to)
       commitText(next, from, applyEdit(mentions, text, next))
@@ -311,8 +323,12 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
   }
 
   const submit = () => {
-    if (text.trim() === '') return
-    setPosted((current) => [...current, { id: nextId.current++, author: TEAM[7], text: text.trim(), mentions: mentions.map((mention) => ({ ...mention })), time: t('Now') }])
+    const body = text.trim()
+    if (body === '') return
+    // The mention ranges are offsets into the typed text: they move with the text that is cut off at the start.
+    const lead = text.length - text.trimStart().length
+    const kept = mentions.map((mention) => ({ ...mention, start: mention.start - lead, end: mention.end - lead })).filter((mention) => mention.start >= 0 && mention.end <= body.length)
+    setPosted((current) => [...current, { id: nextId.current++, author: TEAM[7], text: body, mentions: kept, time: t('Now') }])
     setText('')
     setMentions([])
     setCaret(0)
@@ -400,6 +416,10 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
               onChange={onChange}
               onKeyDown={onKeyDown}
               onSelect={onSelect}
+              onScroll={(event) => {
+                if (mirrorRef.current) mirrorRef.current.scrollTop = event.currentTarget.scrollTop
+                setScrolled(event.currentTarget.scrollTop)
+              }}
               onFocus={() => setFocused(true)}
               onBlur={() => {
                 setFocused(false)
@@ -482,15 +502,21 @@ export default function MentionAutocompleteDemo({ config, variant, size }: DemoP
 
 const INPUT = '[data-demo="input"]'
 
-export const script: ScriptFactory<MentionAutocompleteConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<MentionAutocompleteConfig> = (b, { size, variant, config }) => {
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('The name is typed by hand, letter by letter'),
       b.pointer('mouse', { at: [0.75, 0.9] }),
       ...b.click(INPUT, { moveDuration: 650 }),
       b.type(INPUT, size === 'card' ? t('Thanks @Marcus Oyelaran') : t('Thanks @Marcus Oyelaran, please confirm the fallback'), { perChar: size === 'card' ? 70 : 55 }),
       b.wait(500),
       ...(size === 'card' ? [] : b.click('[data-demo="submit"]', { moveDuration: 700 })),
-      b.wait(1100),
+      stage && b.caption('To the application it is ordinary text'),
+      stage && b.notice('Does this person exist? Will they be told? Nothing says so', { target: '[data-demo="comment-10"]', placement: 'left', hold: 2000 }),
+      b.wait(stage ? 2000 : 1100),
+      b.caption(null),
       b.hidePointer(),
     ]
   }
@@ -525,7 +551,8 @@ export const script: ScriptFactory<MentionAutocompleteConfig> = (b, { size, vari
     b.wait(300),
     b.key('Backspace'),
     b.caption('Backspace next to a token removes all of it'),
-    b.key('Backspace'),
+    // With a trailing space the first Backspace removes the space; without one it already removes the whole token.
+    ...(config.trailingSpace ? [b.key('Backspace')] : []),
     b.wait(550),
     b.mark('Close'),
     b.caption('A space with no match closes the list'),
@@ -540,7 +567,7 @@ export const script: ScriptFactory<MentionAutocompleteConfig> = (b, { size, vari
     b.wait(300),
     ...b.click('[data-demo="submit"]', { moveDuration: 700 }),
     b.notice('The posted comment keeps the mention as a styled token', { target: '[data-demo="comment-10"]', placement: 'left', hold: 1800 }),
-    b.wait(1100),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]

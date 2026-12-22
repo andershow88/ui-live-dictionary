@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router'
 import { toast } from 'sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DEFAULT_PREFERENCES, useAssistantPreferences } from '../preferences'
-import type { UsageRecord } from '../protocol'
+import { MODELS, type ModelInfo, type UsageRecord } from '../protocol'
+import { useAssistantServer } from '../server'
 import { StatisticsPage } from './StatisticsPage'
 
 const downloads = vi.hoisted(() => ({ text: vi.fn(), json: vi.fn() }))
@@ -30,7 +31,7 @@ const RECORDS: UsageRecord[] = [
   record('r0', at(2026, 10, 6, 10), { conversation: 'c-old', cost: 1, input: 10_000, output: 1000 }),
   record('r1', at(2026, 10, 30, 10), { conversation: 'c-old', cost: 2.3, input: 10_000, output: 1000 }),
   record('r2', at(2026, 11, 25, 9), { conversation: 'c-a', effort: 'xhigh', cost: 2, input: 20_000, cacheRead: 30_000, output: 4000, thinking: 1000, searches: 2, ms: 10_000 }),
-  record('r3', at(2026, 12, 3, 11), { conversation: 'c-a', model: 'claude-opus-5-5', effort: 'medium', cost: 0.5, input: 1000, output: 500, ms: 3000 }),
+  record('r3', at(2026, 12, 3, 11), { conversation: 'c-a', model: 'claude-opus-5-6', effort: 'medium', cost: 0.5, input: 1000, output: 500, ms: 3000 }),
   record('r4', at(2026, 12, 18, 14), { conversation: 'c-b', cost: 3, input: 40_000, cacheRead: 10_000, output: 6000, ms: 20_000 }),
   record('r5', at(2026, 12, 19, 9, 10), { conversation: 'c-b', model: 'claude-haiku-5-5', effort: 'low', cost: null, input: 2000, output: 300, ms: 1000 }),
   record('r6', at(2026, 12, 19, 10), { conversation: 'c-c', cost: 0.25, input: 3000, output: 0, ms: 5000, outcome: 'stopped', stop: 'client', partial: true }),
@@ -41,6 +42,9 @@ const server = {
   records: [] as unknown[],
   mock: false,
   mode: 'ok' as 'ok' | 'static' | 'broken' | 'offline',
+  /** The list of models; null: the built-in one. */
+  models: null as ModelInfo[] | null,
+  /** What was asked of the ledger. The page also reads the assistant's status once, for the list of models. */
   calls: [] as string[],
 }
 
@@ -48,11 +52,13 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const method = init?.method ?? 'GET'
-  server.calls.push(`${method} ${String(input)}`)
+  const status = String(input) === '/api/assistant/status'
+  if (!status) server.calls.push(`${method} ${String(input)}`)
   if (server.mode === 'offline') throw new TypeError('Failed to fetch')
   // A static host answers every path with the page.
   if (server.mode === 'static') return new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })
   if (server.mode === 'broken') return json({ error: { code: 'server', message: 'The ledger could not be read.' } }, 500)
+  if (status) return json({ ok: true, mock: server.mock, key: { configured: true, source: 'settings', location: null }, models: { list: server.models ?? MODELS, custom: !!server.models, location: null } })
   if (String(input) !== '/api/assistant/usage') return json({ error: { code: 'not_found', message: 'Unknown.' } }, 404)
   if (method === 'DELETE') {
     server.records = []
@@ -104,7 +110,9 @@ describe('statistics page', () => {
     server.records = [...RECORDS]
     server.mock = false
     server.mode = 'ok'
+    server.models = null
     server.calls = []
+    useAssistantServer.setState({ server: { phase: 'loading' } })
     kept.summaries = []
     downloads.text.mockClear()
     downloads.json.mockClear()
@@ -164,7 +172,7 @@ describe('statistics page', () => {
     const view = open()
     await ready(view)
     const card = screen.getByRole('region', { name: 'Cost over time' })
-    expect(card.textContent).toContain('Estimated from the list prices of 2026-11.')
+    expect(card.textContent).toContain('Estimated from the prices in the list of models at the time of each request.')
     expect(card.textContent).toContain('1 request has no estimate and is missing here.')
     expect(card.textContent).toContain('1 request was stopped or broke off: its output is not known.')
     // Two lines, so there is a legend: this period and the one before.
@@ -219,7 +227,7 @@ describe('statistics page', () => {
     const rows = (name: string) => [...screen.getByRole('region', { name }).querySelectorAll('[data-ranked-row]')].map((row) => row.textContent)
 
     // Largest first. A model without a price says so instead of showing $0.00.
-    expect(rows('By model')).toEqual(['Claude Fable 5.2$5.253 requests · 113K tokens', 'Claude Opus 5.5$0.501 request · 1.5K tokens', 'Claude Haiku 5.5no estimate1 request · 2.3K tokens'])
+    expect(rows('By model')).toEqual(['Claude Fable 5.2$5.253 requests · 113K tokens', 'Claude Opus 5.6$0.501 request · 1.5K tokens', 'Claude Haiku 5.5no estimate1 request · 2.3K tokens'])
     // From the least to the most thinking, whatever each one cost.
     expect([...screen.getByRole('region', { name: 'By thinking mode' }).querySelectorAll('[data-ranked-row]')].map((row) => row.querySelector('span')!.textContent)).toEqual(['Low', 'Medium', 'High', 'Extra high'])
 
@@ -232,7 +240,7 @@ describe('statistics page', () => {
 
     await user.click(within(screen.getByRole('radiogroup', { name: 'Measure of the breakdown' })).getByRole('radio', { name: 'Requests' }))
     // One request each for the two last: the one asked more recently comes first.
-    expect(rows('By model')).toEqual(['Claude Fable 5.23113K tokens · $5.25', 'Claude Haiku 5.512.3K tokens · no estimate', 'Claude Opus 5.511.5K tokens · $0.50'])
+    expect(rows('By model')).toEqual(['Claude Fable 5.23113K tokens · $5.25', 'Claude Haiku 5.512.3K tokens · no estimate', 'Claude Opus 5.611.5K tokens · $0.50'])
   })
 
   it('says how the requests ended, and which numbers are incomplete', async () => {
@@ -470,7 +478,7 @@ describe('statistics page', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Requests of this period as JSON' }))
     const [jsonName, body] = downloads.json.mock.calls[0] as [string, { from: string; to: string; pricesAsOf: string; records: UsageRecord[] }]
     expect(jsonName).toBe('ai-usage_2026-11-20_2026-12-19.json')
-    expect(body).toMatchObject({ from: '2026-11-20', to: '2026-12-19', pricesAsOf: '2026-11' })
+    expect(body).toMatchObject({ from: '2026-11-20', to: '2026-12-19', pricesAsOf: '2026-12' })
     expect(body.records.map((entry) => entry.id)).toEqual(['r2', 'r3', 'r4', 'r5', 'r6'])
   })
 
@@ -530,7 +538,7 @@ describe('statistics page', () => {
     const note = view.container.querySelector('[data-statistics-footnote]')!
     expect(note.textContent).toContain('A record holds numbers and settings only: never a message, an image or the API key.')
     expect(note.querySelector('code')!.textContent).toBe('~/.config/ui-live-dictionary/usage.jsonl')
-    expect(note.textContent).toContain('Cost estimated from the list prices of 2026-11. The invoice is authoritative.')
+    expect(note.textContent).toContain('Cost estimated from the prices in the list of models at the time of each request (built-in list: prices of 2026-12). The invoice is authoritative.')
     expect(screen.queryByText('Test mode')).toBeNull()
   })
 
@@ -605,9 +613,38 @@ describe('statistics page', () => {
     // In the chart they share the one line of the models that are not on the list, in its colour.
     const card = screen.getByRole('region', { name: 'Requests over time' })
     await user.click(within(card).getByRole('button', { name: 'Show as table' }))
-    expect(within(within(card).getByRole('table')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Period', 'Claude Fable 5.2', 'Claude Opus 5.5', 'Claude Haiku 5.5', 'Other models', 'Total'])
+    expect(within(within(card).getByRole('table')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Period', 'Claude Fable 5.2', 'Claude Opus 5.6', 'Claude Haiku 5.5', 'Other models', 'Total'])
     const last = within(within(card).getByRole('table')).getAllByRole('row').at(-1)!
     // One request with Fable, none with Opus, one with Haiku, the two others together, and their sum.
     expect(last.textContent).toBe('Sat, Dec 19, 202610124')
+  })
+
+  const lines = () => [...screen.getByRole('region', { name: 'Requests over time' }).querySelectorAll('[data-legend] li')].map((item) => item.textContent)
+
+  it('names a model that another took the place of by its own name, in the colour of the models that are not on the list', async () => {
+    server.records = [record('old', at(2026, 12, 18, 9), { model: 'claude-opus-5-5', cost: 1 }), record('new', at(2026, 12, 19, 9), { model: 'claude-opus-5-6' })]
+    const view = open()
+    await ready(view)
+    await waitFor(() => expect(lines()).toEqual(['Claude Opus 5.6', 'Claude Opus 5.5']))
+    const rows = [...screen.getByRole('region', { name: 'By model' }).querySelectorAll<HTMLElement>('[data-ranked-row]')]
+    expect(rows.map((row) => [row.textContent!.slice(0, 15), row.querySelector<HTMLElement>('[style*="background"]')!.style.background])).toEqual([
+      ['Claude Opus 5.5', 'var(--muted-foreground)'],
+      ['Claude Opus 5.6', 'var(--chart-2)'],
+    ])
+  })
+
+  it('takes names, colours and the origin of the prices from the user’s own list of models', async () => {
+    server.models = [
+      { id: 'claude-opus-99', name: 'My Opus', fallback: false, price: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25 } },
+      { id: 'claude-fable-5-2', name: 'Fable', fallback: true, price: null },
+    ]
+    server.records = [record('a', at(2026, 12, 18, 9), { model: 'claude-fable-5-2' }), record('b', at(2026, 12, 19, 9), { model: 'claude-opus-99' })]
+    const view = open()
+    await ready(view)
+    // In the order of the list, which is the order of the colours.
+    await waitFor(() => expect(lines()).toEqual(['My Opus', 'Fable']))
+    expect(screen.getByRole('region', { name: 'Cost over time' }).textContent).toContain('Estimated from the prices in the list of models at the time of each request.')
+    expect(view.container.querySelector('[data-statistics-footnote]')!.textContent).toContain('Cost estimated from the prices in the list of models at the time of each request. The invoice is authoritative.')
+    expect(view.container.textContent).not.toContain('2026-12)')
   })
 })

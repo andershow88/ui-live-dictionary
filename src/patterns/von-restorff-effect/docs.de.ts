@@ -26,7 +26,7 @@ const documentation: DocsTranslation<VonRestorffConfig>['documentation'] = {
     suggestedEasing: 'ease-out',
     performance: ['Nur Farben und Schatten von drei Karten ändern sich; in Ruhe läuft keine Animation.'],
     accessibility: [
-      'Das abweichende Element nicht allein über Farbe kennzeichnen (darauf weist auch Laws of UX hin); das behandelt WCAG 2.2 SC 1.4.1 Use of Color. Hier tragen der Badge-Text und die Rahmenstärke die Bedeutung.',
+      'Das abweichende Element nicht allein über Farbe kennzeichnen (darauf weist auch Laws of UX hin); das behandelt WCAG 2.2 SC 1.4.1 Use of Color. Hier trägt der Badge-Text die Bedeutung.',
       'Auch Screenreader-Nutzer sollten erfahren, welches Element empfohlen ist: die Information als Text angeben („Empfohlen“), nicht nur über die Gestaltung.',
       'An Menschen mit Bewegungsempfindlichkeit denken, falls Bewegung als Merkmal dient; diese Demo verwendet keine.',
       'Die Demo gibt keine Garantie für Konformität.',
@@ -71,7 +71,7 @@ const documentation: DocsTranslation<VonRestorffConfig>['documentation'] = {
 function implementation(_config: VonRestorffConfig): ReturnType<DocsTranslation<VonRestorffConfig>['implementation']> {
   return {
     react: { explanation: 'Ein abweichendes Element unter identischen, gekennzeichnet durch Farbe und ein Text-Badge.' },
-    css: { explanation: 'Der abweichende Stil ist ein einziger Modifikator; die Rahmenstärke ist neben der Farbe ein zweites Merkmal.' },
+    css: { explanation: 'Der abweichende Stil ist ein einziger Modifikator; das Badge ist ein zweites Merkmal, das nicht von der Farbe abhängt.' },
   }
 }
 
@@ -82,7 +82,7 @@ Inhalt: eine Preiszeile mit drei fiktiven Tarifen (Starter 0 $, Pro 12 $, Team 2
 
 Bedienelemente: ein Schalter „Hervorhebung“, eine Radiogruppe zur Wahl des hervorstechenden Tarifs, eine Radiogruppe für die Art des Merkmals (Farbe + Badge / Nur Farbe / Alles) und ein Schalter „Graustufen-Vorschau“ (CSS-Filter grayscale). Zeige kurze Hinweise: sparsam einsetzen, nicht allein auf Farbe setzen, und sage klar, dass dies eine Veranschaulichung ist, keine Messung.
 
-Behaupte keine Prozentwerte oder Studienergebnisse. Barrierefreiheit: Das abweichende Element muss über Text (Badge) und Rahmenstärke erkennbar sein, nicht allein über Farbe; sichtbarer Fokus; nur Design-Tokens. Farbübergänge über 200 ms; keine dauerhafte Animation.`
+Behaupte keine Prozentwerte oder Studienergebnisse. Barrierefreiheit: Das abweichende Element muss über Text (Badge) erkennbar sein, nicht allein über Farbe; sichtbarer Fokus; nur Design-Tokens. Farbübergänge über 200 ms; keine dauerhafte Animation.`
 }
 
 export { documentation, implementation, prompt }

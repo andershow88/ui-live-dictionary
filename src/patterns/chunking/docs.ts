@@ -75,6 +75,7 @@ export const documentation: PatternDocumentation = {
 export function implementation(config: ChunkingConfig): ImplementationExample[] {
   const sep = config.separator === 'space' ? ' ' : '-'
   const groups = GROUPS[config.format] ?? GROUPS.licence
+  const alnum = (GROUPS[config.format] ? config.format : 'licence') === 'licence'
   return [
     {
       id: 'ts',
@@ -84,7 +85,7 @@ export function implementation(config: ChunkingConfig): ImplementationExample[] 
       code: `const GROUPS = [${groups.split('-').join(', ')}]
 const SEP = ${JSON.stringify(sep)}
 
-export const clean = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+${alnum ? "export const clean = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '')" : "export const clean = (value: string) => value.replace(/\\D/g, '')"}
 
 export function format(raw: string) {
   const parts: string[] = []
@@ -112,7 +113,7 @@ export function caretAfter(formatted: string, count: number) {
       id: 'react',
       label: 'React + TypeScript',
       language: 'tsx',
-      explanation: 'Input that reformats while keeping the caret, and copies without separators.',
+      explanation: 'Input that reformats while keeping the caret, and leaves the separators out when copying or cutting.',
       code: `import { useLayoutEffect, useRef, useState } from 'react'
 import { caretAfter, clean, format } from './chunking'
 
@@ -120,24 +121,36 @@ export function GroupedInput() {
   const ref = useRef<HTMLInputElement>(null)
   const caret = useRef<number | null>(null)
   const [value, setValue] = useState('')
+  const [, redraw] = useState(0)
 
+  // Runs after every render, so a rejected character (the value stays the same) also gets its caret back.
   useLayoutEffect(() => {
     if (caret.current !== null) ref.current?.setSelectionRange(caret.current, caret.current)
     caret.current = null
-  }, [value])
+  })
+
+  function update(raw: string, significantBefore: number) {
+    const next = format(raw)
+    caret.current = caretAfter(next, Math.min(significantBefore, raw.length))
+    setValue(next)
+    redraw((n) => n + 1)
+  }
 
   return (
     <input
       ref={ref}
       value={value}
-      inputMode="text"
+      inputMode="${alnum ? 'text' : 'numeric'}"
       autoComplete="off"
       onChange={(e) => {
         const at = e.target.selectionStart ?? e.target.value.length
-        const significantBefore = clean(e.target.value.slice(0, at)).length
-        const next = format(clean(e.target.value))
-        caret.current = caretAfter(next, significantBefore)
-        setValue(next)
+        const before = clean(e.target.value.slice(0, at)).length
+        const raw = clean(e.target.value)
+        const type = (e.nativeEvent as InputEvent).inputType
+        // Backspace or Delete next to a separator changes nothing significant: remove the neighbouring character instead.
+        if (raw === clean(value) && type === 'deleteContentBackward' && before > 0) return update(raw.slice(0, before - 1) + raw.slice(before), before - 1)
+        if (raw === clean(value) && type === 'deleteContentForward') return update(raw.slice(0, before) + raw.slice(before + 1), before)
+        update(raw, before)
       }}
       onCopy={(e) => {
         const el = e.currentTarget
@@ -145,6 +158,15 @@ export function GroupedInput() {
         if (!selected) return
         e.preventDefault()
         e.clipboardData.setData('text/plain', clean(selected))
+      }}
+      onCut={(e) => {
+        const el = e.currentTarget
+        const from = el.selectionStart ?? 0
+        const to = el.selectionEnd ?? 0
+        if (from === to) return
+        e.preventDefault()
+        e.clipboardData.setData('text/plain', clean(el.value.slice(from, to)))
+        update(clean(el.value.slice(0, from) + el.value.slice(to)), clean(el.value.slice(0, from)).length)
       }}
     />
   )

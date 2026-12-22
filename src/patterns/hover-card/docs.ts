@@ -96,8 +96,8 @@ const CLOSE_DELAY = ${closeDelay}
 
 export function useHoverCard<T>() {
   const [active, setActive] = useState<{ item: T; anchor: HTMLElement } | null>(null)
-  const open = useRef<number>()
-  const close = useRef<number>()
+  const open = useRef<number | undefined>(undefined)
+  const close = useRef<number | undefined>(undefined)
   const suppressed = useRef<HTMLElement | null>(null)
 
   const show = (item: T, anchor: HTMLElement) => {

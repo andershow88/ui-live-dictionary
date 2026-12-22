@@ -335,7 +335,7 @@ export default function SideDrawerDemo({ config, variant, size }: DemoProps<Side
 
 const TRIGGER = '[data-demo="trigger"]'
 
-export const script: ScriptFactory<SideDrawerConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<SideDrawerConfig> = (b, { config, size, variant }) => {
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.5, 0.7] }),
@@ -371,7 +371,7 @@ export const script: ScriptFactory<SideDrawerConfig> = (b, { size, variant }) =>
     b.pointer('mouse', { at: [0.5, 0.6] }),
     ...b.click(TRIGGER, { moveDuration: 900 }),
     b.wait(450),
-    b.notice('The panel slides in over a scrim; the list behind it stays in place', { hold: 2200 }),
+    b.notice(config.duration > 0 ? 'The panel slides in over a scrim; the list behind it stays in place' : 'The panel appears over a scrim; the list behind it stays in place', { hold: 2200 }),
     ...b.click('[data-demo="opt-status-overdue"]', { moveDuration: 700 }),
     b.mark('Scroll'),
     b.caption('The panel scrolls on its own; the page behind does not'),
@@ -386,7 +386,7 @@ export const script: ScriptFactory<SideDrawerConfig> = (b, { size, variant }) =>
     b.wait(500),
     b.key('Escape'),
     b.notice('Focus returns to the Filters button', { target: TRIGGER, placement: 'bottom', hold: 1700 }),
-    b.wait(1000),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]

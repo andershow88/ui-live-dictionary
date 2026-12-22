@@ -181,6 +181,11 @@ export default function PullToRefreshDemo({ config, variant, size, mode }: DemoP
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const l = live.current
     if (!l.armed) return
+    // Released outside the list before the pull began: nothing had captured the pointer, so nobody heard of it.
+    if (!l.pulling && event.buttons === 0) {
+      l.armed = false
+      return
+    }
     // clientY is in screen pixels; the pull offset is in layout pixels (the stage may be shown scaled).
     const dy = (event.clientY - l.startY) / l.scale
     if (!l.pulling) {

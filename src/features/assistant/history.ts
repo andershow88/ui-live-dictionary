@@ -42,6 +42,27 @@ export function openTurn(messages: readonly ApiMessage[]): ApiMessage | null {
 }
 
 /**
+ * A web search that has begun without its result. In an answer the API paused, it is continued when the answer is
+ * sent back as it is; called together with a tool of the application, it is run with the next request, and its
+ * result is the first block of the next answer.
+ */
+export function awaitsServerTool(content: readonly ApiBlock[]): boolean {
+  const answered = new Set(content.filter((block) => typeof block.tool_use_id === 'string').map((block) => block.tool_use_id))
+  return content.some((block) => block.type === 'server_tool_use' && !answered.has(block.id))
+}
+
+/**
+ * The answers a conversation ends with although its turn is not over: the API paused them, and the request that was
+ * to continue them failed or was stopped. Sent back as they are, they are continued. Only for a turn that is known not
+ * to be over: a complete answer stands at the end in the same way.
+ */
+export function pausedAnswers(messages: readonly ApiMessage[]): ApiMessage[] {
+  let start = messages.length
+  while (start > 0 && messages[start - 1].role === 'assistant') start--
+  return messages.slice(start)
+}
+
+/**
  * Removes system messages at the very end. They were only part of a request that produced nothing we kept, and
  * a system message has to be followed by an assistant turn or end the conversation, so one must not end up
  * between two user turns.

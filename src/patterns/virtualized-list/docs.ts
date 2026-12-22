@@ -134,8 +134,9 @@ export function VirtualList({ renderRow }: { renderRow: (index: number) => React
       tabIndex={0}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       onKeyDown={(e) => {
-        const keys: Record<string, number> = { ArrowDown: active + 1, ArrowUp: active - 1, Home: 0, End: ITEM_COUNT - 1 }
-        if (e.key in keys) { e.preventDefault(); move(keys[e.key]) }
+        const page = Math.max(1, Math.floor(viewport / ROW_HEIGHT) - 1)
+        const keys: Record<string, number> = { ArrowDown: active + 1, ArrowUp: active - 1, PageDown: active + page, PageUp: active - page, Home: 0, End: ITEM_COUNT - 1 }
+        if (Object.hasOwn(keys, e.key)) { e.preventDefault(); move(keys[e.key]) }
       }}
       style={{ height: 420, overflowY: 'auto' }}
     >

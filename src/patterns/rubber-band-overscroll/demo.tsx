@@ -247,7 +247,10 @@ export default function RubberBandDemo({ config, variant, size }: DemoProps<Rubb
         s.raw = unrubber(s.pos, max)
         setMoving(false)
       }
-      s.raw += event.deltaY
+      // Lines and pages (a mouse wheel in Firefox) become pixels; without elasticity nothing accumulates past the ends.
+      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * view.clientHeight : event.deltaY
+      s.raw += delta
+      if (!elasticRef.current) s.raw = Math.min(max, Math.max(0, s.raw))
       s.pos = rubber(s.raw, max)
       render()
       cancelWheel.current?.()
@@ -435,7 +438,8 @@ const LOW = { selector: VIEW, anchor: [0.5, 0.85] as [number, number] }
 const MID = { selector: VIEW, anchor: [0.5, 0.45] as [number, number] }
 const linear = (t: number) => t
 
-export const script: ScriptFactory<RubberBandConfig> = (b, { size }) => {
+export const script: ScriptFactory<RubberBandConfig> = (b, { variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('touch', { at: [0.5, 0.9] }),
@@ -457,21 +461,21 @@ export const script: ScriptFactory<RubberBandConfig> = (b, { size }) => {
     ...b.press(MID, { moveDuration: 800 }),
     b.wait(150),
     b.dragBy(0, 240, { duration: 1100 }),
-    b.notice('The finger travels 240 px, but the content moves far less and approaches a limit', { target: '[data-demo="readout"]', placement: 'bottom', hold: 2400 }),
+    b.notice(plain ? 'The finger travels 240 px, and the content does not move at all' : 'The finger travels 240 px, but the content moves far less and approaches a limit', { target: '[data-demo="readout"]', placement: 'bottom', hold: 2400 }),
     b.wait(900),
     b.mark('Spring back'),
-    b.caption('Release: a spring returns the list to its edge'),
+    b.caption(plain ? 'Release: there is nothing to return from' : 'Release: a spring returns the list to its edge'),
     b.release({ click: false }),
     b.wait(1300),
     b.mark('Flick'),
-    b.caption('A flick scrolls with momentum and bounces softly at the end'),
+    b.caption(plain ? 'A flick scrolls with momentum and stops dead at the end' : 'A flick scrolls with momentum and bounces softly at the end'),
     ...b.press(LOW, { moveDuration: 700 }),
     b.dragBy(0, -300, { duration: 220, easing: linear }),
     b.release({ click: false }),
-    b.notice('Momentum that reaches the edge turns into a damped bounce, not a hard stop', { target: '[data-demo="readout"]', placement: 'bottom', hold: 2400 }),
+    b.notice(plain ? 'Is this the end, or has it frozen? The stop does not say' : 'Momentum that reaches the edge turns into a damped bounce, not a hard stop', { target: '[data-demo="readout"]', placement: 'bottom', hold: 2400 }),
     b.wait(2500),
     b.mark('Bottom edge'),
-    b.caption('The same resistance applies at the bottom'),
+    b.caption(plain ? 'The same hard stop at the bottom' : 'The same resistance applies at the bottom'),
     ...b.press(MID, { moveDuration: 700 }),
     b.dragBy(0, -240, { duration: 1000 }),
     b.wait(900),

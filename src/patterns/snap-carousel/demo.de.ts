@@ -36,8 +36,11 @@ export default {
   // Script
   Buttons: 'Buttons',
   'The next button scrolls the row by one page': 'Der Weiter-Button scrollt die Reihe um eine Seite',
+  'Cards settle on a snap point when a scroll ends near one; the next card stays partly visible': 'Die Karten rasten auf einem Snap-Punkt ein, wenn ein Scrollen in dessen Nähe endet; die nächste Karte bleibt teilweise sichtbar',
   'Cards land exactly on their snap points; the next card stays partly visible': 'Die Karten landen genau auf ihren Snap-Punkten; die nächste Karte bleibt teilweise sichtbar',
   Drag: 'Ziehen',
+  'A button knows where the next page begins; a gesture does not': 'Ein Button weiß, wo die nächste Seite beginnt, eine Geste nicht',
+  'A drag stays where it ends: the cards are cut in half': 'Ein Ziehen bleibt, wo es endet: Die Karten sind angeschnitten',
   'A drag that ends between two cards settles on the nearest one': 'Endet das Ziehen zwischen zwei Karten, rastet die Reihe an der nächstgelegenen ein',
   Keyboard: 'Tastatur',
   'Left and Right Arrow move by one page; the dots follow': 'Pfeil nach links und rechts blättern um eine Seite; die Punkte folgen',

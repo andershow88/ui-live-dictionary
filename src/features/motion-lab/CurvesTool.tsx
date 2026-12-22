@@ -1,13 +1,22 @@
 import * as React from 'react'
 import { CopyButton } from '@/components/ui/misc'
-import { Input } from '@/components/ui/controls'
 import { cubicBezier } from '@/engine/animation/easing'
 import { settlingTime, solveSpring } from '@/engine/animation/spring'
 import { msg, useT } from '@/i18n'
 import { clamp } from '@/lib/utils'
+import { BezierFields } from './BezierFields'
+import type { Bez } from './easing-data'
 import { Chip, Panel, PanelTitle, Param, Plot, Rail, SERIES_COLORS, ToolIntro, TransportBar, fmtDisplay, sample, useTimeline } from './shared'
 
-type Bez = [number, number, number, number]
+/** Points of a curve: enough for the narrow peaks of a stiff spring in a chart of ten seconds. */
+const CURVE_POINTS = 480
+
+/** The multiples of `step` that lie between two values. */
+export function ticksBetween(from: number, to: number, step: number): number[] {
+  const first = Math.ceil(from / step - 1e-9)
+  const count = Math.floor(to / step + 1e-9) - first + 1
+  return Array.from({ length: Math.max(0, count) }, (_, index) => (first + index) * step)
+}
 
 interface System {
   id: string
@@ -60,14 +69,22 @@ export function CurvesTool() {
   const T = Math.max(...systems.map((s) => s.end))
   const timeline = useTimeline({ duration: T, loop, speed, hold: 800 })
   const now = timeline.time
-  const velocity = (s: System, at: number) => ((s.at(at + 0.5) - s.at(Math.max(0, at - 0.5))) / (at < 0.5 ? at + 0.5 : 1)) * 1000
-  const vMax = Math.max(...systems.map((s) => Math.max(...sample((x) => velocity(s, x), 0, T, 120).map((p) => p[1]))))
-  const vStep = [0.5, 1, 2, 5, 10, 20].find((n) => n >= vMax / 3) ?? 20
-  const vTicks: number[] = []
-  for (let v = 0; v <= vMax; v += vStep) vTicks.push(v)
-  const step = T > 2500 ? 500 : T > 1200 ? 250 : 100
-  const ticks: number[] = []
-  for (let x = 0; x <= T; x += step) ticks.push(x)
+  // The curves do not change while they play: only the time does.
+  const curves = React.useMemo(() => {
+    const velocity = (s: System, at: number) => ((s.at(at + 0.5) - s.at(Math.max(0, at - 0.5))) / (at < 0.5 ? at + 0.5 : 1)) * 1000
+    // A spring with little damping swings beyond the end, back and forth: the charts show all of it.
+    const position = systems.map((s) => ({ id: s.id, color: s.color, points: sample(s.at, 0, T, CURVE_POINTS), width: 2 }))
+    const speed = systems.map((s) => ({ id: s.id, color: s.color, points: sample((x) => velocity(s, x), 0, T, CURVE_POINTS), width: 2 }))
+    const rangeOf = (series: typeof position) => {
+      const values = series.flatMap((entry) => entry.points.map((point) => point[1]))
+      return [Math.min(...values), Math.max(...values)] as const
+    }
+    return { position, speed, positions: rangeOf(position), speeds: rangeOf(speed) }
+  }, [systems, T])
+  const pRange: [number, number] = [Math.min(-0.05, curves.positions[0] - 0.05), Math.max(1.25, curves.positions[1] + 0.05)]
+  const vRange: [number, number] = [Math.min(-0.2, curves.speeds[0] * 1.1), curves.speeds[1] * 1.1]
+  const vStep = [0.5, 1, 2, 5, 10, 20, 50].find((n) => n >= (vRange[1] - vRange[0]) / 6) ?? 50
+  const ticks = ticksBetween(0, T, [100, 250, 500, 1000, 2000].find((n) => T / n <= 10) ?? 2000)
 
   return (
     <div>
@@ -106,15 +123,15 @@ export function CurvesTool() {
                 width={440}
                 height={260}
                 x={[0, T]}
-                y={[-0.05, 1.25]}
+                y={pRange}
                 xTicks={ticks}
-                yTicks={[0, 0.5, 1]}
+                yTicks={ticksBetween(pRange[0], pRange[1], 0.5)}
                 xFormat={(v) => `${v}`}
                 xLabel={t('time (ms)')}
                 yLabel={t('progress')}
                 label={t('Position over time for all five systems')}
                 cursorX={now}
-                series={systems.map((s) => ({ id: s.id, color: s.color, points: sample(s.at, 0, T, 240), width: 2 }))}
+                series={curves.position}
                 over={({ sx, sy }) => (
                   <g>
                     {systems.map((s) => (
@@ -130,16 +147,16 @@ export function CurvesTool() {
                 width={440}
                 height={260}
                 x={[0, T]}
-                y={[-0.2, vMax * 1.1]}
+                y={vRange}
                 xTicks={ticks}
-                yTicks={vTicks}
+                yTicks={ticksBetween(vRange[0], vRange[1], vStep)}
                 xFormat={(v) => `${v}`}
                 yFormat={(v) => fmtDisplay(v, 1)}
                 xLabel={t('time (ms)')}
                 yLabel={t('velocity (distances / s)')}
                 label={t('Velocity over time for all five systems')}
                 cursorX={now}
-                series={systems.map((s) => ({ id: s.id, color: s.color, points: sample((x) => velocity(s, x), 0, T, 240), width: 2 }))}
+                series={curves.speed}
               />
             </Panel>
           </div>
@@ -167,27 +184,7 @@ export function CurvesTool() {
               <Param label={t('Duration (CSS / bezier / linear)')} value={duration} min={100} max={2000} step={10} unit=" ms" onChange={setDuration} />
               <div>
                 <div className="mb-1.5 text-[13px] font-medium">{t('Custom cubic-bezier')}</div>
-                <div className="grid grid-cols-4 gap-2">
-                  {['x1', 'y1', 'x2', 'y2'].map((name, i) => (
-                    <label key={name} className="space-y-1">
-                      <span className="block text-[11px] text-muted-foreground uppercase">{name}</span>
-                      <Input
-                        type="number"
-                        step={0.01}
-                        className="h-7 px-2 font-mono text-xs tabular-nums"
-                        aria-label={name}
-                        value={bez[i]}
-                        onChange={(e) => {
-                          const n = Number(e.target.value)
-                          if (!Number.isFinite(n)) return
-                          const next = [...bez] as Bez
-                          next[i] = i % 2 === 0 ? clamp(n, 0, 1) : clamp(n, -2, 3)
-                          setBez(next)
-                        }}
-                      />
-                    </label>
-                  ))}
-                </div>
+                <BezierFields value={bez} onChange={setBez} />
               </div>
               <div>
                 <div className="mb-1.5 flex items-center justify-between">

@@ -42,7 +42,7 @@ export default definePatternTranslation({
   comparison: {
     baselineLabel: 'Offen oder geschlossen',
     enhancedLabel: 'Raststufen + Ziehen',
-    description: 'Die einfache Variante ist ein modales Sheet mit einer festen Höhe, das entweder offen oder geschlossen ist: Es lässt sich weder andeuten noch ziehen oder in der Größe ändern.',
+    description: 'Die einfache Variante ist ein modales Sheet mit einer festen Höhe, das entweder offen oder geschlossen ist: Es lässt sich weder andeuten noch ziehen noch in der Größe ändern.',
   },
   instruction: 'Ziehe den Griff nach oben und lass los, wische schnell, oder fokussiere den Griff und drücke die Pfeiltasten.',
   related: {

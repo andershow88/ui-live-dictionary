@@ -94,10 +94,13 @@ function implementation(config: PopoverConfig): ImplementationExample[] {
         'The platform approach: the popover attribute provides the top layer, light dismiss, Escape and focus return; CSS anchor positioning places the panel and flips it when it does not fit. Feature-detect both and keep the JavaScript version as a fallback.',
       code: `<button id="share" popovertarget="share-panel">Share</button>
 
-<div id="share-panel" popover aria-label="Share document">
-  <h3>Share document</h3>
-  <label><input type="radio" name="access" autofocus /> Restricted</label>
-  <label><input type="radio" name="access" /> Anyone with the link</label>
+<div id="share-panel" popover role="dialog" aria-labelledby="share-title">
+  <h3 id="share-title">Share document</h3>
+  <fieldset>
+    <legend>Link access</legend>
+    <label><input type="radio" name="access" autofocus /> Restricted</label>
+    <label><input type="radio" name="access" /> Anyone with the link</label>
+  </fieldset>
   <button popovertarget="share-panel" popovertargetaction="hide">Done</button>
 </div>
 
@@ -147,7 +150,7 @@ export function place(trigger: Box, pop: { width: number; height: number }, boun
     left: trigger.left - margin,
     right: bounds.width - margin - (trigger.left + trigger.width),
   }
-  let side: Side = '${placement}'
+  let side = '${placement}' as Side
   const need = (s: Side) => (s === 'top' || s === 'bottom' ? pop.height : pop.width) + gap
   ${flip ? 'if (space[side] < need(side) && space[OPPOSITE[side]] > space[side]) side = OPPOSITE[side]' : '// flip disabled: the popover keeps the preferred side'}
 

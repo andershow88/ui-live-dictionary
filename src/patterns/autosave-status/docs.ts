@@ -87,19 +87,24 @@ const backoff = (attempt: number) => Math.min(30_000, RETRY_BASE_MS * 2 ** (atte
 
 export function useAutosave(save: (value: string) => Promise<void>) {
   const [status, setStatus] = useState<Status>('saved')
-  const [announcement, setAnnouncement] = useState('')
+  const [announcement, setMessage] = useState('')
+  // The same text twice in a row is not announced again: a trailing no-break space makes it a change.
+  const setAnnouncement = (text: string) => setMessage((current) => (current === text ? \`\${text}\\u00A0\` : text))
   const latest = useRef('')
   const version = useRef(0)
   const attempts = useRef(0)
-  const timer = useRef<ReturnType<typeof setTimeout>>()
+  const saving = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   async function flush() {
+    if (saving.current) return                        // one save at a time; an edit during it is saved right after
     if (!navigator.onLine) {
       setStatus('offline')
       setAnnouncement('You are offline. Changes are kept on this device.')
       return
     }
     const started = version.current
+    saving.current = true
     setStatus('saving')
     try {
       await save(latest.current)
@@ -112,6 +117,8 @@ export function useAutosave(save: (value: string) => Promise<void>) {
       setStatus('error')
       setAnnouncement('Could not save changes. Retrying soon.')
       timer.current = setTimeout(flush, backoff(attempts.current))
+    } finally {
+      saving.current = false
     }
   }
 

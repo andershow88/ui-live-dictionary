@@ -94,6 +94,7 @@ export default {
   Open: 'Öffnen',
   'Press the shortcut inside the app to open the palette': 'Drücke das Tastenkürzel in der App, um die Palette zu öffnen',
   'Fuzzy matching: a few letters are enough': 'Fuzzy-Suche: Ein paar Buchstaben genügen',
+  'Matched characters are highlighted': 'Passende Zeichen werden hervorgehoben',
   'Matched characters are highlighted; results stay grouped': 'Passende Zeichen werden hervorgehoben; die Ergebnisse bleiben gruppiert',
   'Enter runs the command — here it changes the app’s own theme': 'Enter führt den Befehl aus – hier ändert er das Design der App selbst',
   'Nested page': 'Unterseite',

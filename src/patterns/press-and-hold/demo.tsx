@@ -155,8 +155,10 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
             onPointerUp={() => {
               if (enhanced) cancel()
               else {
+                // A release without its own press (pressed elsewhere, released here) is no click.
+                const own = pressed
                 setPressed(false)
-                instantDelete()
+                if (own) instantDelete()
               }
             }}
             onPointerLeave={() => {
@@ -164,12 +166,18 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
               if (enhanced) cancel()
             }}
             onPointerCancel={() => enhanced && cancel()}
+            onBlur={() => {
+              // Focus left while a key was held: the keyup will never arrive here, so the hold ends now.
+              if (!keyHeld.current) return
+              keyHeld.current = false
+              if (enhanced) cancel()
+            }}
             onKeyDown={onKeyDown}
             onKeyUp={onKeyUp}
             onClick={(event) => event.preventDefault()}
             onContextMenu={(event) => event.preventDefault()}
           >
-            <Label done={done} ring={ring && enhanced} ringRef={ringRef} compact={compact} />
+            <Label done={done} hold={enhanced} ring={ring && enhanced} ringRef={ringRef} compact={compact} />
             {enhanced && !ring ? (
               <span
                 ref={fillRef}
@@ -177,7 +185,7 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
                 className={cn('absolute inset-0 z-10 flex items-center justify-center bg-destructive text-error-foreground', done && 'opacity-0 transition-opacity duration-200')}
                 style={{ clipPath: 'inset(0 100% 0 0)' }}
               >
-                <Label done={false} ring={false} compact={compact} />
+                <Label done={false} hold ring={false} compact={compact} />
               </span>
             ) : null}
           </button>
@@ -196,7 +204,7 @@ export default function PressAndHoldDemo({ config, variant, size }: DemoProps<Pr
   )
 }
 
-function Label({ done, ring, ringRef, compact }: { done: boolean; ring: boolean; ringRef?: React.Ref<SVGCircleElement>; compact: boolean }) {
+function Label({ done, hold, ring, ringRef, compact }: { done: boolean; hold: boolean; ring: boolean; ringRef?: React.Ref<SVGCircleElement>; compact: boolean }) {
   const icon = compact ? 'size-4' : 'size-[18px]'
   return (
     <span className="flex size-full items-center justify-center gap-2">
@@ -213,12 +221,13 @@ function Label({ done, ring, ringRef, compact }: { done: boolean; ring: boolean;
       ) : (
         <Trash2Icon className={icon} />
       )}
-      {done ? t('Project deleted') : t('Hold to delete project')}
+      {done ? t('Project deleted') : hold ? t('Hold to delete project') : t('Delete project')}
     </span>
   )
 }
 
-export const script: ScriptFactory<PressAndHoldConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<PressAndHoldConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const BUTTON = '[data-demo="hold-button"]'
   const full = config.holdDuration
   if (size === 'card') {
@@ -237,22 +246,22 @@ export const script: ScriptFactory<PressAndHoldConfig> = (b, { config, size }) =
     ]
   }
   return [
-    b.mark('Cancelled hold'),
-    b.caption('Press and hold the button…'),
+    b.mark(plain ? 'First press' : 'Cancelled hold'),
+    b.caption(plain ? 'A press on the button…' : 'Press and hold the button…'),
     b.pointer('mouse', { at: [0.86, 0.88] }),
     b.moveTo(BUTTON, { duration: 900 }),
     ...b.press(),
-    b.notice('Progress fills for as long as the press continues', { target: BUTTON, placement: 'right', hold: 700 }),
-    b.hold(Math.min(750, full * 0.5)),
-    b.caption('…releasing early cancels and rewinds'),
+    b.notice(plain ? 'Nothing shows that this press is about to be final' : 'Progress fills for as long as the press continues', { target: BUTTON, placement: 'right', hold: 1500 }),
+    b.hold(Math.min(1200, full * 0.8)),
+    b.caption(plain ? '…and letting go deletes the project' : '…releasing early cancels and rewinds'),
     b.release({ click: false }),
-    b.notice('Early release rewinds the progress — nothing is deleted', { target: BUTTON, placement: 'right', hold: 1900 }),
+    b.notice(plain ? 'An accidental click would have done the same' : 'Early release rewinds the progress — nothing is deleted', { target: BUTTON, placement: 'right', hold: 1900 }),
     b.wait(config.rewindDuration + 900),
-    b.mark('Completed hold'),
-    b.caption('Holding for the full duration confirms the action'),
+    b.mark(plain ? 'Long press' : 'Completed hold'),
+    b.caption(plain ? 'However long the press lasts, it makes no difference' : 'Holding for the full duration confirms the action'),
     ...b.press(),
     b.hold(full + 100),
-    b.notice('Completion switches to a clear success state', { target: BUTTON, placement: 'top', hold: 1900 }),
+    b.notice(plain ? 'The first click is always the last word' : 'Completion switches to a clear success state', { target: BUTTON, placement: 'top', hold: 1900 }),
     b.release({ click: false }),
     b.wait(1700),
     b.mark('Reset'),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendUser, clientToolCalls, dropUnfinishedExchange, echo, expand, hasThinking, imageRef, openTurn, syncWebSearch, turns, webSearchOffered, withoutThinking } from './history'
+import { appendUser, awaitsServerTool, clientToolCalls, dropUnfinishedExchange, echo, expand, hasThinking, imageRef, openTurn, pausedAnswers, syncWebSearch, turns, webSearchOffered, withoutThinking } from './history'
 import type { ApiBlock, ApiMessage, StoredImage } from './types'
 
 const text = (value: string): ApiBlock => ({ type: 'text', text: value })
@@ -192,5 +192,23 @@ describe('expand', () => {
       expect(expand([user(imageRef(id))], { i1: image })[0].content, id).toEqual([text('[An attached image is no longer available.]')])
     }
     expect(expand([user({ type: 'image', source: { type: 'ref' } })], { i1: image })[0].content).toEqual([text('[An attached image is no longer available.]')])
+  })
+})
+
+describe('an answer the API had paused', () => {
+  const search: ApiBlock = { type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query: 'x' } }
+  const paused: ApiMessage = { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 's' }, search] }
+
+  it('is every answer behind the last turn of the user', () => {
+    const question = user(text('Look it up.'))
+    expect(pausedAnswers([question])).toEqual([])
+    expect(pausedAnswers([question, paused])).toEqual([paused])
+    expect(pausedAnswers([question, assistant(text('An answer.')), question, paused, paused])).toEqual([paused, paused])
+  })
+
+  it('waits for a web search that has no result yet', () => {
+    expect(awaitsServerTool(paused.content)).toBe(true)
+    expect(awaitsServerTool([search, { type: 'web_search_tool_result', tool_use_id: 'srv_1', content: [] }])).toBe(false)
+    expect(awaitsServerTool([{ type: 'tool_use', id: 'toolu_1', name: 'search_library', input: {} }])).toBe(false)
   })
 })

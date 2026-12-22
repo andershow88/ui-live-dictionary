@@ -173,7 +173,8 @@ export default function MagneticButtonDemo({ config, variant, mode, step, size }
 
 const BUTTON = '[data-demo="magnetic"]'
 
-export const script: ScriptFactory<MagneticButtonConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<MagneticButtonConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const r = config.radius
   if (size === 'card') {
     return [
@@ -189,20 +190,20 @@ export const script: ScriptFactory<MagneticButtonConfig> = (b, { config, size })
     b.caption('A pointer approaches the button'),
     b.pointer('mouse', { at: [0.88, 0.86] }),
     b.moveTo({ selector: BUTTON, offset: [r * 0.8, r * 0.35] }, { duration: 1000 }),
-    b.notice('Inside the activation radius, the button starts moving toward the pointer', { target: BUTTON, placement: 'top', hold: 2000 }),
+    b.notice(plain ? 'However close the pointer comes, the button does not react' : 'Inside the activation radius, the button starts moving toward the pointer', { target: BUTTON, placement: 'top', hold: 2000 }),
     b.moveTo({ selector: BUTTON, offset: [r * 0.3, r * 0.12] }, { duration: 800 }),
     b.wait(300),
     b.mark('Follow'),
-    b.caption('The button follows as the pointer moves around it'),
+    b.caption(plain ? 'The pointer moves around it; the button stays where it is' : 'The button follows as the pointer moves around it'),
     b.orbit(BUTTON, { radius: Math.min(70, r * 0.5), radiusY: Math.min(40, r * 0.3), duration: 2400 }),
-    b.notice('Only the visual layer moves — the clickable area stays in place', { target: BUTTON, placement: 'bottom', hold: 2200 }),
+    b.notice(plain ? 'A conventional hover: only the colour changes' : 'Only the visual layer moves — the clickable area stays in place', { target: BUTTON, placement: 'bottom', hold: 2200 }),
     b.moveTo({ selector: BUTTON, offset: [-r * 0.2, -4] }, { duration: 600 }),
     ...b.click(),
     b.mark('Release'),
-    b.caption('The pointer leaves — a spring returns the button to rest'),
+    b.caption(plain ? 'The pointer leaves — the colour goes back' : 'The pointer leaves — a spring returns the button to rest'),
     b.moveTo({ at: [0.12, 0.16] }, { duration: 900 }),
-    b.notice('The spring settles without a hard stop', { target: BUTTON, placement: 'top', hold: 1600 }),
-    b.wait(1100),
+    ...(plain ? [] : [b.notice('The spring settles without a hard stop', { target: BUTTON, placement: 'top', hold: 1600 })]),
+    b.wait(1400),
     b.caption(null),
   ]
 }

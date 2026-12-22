@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { seedSettings, settled, unfold } from './helpers.ts'
+import { seedSettings, settled, unfold, walkWithTab } from './helpers.ts'
 
 /**
  * The assistant, end to end, against the scripted server (`ASSISTANT_MOCK=1`, set for the preview server in
@@ -20,6 +20,18 @@ test.beforeAll(async ({ request }) => {
   const response = await request.get(`${API}/status`, { headers: CLIENT })
   mock = response.ok() && (await response.json()).mock === true
 })
+/**
+ * Requests the server refused for what was in them. The scripted server refuses what the API refuses, a changed history
+ * above all, and the application would go on without the reasoning of the model: a test would not notice.
+ */
+const refused: string[] = []
+test.beforeEach(({ page }) => {
+  refused.length = 0
+  page.on('response', async (response) => {
+    if (response.status() === 400 && response.url().endsWith(`${API}/chat`)) refused.push(await response.text().catch(() => 'refused'))
+  })
+})
+test.afterEach(() => expect(refused, 'requests with a history the API would not accept').toEqual([]))
 test.beforeEach(() => {
   test.skip(!mock, 'The preview server does not run in test mode (ASSISTANT_MOCK=1): the assistant tests never run against a real key.')
 })
@@ -126,6 +138,27 @@ test.describe('assistant: start', () => {
     expect(await audit(page)).toEqual([])
   })
 
+  test('shows the keyboard focus on everything in a conversation, in the list of conversations and in the models dialog', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'WebKit walks with Alt+Tab')
+    test.setTimeout(120_000)
+    await seedSettings(page, { previewAutoplay: 'off' })
+    await open(page)
+    await ask(page, 'Formatted text mock:markdown')
+    await ask(page, 'Find it mock:search tooltip')
+    await ask(page, 'Write it mock:prompt')
+    await ask(page, 'This fails mock:error')
+    await settled(page)
+    const conversation = await walkWithTab(page, '#root', { limit: 90, pause: 150 })
+    expect(conversation.faults).toEqual([])
+    expect(conversation.stops).toBeGreaterThan(30)
+    await page.goto('/settings#ai')
+    await page.locator('#ai').getByRole('button', { name: 'Edit models…' }).click()
+    await expect(page.getByRole('dialog').locator('[data-model]').first()).toBeVisible()
+    const models = await walkWithTab(page, '[role="dialog"]', { dialog: true, pause: 150 })
+    expect(models.faults).toEqual([])
+    expect(models.stops).toBeGreaterThan(8)
+  })
+
   for (const theme of ['light', 'dark'] as const) {
     test(`has no accessibility violations in the cards and notices of an answer (${theme})`, async ({ page }, testInfo) => {
       await seedSettings(page, { theme, previewAutoplay: 'off' })
@@ -206,6 +239,159 @@ test.describe('assistant: conversation', () => {
     await expect(answers(page)).toHaveCount(1)
   })
 
+  test('says that the model is thinking while it gives no sign of it, and tells a screen reader when the answer is there', async ({ page }) => {
+    await open(page)
+    const status = page.locator('[data-answer-status]')
+    await expect(status).toHaveAttribute('role', 'status')
+    await expect(status).toBeEmpty()
+    await field(page).fill('Think first mock:silent')
+    await page.locator('[data-send]').click()
+    const answer = answers(page).last()
+    await expect(answer.locator('[data-waiting]')).toHaveText('Thinking…')
+    await expect(status).toHaveText('The assistant is answering…')
+    // It stands there for as long as the silence lasts, not only until the first event.
+    await page.waitForTimeout(900)
+    await expect(answer.locator('[data-waiting]')).toHaveText('Thinking…')
+    await expect(answer).toContainText('The answer after a long silence.')
+    await expect(answer.locator('[data-waiting]')).toHaveCount(0)
+    await expect(status).toHaveText('The answer is complete.')
+    // Coming back to a conversation says nothing.
+    await page.reload()
+    await expect(answers(page)).toHaveCount(1)
+    await expect(status).toBeEmpty()
+  })
+
+  test('a paused answer that was stopped goes on when it is asked for again, and a new question can follow it', async ({ page }) => {
+    await open(page)
+    await field(page).fill('Look it up mock:pause')
+    await page.locator('[data-web-search]').click()
+    // The continuation fails once: the answer is left paused, in the middle of its web search.
+    let requests = 0
+    await page.route(`**${API}/chat`, async (route) => {
+      requests += 1
+      if (requests === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'overloaded', message: 'Later.' } }) })
+      return route.fallback()
+    })
+    await page.locator('[data-send]').click()
+    const answer = answers(page).last()
+    await expect(answer).toHaveAttribute('data-state', 'failed')
+    await expect(answer).toContainText('The API is overloaded right now.')
+    await answer.getByRole('button', { name: 'Try again' }).click()
+    await expect(answer).toHaveAttribute('data-state', 'done')
+    await expect(answer.locator('[data-activity="web_search"]')).toHaveCount(1)
+    requests = 0
+    await ask(page, 'And again mock:pause')
+    await expect(answers(page).last()).toHaveAttribute('data-state', 'failed')
+    await ask(page, 'Something else mock:markdown')
+    await expect(answers(page).last()).toHaveAttribute('data-state', 'done')
+  })
+
+  test('two windows with the same conversation keep what each of them adds', async ({ context }) => {
+    const [one, two] = [await context.newPage(), await context.newPage()]
+    await open(one)
+    await ask(one, 'First question mock:markdown')
+    await open(two, new URL(one.url()).pathname)
+    await expect(answers(two)).toHaveCount(1)
+    await field(one).fill('Second question mock:slow')
+    await one.locator('[data-send]').click()
+    // The other window shows it at once, says why nothing can be sent there, and does not take the answer for broken off.
+    await expect(answers(two)).toHaveCount(2)
+    await field(two).fill('In between')
+    await expect(two.locator('[data-send]')).toBeDisabled()
+    await expect(answers(two).last()).toHaveAttribute('data-state', 'streaming')
+    await one.locator('[data-stop]').click()
+    await expect(answers(two).last()).toHaveAttribute('data-state', 'stopped')
+    // What was typed there is still there, and is added to what the first window has.
+    await expect(field(two)).toHaveValue('In between')
+    await two.locator('[data-send]').click()
+    await expect(answers(one)).toHaveCount(3)
+    for (const page of [one, two]) {
+      await page.reload()
+      await expect(page.locator('[data-message="user"]')).toHaveCount(3)
+    }
+  })
+
+  test('a conversation belongs to the window that is answering in it, until that is closed', async ({ context }) => {
+    const [one, two] = [await context.newPage(), await context.newPage()]
+    await open(one)
+    await ask(one, 'First question mock:markdown')
+    await open(two, new URL(one.url()).pathname)
+    await field(one).fill('Second question mock:slow')
+    await one.locator('[data-send]').click()
+    await expect(answers(two).last()).toHaveAttribute('data-state', 'streaming')
+    // A new name given here would be written over by the other window: it is refused, and that is said.
+    const show = two.getByRole('button', { name: 'Show conversations' })
+    if (await show.isVisible()) await show.click()
+    const list = two.getByRole('complementary', { name: 'Conversations' })
+    await list.getByRole('button', { name: /^Options for/ }).click()
+    await two.getByRole('menuitem', { name: 'Rename' }).click()
+    await two.getByRole('textbox', { name: 'Name of the conversation' }).fill('Another name')
+    await two.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await expect(two.locator('[data-sonner-toast]').filter({ hasText: 'The conversation could not be renamed' })).toContainText('This conversation is being answered in another window.')
+    await expect(list).not.toContainText('Another name')
+    // The other window is closed in the middle of the answer: the conversation is free, and says what became of it.
+    await one.close()
+    await expect(answers(two).last()).toHaveAttribute('data-state', 'failed')
+    await expect(answers(two).last().getByRole('button', { name: 'Try again' })).toBeVisible()
+    await ask(two, 'Third question mock:markdown')
+    await expect(answers(two).last()).toHaveAttribute('data-state', 'done')
+    await two.reload()
+    await expect(two.locator('[data-message="user"]')).toHaveCount(3)
+  })
+
+  test('two windows that ask in the same conversation at the same moment are answered one after the other', async ({ context }) => {
+    const [one, two] = [await context.newPage(), await context.newPage()]
+    await open(one)
+    await ask(one, 'First question mock:markdown')
+    await open(two, new URL(one.url()).pathname)
+    await expect(answers(two)).toHaveCount(1)
+    await field(one).fill('From the first window mock:markdown')
+    await field(two).fill('From the second window mock:markdown')
+    await Promise.all([one, two].map((page) => page.locator('[data-send]').click()))
+    const questions = (page: Page) => page.locator('[data-message="user"]').allInnerTexts().then((texts) => texts.map((text) => /From the (first|second)/.exec(text)?.[1] ?? 'first question').sort())
+    for (const page of [one, two]) {
+      await expect(answers(page)).toHaveCount(3)
+      for (const at of [1, 2]) await expect(answers(page).nth(at)).toHaveAttribute('data-state', 'done')
+      expect(await questions(page)).toEqual(['first', 'first question', 'second'])
+    }
+    // Both are stored, too.
+    await two.reload()
+    await expect(answers(two)).toHaveCount(3)
+    expect(await questions(two)).toEqual(['first', 'first question', 'second'])
+  })
+
+  test('works where the browser stores nothing for the site: a conversation is there for the session, and can be deleted', async ({ page }) => {
+    // What Chrome does when all site data is blocked: every one of these is refused.
+    await page.addInitScript(() => {
+      const denied = () => new DOMException('Access is denied for this document.', 'SecurityError')
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw denied()
+        },
+      })
+      IDBFactory.prototype.open = () => {
+        throw denied()
+      }
+      LockManager.prototype.request = () => Promise.reject(denied())
+      LockManager.prototype.query = () => Promise.reject(denied())
+    })
+    const errors = trackErrors(page)
+    await open(page)
+    await ask(page, 'Is there anything for tooltips mock:markdown')
+    await expect(answers(page).last()).toHaveAttribute('data-state', 'done')
+    const show = page.getByRole('button', { name: 'Show conversations' })
+    if (await show.isVisible()) await show.click()
+    const list = page.getByRole('complementary', { name: 'Conversations' })
+    await expect(list).toContainText('This browser does not allow saving here')
+    await list.getByRole('button', { name: /^Options for/ }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+    await expect(page).toHaveURL(/\/assistant$/)
+    await expect(list).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
   test('explains a failed request and can retry it', async ({ page }) => {
     await open(page)
     await ask(page, 'This fails mock:error')
@@ -230,11 +416,18 @@ test.describe('assistant: conversation', () => {
   })
 
   test('says so when a request is declined, and when another model answered', async ({ page }) => {
+    const sent: string[][] = []
+    page.on('request', (request) => {
+      if (request.url().endsWith(`${API}/chat`)) sent.push((request.postDataJSON() as { messages: { role: string }[] }).messages.map((message) => message.role))
+    })
     await open(page)
+    await ask(page, 'Answered mock:markdown')
     await ask(page, 'Declined mock:refusal')
     await expect(answers(page).last()).toHaveAttribute('data-state', 'declined')
     await expect(answers(page).last()).toContainText('A safety filter declined this request')
     await ask(page, 'Taken over mock:fallback')
+    // Only what was declined has left the conversation: the answer before it is still part of it.
+    expect(sent.at(-1)).toEqual(['user', 'assistant', 'user'])
     await expect(answers(page).last()).toHaveAttribute('data-state', 'done')
     await expect(answers(page).last()).toContainText('answered instead')
   })
@@ -373,8 +566,8 @@ test.describe('assistant: prompt, model, thinking mode and web search', () => {
     await open(page)
     const composer = page.locator('[data-composer]')
     await composer.getByRole('button', { name: /^Model:/ }).click()
-    await page.getByRole('menuitemradio', { name: /Claude Sonnet 5\.5/ }).click()
-    await expect(composer.getByRole('button', { name: 'Model: Claude Sonnet 5.5' })).toBeVisible()
+    await page.getByRole('menuitemradio', { name: /Claude Sonnet 5\.6/ }).click()
+    await expect(composer.getByRole('button', { name: 'Model: Claude Sonnet 5.6' })).toBeVisible()
 
     await composer.locator('[data-effort]').click()
     const slider = page.getByRole('slider', { name: 'Thinking mode' })
@@ -388,11 +581,11 @@ test.describe('assistant: prompt, model, thinking mode and web search', () => {
     await page.keyboard.press('Escape')
 
     await page.reload()
-    await expect(page.locator('[data-composer]').getByRole('button', { name: 'Model: Claude Sonnet 5.5' })).toBeVisible()
+    await expect(page.locator('[data-composer]').getByRole('button', { name: 'Model: Claude Sonnet 5.6' })).toBeVisible()
     await expect(page.locator('[data-composer] [data-effort]')).toHaveAttribute('data-effort', 'low')
     // The answer names the model that was asked.
     await ask(page, 'Which model? mock:markdown')
-    await expect(answers(page).last()).toContainText('Claude Sonnet 5.5')
+    await expect(answers(page).last()).toContainText('Claude Sonnet 5.6')
   })
 
   test('web search is off until it is allowed, and sources are shown', async ({ page }) => {
@@ -651,6 +844,116 @@ test.describe('assistant: ways in and settings', () => {
     const status = await (await request.get(`${API}/status`, { headers: CLIENT })).json()
     // The status never carries a key.
     expect(JSON.stringify(status)).not.toMatch(/sk-ant-/)
+  })
+
+  /** A list of models of the test's own: test mode keeps one per name (as the usage ledgers). */
+  const ownModels = (page: Page) => page.setExtraHTTPHeaders({ 'x-assistant-ledger': `models-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}` })
+
+  test('a newer model is looked up, put in the place of an older one, asked and named', async ({ page }) => {
+    const errors = trackErrors(page)
+    await ownModels(page)
+    // Whoever had chosen Opus 5.5 before finds its successor.
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('ui-live-dictionary:assistant')) localStorage.setItem('ui-live-dictionary:assistant', JSON.stringify({ state: { model: 'claude-opus-5-5', effort: 'low' }, version: 1 }))
+    })
+    await open(page)
+    await expect(page.locator('[data-composer]').getByRole('button', { name: 'Model: Claude Opus 5.6' })).toBeVisible()
+    await page.goto('/settings#ai')
+    await page.locator('#ai').getByRole('button', { name: 'Edit models…' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.locator('[data-model]')).toHaveCount(4)
+    await dialog.getByRole('button', { name: 'Look up at Anthropic' }).click()
+    const row = dialog.locator('[data-offered="claude-opus-99"]')
+    await expect(row).toContainText('Claude Opus 99 (scripted)')
+    await expect(dialog.locator('[data-offered="claude-scripted-0"]')).toContainText('Cannot be used here')
+    await row.getByRole('button', { name: /^Replace Claude Opus 5\.6/ }).click()
+    await dialog.getByLabel('Name').fill('Opus from the test')
+    await dialog.getByLabel('Input', { exact: true }).fill('6,5')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog.locator('[data-model="claude-opus-99"]')).toContainText('$6.5 / $20')
+    await expect(dialog.locator('[data-model="claude-opus-5-6"]')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    // The choice follows, here and in the message field, also after a reload.
+    await expect(page.locator('#ai').getByRole('combobox', { name: 'Model' })).toHaveText('Opus from the test')
+    await open(page)
+    await expect(page.locator('[data-composer]').getByRole('button', { name: 'Model: Opus from the test' })).toBeVisible()
+    await ask(page, 'Which model answers?')
+    await expect(answers(page).last()).toContainText('model: claude-opus-99')
+    await expect(answers(page).last()).toContainText('Opus from the test')
+    await page.goto('/assistant/statistics')
+    await expect(page.getByRole('region', { name: 'By model' })).toContainText('Opus from the test')
+
+    await page.goto('/settings#ai')
+    await page.locator('#ai').getByRole('button', { name: 'Edit models…' }).click()
+    await dialog.getByRole('button', { name: 'Restore the built-in list…' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Restore' }).click()
+    await expect(dialog.locator('[data-model="claude-opus-5-6"]')).toBeVisible()
+    await expect(dialog.locator('[data-model]')).toHaveCount(4)
+    expect(errors).toEqual([])
+  })
+
+  test('the focus stays on the button when a model could not be removed', async ({ page }) => {
+    await ownModels(page)
+    await page.goto('/settings#ai')
+    await page.locator('#ai').getByRole('button', { name: 'Edit models…' }).click()
+    await page.route(`**${API}/models`, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'server', message: 'No space left.' } }) }))
+    const remove = page.getByRole('dialog').getByRole('button', { name: 'Remove Claude Haiku 5.5' })
+    await remove.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'The list of models could not be saved' })).toBeVisible()
+    await expect(remove).toBeFocused()
+    await expect(page.getByRole('dialog').locator('[data-model]')).toHaveCount(4)
+  })
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the list of models has no accessibility violations in any of its views (${theme})`, async ({ page }) => {
+      await seedSettings(page, { theme })
+      await ownModels(page)
+      await page.goto('/settings#ai')
+      await page.locator('#ai').getByRole('button', { name: 'Edit models…' }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.locator('[data-model]').first()).toBeVisible()
+      await settled(page)
+      expect(await audit(page)).toEqual([])
+      await dialog.getByRole('button', { name: 'Look up at Anthropic' }).click()
+      await expect(dialog.locator('[data-offered]').first()).toBeVisible()
+      await settled(page)
+      expect(await audit(page)).toEqual([])
+      await dialog.getByRole('button', { name: 'Back' }).click()
+      await dialog.getByRole('button', { name: 'Add a model' }).click()
+      await dialog.getByRole('button', { name: 'Save' }).click()
+      await expect(dialog.getByText('Enter the ID as Anthropic writes it')).toBeVisible()
+      await settled(page)
+      expect(await audit(page)).toEqual([])
+    })
+  }
+
+  test('the list of models fits a phone, in German too', async ({ page }) => {
+    await seedSettings(page, { language: 'de' })
+    await ownModels(page)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('/settings#ai')
+    await page.locator('#ai').getByRole('button', { name: 'Modelle bearbeiten…' }).click()
+    const dialog = page.getByRole('dialog')
+    const inside = async (view: string) => {
+      const box = (await dialog.boundingBox())!
+      expect(box.x, view).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, view).toBeLessThanOrEqual(320)
+      expect(await dialog.evaluate((element) => [element, ...element.querySelectorAll(':not(.sr-only)')].filter((e) => getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1).map((e) => e.className)), view).toEqual([])
+      for (const button of await dialog.getByRole('button').all()) {
+        const at = await button.boundingBox()
+        if (at) expect(at.x + at.width, `${view}: ${await button.innerText()}`).toBeLessThanOrEqual(box.x + box.width + 0.5)
+      }
+    }
+    await expect(dialog.locator('[data-model]').first()).toBeVisible()
+    await inside('list')
+    await dialog.getByRole('button', { name: 'Bei Anthropic nachsehen' }).click()
+    await expect(dialog.locator('[data-offered]').first()).toBeVisible()
+    await inside('lookup')
+    await dialog.getByRole('button', { name: 'Zurück' }).click()
+    await dialog.getByRole('button', { name: 'Modell hinzufügen' }).click()
+    await expect(dialog.getByLabel('Modell-ID')).toBeFocused()
+    await inside('form')
   })
 
   test('all conversations can be deleted from the settings', async ({ page }) => {

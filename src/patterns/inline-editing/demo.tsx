@@ -22,8 +22,8 @@ export const FIELDS: Field[] = [
     label: 'Team size',
     inputMode: 'numeric',
     error: (v) => (!/^\d+$/.test(v.trim()) || Number(v) < 1 || Number(v) > 50 ? t('Enter a number from 1 to 50.') : ''),
-    // English says “people” for every count; the separate one-form key lets German use the singular.
-    format: (v) => t.n(Number(v), '{n} people', '{count} people', { n: v, count: v }),
+    // The number is shown as a number: “008” is 8, and one is a person.
+    format: (v) => t.n(Number(v), '{n} person', '{count} people', { n: String(Number(v)), count: String(Number(v)) }),
   },
 ]
 
@@ -315,13 +315,18 @@ const val = (key: Key) => `[data-demo="value-${key}"]`
 const EDIT = '[data-demo="edit-input"]'
 const base = (key: Key) => `[data-demo="base-${key}"]`
 
-export const script: ScriptFactory<InlineEditingConfig> = (b, { variant, size }) => {
+export const script: ScriptFactory<InlineEditingConfig> = (b, { config, variant, size }) => {
   const per = size === 'card' ? 70 : 95
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('One click puts the whole card into edit mode'),
       b.pointer('mouse', { at: [0.85, 0.85] }),
       ...b.click('[data-demo="edit-all"]', { moveDuration: 750 }),
-      b.wait(500),
+      stage && b.notice('Every value has become a field, and everything has moved', { target: base('title'), placement: 'top', hold: 1900 }),
+      b.wait(stage ? 1700 : 500),
+      stage && b.caption('All changes wait for the same Save button'),
       b.clear(base('title')),
       b.type(base('title'), 'Roadmap Review Q1', { perChar: per }),
       b.wait(300),
@@ -331,6 +336,7 @@ export const script: ScriptFactory<InlineEditingConfig> = (b, { variant, size })
       b.wait(400),
       ...b.click('[data-demo="save-all"]', { moveDuration: 600 }),
       b.wait(1500),
+      b.caption(null),
       b.hidePointer(),
     ]
   }
@@ -352,7 +358,7 @@ export const script: ScriptFactory<InlineEditingConfig> = (b, { variant, size })
   }
   return [
     b.mark('Edit'),
-    b.caption('Hover shows a pencil; clicking turns the value into a field in place'),
+    b.caption(config.pencilAlways ? 'A pencil marks each value; clicking turns the value into a field in place' : 'Hover shows a pencil; clicking turns the value into a field in place'),
     b.pointer('mouse', { at: [0.88, 0.88] }),
     b.moveTo(val('title'), { duration: 900 }),
     b.wait(600),

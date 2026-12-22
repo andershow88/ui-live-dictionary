@@ -75,7 +75,7 @@ export default {
   Page: 'Blättern',
   'Page back through blocks of years': 'Blättere in Jahresblöcken zurück',
   'Zoom in': 'Hineinzoomen',
-  'Choosing a year opens its months, choosing a month its days': 'Ein Jahr öffnet seine Monate, ein Monat seine Tage',
+  'Choosing a year opens its months, choosing a month its days': 'Die Wahl eines Jahres öffnet seine Monate, die eines Monats seine Tage',
   'Choosing a year opens its twelve months': 'Ein Jahr öffnet seine zwölf Monate',
   'Choosing a month completes the selection': 'Die Wahl eines Monats schließt die Auswahl ab',
   'The counter measures every click it took': 'Der Zähler misst jeden Klick, der nötig war',

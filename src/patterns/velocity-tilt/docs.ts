@@ -103,6 +103,7 @@ let previous = 0
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 card.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return // the right button opens a menu that keeps the release to itself
   card.setPointerCapture(event.pointerId)
   dragging = true
   coasting = false
@@ -201,7 +202,7 @@ export function VelocityTiltCard({ children }: { children: ReactNode }) {
     <motion.div
       drag
       dragMomentum={${config.inertia}}
-      style={{ x, y, rotateZ, rotateX, touchAction: 'none', perspective: 700 }}
+      style={{ x, y, rotateZ, rotateX, touchAction: 'none', transformPerspective: 700 }}
     >
       {children}
     </motion.div>

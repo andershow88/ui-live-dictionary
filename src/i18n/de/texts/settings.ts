@@ -48,6 +48,8 @@ export default {
   'Opening the library returns to the category you used last.': 'Beim Öffnen der Bibliothek erscheint wieder die Kategorie, die du zuletzt verwendet hast.',
   Demonstrations: 'Demos',
   'Default playback speed': 'Standardgeschwindigkeit der Wiedergabe',
+  'A finished demonstration starts again by itself, in the inspector and in Quick Look. Comparisons play once.':
+    'Eine beendete Demonstration beginnt von selbst von vorn, im Inspektor und in der Schnellansicht. Vergleiche laufen einmal durch.',
   'Loop demonstrations': 'Demos in Endlosschleife',
   'Show simulated cursor': 'Simulierten Zeiger anzeigen',
   'Show click indicators': 'Klickanzeigen einblenden',
@@ -93,10 +95,12 @@ export default {
   'Recently viewed': 'Zuletzt angesehen',
   Clear: 'Leeren',
   'Reset application preferences': 'Einstellungen der Anwendung zurücksetzen',
-  'Restores every setting on this page. Favorites, collections and notes are kept.': 'Setzt jede Einstellung auf dieser Seite zurück. Favoriten, Sammlungen und Notizen bleiben erhalten.',
+  'Restores every setting on this page except those of the AI assistant. Favorites, collections and notes are kept.':
+    'Setzt jede Einstellung auf dieser Seite zurück, außer denen des KI-Assistenten. Favoriten, Sammlungen und Notizen bleiben erhalten.',
   Reset: 'Zurücksetzen',
   'Delete all personal data': 'Alle persönlichen Daten löschen',
-  'Removes favorites, collections, notes, presets and history from this device.': 'Entfernt Favoriten, Sammlungen, Notizen, Voreinstellungen und Verlauf von diesem Gerät.',
+  'Removes favorites, collections, notes, presets and history from this device. Conversations with the assistant have their own button under AI assistant.':
+    'Entfernt Favoriten, Sammlungen, Notizen, Voreinstellungen und Verlauf von diesem Gerät. Gespräche mit dem Assistenten haben ihren eigenen Knopf unter „KI-Assistent“.',
   'Delete…': 'Löschen…',
   'Export downloaded': 'Export heruntergeladen',
   'Import failed': 'Import fehlgeschlagen',
@@ -139,6 +143,9 @@ export default {
   'This backup cannot be imported as it is': 'Diese Sicherung lässt sich so nicht importieren',
   'Delete conversations you no longer need and export again.': 'Lösche Gespräche, die du nicht mehr brauchst, und exportiere erneut.',
   'Some of the data could not be saved.': 'Ein Teil der Daten konnte nicht gespeichert werden.',
+  '{count} note was not added': '{count} Notiz wurde nicht hinzugefügt',
+  '{count} notes were not added': '{count} Notizen wurden nicht hinzugefügt',
+  'With the note that is there already the text would be too long. The one that is there was kept.': 'Zusammen mit der vorhandenen Notiz wäre der Text zu lang. Die vorhandene wurde behalten.',
   'The conversations are not stored': 'Die Gespräche sind nicht gespeichert',
   'This device could not store them: they are available until this window is closed.': 'Dieses Gerät konnte sie nicht speichern. Die Gespräche bleiben, bis dieses Fenster geschlossen wird.',
   '{count} conversation added': '{count} Gespräch hinzugefügt',
@@ -157,8 +164,8 @@ export default {
   'Theme, density, library and demonstration settings return to their defaults.':
     'Erscheinungsbild, Dichte sowie die Einstellungen für Bibliothek und Demos werden auf den Standard zurückgesetzt.',
   'The history list is cleared. Favorites, collections and notes are not affected.': 'Der Verlauf wird geleert. Favoriten, Sammlungen und Notizen bleiben unberührt.',
-  'Favorites, collections, notes, presets, statuses and history are permanently removed from this device. Export a backup first if you may need them.':
-    'Favoriten, Sammlungen, Notizen, Voreinstellungen, Status und Verlauf werden endgültig von diesem Gerät entfernt. Exportiere vorher eine Sicherung, falls du sie noch brauchst.',
+  'Favorites, collections, notes, presets, statuses and history are permanently removed from this device. Conversations with the assistant stay. Export a backup first if you may need the data.':
+    'Favoriten, Sammlungen, Notizen, Voreinstellungen, Status und Verlauf werden endgültig von diesem Gerät entfernt. Gespräche mit dem Assistenten bleiben. Exportiere vorher eine Sicherung, falls du die Daten noch brauchst.',
   'Delete everything': 'Alles löschen',
   'Preferences reset': 'Einstellungen zurückgesetzt',
   'Recently viewed cleared': '„Zuletzt angesehen“ geleert',

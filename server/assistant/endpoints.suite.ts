@@ -1,9 +1,11 @@
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssistantRequest, AssistantResponse } from './guard.ts'
 import type { AssistantContext } from './handler.ts'
+import { MODELS, type ModelInfo } from '../../src/features/assistant/protocol.ts'
+import { fileModels, memoryModelStores, type ModelStore } from './models.ts'
 import { fileLedger, memoryLedgers, type UsageLedger } from './usage.ts'
 
 /**
@@ -78,6 +80,10 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
     let ledgerFile: string
     let realLedger: UsageLedger
     let mockLedgers: (name: string) => UsageLedger
+    /** The user's list of models, likewise: its file in the temporary configuration folder, and the lists of test mode. */
+    let modelsFile: string
+    let mockModels: (name: string) => ModelStore
+    const testMode = () => ({ ...context, mock: true, ledger: mockLedgers, models: mockModels })
     const original = { home: process.env.HOME, userProfile: process.env.USERPROFILE, key: process.env.ANTHROPIC_API_KEY }
     const call = delivery.call
 
@@ -109,9 +115,12 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
       ledgerFile = path.join(base, 'home', '.config', 'ui-live-dictionary', 'usage.jsonl')
       realLedger = fileLedger(ledgerFile)
       mockLedgers = memoryLedgers()
+      modelsFile = path.join(path.dirname(ledgerFile), 'models.json')
+      const realModels = fileModels(modelsFile)
+      mockModels = memoryModelStores()
       // Every folder of the context is named here, inside the temporary folder: nothing the endpoints read or write
       // depends on the home folder of the process that runs the tests.
-      context = { root: path.join(base, 'project'), requestsDirectory: path.join(base, 'project', 'pattern-requests'), envFile: path.join(base, 'shared.env'), configDirectory: path.dirname(ledgerFile), mock: false, ledger: () => realLedger, ...delivery.context }
+      context = { root: path.join(base, 'project'), requestsDirectory: path.join(base, 'project', 'pattern-requests'), envFile: path.join(base, 'shared.env'), configDirectory: path.dirname(ledgerFile), mock: false, ledger: () => realLedger, models: () => realModels, ...delivery.context }
     })
 
     describe('who may call', () => {
@@ -141,7 +150,7 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
 
     describe('the API key', () => {
       it('reports no key when there is none', async () => {
-        expect((await call('GET', '/api/assistant/status', { headers: CLIENT })).json()).toEqual({ ok: true, mock: false, key: { configured: false, source: null, location: null } })
+        expect((await call('GET', '/api/assistant/status', { headers: CLIENT })).json()).toEqual({ ok: true, mock: false, key: { configured: false, source: null, location: null }, models: { list: MODELS, custom: false, location: modelsFile.replace(path.join(base, 'home'), '~') } })
         expect((await call('POST', '/api/assistant/chat', { headers: CLIENT, body: chatBody('hello') })).json()).toMatchObject({ error: { code: 'no_key' } })
         expect((await call('POST', '/api/assistant/test', { headers: CLIENT, body: {} })).status).toBe(409)
       })
@@ -209,10 +218,10 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
 
       it('cannot be changed or read in test mode', async () => {
         await writeFile(path.join(base, 'shared.env'), `ANTHROPIC_API_KEY=${keyA}\n`)
-        context = { ...context, mock: true, ledger: mockLedgers }
+        context = testMode()
         expect((await call('PUT', '/api/assistant/key', { headers: CLIENT, body: { apiKey: keyB } })).status).toBe(409)
         expect((await call('DELETE', '/api/assistant/key', { headers: CLIENT })).status).toBe(409)
-        expect((await call('GET', '/api/assistant/status', { headers: CLIENT })).json()).toEqual({ ok: true, mock: true, key: { configured: true, source: null, location: null } })
+        expect((await call('GET', '/api/assistant/status', { headers: CLIENT })).json()).toEqual({ ok: true, mock: true, key: { configured: true, source: null, location: null }, models: { list: MODELS, custom: false, location: null } })
         expect((await call('POST', '/api/assistant/test', { headers: CLIENT, body: {} })).json()).toEqual({ ok: true })
         expect(await stat(path.join(base, 'home', '.config')).then(() => true, () => false)).toBe(false)
       })
@@ -220,7 +229,7 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
 
     describe('the chat', () => {
       beforeEach(() => {
-        context = { ...context, mock: true, ledger: mockLedgers }
+        context = testMode()
       })
 
       it('streams an answer as lines of JSON', async () => {
@@ -289,10 +298,123 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
         expect(await refused(chatBody('x', { tools: [showPatterns, earlier], messages: [...asked, { role: 'system', content: [{ type: 'tool_removal', tool: { type: 'tool_definition', definition: webSearch } }] }] }))).toBe(400)
       })
 
+      it('refuses a conversation in which something before a reasoning block has changed, as the API does', async () => {
+        const first = chatBody('hello')
+        const answer = await call('POST', '/api/assistant/chat', { headers: CLIENT, body: first })
+        const events = answer.text.trim().split('\n').map((line) => JSON.parse(line) as { type: string; delta?: { type: string; signature?: string } })
+        const signature = events.find((event) => event.delta?.type === 'signature_delta')!.delta!.signature
+        const turn = { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature }, { type: 'text', text: 'An answer.' }] }
+        const next = { role: 'user', content: [{ type: 'text', text: 'And then?' }] }
+        const ask = async (change: Record<string, unknown>) => call('POST', '/api/assistant/chat', { headers: CLIENT, body: { ...first, messages: [...first.messages, turn, next], ...change } })
+        expect((await ask({})).status).toBe(200)
+        expect((await ask({ effort: 'low', showThinking: false, model: 'claude-sonnet-5-6' })).status).toBe(200)
+        for (const change of [
+          { system: `${first.system} And one more thing.` },
+          { tools: [{ name: 'show_patterns', description: 'Shows patterns.', input_schema: { type: 'object' } }] },
+          { messages: [{ role: 'user', content: [{ type: 'text', text: 'Something else' }] }, turn, next] },
+        ]) {
+          const refused = await ask(change)
+          expect(refused.status, Object.keys(change)[0]).toBe(400)
+          expect(refused.text).toContain('bound to a different conversation')
+        }
+      })
+
       it('refuses an image beyond the size limit', async () => {
         const data = 'A'.repeat(Math.ceil((4 * 1024 * 1024 * 4) / 3) + 8)
         const answer = await call('POST', '/api/assistant/chat', { headers: CLIENT, body: chatBody('x', { messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data } }] }] }) })
         expect(answer.status).toBe(413)
+      })
+    })
+
+    describe('the list of models', () => {
+      const own: ModelInfo[] = [
+        { id: 'claude-opus-99', name: 'Claude Opus 99', fallback: false, price: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25 }, replaces: ['claude-opus-5-6'] },
+        { id: 'claude-unpriced-1', name: 'Without prices', fallback: true, price: null },
+      ]
+      const listOf = async (headers: Record<string, string> = CLIENT) => ((await call('GET', '/api/assistant/status', { headers })).json() as { models: { list: ModelInfo[]; custom: boolean; unreadable?: true } }).models
+      const exists = (file: string) => stat(file).then(() => true, () => false)
+
+      it('is the built-in one until the user saves one, in a file only they can read', async () => {
+        expect(await listOf()).toMatchObject({ list: MODELS, custom: false })
+        expect(await exists(modelsFile)).toBe(false)
+        const saved = await call('PUT', '/api/assistant/models', { headers: CLIENT, body: { models: own } })
+        expect(saved.status).toBe(200)
+        expect(saved.json()).toMatchObject({ models: { list: own, custom: true } })
+        expect(JSON.parse(await readFile(modelsFile, 'utf8'))).toEqual({ v: 1, models: own })
+        expect((await stat(modelsFile)).mode & 0o777).toBe(0o600)
+        // Nothing is left of writing it, and nothing went into the project.
+        expect(await readdir(path.dirname(modelsFile))).toEqual(['models.json'])
+        expect(await readdir(path.join(base, 'project'))).toEqual(['src'])
+
+        const reset = await call('DELETE', '/api/assistant/models', { headers: CLIENT })
+        expect(reset.json()).toMatchObject({ models: { list: MODELS, custom: false } })
+        expect(await exists(modelsFile)).toBe(false)
+      })
+
+      it('refuses a list that is not one, and keeps the one it has', async () => {
+        await call('PUT', '/api/assistant/models', { headers: CLIENT, body: { models: own } })
+        const [first] = own
+        for (const models of [
+          null,
+          [],
+          'claude-opus-99',
+          [first, first],
+          [{ ...first, id: 'Claude Opus' }],
+          [{ ...first, id: '../../etc/passwd' }],
+          [{ ...first, id: 'x'.repeat(101) }],
+          [{ ...first, name: '' }],
+          [{ ...first, name: 'Tab\u0000name' }],
+          [{ ...first, fallback: 'yes' }],
+          [{ ...first, price: undefined }],
+          [{ ...first, price: { input: 1, output: 2 } }],
+          [{ ...first, price: { ...first.price, input: -1 } }],
+          [{ ...first, price: { ...first.price, output: 'free' } }],
+          [{ ...first, replaces: ['not an id'] }],
+          Array.from({ length: 25 }, (_, index) => ({ ...first, id: `claude-model-${index}` })),
+        ]) {
+          expect((await call('PUT', '/api/assistant/models', { headers: CLIENT, body: { models } })).status, JSON.stringify(models)?.slice(0, 80)).toBe(400)
+        }
+        expect(await listOf()).toMatchObject({ list: own, custom: true })
+        expect((await call('PUT', '/api/assistant/models', { body: { models: own } })).status).toBe(403)
+        expect((await call('DELETE', '/api/assistant/models')).status).toBe(403)
+      })
+
+      it('reports a file that holds no list, uses the built-in one, and leaves the file as it is', async () => {
+        await mkdir(path.dirname(modelsFile), { recursive: true })
+        for (const text of ['', '{', '[]', '{"v":2,"models":[]}', '{"v":1,"models":[]}', '{"v":1,"models":[{"id":"claude-opus-99"}]}']) {
+          await writeFile(modelsFile, text)
+          expect(await listOf(), text).toMatchObject({ list: MODELS, custom: false, unreadable: true })
+          expect(await readFile(modelsFile, 'utf8')).toBe(text)
+        }
+      })
+
+      it('decides which models may be asked, and what an answer is estimated to cost', async () => {
+        context = testMode()
+        const headers = { ...CLIENT, 'x-assistant-ledger': 'models' }
+        const ask = (model: string) => call('POST', '/api/assistant/chat', { headers, body: chatBody('hello', { model }) })
+        expect((await ask('claude-opus-99')).json()).toMatchObject({ error: { code: 'unknown_model' } })
+        expect((await ask('claude-opus-5-6')).status).toBe(200)
+        await call('PUT', '/api/assistant/models', { headers, body: { models: own } })
+        expect((await ask('claude-opus-99')).status).toBe(200)
+        expect((await ask('claude-unpriced-1')).status).toBe(200)
+        // A model that is not on the list any more is not asked, though it is built in.
+        expect((await ask('claude-opus-5-6')).status).toBe(400)
+        const { records } = (await call('GET', '/api/assistant/usage', { headers })).json() as { records: Array<{ model: string; input: number; output: number; cost: number | null }> }
+        expect(records.map((record) => record.model)).toEqual(['claude-opus-5-6', 'claude-opus-99', 'claude-unpriced-1'])
+        expect(records[1].cost).toBeCloseTo((records[1].input * 1 + records[1].output * 2) / 1_000_000, 12)
+        expect(records[2].cost).toBeNull()
+        // Test mode keeps one list per name, and none in a file.
+        expect(await listOf()).toMatchObject({ custom: false })
+        expect(await listOf(headers)).toMatchObject({ list: own, custom: true })
+        expect(await exists(path.dirname(modelsFile))).toBe(false)
+      })
+
+      it('asks the API what it offers, with a key only', async () => {
+        expect((await call('GET', '/api/assistant/models/available', { headers: CLIENT })).json()).toMatchObject({ error: { code: 'no_key' } })
+        expect((await call('GET', '/api/assistant/models/available')).status).toBe(403)
+        context = testMode()
+        const { models } = (await call('GET', '/api/assistant/models/available', { headers: CLIENT })).json() as { models: Array<{ id: string }> }
+        expect(models.map((model) => model.id)).toEqual(expect.arrayContaining(MODELS.map((model) => model.id)))
       })
     })
 
@@ -308,6 +430,13 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
         expect((await call('POST', '/api/assistant/requests', { headers: CLIENT, body: { ...request, slug: 'tooltip' } })).status).toBe(409)
         expect((await call('DELETE', '/api/assistant/requests/date-stepper', { headers: CLIENT })).status).toBe(200)
         expect((await call('DELETE', '/api/assistant/requests/date-stepper', { headers: CLIENT })).status).toBe(404)
+      })
+
+      it('refuses an address that is not encoded properly instead of failing on it', async () => {
+        const failures = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        for (const slug of ['%E0%A4%A', '%', '%zz']) expect((await call('DELETE', `/api/assistant/requests/${slug}`, { headers: CLIENT })).status, slug).toBe(400)
+        expect(failures).not.toHaveBeenCalled()
+        failures.mockRestore()
       })
 
       it('cannot reach outside the folder through the address', async () => {
@@ -327,7 +456,7 @@ export function describeEndpoints(delivery: Delivery, more?: () => void): void {
 
       describe('in test mode', () => {
         beforeEach(() => {
-          context = { ...context, mock: true, ledger: mockLedgers }
+          context = testMode()
         })
 
         it('answers only the application itself', async () => {

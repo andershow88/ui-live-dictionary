@@ -35,7 +35,7 @@ export function extensionOf(name: string): string {
 export function validateFile(file: FileSpec, maxSizeMb: number): string | null {
   const extension = extensionOf(file.name)
   const typeOk = file.type ? ACCEPT_TYPES.includes(file.type) : ACCEPT_EXTENSIONS.includes(extension)
-  if (!typeOk) return extension ? t('{type} files aren’t supported', { type: extension.slice(1).toUpperCase() }) : t('This files aren’t supported')
+  if (!typeOk) return extension ? t('{type} files aren’t supported', { type: extension.slice(1).toUpperCase() }) : t('This file type isn’t supported')
   if (file.size > maxSizeMb * MB) return t('{size} is over the {limit} MB limit', { size: formatSize(file.size), limit: maxSizeMb })
   return null
 }
@@ -468,7 +468,7 @@ export const script: ScriptFactory<FileDropzoneConfig> = (b, { size, variant, co
     b.wait(200),
     b.drag(zoneTarget, { duration: 850 }),
     b.notice('The zone tints blue while a valid file is over it', { target: ZONE, placement: 'top', hold: 1500 }),
-    b.wait(900),
+    b.wait(1300),
     b.release({ click: false }),
     b.notice('Each upload gets its own progress and a Cancel button', { target: '[data-demo="list"]', placement: 'left', hold: 1700 }),
     b.wait(700),
@@ -492,7 +492,8 @@ export const script: ScriptFactory<FileDropzoneConfig> = (b, { size, variant, co
       : [
           b.mark('Progress'),
           b.caption('Each accepted file uploads on its own'),
-          ...b.dragFromTo(file('brand'), zoneTarget, { duration: 800, holdAfter: 200 }),
+          // The 8.2 MB file is over a small limit and would be rejected: the small one uploads instead.
+          ...b.dragFromTo(file(config.maxSizeMb >= 8.2 ? 'brand' : 'q4'), zoneTarget, { duration: 800, holdAfter: 200 }),
           b.waitFor((root) => !root.querySelector('[data-status="uploading"]'), { timeout: 4500 }),
           b.wait(700),
         ]),

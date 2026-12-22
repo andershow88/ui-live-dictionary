@@ -62,6 +62,16 @@ describe('thread', () => {
     errors.mockRestore()
   })
 
+  it('shows a tool it does not know with a neutral sign, also one with a name every object has', () => {
+    // An answer kept from another version, or a tool the model made up: `icons['constructor']` is a function, not an icon.
+    for (const name of ['constructor', 'toString', '__proto__', 'brew_coffee', '']) {
+      const { container, unmount } = show(answer([{ type: 'activity', id: 'toolu_9', state: 'done', activity: { tool: 'other', name } }]))
+      expect(errors, name).not.toHaveBeenCalled()
+      expect(container.querySelectorAll('svg.lucide-brain').length, name).toBeGreaterThan(0)
+      unmount()
+    }
+  })
+
   it('shows every kind of part of one answer without a rendering error', () => {
     // A tool call gives its id to the line that reports it and to what it shows: two parts, one id.
     show(

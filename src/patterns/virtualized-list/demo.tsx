@@ -89,7 +89,9 @@ export default function VirtualizedListDemo({ config, variant, size }: DemoProps
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewH, setViewH] = useState(300)
-  const [active, setActive] = useState(0)
+  const [activeRaw, setActive] = useState(0)
+  // A lowered item count must not leave the active row beyond the end.
+  const active = Math.min(activeRaw, count - 1)
   const [focused, setFocused] = useState(false)
   const [keyboard, setKeyboard] = useState(false)
   const activeRef = useRef(0)

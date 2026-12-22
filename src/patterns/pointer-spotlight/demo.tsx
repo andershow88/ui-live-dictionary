@@ -148,7 +148,8 @@ export default function PointerSpotlightDemo({ config, variant, size }: DemoProp
   )
 }
 
-export const script: ScriptFactory<PointerSpotlightConfig> = (b, { size }) => {
+export const script: ScriptFactory<PointerSpotlightConfig> = (b, { variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.1, 0.9] }),
@@ -163,18 +164,18 @@ export const script: ScriptFactory<PointerSpotlightConfig> = (b, { size }) => {
     b.caption('The pointer enters the feature grid'),
     b.pointer('mouse', { at: [0.1, 0.92] }),
     b.moveTo('[data-demo="card-1"]', { duration: 1000 }),
-    b.notice('A radial gradient is centred on the pointer inside each card', { target: '[data-demo="card-1"]', placement: 'bottom', hold: 2200 }),
+    b.notice(plain ? 'The card under the pointer looks like all the others' : 'A radial gradient is centred on the pointer inside each card', { target: '[data-demo="card-1"]', placement: 'bottom', hold: 2200 }),
     b.wait(700),
     b.mark('Follow'),
-    b.caption('The light follows the pointer across card boundaries'),
+    b.caption(plain ? 'The pointer crosses the cards; nothing follows it' : 'The light follows the pointer across card boundaries'),
     b.path(['[data-demo="card-2"]', { selector: '[data-demo="card-3"]', anchor: [0.3, 0.3] }, { selector: '[data-demo="card-6"]', anchor: [0.6, 0.7] }], { duration: 2800 }),
-    b.notice('Neighbouring cards catch the edge of the light', { target: '[data-demo="card-5"]', placement: 'top', hold: 2000 }),
+    b.notice(plain ? 'No tint, no edge, no light: the grid does not react' : 'Neighbouring cards catch the edge of the light', { target: '[data-demo="card-5"]', placement: 'top', hold: 2000 }),
     b.mark('Explore'),
     b.orbit('[data-demo="card-5"]', { radius: 70, radiusY: 40, duration: 2400 }),
     b.moveTo({ selector: '[data-demo="card-4"]', anchor: [0.2, 0.3] }, { duration: 900 }),
     b.wait(500),
     b.mark('Leave'),
-    b.caption('Leaving the grid fades the light out'),
+    b.caption(plain ? 'Leaving the grid changes nothing either' : 'Leaving the grid fades the light out'),
     b.moveTo({ at: [0.5, 0.97] }, { duration: 800 }),
     b.wait(900),
     b.caption(null),

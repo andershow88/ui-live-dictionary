@@ -111,6 +111,17 @@ export function RevenueChart({ data }: { data: Point[] }) {
     setPointer({ x: e.clientX - wrap.left, y: e.clientY - wrap.top })
   }
 
+  // Keyboard: put the tooltip next to the point itself (the pointer is somewhere else, or nowhere).
+  function select(i: number) {
+    const rect = svgRef.current!.getBoundingClientRect()
+    const wrap = wrapRef.current!.getBoundingClientRect()
+    setActive(i)
+    setPointer({
+      x: rect.left - wrap.left + (x(i) / W) * rect.width,
+      y: rect.top - wrap.top + (y(data[i].value) / H) * rect.height,
+    })
+  }
+
   // Flip the tooltip when it would leave the chart.
   useLayoutEffect(() => {
     const tip = tipRef.current, wrap = wrapRef.current
@@ -136,9 +147,14 @@ export function RevenueChart({ data }: { data: Point[] }) {
       onPointerMove={onPointerMove}
       onPointerLeave={() => setActive(null)}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') setActive((i) => Math.min(data.length - 1, (i ?? -1) + 1))
-        if (e.key === 'ArrowLeft') setActive((i) => Math.max(0, (i ?? data.length) - 1))
-        if (e.key === 'Escape') setActive(null)
+        const last = data.length - 1
+        if (e.key === 'ArrowRight') select(Math.min(last, (active ?? -1) + 1))
+        else if (e.key === 'ArrowLeft') select(Math.max(0, (active ?? data.length) - 1))
+        else if (e.key === 'Home') select(0)
+        else if (e.key === 'End') select(last)
+        else if (e.key === 'Escape') setActive(null)
+        else return
+        e.preventDefault()
       }}
     >
       <svg ref={svgRef} viewBox={\`0 0 \${W} \${H}\`} aria-hidden>
@@ -146,9 +162,9 @@ export function RevenueChart({ data }: { data: Point[] }) {
         {active !== null && (
           <g style={{ transform: \`translateX(\${x(active)}px)\`, transition: 'transform ${snapDuration}ms ease-out' }}>
             <line y1={PAD.t} y2={H - PAD.b} stroke="currentColor" strokeDasharray="3 3" />
+            <circle cy={y(data[active].value)} r="4.5" />
           </g>
         )}
-        {active !== null && <circle cx={x(active)} cy={y(data[active].value)} r="4.5" />}
       </svg>
       {active !== null && (
         <div ref={tipRef} className="tooltip" style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none' }}>

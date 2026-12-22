@@ -133,9 +133,10 @@ export class OverlayStore {
     this.patch({ keys: this.snapshot.keys.filter((key) => key.id !== id) })
   }
 
+  /** One notice at a time: two on a small stage lie on each other, and nobody reads both. */
   addNotice(notice: Omit<OverlayNotice, 'id'>) {
     const entry = { ...notice, id: nextId++ }
-    this.patch({ notices: [...this.snapshot.notices.slice(-1), entry] })
+    this.patch({ notices: [entry] })
     return entry.id
   }
 

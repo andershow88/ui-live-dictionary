@@ -216,6 +216,8 @@ const SCROLLER = '[data-demo="scroller"]'
 
 export const script: ScriptFactory<SmoothScrollingConfig> = (b, { config, variant, size }) => {
   const d = variant === 'baseline' ? 0 : config.duration
+  // With no duration the scroll is as abrupt as the baseline's: what is said about motion would be false.
+  const instant = variant === 'baseline' || config.duration <= 0
   const done = (extra = 0) => b.waitFor((root) => root.querySelector(SCROLLER)?.getAttribute('data-scrolling') !== 'true', { timeout: d + 500 + extra })
   const go = (id: string, hold = 500) => [...b.click(toc(id), { moveDuration: 600 }), b.wait(60), done(), b.wait(hold)]
   if (size === 'card') {
@@ -228,11 +230,11 @@ export const script: ScriptFactory<SmoothScrollingConfig> = (b, { config, varian
   }
   return [
     b.mark('Jump to a section'),
-    b.caption(variant === 'baseline' ? 'An anchor link jumps instantly to the section' : 'An anchor link scrolls the section into view'),
+    b.caption(instant ? 'An anchor link jumps instantly to the section' : 'An anchor link scrolls the section into view'),
     b.pointer('mouse', { at: [0.62, 0.78] }),
     b.wait(400),
     ...go('configuration', 200),
-    b.notice(variant === 'baseline' ? 'The content changes instantly; there is no cue where it came from' : 'The motion shows where the section sits relative to the previous one', { target: toc('configuration'), placement: 'right', hold: 2400 }),
+    b.notice(instant ? 'The content changes instantly; there is no cue where it came from' : 'The motion shows where the section sits relative to the previous one', { target: toc('configuration'), placement: 'right', hold: 2400 }),
     b.wait(900),
     b.mark('Far target'),
     b.caption('The active section follows the destination, not what scrolls past'),
@@ -240,7 +242,7 @@ export const script: ScriptFactory<SmoothScrollingConfig> = (b, { config, varian
     b.notice('The address and the highlighted entry already match the destination', { target: '[data-demo="address"]', placement: 'bottom', hold: 2200 }),
     b.wait(700),
     b.mark('Back'),
-    b.caption(variant === 'baseline' ? 'Going back is an equally abrupt jump' : 'Wheel, touch or keyboard input would interrupt the animation')
+    b.caption(instant ? 'Going back is an equally abrupt jump' : 'Wheel, touch or keyboard input would interrupt the animation')
 ,
     ...go('getting-started', 300),
     b.wait(600),

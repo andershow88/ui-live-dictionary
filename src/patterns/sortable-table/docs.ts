@@ -85,6 +85,14 @@ export function implementation(config: SortableTableConfig): ReturnType<DocsModu
 
 type Sort = { key: 'id' | 'client' | 'amount'; dir: 'ascending' | 'descending' } | null
 
+type Invoice = { id: string; client: string; amount: number }
+
+const formatMoney = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
+
+function SortIcon({ active, dir }: { active: boolean; dir?: 'ascending' | 'descending' }) {
+  return <span aria-hidden="true">{!active ? '↕' : dir === 'ascending' ? '↑' : '↓'}</span>
+}
+
 export function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
   const [sort, setSort] = useState<Sort>(null)
   const [message, setMessage] = useState('')

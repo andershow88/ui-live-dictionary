@@ -171,7 +171,11 @@ function ColorField({
     <div className="space-y-1.5">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <div className="flex items-center gap-2">
-        <span className="relative size-8 shrink-0 overflow-hidden rounded-lg border shadow-xs" style={{ background: resolved ? `rgb(${resolved.r} ${resolved.g} ${resolved.b} / ${resolved.a})` : undefined }}>
+        {/* The picker itself is invisible: its swatch shows the focus. */}
+        <span
+          className="relative size-8 shrink-0 overflow-hidden rounded-lg border shadow-xs has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-focus"
+          style={{ background: resolved ? `rgb(${resolved.r} ${resolved.g} ${resolved.b} / ${resolved.a})` : undefined }}
+        >
           <input
             type="color"
             aria-label={pickLabel}

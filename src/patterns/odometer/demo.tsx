@@ -370,7 +370,8 @@ export default function OdometerDemo({ config, variant, size }: DemoProps<Odomet
   )
 }
 
-export const script: ScriptFactory<OdometerConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<OdometerConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const settle = config.duration + config.stagger * 6 + 250
   if (size === 'card') {
     return [
@@ -387,19 +388,19 @@ export const script: ScriptFactory<OdometerConfig> = (b, { config, size }) => {
     b.pointer('mouse', { at: [0.86, 0.86] }),
     ...b.click('[data-demo="add"]', { moveDuration: 1000 }),
     b.wait(Math.round(config.duration * 0.5)),
-    b.notice('Only digits that changed roll, in the direction of the change', { target: '[data-demo="primary"]', placement: 'top', hold: 2000 }),
+    b.notice(plain ? 'The number is replaced in one frame: easy to miss' : config.direction === 'always-up' ? 'Only digits that changed roll, always upward' : config.direction === 'always-down' ? 'Only digits that changed roll, always downward' : 'Only digits that changed roll, in the direction of the change', { target: '[data-demo="primary"]', placement: 'top', hold: 2000 }),
     b.wait(settle),
     b.mark('More digits'),
     b.caption('Crossing 999,999 adds a digit and a separator'),
     ...b.click('[data-demo="add"]', { moveDuration: 500 }),
     b.wait(Math.round(config.duration * 0.4)),
-    b.notice('The new leading digit and its separator grow in; existing columns keep their identity', { target: '[data-demo="primary"]', placement: 'top', hold: 2200 }),
+    b.notice(plain ? 'The number gets wider with a jump' : 'The new leading digit and its separator grow in; existing columns keep their identity', { target: '[data-demo="primary"]', placement: 'top', hold: 2200 }),
     b.wait(settle + 300),
     b.mark('Decrease'),
-    b.caption('Removing a batch rolls the digits downward'),
+    b.caption(plain ? 'Removing a batch looks the same as adding one' : config.direction === 'always-up' ? 'Removing a batch rolls the digits upward as well' : 'Removing a batch rolls the digits downward'),
     ...b.click('[data-demo="remove"]', { moveDuration: 800 }),
     b.wait(Math.round(config.duration * 0.4)),
-    b.notice(t('Each digit starts {stagger} ms after its neighbour', { stagger: config.stagger }), { target: '[data-demo="primary"]', placement: 'bottom', hold: 2000 }),
+    b.notice(plain ? 'Up or down? Nothing shows the direction' : config.stagger > 0 ? t('Each digit starts {stagger} ms after its neighbour', { stagger: config.stagger }) : 'All digits start at the same time', { target: '[data-demo="primary"]', placement: 'bottom', hold: 2000 }),
     b.wait(settle + 400),
     ...b.click('[data-demo="remove"]', { moveDuration: 300 }),
     b.wait(settle + 600),

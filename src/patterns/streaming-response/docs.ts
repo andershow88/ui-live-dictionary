@@ -88,22 +88,28 @@ const THRESHOLD = 32      // px from the end that still counts as "at the end"
 
 export function StreamingMessage({ url, prompt }: { url: string; prompt: string }) {
   const [text, setText] = useState('')
-  const [phase, setPhase] = useState<'streaming' | 'done' | 'stopped'>('streaming')
+  const [phase, setPhase] = useState<'streaming' | 'done' | 'stopped' | 'failed'>('streaming')
   const [away, setAway] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
-  const abort = useRef(new AbortController())
+  const abort = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    const controller = abort.current
+    // A new controller for every run: the cleanup of the previous run (or of Strict Mode's extra mount) aborted its own.
+    const controller = new AbortController()
+    abort.current = controller
     let buffer = ''
     let timer = 0
     const flush = () => { setText((t) => t + buffer); buffer = '' }
+    setText('')
+    setPhase('streaming')
+    setAnnouncement('')
     ;(async () => {
       try {
         const response = await fetch(url, { method: 'POST', body: JSON.stringify({ prompt }), signal: controller.signal })
-        const reader = response.body!.getReader()
+        if (!response.ok || !response.body) throw new Error(\`HTTP \${response.status}\`)
+        const reader = response.body.getReader()
         const decoder = new TextDecoder()
         timer = window.setInterval(flush, FLUSH_MS)
         for (;;) {
@@ -115,12 +121,15 @@ export function StreamingMessage({ url, prompt }: { url: string; prompt: string 
         setPhase('done')
         setAnnouncement('Answer complete.')
       } catch (error) {
-        if ((error as Error).name === 'AbortError') { flush(); setPhase('stopped'); setAnnouncement('Generation stopped.') }
+        if (abort.current !== controller) return // a newer run (or the unmount) took over: nobody to tell
+        flush()
+        if ((error as Error).name === 'AbortError') { setPhase('stopped'); setAnnouncement('Generation stopped.') }
+        else { setPhase('failed'); setAnnouncement('Something went wrong. The answer may be incomplete.') }
       } finally {
         window.clearInterval(timer)
       }
     })()
-    return () => controller.abort()
+    return () => { controller.abort(); abort.current = null }
   }, [url, prompt])
 
   useEffect(() => {
@@ -148,7 +157,7 @@ ${followStream ? '    if (pinned.current) el.scrollTop = el.scrollHeight\n' : ''
       {away && (
         <button type="button" onClick={() => { pinned.current = true; scroller.current!.scrollTop = scroller.current!.scrollHeight }}>Jump to latest</button>
       )}
-      {streaming && <button type="button" onClick={() => abort.current.abort()}>Stop generating</button>}
+      {streaming && <button type="button" onClick={() => abort.current?.abort()}>Stop generating</button>}
       {!streaming && <button type="button">Copy</button>}
       <div role="status" className="sr-only">{announcement}</div>
     </div>

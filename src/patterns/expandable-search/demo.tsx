@@ -388,7 +388,8 @@ const TRIGGER = '[data-demo="trigger"]'
 const INPUT = '[data-demo="input"]'
 const CLEAR = '[data-demo="clear"]'
 
-export const script: ScriptFactory<ExpandableSearchConfig> = (b, { size }) => {
+export const script: ScriptFactory<ExpandableSearchConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.6, 0.7] }),
@@ -406,12 +407,12 @@ export const script: ScriptFactory<ExpandableSearchConfig> = (b, { size }) => {
     b.caption('Click the search icon'),
     b.pointer('mouse', { at: [0.55, 0.7] }),
     ...b.click(TRIGGER, { moveDuration: 950 }),
-    b.notice('The field grows from the icon and focus moves straight into the input', { target: '[data-demo="field"]', placement: 'left', hold: 1900 }),
+    b.notice(plain ? 'The field is there in a single frame; focus moves straight into the input' : 'The field grows from the icon and focus moves straight into the input', { target: '[data-demo="field"]', placement: 'left', hold: 1900 }),
     b.wait(1500),
     b.mark('Search'),
     b.caption('Typing filters the files live'),
     b.type(INPUT, 'repo', { perChar: 110 }),
-    b.notice('The matching part of each name is highlighted', { target: '[data-demo="result-0"]', placement: 'left', hold: 1900 }),
+    ...(config.highlightMatches ? [b.notice('The matching part of each name is highlighted', { target: '[data-demo="result-0"]', placement: 'left', hold: 1900 })] : []),
     b.wait(1300),
     b.caption('The clear button resets the query and keeps focus in the field'),
     ...b.click(CLEAR, { moveDuration: 600 }),
@@ -422,10 +423,10 @@ export const script: ScriptFactory<ExpandableSearchConfig> = (b, { size }) => {
     b.key('ArrowDown'),
     b.key('ArrowDown'),
     b.key('Enter'),
-    b.notice('The chosen file is opened and the field collapses back to an icon', { target: '[data-demo="opened-row"]', placement: 'bottom', hold: 1900 }),
+    b.notice(plain ? 'The chosen file is opened, and the icon is back at once' : 'The chosen file is opened and the field collapses back to an icon', { target: '[data-demo="opened-row"]', placement: 'bottom', hold: 1900 }),
     b.wait(1400),
     b.mark('Collapse'),
-    b.caption('An empty field collapses when it loses focus'),
+    b.caption(config.collapseOnBlur ? plain ? 'An empty field is an icon again when it loses focus' : 'An empty field collapses when it loses focus' : 'An empty field stays open when it loses focus'),
     ...b.click(TRIGGER, { moveDuration: 800 }),
     b.wait(900),
     b.moveTo({ at: [0.3, 0.8] }, { duration: 700 }),

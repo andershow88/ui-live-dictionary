@@ -2,6 +2,10 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'Two fields, and no picture of what there is to find': 'Zwei Felder und kein Bild davon, was es zu finden gibt',
+  'Every number has to be typed in full': 'Jede Zahl muss ganz getippt werden',
+  'A maximum below the minimum would be accepted as well': 'Auch ein Maximum unter dem Minimum würde angenommen',
   // Announcements (prices come from formatCurrency: “120 $”)
   'Price range {low} to {high}, {count} stays': 'Preisspanne {low} bis {high}, {count} Unterkünfte',
   'Minimum {price}. {count} stays': 'Minimum {price}. {count} Unterkünfte',
@@ -24,6 +28,7 @@ export default {
   // Script
   Drag: 'Ziehen',
   'Drag the minimum thumb — a label shows the value': 'Ziehe den Minimum-Regler – eine Beschriftung zeigt den Wert',
+  'The count updates live': 'Die Anzahl aktualisiert sich live',
   'The bars inside the range are tinted and the count updates live': 'Die Balken im Bereich werden eingefärbt, und die Anzahl aktualisiert sich live',
   Limits: 'Grenzen',
   'The thumbs cannot cross': 'Die Regler können sich nicht überkreuzen',

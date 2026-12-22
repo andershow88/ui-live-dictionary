@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { MODELS } from '../src/features/assistant/protocol.ts'
 import type { AssistantMiddleware } from './bridge.ts'
 import { desktopConfigStore, type DesktopConfigStore } from './config.ts'
 import type { DesktopAssistantOptions } from './context.ts'
@@ -69,7 +70,7 @@ beforeEach(async () => {
 describe('the shared key file', () => {
   it('is the one chosen in the application, read anew for every request and never copied', async () => {
     const assistant = context.desktopAssistant(options)
-    expect((await call(assistant, 'GET', '/api/assistant/status')).json()).toEqual({ ok: true, mock: false, key: { configured: false, source: null, location: null } })
+    expect((await call(assistant, 'GET', '/api/assistant/status')).json()).toMatchObject({ ok: true, mock: false, key: { configured: false, source: null, location: null }, models: { list: MODELS, custom: false } })
     config.set({ envFile: path.join(base, 'shared', '.env') })
     const found = await call(assistant, 'GET', '/api/assistant/status')
     expect(found.json()).toMatchObject({ key: { configured: true, source: 'file' } })
@@ -88,7 +89,25 @@ describe('the shared key file', () => {
   it('is not looked at in test mode', async () => {
     config.set({ envFile: path.join(base, 'shared', '.env') })
     const assistant = context.desktopAssistant({ ...options, mock: true })
-    expect((await call(assistant, 'GET', '/api/assistant/status')).json()).toEqual({ ok: true, mock: true, key: { configured: true, source: null, location: null } })
+    expect((await call(assistant, 'GET', '/api/assistant/status')).json()).toEqual({ ok: true, mock: true, key: { configured: true, source: null, location: null }, models: { list: MODELS, custom: false, location: null } })
+  })
+})
+
+describe('the list of models', () => {
+  const own = [{ id: 'claude-opus-99', name: 'Claude Opus 99', fallback: true, price: null }]
+
+  it('is kept where the browser version keeps it, so both offer the same models', async () => {
+    const assistant = context.desktopAssistant(options)
+    expect((await call(assistant, 'PUT', '/api/assistant/models', { models: own })).json()).toMatchObject({ models: { list: own, custom: true } })
+    expect(await readdir(options.configDirectory)).toEqual(['models.json'])
+    // Another start of the application, or the dev server, finds it.
+    expect((await call(context.desktopAssistant(options), 'GET', '/api/assistant/status')).json()).toMatchObject({ models: { list: own, custom: true } })
+  })
+
+  it('stays in memory in test mode', async () => {
+    const assistant = context.desktopAssistant({ ...options, mock: true })
+    expect((await call(assistant, 'PUT', '/api/assistant/models', { models: own })).json()).toMatchObject({ models: { list: own, custom: true, location: null } })
+    expect(await exists(path.join(base, 'home', '.config'))).toBe(false)
   })
 })
 

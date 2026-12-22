@@ -130,6 +130,8 @@ export type Item =
       /** How many of `parts` belong to finished requests: they are part of the conversation and survive a retry. */
       kept: number
       usage: Usage | null
+      /** While the answer arrives: the model is reasoning, and nothing of it can be shown yet (runner.ts). */
+      silent?: boolean
       error?: TurnError
       /** Why a safety filter declined, if the API said so. */
       category?: string | null

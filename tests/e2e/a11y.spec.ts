@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { PATTERN_SLUGS, seedSettings, settled, unfold } from './helpers.ts'
+import { LIBRARY_KEY, PATTERN_SLUGS, QUIET, seedSettings, settled, unfold, walkWithTab } from './helpers.ts'
 
 const PAGES = [
   '/patterns',
@@ -202,14 +202,23 @@ test('skip link moves focus to the main content', async ({ page, browserName }) 
   await expect(page.locator('#main')).toBeFocused()
 })
 
-test('focus is visible on keyboard navigation', async ({ page }) => {
-  await page.goto('/patterns')
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
-  const outline = await page.evaluate(() => {
-    const el = document.activeElement as HTMLElement
-    const style = getComputedStyle(el)
-    const after = getComputedStyle(el, '::after')
-    return [style.outlineStyle, style.boxShadow, after.outlineStyle].join(' ')
-  })
-  expect(outline).not.toBe('none none none')
+test.describe('the Tab key shows where it is, on every page', () => {
+  test.describe.configure({ timeout: 120_000 })
+  test.skip(({ browserName }) => browserName !== 'chromium', 'every stop of every page: Chromium only (WebKit walks with Alt+Tab)')
+
+  for (const path of PAGES)
+    test(path, async ({ page }) => {
+      await seedSettings(page, QUIET)
+      await page.addInitScript((key) => {
+        const state = { favorites: ['tooltip'], collections: [{ id: 'forms', name: 'Forms', slugs: ['tooltip'], createdAt: 1766000000000 }], recent: [{ slug: 'tooltip', viewedAt: 1766000000000 }] }
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ state, version: 1 }))
+      }, LIBRARY_KEY)
+      await page.goto(path)
+      await expect(page.locator('main')).toBeVisible()
+      await settled(page)
+      // The library has several hundred stops, all of them cards or rows like the first.
+      const { faults, stops } = await walkWithTab(page, '#root', { limit: 80, pause: 150 })
+      expect(faults).toEqual([])
+      expect(stops).toBeGreaterThan(20)
+    })
 })

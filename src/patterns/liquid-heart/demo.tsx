@@ -208,7 +208,8 @@ export default function LiquidHeartDemo({ config, variant, size }: DemoProps<Liq
   )
 }
 
-export const script: ScriptFactory<LiquidHeartConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<LiquidHeartConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const HEART_BTN = '[data-demo="heart"]'
   const fill = config.fillDuration
   if (size === 'card') {
@@ -226,16 +227,16 @@ export const script: ScriptFactory<LiquidHeartConfig> = (b, { config, size }) =>
     b.pointer('mouse', { at: [0.84, 0.84] }),
     b.moveTo(HEART_BTN, { duration: 900 }),
     ...b.press(),
-    b.notice('The button squashes under the press', { target: HEART_BTN, placement: 'bottom', hold: 1200 }),
-    b.wait(220),
+    ...(!plain && config.squash > 0 ? [b.notice('The button squashes under the press', { target: HEART_BTN, placement: 'bottom', hold: 1200 })] : []),
+    b.wait(!plain && config.squash > 0 ? 1250 : 220),
     b.release(),
     b.mark('Fill'),
-    b.notice('A wavy liquid rises inside the heart-shaped clip', { target: HEART_BTN, placement: 'right', hold: Math.max(1400, fill) }),
-    b.wait(Math.max(900, fill * 0.8)),
-    b.notice('A small burst and a count roll confirm the like', { target: HEART_BTN, placement: 'bottom', hold: 1500 }),
+    b.notice(plain ? 'A filled heart replaces the outline in a single frame' : config.waveHeight > 0 ? 'A wavy liquid rises inside the heart-shaped clip' : 'The liquid rises inside the heart-shaped clip', { target: HEART_BTN, placement: 'right', hold: Math.max(1400, fill) }),
+    b.wait(Math.max(1250, fill * 0.8)),
+    b.notice(plain ? 'The number changes without a transition' : config.particles > 0 ? 'A small burst and a count roll confirm the like' : 'A count roll confirms the like', { target: HEART_BTN, placement: 'bottom', hold: 1500 }),
     b.wait(Math.max(1400, fill * 0.5 + 1000)),
     b.mark('Unlike'),
-    b.caption('Unliking drains the heart'),
+    b.caption(plain ? 'Unliking swaps the heart back' : 'Unliking drains the heart'),
     ...b.click(HEART_BTN, { moveDuration: 300 }),
     b.wait(1400),
     b.caption(null),

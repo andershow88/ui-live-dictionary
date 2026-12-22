@@ -386,7 +386,7 @@ export const script: ScriptFactory<BottomTabBarConfig> = (b, { size, variant, co
       ...b.tap('[data-demo="hamburger"]', { moveDuration: 600 }),
       ...b.tap('[data-demo="menu-home"]', { moveDuration: 600 }),
       b.notice('The scroll position is lost', { target: '[data-demo="title"]', placement: 'bottom', hold: 2000 }),
-      b.wait(1100),
+      b.wait(1400),
       b.hidePointer(),
       b.caption(null),
     ]
@@ -394,11 +394,11 @@ export const script: ScriptFactory<BottomTabBarConfig> = (b, { size, variant, co
 
   return [
     b.mark('Switch'),
-    b.caption('Tap a tab: the indicator pill slides and the active icon fills'),
+    b.caption(config.duration > 0 ? 'Tap a tab: the indicator pill slides and the active icon fills' : 'Tap a tab: the indicator pill moves and the active icon fills'),
     b.pointer('touch', { at: [0.5, 0.92] }),
     b.scroll(scroller('home'), { by: 220, duration: 1000 }),
     ...b.tap(tab('search'), { moveDuration: 800 }),
-    b.notice('The content cross-fades; the pill moves with one transform', { target: '[data-demo="indicator"]', placement: 'right', hold: 2200 }),
+    b.notice(config.duration > 0 ? 'The content cross-fades; the pill moves with one transform' : 'Content and pill change at once', { target: '[data-demo="indicator"]', placement: 'right', hold: 2200 }),
     b.wait(600),
     ...b.tap(tab('inbox'), { moveDuration: 500 }),
     b.wait(500),

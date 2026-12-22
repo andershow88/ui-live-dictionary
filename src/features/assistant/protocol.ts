@@ -15,32 +15,102 @@ export const LEDGER_HEADER = 'x-assistant-ledger'
 export const REQUEST_HEADER = 'x-assistant-request'
 export const REQUEST_ID_PATTERN = /^[a-z0-9][a-z0-9-]{7,63}$/i
 
-/**
- * The models offered in the picker. Prices are USD per million tokens from Anthropic's price list as of
- * `PRICES_AS_OF`; they only feed the cost estimate shown under an answer (the invoice is authoritative).
- * A model without complete prices shows token counts only.
- */
-export const PRICES_AS_OF = '2026-11'
-export const WEB_SEARCH_USD_PER_1000 = 10
+/** USD per million tokens. They only feed the cost estimate (the invoice is authoritative). */
+export interface ModelPrice {
+  input: number
+  output: number
+  cacheRead: number
+  /** Writing the 5-minute cache, the only one the application uses. */
+  cacheWrite: number
+}
 
+/** A model the assistant can ask. */
 export interface ModelInfo {
+  /** The id the API knows it by. */
   id: string
   name: string
   /** Server-side fallback after a safety refusal is available for this model. */
   fallback: boolean
-  price: { input: number; output: number; cacheRead: number; cacheWrite: number } | null
+  /** null: no complete prices are known. Answers show token counts only, and the statistics have no estimate. */
+  price: ModelPrice | null
+  /** Earlier ids this entry took the place of: somebody who had chosen one of them gets this model. */
+  replaces?: readonly string[]
 }
 
-export const MODELS = [
-  { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', fallback: true, price: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 } },
-  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', fallback: true, price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 } },
-  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', fallback: true, price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 } },
-  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', fallback: false, price: null },
-] as const satisfies readonly ModelInfo[]
+/**
+ * The built-in list of models, in the order of the pickers. The user can keep a list of their own instead
+ * (Settings → AI assistant → Models, server/assistant/models.ts); the endpoints ask no model that is not on the
+ * list in use. Prices are from Anthropic's price list as of `PRICES_AS_OF`.
+ */
+export const PRICES_AS_OF = '2026-12'
+export const WEB_SEARCH_USD_PER_1000 = 10
 
-export type ModelId = (typeof MODELS)[number]['id']
-export const MODEL_IDS: readonly ModelId[] = MODELS.map((model) => model.id)
-export const DEFAULT_MODEL: ModelId = 'claude-fable-5-2'
+export const MODELS: readonly ModelInfo[] = [
+  { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', fallback: true, price: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 } },
+  { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', fallback: true, price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, replaces: ['claude-opus-5-5'] },
+  { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', fallback: true, price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 }, replaces: ['claude-sonnet-5-5'] },
+  // Its price depends on the length of the prompt (two price lists): no single price would be right.
+  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', fallback: false, price: null },
+]
+export const DEFAULT_MODEL = 'claude-fable-5-2'
+
+/** Lower-case words of letters and digits with single separators between them, as the API names its models. */
+const MODEL_ID_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/
+export const isModelId = (value: unknown): value is string => typeof value === 'string' && value.length <= LIMITS.modelIdChars && MODEL_ID_PATTERN.test(value)
+
+/** The name of a model as it is kept: one line without control or formatting characters; null when nothing is left or it is too long. */
+export function cleanModelName(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const name = value.replace(/\s+/g, ' ').trim()
+  return name && name.length <= LIMITS.modelNameChars && !/\p{C}/u.test(name) ? name : null
+}
+
+const isPriceValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= LIMITS.modelPrice
+
+/**
+ * A list of models, checked: it comes from a file that can be edited by hand, and from the page. Returns null for
+ * anything that is not a complete list. Every entry is rebuilt from its known fields.
+ */
+export function parseModels(value: unknown): ModelInfo[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > LIMITS.models) return null
+  const ids = new Set<string>()
+  const models: ModelInfo[] = []
+  for (const entry of value as unknown[]) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null
+    const { id, name, fallback, price, replaces } = entry as Record<string, unknown>
+    const clean = cleanModelName(name)
+    if (!isModelId(id) || ids.has(id) || clean === null || typeof fallback !== 'boolean') return null
+    let prices: ModelPrice | null = null
+    if (price !== null) {
+      if (!price || typeof price !== 'object') return null
+      const { input, output, cacheRead, cacheWrite } = price as Record<string, unknown>
+      if (!isPriceValue(input) || !isPriceValue(output) || !isPriceValue(cacheRead) || !isPriceValue(cacheWrite)) return null
+      prices = { input, output, cacheRead, cacheWrite }
+    }
+    if (replaces !== undefined && (!Array.isArray(replaces) || !replaces.every(isModelId))) return null
+    const earlier = [...new Set((replaces as string[] | undefined) ?? [])].filter((other) => other !== id).slice(-LIMITS.modelReplaces)
+    ids.add(id)
+    models.push({ id, name: clean, fallback, price: prices, ...(earlier.length ? { replaces: earlier } : {}) })
+  }
+  return models
+}
+
+/**
+ * The entry a chosen model stands for: itself, the entry that took its place, or, when it is gone from the list,
+ * the default model (the first of the list if that is gone too).
+ */
+export function resolveModel(id: string, models: readonly ModelInfo[]): ModelInfo {
+  return models.find((model) => model.id === id) ?? models.find((model) => model.replaces?.includes(id)) ?? models.find((model) => model.id === DEFAULT_MODEL) ?? models[0]
+}
+
+/**
+ * Whether an answer names the model that was asked. An id without a date can stand for one with a date
+ * (`claude-haiku-4-5` answers as `claude-haiku-4-5-20251001`): the same model under its full name.
+ */
+export const isSameModel = (asked: string, answered: string): boolean => answered === asked || (answered.startsWith(`${asked}-`) && /^\d{8}$/.test(answered.slice(asked.length + 1)))
+
+/** The prices of a model on the list; null when it is not on it or has none. */
+export const priceOf = (id: string, models: readonly ModelInfo[]): ModelPrice | null => models.find((model) => isSameModel(model.id, id))?.price ?? null
 
 /** Thinking depth (`output_config.effort`). On these models thinking is always on; this sets how much. */
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
@@ -54,8 +124,8 @@ export const WEB_SEARCH_TYPE = 'web_search_20260318'
 export const DEFAULT_WEB_SEARCH_MAX = 5
 
 export const LIMITS = {
-  /** Whole request body (JSON, images as base64). The API itself accepts 32 MB. */
-  bodyBytes: 28 * 1024 * 1024,
+  /** Whole request body (JSON, images as base64): every image of a conversation travels with each request. The API itself accepts 128 MB. */
+  bodyBytes: 96 * 1024 * 1024,
   imagesPerMessage: 6,
   /** One image after the browser has resized it (the API accepts 5 MB per image). */
   imageBytes: 4 * 1024 * 1024,
@@ -64,6 +134,12 @@ export const LIMITS = {
   systemChars: 300_000,
   requestMarkdownChars: 200_000,
   webSearchMaxUses: 10,
+  /** The list of models: entries, the length of an id (as in the usage ledger) and of a name, a price (USD per million tokens), and how many earlier ids an entry remembers. */
+  models: 24,
+  modelIdChars: 100,
+  modelNameChars: 60,
+  modelPrice: 10_000,
+  modelReplaces: 12,
 } as const
 
 export type KeySource = 'settings' | 'environment' | 'file'
@@ -78,10 +154,38 @@ export interface AssistantStatus {
     /** Where the key comes from, for display: a path with the home folder shortened to ~, or a variable name. Never the key. */
     location: string | null
   }
+  models: {
+    /** The models the endpoints accept, in the order of the pickers. Never empty. */
+    list: ModelInfo[]
+    /** The user keeps a list of their own; false: the built-in one. */
+    custom: boolean
+    /** Where the user's list is kept, for display (as `key.location`). null in test mode: in memory only. */
+    location: string | null
+    /** There is a file for the user's list, but no valid list in it: the built-in one is used. */
+    unreadable?: true
+  }
+}
+
+/** What the application sends with every request or offers in the message field, and a model may not support. */
+export const MODEL_NEEDS = ['thinking', 'effort', 'images', 'search'] as const
+export type ModelNeed = (typeof MODEL_NEEDS)[number]
+
+/** A model the API offers to the user's key (GET /v1/models), as far as the application needs to know it. */
+export interface AvailableModel {
+  id: string
+  name: string
+  /** The family the API puts it in ("opus"); null when it names none. */
+  line: string | null
+  /** YYYY-MM-DD; null when the API does not say. */
+  released: string | null
+  /** Headed for retirement. */
+  deprecated: boolean
+  /** What it does not support. Without 'thinking' or 'effort' no request of the application would be accepted. */
+  missing: ModelNeed[]
 }
 
 export interface ChatRequest {
-  model: ModelId
+  model: string
   effort: Effort
   /** Return summaries of the model's reasoning. */
   showThinking: boolean
@@ -99,6 +203,10 @@ export type ErrorCode =
   | 'no_key'
   | 'invalid_key'
   | 'forbidden'
+  /** The API does not know the model, or not for this key. */
+  | 'unknown_model'
+  /** The account behind the key cannot pay for the request. */
+  | 'billing'
   | 'rate_limited'
   | 'overloaded'
   | 'bad_request'
@@ -173,13 +281,14 @@ export interface UsageCounts {
 const tokens = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0)
 
 /**
- * What one request used, and what it costs by the list prices: input, output, cache writes (5-minute) and reads
- * per million tokens, and web searches per thousand. An estimate; the invoice is authoritative.
+ * What one request used, and what it costs by the prices of the model that answered (`priceOf`): input, output,
+ * cache writes (5-minute) and reads per million tokens, and web searches per thousand. An estimate; the invoice is
+ * authoritative.
  *
- * There is no estimate (null) when the model that answered has no price in the table, which includes every answer
- * that a fallback model took over. `declined` names the category of a request that a safety filter declined.
+ * There is no estimate (null) without a price, and none for an answer that a fallback model took over. `declined`
+ * names the category of a request that a safety filter declined.
  */
-export function countUsage(usage: ApiUsage | null | undefined, model: string, declined?: { category: string | null }): UsageCounts {
+export function countUsage(usage: ApiUsage | null | undefined, price: ModelPrice | null, declined?: { category: string | null }): UsageCounts {
   const input = tokens(usage?.input_tokens)
   const output = tokens(usage?.output_tokens)
   const cacheRead = tokens(usage?.cache_read_input_tokens)
@@ -187,7 +296,6 @@ export function countUsage(usage: ApiUsage | null | undefined, model: string, de
   const searches = tokens(usage?.server_tool_use?.web_search_requests)
   const reported = usage?.output_tokens_details?.thinking_tokens
   const thinking = typeof reported === 'number' && Number.isFinite(reported) && reported >= 0 ? Math.min(output, Math.round(reported)) : null
-  const price = MODELS.find((entry) => entry.id === model)?.price ?? null
   const switched = usage?.iterations?.some((iteration) => iteration.type === 'fallback_message') ?? false
   const unbilled = !!declined && output === 0 && !(declined.category !== null && BILLED_REFUSAL_CATEGORIES.includes(declined.category))
   let cost: number | null = null
@@ -246,7 +354,7 @@ export interface UsageResponse {
   location: string | null
 }
 
-const ERROR_CODES: readonly string[] = ['no_key', 'invalid_key', 'forbidden', 'rate_limited', 'overloaded', 'bad_request', 'too_large', 'not_local', 'conflict', 'not_found', 'network', 'server', 'unavailable', 'interrupted'] satisfies ErrorCode[]
+const ERROR_CODES: readonly string[] = ['no_key', 'invalid_key', 'forbidden', 'unknown_model', 'billing', 'rate_limited', 'overloaded', 'bad_request', 'too_large', 'not_local', 'conflict', 'not_found', 'network', 'server', 'unavailable', 'interrupted'] satisfies ErrorCode[]
 
 /**
  * A line of the ledger, checked: the file can be edited by hand or cut off in the middle of a line, and the
@@ -258,7 +366,7 @@ export function parseUsageRecord(value: unknown): UsageRecord | null {
   const count = (entry: unknown): entry is number => typeof entry === 'number' && Number.isFinite(entry) && entry >= 0
   const text = (entry: unknown, max: number): entry is string => typeof entry === 'string' && entry.length > 0 && entry.length <= max
   // A time beyond what a date can hold (8.64e15 ms) is no time: the statistics could not place it.
-  if (r.v !== 1 || !text(r.id, 64) || !count(r.at) || r.at > 8.64e15 || !count(r.ms) || !text(r.model, 100)) return null
+  if (r.v !== 1 || !text(r.id, 64) || !count(r.at) || r.at > 8.64e15 || !count(r.ms) || !text(r.model, LIMITS.modelIdChars)) return null
   if (typeof r.effort !== 'string' || !(EFFORTS as readonly string[]).includes(r.effort)) return null
   if (!count(r.input) || !count(r.cacheRead) || !count(r.cacheWrite) || !count(r.output) || !count(r.searches)) return null
   if (r.cost !== null && !count(r.cost)) return null

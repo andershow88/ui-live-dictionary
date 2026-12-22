@@ -14,8 +14,13 @@ export default {
   'The button squashes under the press': 'Der Button wird beim Drücken gestaucht',
   Fill: 'Füllen',
   'A wavy liquid rises inside the heart-shaped clip': 'Eine wellige Flüssigkeit steigt im herzförmigen Clip auf',
+  'The liquid rises inside the heart-shaped clip': 'Die Flüssigkeit steigt im herzförmigen Clip auf',
+  'A count roll confirms the like': 'Ein rollender Zähler bestätigt das Like',
   'A small burst and a count roll confirm the like': 'Ein kleiner Partikelstoß und ein rollender Zähler bestätigen das Like',
   Unlike: 'Like entfernen',
+  'A filled heart replaces the outline in a single frame': 'Ein gefülltes Herz ersetzt den Umriss in einem einzigen Bild',
+  'The number changes without a transition': 'Die Zahl ändert sich ohne Übergang',
+  'Unliking swaps the heart back': 'Beim Zurücknehmen wird das Herz wieder ausgetauscht',
   'Unliking drains the heart': 'Wird das Like entfernt, leert sich das Herz',
 } satisfies Dictionary
 

@@ -113,7 +113,6 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
   const [activeId, setActiveId] = useState<string | null>(null)
   const [sort, setSort] = useState<SortKey>('name')
   const [showHidden, setShowHidden] = useState(false)
-  const [keyboard, setKeyboard] = useState(false)
   const [announce, setAnnounce] = useState('')
   const [place, setPlace] = useState<Placement>({ left: 0, top: 0, side: 'bottom', align: 'start', originX: 0, originY: 0 })
   const [hoverTrigger, setHoverTrigger] = useState(false)
@@ -177,7 +176,6 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
 
   // Outside click, scoped to the demo root (never the document).
   const onRootPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    setKeyboard(false)
     if (!open || !accessible) return
     const target = event.target as Node
     if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return
@@ -224,7 +222,6 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
   }
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    setKeyboard(true)
     const labels = enabled.map((item) => t(item.label))
     const current = enabled.findIndex((item) => item.id === activeId)
     switch (event.key) {
@@ -271,7 +268,6 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
   }
 
   const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    setKeyboard(true)
     if (!accessible) return
     if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
@@ -301,7 +297,7 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
     'inline-flex items-center gap-2 rounded-lg border border-border bg-card font-medium text-foreground shadow-xs outline-none transition-colors duration-150',
     compact ? 'h-7 px-2.5 text-[12px]' : 'h-9 px-3 text-[13px]',
     (hoverTrigger || open) && 'bg-muted',
-    accessible && keyboard && 'focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--canvas)]',
+    accessible && 'focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--canvas)]',
   )
 
   const triggerContent = (
@@ -479,7 +475,10 @@ export default function DropdownMenuDemo({ config, variant, size }: DemoProps<Dr
 const TRIGGER = '[data-demo="trigger"]'
 const item = (id: string) => `[data-demo="item-${id}"]`
 
-export const script: ScriptFactory<DropdownMenuConfig> = (b, { size, config }) => {
+export const script: ScriptFactory<DropdownMenuConfig> = (b, { variant, size, config }) => {
+  const plain = variant === 'baseline'
+  // The plain menu opens below its button wherever that is: at the lower edge nobody can reach what is in it.
+  const outOfReach = plain && config.triggerAt === 'bottom-right'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.5, 0.6] }),
@@ -498,28 +497,43 @@ export const script: ScriptFactory<DropdownMenuConfig> = (b, { size, config }) =
     b.caption('Open the menu with the pointer'),
     b.pointer('mouse', { at: [0.5, 0.55] }),
     ...b.click(TRIGGER, { moveDuration: 900 }),
-    b.notice('aria-expanded flips to true and the menu opens inside the window — flipping upward if it would not fit', { target: '[data-demo="menu"]', placement: config.triggerAt === 'top-left' ? 'right' : 'left', hold: 2000 }),
+    b.notice(
+      !plain
+        ? 'aria-expanded flips to true and the menu opens inside the window — flipping upward if it would not fit'
+        : config.triggerAt === 'top-left' ? 'Only a box: no menu role and no aria-expanded' : outOfReach ? 'It opens below the button, where there is no room for it' : 'Only a box: no menu role, no aria-expanded, and the edge cuts it off',
+      { target: '[data-demo="menu"]', placement: config.triggerAt === 'top-left' ? 'right' : 'left', hold: 2000 },
+    ),
     b.wait(700),
-    ...b.click(item('sort-modified'), { moveDuration: 650 }),
-    b.notice('Choosing an option applies it, closes the menu and returns focus to the button', { target: TRIGGER, placement: 'bottom', hold: 1700 }),
+    ...(outOfReach ? [b.moveTo({ at: [0.6, 0.6] }, { duration: 650 }), b.wait(900), ...b.click(TRIGGER, { moveDuration: 500 })] : b.click(item('sort-modified'), { moveDuration: 650 })),
+    b.notice(outOfReach ? 'The options cannot be reached: all that is left is to close it again' : plain && config.closeOnSelect ? 'Choosing an option applies it; the focus is lost with the menu' : config.closeOnSelect ? 'Choosing an option applies it, closes the menu and returns focus to the button' : 'Choosing an option applies it; the menu stays open for the next choice', { target: TRIGGER, placement: 'bottom', hold: 1700 }),
     b.wait(1000),
     b.mark('Keyboard'),
-    b.caption('The same menu works from the keyboard'),
+    b.caption(plain ? 'From the keyboard, nothing happens' : 'The same menu works from the keyboard'),
     b.key('ArrowDown'),
     b.key('ArrowDown'),
     // Typeahead jumps to the item whose label starts with the typed key: “S” for “Size”, in German “G” for “Größe”.
-    b.key(t('Size').charAt(0).toLowerCase()),
-    b.notice('Typeahead: pressing “S” jumped to “Size”', { target: item('sort-size'), placement: 'left', hold: 1500 }),
+    ...(plain
+      ? [b.key('ArrowDown'), b.notice('Arrow keys, letters, Enter: the menu does not listen', { target: TRIGGER, placement: 'bottom', hold: 1500 })]
+      : config.typeahead
+        ? [
+            b.key(t('Size').charAt(0).toLowerCase()),
+            b.notice('Typeahead: pressing “S” jumped to “Size”', { target: item('sort-size'), placement: 'left', hold: 1500 }),
+          ]
+        : [
+            b.key('ArrowDown'),
+            b.notice('The arrow keys move through the options and Enter chooses one', { target: '[data-demo="menu"]', placement: config.triggerAt === 'top-left' ? 'right' : 'left', hold: 1500 }),
+          ]),
     b.key('Enter'),
     b.wait(1100),
     b.key('ArrowUp'),
     b.key('Home'),
     b.key('Escape'),
-    b.notice('Escape closes the menu and keeps focus on the button', { target: TRIGGER, placement: 'bottom', hold: 1600 }),
+    b.notice(plain ? 'Escape does nothing either' : 'Escape closes the menu and keeps focus on the button', { target: TRIGGER, placement: 'bottom', hold: 1600 }),
     b.wait(700),
     b.mark('Dismiss'),
-    b.caption('Clicking outside also dismisses it'),
-    ...b.click(TRIGGER, { moveDuration: 500 }),
+    b.caption(plain ? 'Clicking outside leaves it open' : 'Clicking outside also dismisses it'),
+    // Nothing has closed the plain menu when it stays open for the next choice: another click would.
+    ...(plain && !config.closeOnSelect && !outOfReach ? [] : b.click(TRIGGER, { moveDuration: 500 })),
     b.wait(600),
     b.moveTo({ at: [0.3, 0.55] }, { duration: 650 }),
     ...b.click(),

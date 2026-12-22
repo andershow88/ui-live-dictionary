@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { BarChart3Icon, CircleHelpIcon, CompassIcon, FileTextIcon, LayoutDashboardIcon, PlusIcon, SearchIcon, SettingsIcon, UsersIcon, XIcon } from 'lucide-react'
-import { layoutBox, showsFocus, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, layoutBox, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -294,8 +294,25 @@ export default function ProductTourDemo({ config, mode, variant, step, size }: D
           <div
             ref={popRef}
             role="dialog"
+            aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={bodyId}
+            onKeyDown={(event) => {
+              // The page behind is inert: Tab wraps inside the popover instead of leaving the document.
+              if (event.key !== 'Tab') return
+              const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button'))
+              const first = buttons[0]
+              const lastButton = buttons[buttons.length - 1]
+              if (!first || !lastButton) return
+              const focused = focusWithin(event.currentTarget)
+              if (event.shiftKey && focused === first) {
+                event.preventDefault()
+                lastButton.focus({ preventScroll: true })
+              } else if (!event.shiftKey && focused === lastButton) {
+                event.preventDefault()
+                first.focus({ preventScroll: true })
+              }
+            }}
             data-demo="popover"
             className={cn('absolute top-0 left-0 z-40 rounded-xl bg-popover text-popover-foreground shadow-[var(--shadow-popover)] ring-card', compact ? 'w-[200px] p-2.5' : 'w-[300px] p-4')}
             style={{
@@ -445,7 +462,7 @@ export const script: ScriptFactory<ProductTourConfig> = (b, { config, variant, s
     ...b.click('[data-demo="done"]', { moveDuration: 600 }),
     b.wait(700),
     b.mark('Escape'),
-    b.caption('Escape skips the tour at any time'),
+    b.caption(config.escapeSkips ? 'Escape skips the tour at any time' : 'Escape is switched off: only the buttons end the tour'),
     ...b.click(START, { moveDuration: 800 }),
     b.wait(settle + 400),
     b.key('Escape', { target: '[data-demo="popover"]' }),

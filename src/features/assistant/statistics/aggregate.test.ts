@@ -206,6 +206,22 @@ describe('a day on which the clock changes', () => {
     }
   })
 
+  it('leaves nothing out of the period before when the clock skips an hour in the current one', () => {
+    // 29 March 2026 has no hour 2; the day before has one, and its requests belong to the step before it.
+    const today = day(2026, 3, 29)
+    const before = { from: today - 1, to: today - 1 }
+    const records = Array.from({ length: 24 * 6 }, (_, index) => record(momentOf(today - 1) + index * 600_000))
+    const steps = shiftSteps(stepsOf({ from: today, to: today }, 'hour', 'monday'), 1)
+    expect(steps).toHaveLength(23)
+    const series = seriesOf(records, steps)
+    expect(series.total.reduce((sum, totals) => sum + totals.requests, 0)).toBe(summaryOf(recordsIn(records, before)).totals.requests)
+    expect(series.total.slice(0, 4).map((totals) => totals.requests)).toEqual([6, 12, 6, 6])
+    // The other way round, the day with the skipped hour is the earlier one: no step of it has requests that are not there.
+    const after = shiftSteps(stepsOf({ from: today + 1, to: today + 1 }, 'hour', 'monday'), 1)
+    const short = Array.from({ length: 23 * 6 }, (_, index) => record(momentOf(today) + index * 600_000))
+    expect(seriesOf(short, after).total.reduce((sum, totals) => sum + totals.requests, 0)).toBe(short.length)
+  })
+
   it('keeps a request just before midnight on its own day across the change', () => {
     const records = [record(new Date(2026, 2, 28, 23, 59).getTime()), record(new Date(2026, 2, 29, 23, 59).getTime()), record(new Date(2026, 2, 30, 0, 1).getTime())]
     const series = seriesOf(records, stepsOf({ from: day(2026, 3, 28), to: day(2026, 3, 30) }, 'day', 'monday'))
@@ -236,7 +252,11 @@ describe('sums', () => {
 
   it('counts conversations and days with requests', () => {
     expect(summaryOf(records)).toMatchObject({ conversations: 2, activeDays: 2 })
-    expect(summaryOf([])).toMatchObject({ conversations: 0, activeDays: 0 })
+    expect(summaryOf([])).toMatchObject({ conversations: 0, inConversations: 0, activeDays: 0 })
+    // Requests that name no conversation are none of the requests per conversation.
+    const named = [record(at(2026, 12, 18, 9), { conversation: 'c-a' }), record(at(2026, 12, 18, 10), { conversation: 'c-a' })]
+    const nameless = [1, 2, 3].map((hour) => record(at(2026, 12, 18, hour), { conversation: undefined }))
+    expect(summaryOf([...nameless, ...named])).toMatchObject({ conversations: 1, inConversations: 2, totals: { requests: 5 } })
   })
 
   it('gives shares and changes only where there is something to compare with', () => {

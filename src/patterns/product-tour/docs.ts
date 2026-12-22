@@ -103,7 +103,7 @@ const trigger = document.querySelector<HTMLButtonElement>('#start-tour')!
 const PADDING = ${padding}   // px around the target
 let index = 0
 
-function show(next: number) {
+function show(next: number, takeFocus = true) {
   index = next
   const step = steps[index]
   const target = root.querySelector<HTMLElement>(step.selector)!
@@ -129,7 +129,8 @@ function show(next: number) {
   pos.y = Math.max(8, Math.min(rootBox.height - popover.offsetHeight - 8, pos.y))
   popover.style.transform = \`translate3d(\${pos.x}px, \${pos.y}px, 0)\`
 
-  popover.querySelector<HTMLButtonElement>('.next')!.focus({ preventScroll: true })
+  // Only a step that opens takes the focus: a re-measure after a resize must not pull it away from Skip or Back.
+  if (takeFocus) popover.querySelector<HTMLButtonElement>('.next')!.focus({ preventScroll: true })
 }
 
 export function startTour() {
@@ -144,6 +145,15 @@ export function endTour() {
   trigger.focus({ preventScroll: true }) // return focus to where the tour started
 }
 
+// The page behind is inert, so Tab wraps inside the popover instead of leaving the document.
+popover.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return
+  const buttons = Array.from(popover.querySelectorAll<HTMLButtonElement>('button:not([hidden])'))
+  const first = buttons[0], last = buttons[buttons.length - 1]
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+})
+
 popover.addEventListener('click', (event) => {
   const button = (event.target as Element).closest('button')
   if (button?.classList.contains('next')) index === steps.length - 1 ? endTour() : show(index + 1)
@@ -153,7 +163,7 @@ popover.addEventListener('click', (event) => {
 popover.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') endTour()
 })` : ''}
-new ResizeObserver(() => root.dataset.touring && show(index)).observe(root)
+new ResizeObserver(() => root.dataset.touring && show(index, false)).observe(root)
 trigger.addEventListener('click', startTour)`
   const css = `#app { position: relative; overflow: hidden; }
 
@@ -182,6 +192,8 @@ trigger.addEventListener('click', startTour)`
   transition: transform ${moveMs}ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+#tour-popover [hidden] { display: none; }   /* a display rule on buttons would otherwise override the hidden attribute */
+
 #app:not([data-touring]) #tour-spotlight,
 #app:not([data-touring]) #tour-popover { display: none; }
 
@@ -198,7 +210,7 @@ trigger.addEventListener('click', startTour)`
   </div>
 
   <div id="tour-spotlight" aria-hidden="true"></div>
-  <div id="tour-popover" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-body">
+  <div id="tour-popover" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body">
     <span class="count"></span>
     <h3 id="tour-title"></h3>
     <p id="tour-body"></p>

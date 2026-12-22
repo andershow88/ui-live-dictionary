@@ -72,6 +72,8 @@ export const documentation: PatternDocumentation = {
 
 export function implementation(config: BulkSelectionConfig): ReturnType<DocsModule<BulkSelectionConfig>['implementation']> {
   const { selectAllBanner } = config
+  /** What sets the selection in the example: with the banner, any change also ends "all matching". */
+  const select = selectAllBanner ? 'select' : 'setSelected'
   return [
     {
       id: 'react',
@@ -80,17 +82,21 @@ export function implementation(config: BulkSelectionConfig): ReturnType<DocsModu
       explanation: `Selection state with a Set, an anchor for Shift ranges and an indeterminate header checkbox${selectAllBanner ? ', plus an explicit "select all matching" step' : ''}.`,
       code: `import { useEffect, useRef, useState } from 'react'
 
-export function Inbox({ rows, totalMatching }: { rows: Row[]; totalMatching: number }) {
+type Row = { id: string; subject: string }
+${selectAllBanner ? "/** 'all': every conversation that matches, also those that are not on this page. */\ntype Selection = Set<string> | 'all'" : 'type Selection = Set<string>'}
+type Props = { rows: Row[]; ${selectAllBanner ? 'totalMatching: number; ' : ''}onArchive: (ids: Selection) => void; onLabel: (ids: Selection) => void; onDelete: (ids: Selection) => void }
+
+export function Inbox({ rows, ${selectAllBanner ? 'totalMatching, ' : ''}onArchive, onLabel, onDelete }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
 ${selectAllBanner ? '  const [allMatching, setAllMatching] = useState(false)\n' : ''}  const anchor = useRef<number | null>(null)
   const header = useRef<HTMLInputElement>(null)
 
   const pageSelected = rows.length > 0 && rows.every((r) => selected.has(r.id))
   const some = selected.size > 0
-  useEffect(() => { if (header.current) header.current.indeterminate = some && !pageSelected }, [some, pageSelected])
+${selectAllBanner ? '  const chosen: Selection = allMatching ? \'all\' : selected\n  const count = allMatching ? totalMatching : selected.size\n  // Any other change of the selection ends "all matching".\n  const select: typeof setSelected = (next) => { setSelected(next); setAllMatching(false) }\n' : ''}  useEffect(() => { if (header.current) header.current.indeterminate = some && !pageSelected }, [some, pageSelected])
 
   function toggle(index: number, shift: boolean) {
-    setSelected((current) => {
+    ${select}((current) => {
       const next = new Set(current)
       if (shift && anchor.current !== null) {
         const [a, b] = [Math.min(anchor.current, index), Math.max(anchor.current, index)]
@@ -104,16 +110,16 @@ ${selectAllBanner ? '  const [allMatching, setAllMatching] = useState(false)\n' 
   }
 
   return (
-    <div onKeyDown={(e) => e.key === 'Escape' && setSelected(new Set())}>
+    <div onKeyDown={(e) => e.key === 'Escape' && ${select}(new Set())}>
       <input ref={header} type="checkbox" aria-label="Select all on this page" checked={pageSelected}
-        onChange={() => setSelected(pageSelected ? new Set() : new Set(rows.map((r) => r.id)))} />
+        onChange={() => ${select}(pageSelected ? new Set() : new Set(rows.map((r) => r.id)))} />
       {some && (
         <div role="toolbar" aria-label="Selection actions" className="action-bar">
-          <strong>{selected.size} selected</strong>
-          <button onClick={() => archive(selected)}>Archive</button>
-          <button onClick={() => label(selected)}>Label</button>
-          <button onClick={() => remove(selected)}>Delete</button>
-          <button onClick={() => setSelected(new Set())}>Clear</button>
+          <strong>{${selectAllBanner ? 'count' : 'selected.size'}} selected</strong>
+          <button onClick={() => onArchive(${selectAllBanner ? 'chosen' : 'selected'})}>Archive</button>
+          <button onClick={() => onLabel(${selectAllBanner ? 'chosen' : 'selected'})}>Label</button>
+          <button onClick={() => onDelete(${selectAllBanner ? 'chosen' : 'selected'})}>Delete</button>
+          <button onClick={() => ${select}(new Set())}>Clear</button>
         </div>
       )}
 ${selectAllBanner ? '      {pageSelected && !allMatching && <p>All {rows.length} on this page are selected. <button onClick={() => setAllMatching(true)}>Select all {totalMatching}</button></p>}\n' : ''}      {rows.map((row, i) => (
@@ -122,7 +128,7 @@ ${selectAllBanner ? '      {pageSelected && !allMatching && <p>All {rows.length}
           {row.subject}
         </label>
       ))}
-      <p role="status" aria-live="polite" className="sr-only">{selected.size} selected</p>
+      <p role="status" aria-live="polite" className="sr-only">{${selectAllBanner ? 'count' : 'selected.size'}} selected</p>
     </div>
   )
 }`,

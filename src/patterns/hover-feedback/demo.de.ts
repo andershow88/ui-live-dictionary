@@ -73,7 +73,7 @@ export default {
   'No hover feedback: the row looks exactly as before': 'Kein Hover-Feedback: Die Zeile sieht genau aus wie vorher',
   Card: 'Karte',
   'Moving to the next element — the previous one eases back to rest': 'Weiter zum nächsten Element – das vorige gleitet sanft in die Ruhelage zurück',
-  'Moving to the next element — the previous one returns back to rest': 'Weiter zum nächsten Element – das vorige kehrt in die Ruhelage zurück',
+  'Moving to the next element — the previous one is back at rest at once': 'Weiter zum nächsten Element – das vorige ist sofort wieder in Ruhe',
   'Moving on, nothing marks which element is under the pointer': 'Beim Weiterbewegen zeigt nichts an, welches Element unter dem Zeiger liegt',
   'Icon button': 'Icon-Button',
   'Small controls get the same treatment': 'Kleine Bedienelemente erhalten dieselbe Gestaltung',
@@ -100,5 +100,5 @@ export const keep: Keep = [
   'border-color',
   'color',
   'transform: scaleX() + transform-origin',
-  'background + border + shadow + translateY',
+  'background + border + shadow + translateY + scale',
 ]

@@ -37,7 +37,9 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
   const [unsaved, setUnsaved] = useState(false)
   const [offline, setOffline] = useState(false)
   const [serverError, setServerError] = useState(false)
-  const [announce, setAnnounce] = useState('')
+  const [message, setMessage] = useState('')
+  // The same text twice in a row is not announced again: a trailing no-break space makes the second one a change.
+  const setAnnounce = (text: string) => setMessage((current) => (current === text && text !== '' ? `${text}\u00A0` : text))
   const cfg = useRef(config)
   cfg.current = config
   const net = useRef({ offline: false, serverError: false })
@@ -247,7 +249,7 @@ export default function AutosaveStatusDemo({ config, variant, size }: DemoProps<
         ) : null}
       </div>
       <div role="status" aria-live="polite" className="sr-only">
-        {announce}
+        {message}
       </div>
     </div>
   )
@@ -259,18 +261,25 @@ export const script: ScriptFactory<AutosaveStatusConfig> = (b, { config, variant
   const saved = b.waitFor((root) => !!root.querySelector(SAVED)?.textContent?.includes(t('Saved · just now')), { timeout: config.debounce + config.saveDuration + 800 })
 
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('Nothing is saved until somebody presses Save'),
       b.pointer('mouse', { at: [0.85, 0.85] }),
       ...b.click(BODY, { moveDuration: 700 }),
       b.type(BODY, t('\n- Draft the budget table'), { perChar: per }),
       b.wait(700),
       ...b.click('[data-demo="save"]', { moveDuration: 650 }),
-      b.wait(1100),
+      stage && b.notice('Was it saved? Nothing says so', { target: '[data-demo="save"]', placement: 'bottom', hold: 1600 }),
+      b.wait(stage ? 1500 : 1100),
+      stage && b.caption('Without a connection, Save looks exactly the same'),
       ...(size === 'card' ? [call('setOffline', true)] : b.click(OFFLINE, { moveDuration: 650 })),
       b.type(BODY, t('\n- Ask finance to review'), { perChar: per }),
       b.wait(500),
       ...b.click('[data-demo="save"]', { moveDuration: 650 }),
-      b.wait(1500),
+      stage && b.notice('It has failed, and nobody is told', { target: '[data-demo="save"]', placement: 'bottom', hold: 1800 }),
+      b.wait(1700),
+      b.caption(null),
       b.hidePointer(),
     ]
   }

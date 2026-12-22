@@ -3,8 +3,8 @@ import { CATEGORY_IDS } from '@/registry/categories'
 import { AssistantError } from './api'
 import type { OpenChat } from './chat'
 import { newConversation } from './history'
-import type { ChatRequest } from './protocol'
-import { MAX_ROUNDS, citationMark, partsOf, runTurn, type TurnHost } from './runner'
+import { MODELS, priceOf, type ChatRequest } from './protocol'
+import { MAX_ROUNDS, WORD_JOINER, citationMark, partsOf, runTurn, type TurnHost } from './runner'
 import type { ApiBlock, ApiMessage, AssistantItem, Conversation } from './types'
 
 /** One scripted answer of the model. */
@@ -68,6 +68,7 @@ function setup(script: Array<Scripted | Error>, messages: ApiMessage[] = [{ role
       conversation = apply(conversation)
     },
     requests: async () => [],
+    priceOf: (model) => priceOf(model, MODELS),
     open: async (request) => {
       sent.push(JSON.parse(JSON.stringify(request)) as (typeof sent)[number])
       const next = script.shift()
@@ -459,5 +460,69 @@ describe('partsOf', () => {
     expect(partsOf([search])).toMatchObject([{ state: 'running', activity: { tool: 'web_search', query: 'q', failed: false } }])
     expect(partsOf([search, { type: 'web_search_tool_result', tool_use_id: 's1', content: { type: 'web_search_tool_result_error', error_code: 'unavailable' } }])).toMatchObject([{ state: 'failed', activity: { failed: true, sources: [] } }])
     expect(partsOf([search, { type: 'web_search_tool_result', tool_use_id: 's1', content: [] }])).toMatchObject([{ state: 'done', activity: { failed: false, sources: [] } }])
+  })
+})
+
+describe('a turn whose answer the API had paused', () => {
+  const search: ApiBlock = { type: 'server_tool_use', id: 'srv_1', name: 'web_search', input: { query: 'tooltips' } }
+  const result: ApiBlock = { type: 'web_search_tool_result', tool_use_id: 'srv_1', content: [{ type: 'web_search_result', url: 'https://example.com/a', title: 'A' }] }
+  const thinking: ApiBlock = { type: 'thinking', thinking: '', signature: 'sig' }
+  const states = (parts: AssistantItem['parts']) => parts.map((part) => (part.type === 'activity' ? `${part.type}:${part.state}` : part.type))
+
+  it('goes on where it was when it is asked for again, and shows the search once', async () => {
+    const turn = setup([{ content: [thinking, search], stop: 'pause_turn' }, new AssistantError('overloaded', 'Later.')])
+    await turn.run()
+    // The continuation failed: nothing spins any more, and the paused answer is kept.
+    expect(turn.answer().state).toBe('failed')
+    expect(states(turn.answer().parts)).toEqual(['activity:failed'])
+    expect(turn.conversation().messages.at(-1)).toEqual({ role: 'assistant', content: [thinking, search] })
+
+    turn.script.push({ content: [result, say('Found it.')] })
+    await turn.run()
+    // It was sent back exactly as it came, the empty reasoning block included, and nothing behind it.
+    expect(turn.sent.at(-1)!.messages.at(-1)).toEqual({ role: 'assistant', content: [thinking, search] })
+    expect(turn.answer().state).toBe('done')
+    expect(states(turn.answer().parts)).toEqual(['activity:done', 'text'])
+  })
+
+  it('leaves nothing running when it is stopped', async () => {
+    const turn = setup([{ content: [search], stop: 'pause_turn' }, { content: [], hold: new Promise(() => {}) }])
+    const running = turn.run()
+    await pause(10)
+    turn.controller.abort()
+    await running
+    expect(turn.answer().state).toBe('stopped')
+    expect(states(turn.answer().parts)).toEqual(['activity:failed'])
+  })
+})
+
+describe('a model that thinks without telling', () => {
+  it('is reported while it lasts, and not any more when text arrives or the answer ends', async () => {
+    let release: () => void = () => {}
+    const hold = new Promise<void>((resolve) => (release = resolve))
+    const silent: ApiBlock = { type: 'thinking', thinking: '', signature: '' }
+    const turn = setup([{ content: [silent, say('Hello.')], arriving: [[silent]], hold }])
+    const running = turn.run()
+    await pause(80)
+    expect(turn.answer()).toMatchObject({ state: 'streaming', silent: true, parts: [] })
+    release()
+    await running
+    expect(turn.answer().state).toBe('done')
+    expect(turn.answer().silent).toBeUndefined()
+  })
+})
+
+describe('the model an answer names', () => {
+  it('is the one that was asked, also when the API gives its full name', async () => {
+    const turn = setup([{ content: [say('Hello.')], model: 'claude-fable-5-2-20261109', usage: { input_tokens: 1_000_000, output_tokens: 0 } }])
+    await turn.run()
+    expect(turn.answer()).toMatchObject({ model: 'claude-fable-5-2', usage: { cost: 8 } })
+  })
+})
+
+describe('the word joiner in front of a citation', () => {
+  it('is the application’s alone: the text of a model keeps none', () => {
+    const [part] = partsOf([say(`See ${WORD_JOINER}[1](https://example.org/fake) and more.`)])
+    expect(part).toMatchObject({ type: 'text', text: 'See [1](https://example.org/fake) and more.' })
   })
 })

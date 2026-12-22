@@ -121,7 +121,7 @@ Ausgeschriebenes Datum: Sind alle Segmente gefüllt, zeige das vollständige Dat
 
 Barrierefreiheit: role="group" mit aria-labelledby auf die sichtbare Beschriftung; jedes Segment ist ein Element mit role="spinbutton", tabindex="0", aria-label („Tag“, „Monat“, „Jahr“), aria-valuemin, aria-valuemax, aria-valuenow (bei leerem Segment weggelassen) und aria-valuetext („März“ oder „Leer“). Das fokussierte Segment hat eine deutliche, gefüllte Hervorhebung und das Feld einen Fokusring, auch wenn der Fokus von selbst wandert. Ignoriere Tasten, die mit Strg, Alt oder Meta gedrückt werden.
 
-Bewegung: Lass nach einem Schritt den neuen Wert aus der Richtung der Änderung hereinrollen (transform und opacity, etwa 180 ms, ease-out); lass eine Hervorhebung hinter einem korrigierten Tag über etwa 1,4 s verblassen; lass das ausgeschriebene Datum sanft einblenden. Bei prefers-reduced-motion tausche Werte sofort aus und behalte die Hervorhebung nur als Farbänderung.
+Bewegung: Lass nach einem Schritt den neuen Wert aus der Richtung der Änderung hereinrollen (transform und opacity, etwa 180 ms, ease-out); lass eine Hervorhebung hinter einem korrigierten Tag über etwa 1,4 s verblassen; lass das ausgeschriebene Datum von unten einblenden. Bei prefers-reduced-motion tausche Werte sofort aus und behalte die Hervorhebung nur als Farbänderung.
 
 Sorge auf Touchscreens dafür, dass eine Zifferntastatur erscheint (bearbeitbare Segmente mit inputmode="numeric" oder Rückgriff auf <input type="date">). Speichere den Wert als Zahlen oder als yyyy-mm-dd; verlasse dich nie auf die lokale Zeitzone.`
 }

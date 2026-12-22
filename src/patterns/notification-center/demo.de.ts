@@ -65,8 +65,11 @@ export default {
   'Opening the bell shows nothing: the missed messages are gone': 'Die Glocke zeigt nichts: Die verpassten Meldungen sind weg',
   Badge: 'Badge',
   'The bell badge counts unread notifications and caps at the maximum': 'Das Badge an der Glocke zählt ungelesene Benachrichtigungen bis zur Obergrenze',
-  'The badge reads 9+ once the count exceeds the cap; the button’s accessible name carries the same count':
-    'Das Badge zeigt 9+, sobald die Zahl die Obergrenze übersteigt; der zugängliche Name des Buttons enthält dieselbe Zahl',
+  'The badge reads {max}+ once the count exceeds the cap; the button’s accessible name carries the same count':
+    'Das Badge zeigt {max}+, sobald die Zahl die Obergrenze übersteigt; der zugängliche Name des Buttons enthält dieselbe Zahl',
+  'The bell badge counts unread notifications': 'Das Badge an der Glocke zählt ungelesene Benachrichtigungen',
+  'The badge shows the number of unread notifications; the button’s accessible name carries the same count':
+    'Das Badge zeigt die Zahl der ungelesenen Benachrichtigungen; der zugängliche Name des Buttons enthält dieselbe Zahl',
   Read: 'Gelesen',
   'Clicking a notification marks it as read': 'Ein Klick auf eine Benachrichtigung markiert sie als gelesen',
   'A new notification arrives while the panel is open': 'Eine neue Benachrichtigung trifft ein, während das Panel offen ist',

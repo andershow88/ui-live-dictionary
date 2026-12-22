@@ -78,20 +78,36 @@ export function implementation(config: NotificationCenterConfig): Implementation
       label: 'React + TypeScript',
       language: 'tsx',
       explanation: 'Bell with a capped badge and an accurate accessible name, a grouped list, mark-as-read and a polite announcement for new arrivals.',
-      code: `import { useState } from 'react'
+      code: `import { useEffect, useState } from 'react'
 
 type Note = { id: number; who: string; text: string; unread: boolean; group: 'today' | 'earlier' }
 
 const BADGE_MAX = ${badgeMax}
+const HIGHLIGHT_MS = ${highlight}
+
+const BellIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+)
 
 export function NotificationBell({ initial }: { initial: Note[] }) {
   const [notes, setNotes] = useState(initial)
   const [open, setOpen] = useState(false)
   const [announcement, setAnnouncement] = useState('')
+  const [freshId, setFreshId] = useState<number | null>(null)
   const unread = notes.filter((n) => n.unread).length
+
+  // The highlight is an attribute that goes away again once its animation has run.
+  useEffect(() => {
+    if (freshId === null) return
+    const id = setTimeout(() => setFreshId(null), HIGHLIGHT_MS + 100)
+    return () => clearTimeout(id)
+  }, [freshId])
 
   function receive(note: Note) {
     setNotes((current) => [note, ...current])
+    setFreshId(note.id)
     setAnnouncement(\`New notification: \${note.who} \${note.text}\`)
   }
 
@@ -99,7 +115,7 @@ export function NotificationBell({ initial }: { initial: Note[] }) {
     <div style={{ position: 'relative' }}>
       <button aria-label={\`Notifications, \${unread > BADGE_MAX ? \`\${BADGE_MAX}+\` : unread} unread\`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <BellIcon />
-        {unread > 0 && <span aria-hidden className="badge">{unread > BADGE_MAX ? \`\${BADGE_MAX}+\` : unread}</span>}
+        {unread > 0 && <span key={unread} aria-hidden className="badge"${animateBadge ? ' data-changed' : ''}>{unread > BADGE_MAX ? \`\${BADGE_MAX}+\` : unread}</span>}
       </button>
 
       {open && (
@@ -109,7 +125,7 @@ export function NotificationBell({ initial }: { initial: Note[] }) {
             <div key={group} role="group" aria-label={group === 'today' ? 'Today' : 'Earlier'}>
               <h3>{group === 'today' ? 'Today' : 'Earlier'}</h3>
               {notes.filter((n) => n.group === group).map((n) => (
-                <button key={n.id} onClick={() => setNotes((all) => all.map((x) => (x.id === n.id ? { ...x, unread: false } : x)))}>
+                <button key={n.id} className="note" data-new={n.id === freshId ? '' : undefined} onClick={() => setNotes((all) => all.map((x) => (x.id === n.id ? { ...x, unread: false } : x)))}>
                   <strong>{n.who}</strong> {n.text}
                   {n.unread && <span className="sr-only">Unread</span>}
                 </button>

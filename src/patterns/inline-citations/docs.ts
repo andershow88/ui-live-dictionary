@@ -113,7 +113,7 @@ export function CitedAnswer({ sentences, sources }: { sentences: Sentence[]; sou
       <p>
         {sentences.map((s, i) => (
           <span key={i}>
-            <span className={${highlightSentence ? "open === s.source || selected === s.source ? 'bg-yellow-100' : ''" : "''"}}>{s.text}</span>
+            <span className={${highlightSentence ? "open === s.source || selected === s.source ? 'sentence-active' : ''" : "''"}}>{s.text}</span>
             <button
               type="button"
               aria-label={\`Source \${s.source}: \${sources[s.source - 1].doc}\`}
@@ -138,7 +138,7 @@ export function CitedAnswer({ sentences, sources }: { sentences: Sentence[]; sou
           <p>{sources[open - 1].snippet}</p>
         </div>
       )}
-      <div ref={list} tabIndex={0} role="region" aria-label="Sources" className="max-h-32 overflow-y-auto">
+      <div ref={list} tabIndex={0} role="region" aria-label="Sources" className="relative max-h-32 overflow-y-auto">   {/* positioned: offsetTop of the items is measured from here */}
         <ol>
           {sources.map((s) => (
             <li key={s.n} data-source={s.n} tabIndex={-1} className={selected === s.n ? 'selected' : ''}>

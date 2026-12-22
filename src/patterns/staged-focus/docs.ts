@@ -139,14 +139,21 @@ const STAGGER = ${stagger}   // ms
 
 export function FocusLayer({ open, onClose, background, items }: { open: boolean; onClose: () => void; background: ReactNode; items: ReactNode[] }) {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (open) ref.current?.querySelector('input')?.focus() }, [open])
+  const opener = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    opener.current = document.activeElement as HTMLElement | null
+    ref.current?.querySelector('input')?.focus()
+    // Runs when open turns false, after the commit that removed inert from the background.
+    return () => opener.current?.focus()
+  }, [open])
 
   return (
     <div className="relative">
       <div
         inert={open}
         style={{
-          filter: open ? 'blur(${blur}px)' : 'none',${elevation ? "\n          scale: open ? '0.985' : '1'," : ''}
+          filter: open ? \`blur(\${BLUR}px)\` : 'none',${elevation ? "\n          scale: open ? '0.985' : '1'," : ''}
           transition: \`filter \${DURATION}ms ease-out${elevation ? ', scale ${DURATION}ms cubic-bezier(0.22, 1, 0.36, 1)' : ''}\`,
         }}
       >

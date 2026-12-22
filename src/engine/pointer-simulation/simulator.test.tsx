@@ -340,6 +340,43 @@ describe('simulated pointer capture', () => {
     vi.restoreAllMocks()
   })
 
+  it('clicks what has captured the press, as a browser does, and the button when nothing has', () => {
+    const log: string[] = []
+    const demo = (captures: boolean) => (
+      <div data-demo-root="">
+        <div data-strip="" onPointerDown={(event) => captures && capturePointer(event)} onPointerUp={releasePointer} onClick={(event) => log.push(`click on ${(event.target as Element).tagName}`)}>
+          <button type="button" onClick={() => log.push('button')} />
+        </div>
+      </div>
+    )
+    for (const captures of [true, false]) {
+      const { container, unmount } = render(demo(captures))
+      const root = container.querySelector<HTMLElement>('[data-demo-root]')!
+      vi.spyOn(document, 'elementsFromPoint').mockReturnValue([root.querySelector('button')!, root.querySelector('[data-strip]')!, root])
+      const pointer = new PointerSimulator(root, new OverlayStore())
+      pointer.show('mouse', 10, 10)
+      pointer.down()
+      pointer.up()
+      unmount()
+    }
+    expect(log).toEqual(['click on DIV', 'button', 'click on BUTTON'])
+
+    // Released outside the stage: only a captured press still has somebody to click.
+    log.length = 0
+    for (const captures of [true, false]) {
+      const { container, unmount } = render(demo(captures))
+      const root = container.querySelector<HTMLElement>('[data-demo-root]')!
+      const under = vi.spyOn(document, 'elementsFromPoint').mockReturnValue([root.querySelector('button')!, root.querySelector('[data-strip]')!, root])
+      const pointer = new PointerSimulator(root, new OverlayStore())
+      pointer.show('mouse', 10, 10)
+      pointer.down()
+      under.mockReturnValue([])
+      pointer.up()
+      unmount()
+    }
+    expect(log).toEqual(['click on DIV'])
+  })
+
   // Two demos playing at the same time (Compare): both simulators use the same pointer id.
   it.each(['up', 'cancel'] as const)('keeps a demo’s capture while another demo drags and ends its press (%s)', (end) => {
     const log: string[] = []

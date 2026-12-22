@@ -119,6 +119,7 @@ export function enableSwipe(row: HTMLElement, onCommit: (side: 'leading' | 'trai
   }
 
   front.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
     cancelAnimationFrame(frame)
     front.setPointerCapture(e.pointerId)
     start = { x: e.clientX, y: e.clientY, offset: x }

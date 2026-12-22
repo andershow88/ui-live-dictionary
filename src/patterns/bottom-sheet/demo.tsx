@@ -12,6 +12,7 @@ import de from './demo.de'
 
 export const t = demoText({ de })
 
+const CLICK_AFTER_DRAG_MS = 400
 const DETENTS = ['peek', 'half', 'full'] as const
 type Detent = (typeof DETENTS)[number]
 const LABEL: Record<Detent, string> = { peek: 'Peek', half: 'Half', full: 'Full' }
@@ -125,7 +126,8 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
   const sheetRef = useRef<HTMLDivElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const suppressClick = useRef(false)
+  // When a drag ended: the click a mouse sends right after it must not cycle the detent, a later one (Enter) must.
+  const draggedAt = useRef(-Infinity)
   const drag = useRef<null | { startY: number; scale: number; startV: number; moved: boolean; samples: Array<{ t: number; v: number }> }>(null)
 
   const [detent, setDetent] = useState<Detent>('peek')
@@ -192,7 +194,8 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
 
   const onDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (mode === 'step' || (event.pointerType === 'mouse' && event.button !== 0)) return
-    capturePointer(event)
+    // No capture yet: a press that stays a press must reach the handle's own click. onMove captures past 4 px.
+    draggedAt.current = -Infinity
     const v = spring.get().v
     spring.jump({ v })
     drag.current = { startY: event.clientY, scale: screenScale(frameRef.current), startV: v, moved: false, samples: [{ t: timeOf(event), v }] }
@@ -200,10 +203,15 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
   const onMove = (event: ReactPointerEvent<HTMLElement>) => {
     const d = drag.current
     if (!d) return
+    // Released outside the sheet before it became a drag: nothing had captured the pointer, so nobody heard of it.
+    if (!d.moved && event.buttons === 0) return onUp(event, true)
     // clientY is in screen pixels; the sheet height is in layout pixels (the stage may be shown scaled).
     const delta = (d.startY - event.clientY) / d.scale
     const raw = d.startV + delta
-    if (Math.abs(delta) > 4) d.moved = true
+    if (!d.moved && Math.abs(delta) > 4) {
+      d.moved = true
+      capturePointer(event)
+    }
     const t = timeOf(event)
     d.samples.push({ t, v: raw })
     while (d.samples.length > 2 && t - d.samples[0].t > 120) d.samples.shift()
@@ -224,7 +232,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
       const last = recent[recent.length - 1]
       if (last.t > first.t) velocity = clamp(((last.v - first.v) / (last.t - first.t)) * 1000, -3000, 3000)
     }
-    if (d.moved) suppressClick.current = true
+    if (d.moved) draggedAt.current = performance.now()
     goTo(nearest(raw + (velocity * config.flick) / 1000), velocity)
   }
 
@@ -255,10 +263,7 @@ function DetentSheet({ config, mode, step, size }: DemoProps<BottomSheetConfig>)
     }
   }
   const onHandleClick = () => {
-    if (suppressClick.current) {
-      suppressClick.current = false
-      return
-    }
+    if (performance.now() - draggedAt.current < CLICK_AFTER_DRAG_MS) return
     goTo(DETENTS[(DETENTS.indexOf(activeRef.current) + 1) % 3])
   }
 
@@ -527,13 +532,13 @@ export const script: ScriptFactory<BottomSheetConfig> = (b, { size, variant, con
     b.wait(120),
     b.drag(handleAt(peek + (half - peek) * 0.7), { duration: 900 }),
     b.notice('The scrim darkens as the sheet rises', { hold: 1600 }),
-    b.wait(250),
+    b.wait(1100),
     b.release({ click: false }),
     b.wait(250),
     b.notice('On release it settles into the nearest detent', { hold: 1600 }),
     b.wait(800),
     b.mark('Flick'),
-    b.caption('A quick flick carries past the next detent'),
+    b.caption(config.flick > 0 ? 'A quick flick carries past the next detent' : 'Without flick projection, only the position decides, however quick the flick'),
     ...b.press(HANDLE, { moveDuration: 600 }),
     b.drag(handleAt(half + 0.12), { duration: 150, easing: linear }),
     b.release({ click: false }),
@@ -557,7 +562,7 @@ export const script: ScriptFactory<BottomSheetConfig> = (b, { size, variant, con
     b.wait(500),
     b.key('ArrowDown'),
     b.notice('Same detents, no dragging required', { target: HANDLE, placement: 'auto', hold: 1600 }),
-    b.wait(1000),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]

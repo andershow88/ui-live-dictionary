@@ -35,6 +35,8 @@ export const steps: StepDefinition[] = [
 
 const STEP_ACTIVE = ['introduction', 'installation', 'configuration', 'webhooks']
 
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
+
 export default function ScrollspyDemo({ config, variant, mode, step, size }: DemoProps<ScrollspyConfig>) {
   const uid = useId()
   const compact = size === 'card'
@@ -136,6 +138,12 @@ export default function ScrollspyDemo({ config, variant, mode, step, size }: Dem
     lockedRef.current = false
   }
 
+  // Any other way of scrolling (wheel, touch, keys) takes the scroll position back from a running jump.
+  const interrupt = () => {
+    running.current?.cancel()
+    finish()
+  }
+
   const goTo = (id: string) => {
     const scroller = scrollerRef.current
     const section = sectionEl(id)
@@ -172,8 +180,12 @@ export default function ScrollspyDemo({ config, variant, mode, step, size }: Dem
           role="region"
           aria-label={t('Developer guide')}
           tabIndex={0}
-          onWheel={() => { running.current?.cancel(); finish() }}
-          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+          onWheel={interrupt}
+          onTouchStart={interrupt}
+          onKeyDown={(event) => {
+            if (event.target === event.currentTarget && SCROLL_KEYS.has(event.key)) interrupt()
+          }}
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus"
         >
           <div className={cn('flex items-start', compact ? 'gap-2 px-2' : 'gap-8 px-6')}>
             <nav
@@ -213,7 +225,7 @@ export default function ScrollspyDemo({ config, variant, mode, step, size }: Dem
                           goTo(section.id)
                         }}
                         className={cn(
-                          'block rounded-md font-medium outline-none transition-colors focus-visible:outline-2 focus-visible:outline-focus',
+                          'block rounded-md font-medium outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus',
                           compact ? 'truncate px-1.5 py-1 text-[9px]' : 'px-3 py-1.5 text-[13px]',
                           isActive ? (indicator ? 'text-accent-blue-text' : 'bg-accent-blue/10 text-accent-blue-text') : 'text-muted-foreground',
                         )}
@@ -283,13 +295,13 @@ export const script: ScriptFactory<ScrollspyConfig> = (b, { config, variant, siz
     b.pointer('mouse', { at: [0.75, 0.6] }),
     b.wait(700),
     b.scroll(SCROLLER, { by: 780, duration: 3400 }),
-    b.notice(none ? 'No entry is highlighted' : 'The indicator slides to the current section', { target: '[data-demo="toc"]', placement: 'right', hold: 2400 }),
+    b.notice(none ? 'No entry is highlighted' : config.indicator ? 'The indicator slides to the current section' : 'The current entry is tinted', { target: '[data-demo="toc"]', placement: 'right', hold: 2400 }),
     b.wait(700),
     b.mark('Jump'),
-    b.caption(none ? 'Clicking a link still scrolls, but there is no state' : 'Clicking an entry scrolls smoothly and moves focus to the heading'),
+    b.caption(none ? 'Clicking a link still scrolls, but there is no state' : config.scrollMs > 0 ? 'Clicking an entry scrolls smoothly and moves focus to the heading' : 'Clicking an entry jumps there and moves focus to the heading'),
     ...b.click(toc('webhooks'), { moveDuration: 800 }),
     b.wait(wait),
-    b.notice(none ? 'Where am I now? The TOC does not say' : 'The highlight stays on the destination while scrolling', { target: toc('webhooks'), placement: 'right', hold: 2200 }),
+    b.notice(none ? 'Where am I now? The TOC does not say' : config.scrollMs > 0 ? 'The highlight stays on the destination while scrolling' : 'The highlight is on the destination at once', { target: toc('webhooks'), placement: 'right', hold: 2200 }),
     b.wait(900),
     b.mark('Back'),
     ...b.click(toc('introduction'), { moveDuration: 700 }),

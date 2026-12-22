@@ -4,7 +4,7 @@ export default definePatternTranslation({
   aliases: ['Übergang vom Skeleton zum Inhalt', 'Skeleton-Übergabe', 'Ladeskelett', 'Platzhalter beim Laden', 'Lade-Platzhalter'],
   shortDescription: 'Ein Lade-Skeleton, das das endgültige Layout nachbildet und dann ohne Layoutverschiebung in den echten Inhalt überblendet.',
   description:
-    'Während Daten laden, nehmen graue Platzhalter genau den Platz ein, den der echte Inhalt einnehmen wird. Treffen die Daten ein, blendet jeder Platzhalter in seinen Inhalt über, auf Wunsch gestaffelt, sodass die Seite weder springt noch aufblitzt. Das Skeleton ist ein Versprechen über das endgültige Layout.',
+    'Während Daten laden, nehmen graue Platzhalter genau den Platz ein, den der echte Inhalt einnehmen wird. Treffen die Daten ein, blendet jeder Platzhalter in seinen Inhalt über, auf Wunsch gestaffelt, sodass die Seite weder springt noch aufblitzt. Das Skeleton ist ein Versprechen: So wird das endgültige Layout aussehen.',
   tags: ['Skeleton', 'Laden', 'Platzhalter', 'Schimmer', 'Überblendung', 'Layoutverschiebung', 'CLS', 'wahrgenommene Performance', 'Staffelung'],
   searchKeywords: [
     'Lade-Skeleton',
@@ -38,7 +38,7 @@ export default definePatternTranslation({
   comparison: {
     baselineLabel: 'Spinner, dann abrupter Inhalt',
     enhancedLabel: 'Skeleton-Übergabe',
-    description: 'Die einfache Variante zeigt einen Spinner in einem kleinen Kasten und ersetzt ihn dann durch den Inhalt, sodass das Layout springt. Das Skeleton reserviert das endgültige Layout und blendet in es über.',
+    description: 'Die einfache Variante zeigt einen Spinner in einem kleinen Kasten und ersetzt ihn dann durch den Inhalt, sodass das Layout springt. Das Skeleton reserviert das endgültige Layout und blendet in dieses über.',
   },
   instruction: 'Drücke „Neu laden“, um den Inhalt erneut zu laden.',
   related: {

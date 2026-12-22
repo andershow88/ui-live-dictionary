@@ -474,7 +474,8 @@ export default function MultiStepFormDemo({ config, variant, size }: DemoProps<M
 const NEXT = '[data-demo="next"]'
 const field = (key: string) => `[data-demo="field-${key}"]`
 
-export const script: ScriptFactory<MultiStepFormConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<MultiStepFormConfig> = (b, { config, size, variant }) => {
+  const slides = config.duration > 0 && config.distance > 0
   const call = (name: string, ...args: unknown[]) => b.call(({ api }) => (api[name] as (...a: unknown[]) => void)(...args))
 
   if (size === 'card') {
@@ -535,7 +536,7 @@ export const script: ScriptFactory<MultiStepFormConfig> = (b, { size, variant })
     b.type(field('email'), 'maya@northwind.example', { perChar: 28 }),
     ...b.click(NEXT, { moveDuration: 600 }),
     b.mark('Forward'),
-    b.caption('Moving forward slides the next step in from the right'),
+    b.caption(slides ? 'Moving forward slides the next step in from the right' : 'Moving forward shows the next step'),
     b.notice('Focus moves to the new heading, which says “Step 2 of 4”', { target: '[data-demo="heading"]', placement: 'bottom', hold: 2200 }),
     b.wait(700),
     b.type(field('workspace'), 'Northwind Studio', { perChar: 30 }),
@@ -547,7 +548,7 @@ export const script: ScriptFactory<MultiStepFormConfig> = (b, { size, variant })
     b.mark('Back'),
     b.caption('Completed steps are clickable, and nothing entered is lost'),
     ...b.click('[data-demo="step-0"]', { moveDuration: 700 }),
-    b.notice('Going back slides the other way — the data is still there', { target: field('name'), placement: 'right', hold: 2200 }),
+    b.notice(slides ? 'Going back slides the other way — the data is still there' : 'Going back: the data is still there', { target: field('name'), placement: 'right', hold: 2200 }),
     b.wait(700),
     ...b.click('[data-demo="step-3"]', { moveDuration: 500 }),
     b.wait(800),

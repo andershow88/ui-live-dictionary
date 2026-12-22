@@ -7,12 +7,12 @@ import { SegmentedControl } from '@/components/ui/segmented'
 import { useT, type Translator } from '@/i18n'
 import { firstOfMonth, monthKey } from '@/lib/calendar'
 import { desktopApp } from '@/lib/desktop-app'
-import { ownValue } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import { effortLabel } from '../EffortGauge'
 import { createConversationStore } from '../persistence'
 import { clampBudget, useAssistantPreferences } from '../preferences'
-import { EFFORTS, MODELS, PRICES_AS_OF, WEB_SEARCH_USD_PER_1000, type UsageRecord } from '../protocol'
+import { modelName, useModels } from '../models'
+import { EFFORTS, WEB_SEARCH_USD_PER_1000, type UsageRecord } from '../protocol'
 import { budgetState, change, cumulative, groupsOf, inputOf, localDay, measureOf, share, tokensOf, type Totals } from './aggregate'
 import { BarChart } from './charts/BarChart'
 import { ChartCard, type LegendItem } from './charts/ChartCard'
@@ -24,18 +24,22 @@ import type { View } from './view'
 
 /* ——— Models and colours ——— */
 
-/**
- * A model keeps its colour wherever it appears, however many models a range holds. The order is the order of
- * the chart tokens, which was checked for neighbours that stay distinguishable (also with a colour vision
- * deficiency). A model that is not on the list shares the colour of secondary text.
- */
-const MODEL_COLORS: Record<string, string> = { 'claude-fable-5-2': 'var(--chart-1)', 'claude-opus-5-5': 'var(--chart-2)', 'claude-sonnet-5-5': 'var(--chart-3)', 'claude-haiku-5-5': 'var(--chart-4)' }
+/** The chart tokens in their order, which was checked for neighbours that stay distinguishable (also with a colour vision deficiency). */
+const MODEL_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'] as const
 const OTHER_COLOR = 'var(--muted-foreground)'
-const modelColor = (id: string) => ownValue(MODEL_COLORS, id) ?? OTHER_COLOR
-export const modelName = (id: string) => MODELS.find((model) => model.id === id)?.name ?? id
-const modelOrder = (id: string) => {
-  const index = MODELS.findIndex((model) => model.id === id)
-  return index === -1 ? MODELS.length : index
+
+/**
+ * How the models look in the charts. A model keeps its colour wherever it appears, however many models a range
+ * holds: the colour follows its place in the list of models. A model that is not on the list (any more), and one
+ * further down than there are colours, shares the colour of secondary text.
+ */
+function useModelLook() {
+  const models = useModels()
+  return useMemo(() => {
+    const place = (id: string) => models.findIndex((model) => model.id === id)
+    const listed = (id: string) => MODEL_COLORS[place(id)] !== undefined
+    return { place, listed, color: (id: string): string => MODEL_COLORS[place(id)] ?? OTHER_COLOR, name: (id: string) => modelName(id, models) }
+  }, [models])
 }
 
 const TOKEN_COLORS = { input: 'var(--chart-1)', cacheRead: 'var(--chart-2)', cacheWrite: 'var(--chart-3)', output: 'var(--chart-4)' } as const
@@ -140,7 +144,7 @@ export function Tiles({ view }: { view: View }) {
       <StatTile
         label={t('Conversations')}
         value={whole(view.summary.conversations)}
-        note={view.summary.conversations ? perConversation(t, totals.requests / view.summary.conversations) : t('with at least one request')}
+        note={view.summary.conversations ? perConversation(t, view.summary.inConversations / view.summary.conversations) : t('with at least one request')}
       />
       <StatTile label={t('Response time')} value={totals.answered ? duration(totals.ms / totals.answered) : '–'} note={t('on average per answered request')} />
     </div>
@@ -174,7 +178,7 @@ export function CostChart({ view, budget }: { view: View; budget: number }) {
       title={t('Cost over time')}
       description={
         <>
-          {t('Estimated from the list prices of {date}.', { date: PRICES_AS_OF })}
+          {t('Estimated from the prices in the list of models at the time of each request.')}
           {unpriced ? ` ${t.n(unpriced, '{count} request has no estimate and is missing here.', '{count} requests have no estimate and are missing here.')}` : ''}
           {partial ? ` ${t.n(partial, '{count} request was stopped or broke off: its output is not known.', '{count} requests were stopped or broke off: their output is not known.')}` : ''}
         </>
@@ -252,15 +256,14 @@ export function TokensChart({ view }: { view: View }) {
 
 export function RequestsChart({ view }: { view: View }) {
   const t = useT()
-  // One line per model on the list; models that are not on it share one line.
+  const look = useModelLook()
+  // One line per model on the list; models without a colour of their own share one line.
   const lines = useMemo(() => {
-    // The name of a model is what the ledger file says: one that every object has already (`constructor`) is not on the list.
-    const listed = (id: string) => Object.hasOwn(MODEL_COLORS, id)
-    const known = [...view.series.byModel.keys()].filter(listed).sort((a, b) => modelOrder(a) - modelOrder(b))
-    const others = [...view.series.byModel.keys()].filter((id) => !listed(id))
+    const known = [...view.series.byModel.keys()].filter(look.listed).sort((a, b) => look.place(a) - look.place(b))
+    const others = [...view.series.byModel.keys()].filter((id) => !look.listed(id))
     const count = (ids: string[]) => view.steps.map((_, index) => ids.reduce((sum, id) => sum + view.series.byModel.get(id)![index].requests, 0))
-    return [...known.map((id) => ({ id, name: modelName(id), color: modelColor(id), values: count([id]) })), ...(others.length ? [{ id: 'other', name: others.length === 1 ? modelName(others[0]) : t('Other models'), color: OTHER_COLOR, values: count(others) }] : [])]
-  }, [view.series, view.steps, t])
+    return [...known.map((id) => ({ id, name: look.name(id), color: look.color(id), values: count([id]) })), ...(others.length ? [{ id: 'other', name: others.length === 1 ? look.name(others[0]) : t('Other models'), color: OTHER_COLOR, values: count(others) }] : [])]
+  }, [view.series, view.steps, t, look])
   const series: LineSeries[] = lines.map((line) => ({ ...line, values: countedOnly(line.values, view), area: lines.length === 1 }))
   return (
     <ChartCard
@@ -336,12 +339,13 @@ export function Breakdowns({ view }: { view: View }) {
   const [measure, setMeasure] = useState<Measure>('cost')
   const titles = useConversationTitles()
   const headingId = useId()
+  const look = useModelLook()
 
   const models: RankedRow[] = groupsOf(view.records, (record) => record.model, measure).map((group) => ({
     key: group.key,
-    label: modelName(group.key),
+    label: look.name(group.key),
     value: measureOf(group.totals, measure),
-    color: modelColor(group.key),
+    color: look.color(group.key),
     ...rowTexts(t, group.totals, measure),
   }))
   // Thinking depths have an order of their own: least to most, not largest first.
@@ -549,6 +553,7 @@ const PAGE = 25
 
 export function RequestsTable({ view }: { view: View }) {
   const t = useT()
+  const look = useModelLook()
   const id = useId()
   const [shown, setShown] = useState(PAGE)
   // Newest first.
@@ -581,8 +586,8 @@ export function RequestsTable({ view }: { view: View }) {
                 <tr key={record.id} className="border-b border-separator last:border-b-0" data-request-outcome={record.outcome}>
                   <td className="px-2.5 py-1.5 whitespace-nowrap tabular-nums">{momentLabel(record.at)}</td>
                   <td className="px-2.5 py-1.5 whitespace-nowrap">
-                    {modelName(record.model)}
-                    {record.answeredBy ? <span className="text-muted-foreground"> {t('(answered by {model})', { model: modelName(record.answeredBy) })}</span> : null}
+                    {look.name(record.model)}
+                    {record.answeredBy ? <span className="text-muted-foreground"> {t('(answered by {model})', { model: look.name(record.answeredBy) })}</span> : null}
                   </td>
                   <td className="px-2.5 py-1.5 whitespace-nowrap">{effortLabel(t, record.effort)}</td>
                   <td className="px-2.5 py-1.5 text-right tabular-nums">{whole(record.input + record.cacheRead + record.cacheWrite)}</td>
@@ -617,4 +622,3 @@ export function RequestsTable({ view }: { view: View }) {
     </section>
   )
 }
-

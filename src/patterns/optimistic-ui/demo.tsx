@@ -75,7 +75,7 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
         setAnnounce(t('Saved: {title}', { title }))
       }, () => {
         setBusy(null)
-        setText(title)
+        setText((typed) => typed || title) // what was typed meanwhile stays
         setServerError(t('Couldn’t add “{title}”. Try again.', { title }))
         setAnnounce(t('Couldn’t save {title}.', { title }))
       })
@@ -169,8 +169,9 @@ export default function OptimisticUiDemo({ config, variant, size }: DemoProps<Op
                   aria-checked={task.done}
                   aria-label={task.title}
                   data-demo={`check-${task.id}`}
-                  disabled={waiting || pending}
-                  onClick={() => toggleTask(task)}
+                  // aria-disabled, not disabled: a pressed checkbox keeps the keyboard focus while its request is out.
+                  aria-disabled={waiting || pending || undefined}
+                  onClick={() => (waiting || pending ? undefined : toggleTask(task))}
                   className={cn(
                     'grid shrink-0 place-items-center rounded-md border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus',
                     compact ? 'size-4' : 'size-5',

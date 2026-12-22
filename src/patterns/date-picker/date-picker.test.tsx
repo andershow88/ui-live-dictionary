@@ -1,4 +1,4 @@
-import { fireEvent } from '@testing-library/react'
+import { act, fireEvent } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { dayIndex } from '@/lib/calendar'
 import { renderDemo } from '@/tests/pattern-contract'
@@ -118,7 +118,11 @@ describe('date picker: calendar keyboard model', () => {
     blocked.press('PageUp')
     expect(blocked.heading()).toBe('December 2026')
     expect(blocked.active().dataset.demo).toBe('day-2026-12-18')
-    expect(blocked.dialog.querySelector('button[aria-label="Previous month"]')).toHaveProperty('disabled', true)
+    // The arrow is there and says that it leads nowhere; pressing it does nothing.
+    const back = blocked.dialog.querySelector<HTMLElement>('button[aria-label="Previous month"]')!
+    expect(back.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(back)
+    expect(blocked.heading()).toBe('December 2026')
     blocked.unmount()
 
     const free = await setup({ disablePast: false })
@@ -179,7 +183,10 @@ describe('date picker: calendar keyboard model', () => {
     press('Tab')
     expect(name()).toBe('Clear')
     press('Tab')
-    expect(name()).toBe('Next month') // Previous month is disabled in the current month
+    expect(name()).toBe('Previous month') // It leads nowhere in the current month, but keeps its place in the order.
+    press('Tab')
+    expect(name()).toBe('Next month')
+    press('Tab', { shiftKey: true })
     press('Tab', { shiftKey: true })
     expect(name()).toBe('Clear')
     expect(dialog.contains(document.activeElement)).toBe(true)
@@ -413,6 +420,24 @@ describe('date picker: card and baseline', () => {
     submit()
     expect(message()).toBeNull()
     expect(root.querySelector('[data-demo="summary"]')!.textContent).toContain('Tuesday, 22 December 2026')
+    unmount()
+  })
+})
+
+describe('date picker: paging back to the current month', () => {
+  it('keeps the focused "Previous month" button focusable when it is the last month', async () => {
+    const { root, unmount } = await renderDemo('date-picker', { config: { disablePast: true } })
+    await act(async () => fireEvent.click(root.querySelector('[data-demo="calendar-button"]')!))
+    const buttons = () => root.querySelector('[data-demo="calendar"]')!.querySelectorAll('button')
+    const previous = [...buttons()].find((b) => b.getAttribute('aria-label') === 'Previous month')!
+    const next = [...buttons()].find((b) => b.getAttribute('aria-label') === 'Next month')!
+    await act(async () => fireEvent.click(next))
+    previous.focus()
+    await act(async () => fireEvent.click(previous))
+    expect(previous.getAttribute('aria-disabled')).toBe('true')
+    // A disabled button would have dropped the focus to the body, and Escape/Tab would no longer reach the dialog.
+    expect(previous.hasAttribute('disabled')).toBe(false)
+    expect(document.activeElement).toBe(previous)
     unmount()
   })
 })

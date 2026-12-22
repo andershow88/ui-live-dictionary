@@ -5,6 +5,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssistantRequest, AssistantResponse } from './guard.ts'
 import { createAssistantMiddleware, type AssistantContext } from './handler.ts'
+import { memoryModels } from './models.ts'
 import { memoryLedgers } from './usage.ts'
 
 /*
@@ -57,7 +58,7 @@ vi.mock('@anthropic-ai/sdk', () => {
       },
     }
   }
-  for (const kind of ['AuthenticationError', 'PermissionDeniedError', 'RateLimitError', 'BadRequestError', 'APIConnectionError', 'APIUserAbortError']) {
+  for (const kind of ['AuthenticationError', 'PermissionDeniedError', 'RateLimitError', 'BadRequestError', 'NotFoundError', 'APIConnectionError', 'APIUserAbortError']) {
     Object.assign(Anthropic, { [kind]: class extends APIError {} })
   }
   return { default: Anthropic }
@@ -153,7 +154,7 @@ describe('a request on its way to the API', () => {
     ledgers = memoryLedgers()
     // No folder of this context exists, and none is read: the key comes from the stand-in above.
     const nowhere = path.join(os.tmpdir(), 'uld-unsent-never-made')
-    const context: AssistantContext = { root: nowhere, requestsDirectory: nowhere, envFile: undefined, configDirectory: nowhere, mock: false, ledger: ledgers }
+    const context: AssistantContext = { root: nowhere, requestsDirectory: nowhere, envFile: undefined, configDirectory: nowhere, mock: false, ledger: ledgers, models: () => memoryModels() }
     middleware = createAssistantMiddleware(() => context)
   })
 

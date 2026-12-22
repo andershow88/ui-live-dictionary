@@ -65,6 +65,8 @@ export interface ScriptStep {
   duration: number
   /** Chapter label shown on the progress bar. */
   label?: string
+  /** What the step does, as text: a script whose steps say the same is the same script (`scriptOutline`). */
+  detail?: string
   run(runtime: ScriptRuntime): Promise<void> | void
 }
 

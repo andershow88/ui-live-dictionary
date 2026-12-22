@@ -15,7 +15,7 @@ export interface LegendItem {
 /** The series of a chart by name. Text stays in the colour of text; the mark next to it carries the colour. */
 export function Legend({ items, className }: { items: readonly LegendItem[]; className?: string }) {
   return (
-    <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground', className)}>
+    <ul data-legend="" className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground', className)}>
       {items.map((item) => (
         <li key={item.name} className="flex items-center gap-1.5">
           {item.mark === 'bar' ? (

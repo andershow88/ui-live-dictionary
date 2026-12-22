@@ -114,7 +114,7 @@ function implementation(config: DatePickerConfig): ImplementationExample[] {
       code: `import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
-const WEEK_START: 'monday' | 'sunday' = '${weekStart}'
+const WEEK_START = '${weekStart}' as 'monday' | 'sunday'
 const FORMAT: 'dmy' | 'mdy' | 'ymd' = '${format}'
 const HINT = '${hint}'
 const CLOSE_ON_SELECT = ${closeOnSelect}
@@ -364,7 +364,7 @@ export function DatePicker({ label = 'Delivery date', onChange }: { label?: stri
       {open ? (
         <div ref={dialogRef} id={id + '-dialog'} role="dialog" aria-modal="true" aria-label="Choose a delivery date" className="date-picker-dialog" onKeyDown={onDialogKeyDown}>
           <div className="date-picker-header">
-            <button type="button" aria-label="Previous month" disabled={DISABLE_PAST && view <= monthKey(now)} onClick={() => page(-1)}>‹</button>
+            <button type="button" aria-label="Previous month" aria-disabled={DISABLE_PAST && view <= monthKey(now) ? true : undefined} onClick={() => page(-1)}>‹</button>
             <h2 id={id + '-month'} aria-live="polite">{monthName.format(new Date(firstOf(view) * DAY))}</h2>
             <button type="button" aria-label="Next month" onClick={() => page(1)}>›</button>
           </div>

@@ -6,6 +6,7 @@ import { captureLayout, layoutBox, layoutPoint, screenScale } from './animation/
 import { DemoClock } from './clock'
 import { nextTabbable, tabbablesIn } from './pointer-simulation/simulator'
 import { resolveTargetPoint } from './playback/controller'
+import { OverlayStore } from './pointer-simulation/overlay-store'
 import { flattenScript, ScriptBuilder } from './script/builder'
 import type { ScriptRuntime } from './script/types'
 import type { ParameterDefinition } from '@/registry/types'
@@ -141,6 +142,19 @@ describe('configuration schema', () => {
   it('sanitizes arbitrary input to a complete configuration', () => {
     expect(sanitizeConfig(schema, defaults, null)).toEqual(defaults)
     expect(sanitizeConfig(schema, defaults, { strength: -5, extra: 1 })).toEqual({ ...defaults, strength: 0 })
+  })
+
+  it('takes an easing only if CSS does', () => {
+    const easing = { key: 'ease', label: 'Easing', type: 'easing', default: 'ease' } as unknown as ParameterDefinition
+    for (const text of ['ease', 'ease-in-out', 'cubic-bezier(0.2, -0.5, .8, 1.6)', 'cubic-bezier(0,0,1,1)', 'steps(4)', 'steps(1, jump-end)', 'steps(2, jump-none)', ' linear ']) expect(validateValue(easing, text), text).toBe(text.trim())
+    for (const text of ['steps(0)', 'steps(3, foo)', 'steps(1, jump-none)', 'steps(1.5)', 'cubic-bezier(5, 0, 5, 1)', 'cubic-bezier(-0.1, 0, 1, 1)', 'cubic-bezier(1.2.3, 0, .5, 1)', 'cubic-bezier(0, 0, 1)', 'ease;color:red', ''])
+      expect(validateValue(easing, text), text).toBeUndefined()
+  })
+
+  it('keeps a colour in six digits, the only form a colour field knows', () => {
+    const color = { key: 'tint', label: 'Tint', type: 'color', default: '#112233' } as unknown as ParameterDefinition
+    expect(['#FFF', '#0a9', ' #AbCdEf '].map((text) => validateValue(color, text))).toEqual(['#ffffff', '#00aa99', '#abcdef'])
+    for (const text of ['fff', '#ffff', '#12345g', 'red', '']) expect(validateValue(color, text), text).toBeUndefined()
   })
 
   it('formats values with units', () => {
@@ -298,6 +312,19 @@ describe('scripted presses', () => {
 })
 
 describe('notices', () => {
+  it('stand one at a time: the next takes the place of the one before, whose end then changes nothing', () => {
+    const overlay = new OverlayStore()
+    const first = overlay.addNotice({ text: 'First', anchor: null, placement: 'auto' })
+    const second = overlay.addNotice({ text: 'Second', anchor: null, placement: 'auto' })
+    const shown = () => overlay.getSnapshot().notices.map((notice) => notice.text)
+    expect(shown()).toEqual(['Second'])
+    // The time of the first runs out while the second stands.
+    overlay.removeNotice(first)
+    expect(shown()).toEqual(['Second'])
+    overlay.removeNotice(second)
+    expect(shown()).toEqual([])
+  })
+
   const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
 
   it('point at a visible target and become general notes when the target is hidden, outside the demo or missing', async () => {

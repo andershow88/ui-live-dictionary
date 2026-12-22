@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { appendFile, chmod, mkdir, open, readFile, rm } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import path from 'node:path'
-import { countUsage, parseUsageRecord, type ApiUsage, type ChatRequest, type ErrorCode, type UsageRecord } from '../../src/features/assistant/protocol.ts'
+import { countUsage, isSameModel, parseUsageRecord, priceOf, type ApiUsage, type ChatRequest, type ErrorCode, type ModelInfo, type UsageRecord } from '../../src/features/assistant/protocol.ts'
+import { tilde } from './credentials.ts'
 
 /**
  * The usage ledger behind Assistant → Statistics: one line per request this server sent to the API, with the
@@ -64,7 +64,7 @@ export function fileLedger(file: string): UsageLedger {
   /** The file is known to end with a complete line: this process wrote its last one. */
   let whole = false
   return {
-    location: file.startsWith(homedir()) ? `~${file.slice(homedir().length)}` : file,
+    location: tilde(file),
     async append(record) {
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
       // A line that was cut off is closed first: glued to it, this record would be lost with it.
@@ -141,9 +141,10 @@ export interface UsageEnd {
 
 /**
  * Reads the numbers of one request off the events of its answer as they pass through, without keeping any of
- * its content: `message_start` carries the model and the input tokens, `message_delta` the final totals.
+ * its content: `message_start` carries the model and the input tokens, `message_delta` the final totals. `models` is
+ * the list the request was checked against: its prices are the ones of the moment the request was made.
  */
-export function usageTap(chat: ChatRequest, at: number) {
+export function usageTap(chat: ChatRequest, at: number, models: readonly ModelInfo[]) {
   let started = false
   let final = false
   let answeredBy: string = chat.model
@@ -179,7 +180,8 @@ export function usageTap(chat: ChatRequest, at: number) {
     /** The record of the request, once it has ended. */
     record(end: UsageEnd = {}, now = Date.now()): UsageRecord {
       const declined = final && stop === 'refusal'
-      const counts = countUsage(usage, answeredBy, declined ? { category } : undefined)
+      const price = priceOf(answeredBy, models)
+      const counts = countUsage(usage, price, declined ? { category } : undefined)
       // Without the final totals the output is not known: what the API said at the start is all there is.
       const partial = started ? !final : !!end.stopped
       const outcome = end.error ? 'failed' : declined ? 'declined' : final ? 'ok' : end.stopped ? 'stopped' : 'failed'
@@ -189,7 +191,7 @@ export function usageTap(chat: ChatRequest, at: number) {
         at,
         ms: Math.max(0, now - at),
         model: chat.model,
-        ...(answeredBy !== chat.model ? { answeredBy } : {}),
+        ...(isSameModel(chat.model, answeredBy) ? {} : { answeredBy }),
         effort: chat.effort,
         ...(chat.conversation ? { conversation: chat.conversation } : {}),
         input: counts.input,
@@ -198,7 +200,7 @@ export function usageTap(chat: ChatRequest, at: number) {
         output: final ? counts.output : 0,
         ...(final && counts.thinking !== null ? { thinking: counts.thinking } : {}),
         searches: counts.searches,
-        cost: final ? counts.cost : countUsage({ ...usage, output_tokens: 0, output_tokens_details: null }, answeredBy).cost,
+        cost: final ? counts.cost : countUsage({ ...usage, output_tokens: 0, output_tokens_details: null }, price).cost,
         outcome,
         ...(final && stop ? { stop } : {}),
         ...(end.error ? { error: end.error } : !final && !end.stopped ? { error: 'interrupted' as const } : {}),

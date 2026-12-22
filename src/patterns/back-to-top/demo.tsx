@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpIcon } from 'lucide-react'
-import { parseCssEasing, useReducedMotionAlternative, useTween } from '@/engine'
+import { focusWithin, parseCssEasing, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -39,6 +39,7 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
   const scrollerRef = useRef<HTMLDivElement>(null)
   const topRef = useRef<HTMLHeadingElement>(null)
   const ringRef = useRef<SVGCircleElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const running = useRef<{ cancel: () => void } | null>(null)
   const tween = useTween()
   const [offset, setOffset] = useState(0)
@@ -56,6 +57,14 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
     setOffset((previous) => (previous === rounded ? previous : rounded))
   }
 
+  // The ring is drawn from the scroll position: it needs it when it appears, not only on the next scroll.
+  useLayoutEffect(() => {
+    const el = scrollerRef.current
+    if (!ring || !el) return
+    const max = Math.max(1, el.scrollHeight - el.clientHeight)
+    ringRef.current?.setAttribute('stroke-dashoffset', String(CIRCUMFERENCE * (1 - Math.min(1, el.scrollTop / max))))
+  }, [ring])
+
   const interrupt = () => {
     if (!running.current) return
     running.current.cancel()
@@ -69,6 +78,8 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
     interrupt()
     const done = () => {
       if (moveFocus) topRef.current?.focus({ preventScroll: true })
+      // The button is about to hide: a focus that was on it moves to the scrolling region instead of being lost.
+      else if (focusWithin(buttonRef.current)) scroller.focus({ preventScroll: true })
     }
     if (!enhanced || reduced || duration <= 0) {
       scroller.scrollTop = 0
@@ -135,6 +146,7 @@ export default function BackToTopDemo({ config, variant, size }: DemoProps<BackT
           </div>
         </div>
         <button
+          ref={buttonRef}
           type="button"
           data-demo="button"
           aria-label={t('Back to top')}
@@ -217,7 +229,11 @@ export const script: ScriptFactory<BackToTopConfig> = (b, { config, variant, siz
       ? [b.caption('The ring shows how far through the content you are'), b.scroll(SCROLLER, { by: 900, duration: 2000 }), b.notice('The ring fills with the scroll position', { target: BUTTON, placement: 'left', hold: 2200 }), b.wait(500)]
       : [b.scroll(SCROLLER, { by: 900, duration: 2000 }), b.wait(500)]),
     b.mark('Return'),
-    b.caption(variant === 'baseline' ? 'Activating it jumps to the top instantly' : 'Activating it returns smoothly and moves focus to the top'),
+    b.caption(
+      variant === 'baseline' || config.duration <= 0
+        ? config.moveFocus ? 'Activating it jumps to the top and moves focus there' : 'Activating it jumps to the top instantly'
+        : config.moveFocus ? 'Activating it returns smoothly and moves focus to the top' : 'Activating it returns smoothly to the top',
+    ),
     ...b.click(BUTTON, { moveDuration: 800 }),
     settle,
     b.notice(config.moveFocus ? 'Focus now sits on the heading, so Tab continues from the top' : 'The button hides again once the top region is reached', { target: '[data-demo="top"]', placement: 'bottom', hold: 2400 }),

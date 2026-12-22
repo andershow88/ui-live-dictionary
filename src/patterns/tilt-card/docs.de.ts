@@ -91,7 +91,7 @@ function implementation(config: TiltCardConfig): ReturnType<DocsTranslation<Tilt
     typescript: {
       explanation: `Neigung ohne Framework mit einer kleinen Feder (Steifigkeit ${num(spring.stiffness)}, Dämpfung ${num(spring.damping)}). Der Wrapper empfängt die Events, sodass sich die Trefferfläche nie dreht. Mit dem CSS-Tab kombinieren.`,
       notes: [
-        'Der CSS-Tab nutzt für die Rückkehr einen einfachen Übergang; die TypeScript-Feder ersetzt ihn, wenn beide kombiniert werden – in diesem Fall die transition an .tilt-card entfernen.',
+        'Der CSS-Tab behält einen einfachen Übergang für Skripte, die nur die Variablen setzen; das Skript setzt data-spring an der Karte, was diesen Übergang abschaltet, damit allein die Feder die Karte bewegt.',
       ],
     },
     css: {

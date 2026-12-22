@@ -2,6 +2,7 @@ import { loadDocs } from '@/components/preview/demo-module'
 import { searchPatterns } from '@/features/search/search'
 import { bundleOf } from '@/i18n/core'
 import { getLanguage } from '@/i18n/language'
+import { ownValue } from '@/lib/storage'
 import { CATEGORY_IDS, getCategory } from '@/registry/categories'
 import { patternsFor } from '@/registry/localize'
 import { PATTERNS, getPattern } from '@/registry/patterns'
@@ -223,9 +224,13 @@ async function readPattern(call: ToolCall, input: Input): Promise<ToolOutcome> {
   }
   const docs = await loadDocs(pattern)
   const { documentation } = docs
+  // What the application shows when it speaks German: somebody who asks what can be set is told the names on their
+  // screen, next to the English ones the documentation uses. The texts themselves stay English, the source.
+  const german = getLanguage() === 'de' ? ownValue(bundleOf('de')?.patterns ?? {}, pattern.slug) : undefined
   const details = {
     slug: pattern.slug,
     name: pattern.name,
+    ...(german?.name && german.name !== pattern.name ? { german_name: german.name } : {}),
     also_known_as: pattern.aliases,
     name_status: pattern.nameStatus,
     summary: pattern.shortDescription,
@@ -238,8 +243,19 @@ async function readPattern(call: ToolCall, input: Input): Promise<ToolOutcome> {
     techniques: pattern.techniques,
     css_properties: pattern.cssProperties,
     js_apis: pattern.jsApis,
-    parameters: pattern.parameters.map((parameter) => ({ key: parameter.key, label: parameter.label, type: parameter.type, default: pattern.defaults[parameter.key], ...(parameter.description ? { description: parameter.description } : {}) })),
+    parameters: pattern.parameters.map((parameter) => {
+      const label = german?.parameters[parameter.key]?.label
+      return {
+        key: parameter.key,
+        label: parameter.label,
+        ...(label && label !== parameter.label ? { german_label: label } : {}),
+        type: parameter.type,
+        default: pattern.defaults[parameter.key],
+        ...(parameter.description ? { description: parameter.description } : {}),
+      }
+    }),
     presets: pattern.presets.map((preset) => preset.name),
+    ...(german ? { german_presets: pattern.presets.map((preset) => german.presets[preset.id]?.name ?? preset.name) } : {}),
     demonstration: { manual: pattern.supports.manual, comparison: pattern.supports.comparison, step_through: pattern.supports.stepThrough, reduced_motion_alternative: pattern.supports.reducedMotionAlternative },
     related: pattern.relatedPatterns.map((related) => ({ slug: related.slug, name: getPattern(related.slug)?.name ?? related.slug, reason: related.reason })),
     documentation: {

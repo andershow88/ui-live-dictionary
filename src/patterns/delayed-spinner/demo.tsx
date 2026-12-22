@@ -93,9 +93,9 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
           key={r.key}
           type="button"
           data-demo={`req-${r.key}`}
-          disabled={loading}
+          aria-disabled={loading || undefined}
           onClick={() => start(r.key)}
-          className={cn('flex-1 rounded-lg border border-border bg-background text-center font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60', compact ? 'h-6 text-[9px]' : 'h-10 text-[12px] leading-4')}
+          className={cn('flex-1 rounded-lg border border-border bg-background text-center font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus aria-disabled:opacity-60', compact ? 'h-6 text-[9px]' : 'h-10 text-[12px] leading-4')}
         >
           {compact ? (
             t(r.short)
@@ -112,13 +112,17 @@ export default function DelayedSpinnerDemo({ config, variant, size }: DemoProps<
 
   const resultArea = (
     <div aria-busy={loading} data-demo="result" className={cn('flex items-center justify-center rounded-xl border border-dashed border-border bg-background/60', compact ? 'h-[58px]' : 'h-[112px]')}>
+      {/* One live region that is always present, so a change of its text is announced. */}
+      <div role="status" className="sr-only">
+        {spinner ? t('Loading…') : shownResult ? `${t(shownResult.title)}. ${t(shownResult.detail)}` : ''}
+      </div>
       {spinner ? (
-        <div role="status" data-demo="spinner" className={cn('flex items-center gap-2 text-muted-foreground', compact ? 'text-[9px]' : 'text-[13px]')}>
+        <div data-demo="spinner" className={cn('flex items-center gap-2 text-muted-foreground', compact ? 'text-[9px]' : 'text-[13px]')}>
           <LoaderCircleIcon className={cn('animate-spin', compact ? 'size-3.5' : 'size-5')} />
           {t('Loading…')}
         </div>
       ) : shownResult ? (
-        <div role="status" className="flex items-center gap-2.5 px-3" data-demo="content">
+        <div className="flex items-center gap-2.5 px-3" data-demo="content">
           <CircleCheckIcon className={cn('shrink-0 text-success', compact ? 'size-4' : 'size-6')} />
           <div className="min-w-0">
             <div className={cn('truncate font-semibold tracking-tight', compact ? 'text-[10px] leading-3' : 'text-[14px] leading-5')}>{t(shownResult.title)}</div>
@@ -209,13 +213,13 @@ export const script: ScriptFactory<DelayedSpinnerConfig> = (b, { config, variant
     b.pointer('mouse', { at: [0.9, 0.2] }),
     ...b.click('[data-demo="req-fast"]', { moveDuration: 700 }),
     wait(350),
-    b.notice(baseline ? 'The spinner flashes for a fraction of a second: a flicker, not feedback' : 'The response arrives before the delay: no indicator at all', { target: '[data-demo="result"]', placement: 'bottom', hold: 1500 }),
+    b.notice(baseline ? 'The spinner flashes for a fraction of a second: a flicker, not feedback' : config.delay >= REQUESTS[0].ms ? 'The response arrives before the delay: no indicator at all' : 'The delay is over before the response: the indicator appears even here', { target: '[data-demo="result"]', placement: 'bottom', hold: 1500 }),
     wait(1500),
     b.mark('Medium'),
     b.caption('A medium request: 700 ms'),
     ...b.click('[data-demo="req-medium"]', { moveDuration: 500 }),
     wait(medium + 400),
-    b.notice(baseline ? 'The indicator spans the whole wait, however short' : 'Once shown, the indicator stays for the minimum time so it does not blink', { target: '[data-demo="timeline"]', placement: 'top', hold: 2000 }),
+    b.notice(baseline ? 'The indicator spans the whole wait, however short' : config.delay >= REQUESTS[1].ms ? 'Still faster than the delay: no indicator here either' : config.delay + config.minDisplay > REQUESTS[1].ms ? 'Once shown, the indicator stays for the minimum time so it does not blink' : config.minDisplay > 0 ? 'The response takes longer than the minimum time: the indicator leaves with it' : 'Without a minimum time, the indicator leaves the moment the response arrives', { target: '[data-demo="timeline"]', placement: 'top', hold: 2000 }),
     wait(1500),
     b.mark('Slow'),
     b.caption('A slow request: 2.5 s'),

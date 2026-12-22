@@ -15,6 +15,7 @@ import {
   RotateCcwIcon,
   ShieldAlertIcon,
   TerminalIcon,
+  type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -28,7 +29,7 @@ import { usePatternLookup } from '@/registry/localize'
 import { PatternStrip, ProposalCard, PromptCard, PromptDraft } from './cards'
 import { imageUrl } from './images'
 import { Markdown } from './Markdown'
-import { MODELS, PRICES_AS_OF } from './protocol'
+import { estimateNote, modelName, useCustomModels, useModels } from './models'
 import { MAX_ROUNDS } from './runner'
 import type { Activity, AssistantItem, Conversation, Part, Source, StoredImage, TurnError, Usage, UserItem } from './types'
 
@@ -39,7 +40,6 @@ export interface ThreadActions {
   onShowRequests: () => void
 }
 
-const modelName = (id: string) => MODELS.find((model) => model.id === id)?.name ?? id
 
 const hostOf = (url: string) => {
   try {
@@ -125,6 +125,9 @@ function activityLabel(t: Translator, activity: Activity, state: 'running' | 'do
     case 'other':
       if (state === 'running') return runningLabel(t, activity.name)
       return t('A tool call ({name}) was invalid and went back to the model', { name: activity.name })
+    // A conversation from another version of the application can know a tool this one does not.
+    default:
+      return runningLabel(t, '')
   }
 }
 
@@ -135,7 +138,8 @@ function ActivityRow({ part }: { part: Extract<Part, { type: 'activity' }> }) {
   const lookup = usePatternLookup()
   const [open, setOpen] = useState(false)
   const { activity, state } = part
-  const Icon = activity.tool === 'other' ? (ACTIVITY_ICONS[activity.name as keyof typeof ACTIVITY_ICONS] ?? BrainIcon) : ACTIVITY_ICONS[activity.tool]
+  // The name comes from a stored conversation or from a file: one that every object has (`constructor`) finds no icon.
+  const Icon = ownValue<LucideIcon>(ACTIVITY_ICONS, activity.tool === 'other' ? activity.name : activity.tool) ?? BrainIcon
   const sources = activity.tool === 'web_search' && state === 'done' ? activity.sources : []
   const label = activityLabel(t, activity, state, (slug) => lookup(slug)?.name)
   const failed = state === 'failed' || (activity.tool === 'get_pattern' && !activity.name)
@@ -214,6 +218,10 @@ function errorText(t: Translator, error: TurnError): string {
       return t('The API key was not accepted.')
     case 'forbidden':
       return t('The API key has no access to this model or feature.')
+    case 'unknown_model':
+      return t('This model cannot be used: the API does not know it, or not for your key, or it is no longer on the list. Check the list under Settings → AI assistant → Models.')
+    case 'billing':
+      return t('The account behind the API key cannot pay for this request. Check its credits in the Claude Console.')
     case 'rate_limited':
       return t('The rate limit of the API was reached. Try again in a moment.')
     case 'overloaded':
@@ -221,7 +229,7 @@ function errorText(t: Translator, error: TurnError): string {
     case 'bad_request':
       return t('The API rejected the request.')
     case 'too_large':
-      return t('The request is too large. Remove images or start a new conversation.')
+      return t('The conversation has become too large for one request: every image in it is sent again with each question. Start a new conversation.')
     case 'not_local':
       return t('The assistant only answers requests from this computer.')
     case 'network':
@@ -349,6 +357,8 @@ function Ending({ item, last, busy, actions }: { item: AssistantItem; last: bool
 
 function UsageLine({ item }: { item: AssistantItem }) {
   const t = useT()
+  const models = useModels()
+  const custom = useCustomModels()
   // A request that never reached the model has no numbers to show.
   const usage: Usage | null = item.usage?.requests ? item.usage : null
   const text = item.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n')
@@ -357,7 +367,7 @@ function UsageLine({ item }: { item: AssistantItem }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
       {text ? <CopyButton text={text} variant="ghost" size="icon-xs" showLabel={false} tooltip={t('Copy answer')} label={t('Copy answer')} className="-ml-1" /> : null}
-      <span>{modelName(item.model)}</span>
+      <span>{modelName(item.model, models)}</span>
       {usage ? (
         <Tip
           label={
@@ -367,7 +377,7 @@ function UsageLine({ item }: { item: AssistantItem }) {
               <span className="block">{t('Output: {tokens} tokens', { tokens: formatNumber(usage.output) })}</span>
               {usage.searches ? <span className="block">{t.n(usage.searches, '{count} web search', '{count} web searches')}</span> : null}
               <span className="block">{t.n(usage.requests, '{count} request to the API', '{count} requests to the API')}</span>
-              <span className="mt-1 block opacity-80">{cost ? t('Cost estimated from the list prices of {date}. The invoice is authoritative.', { date: PRICES_AS_OF }) : t('No cost estimate: there is no list price on file for the model that answered.')}</span>
+              <span className="mt-1 block opacity-80">{cost ? estimateNote(t, custom) : t('No cost estimate: there is no list price on file for the model that answered.')}</span>
             </span>
           }
         >
@@ -384,10 +394,12 @@ function UsageLine({ item }: { item: AssistantItem }) {
 
 const AssistantMessage = memo(function AssistantMessage({ item, conversationId, last, busy, actions }: { item: AssistantItem; conversationId: string; last: boolean; busy: boolean; actions: ThreadActions }) {
   const t = useT()
+  const models = useModels()
   const streaming = item.state === 'streaming'
   const lastPart = item.parts.at(-1)
-  // Between the steps of an answer nothing arrives for a while: say that the model is at work.
-  const waiting = streaming && (!lastPart || lastPart.type === 'patterns' || lastPart.type === 'proposal' || lastPart.type === 'prompt' || lastPart.type === 'fallback' || (lastPart.type === 'activity' && lastPart.state !== 'running'))
+  // Between the steps of an answer nothing arrives for a while, and what a model thinks may only be told when it is
+  // done thinking: say that the model is at work.
+  const waiting = streaming && (item.silent || !lastPart || lastPart.type === 'patterns' || lastPart.type === 'proposal' || lastPart.type === 'prompt' || lastPart.type === 'fallback' || (lastPart.type === 'activity' && lastPart.state !== 'running'))
   return (
     <div className="flex flex-col gap-3" data-message="assistant" data-state={item.state}>
       <span className="sr-only">{t('Assistant')}:</span>
@@ -420,7 +432,7 @@ const AssistantMessage = memo(function AssistantMessage({ item, conversationId, 
             return (
               <div key={index} className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <RotateCcwIcon className="size-3.5 shrink-0" aria-hidden />
-                {t('{from} declined this request, so {to} answered instead.', { from: modelName(part.from), to: modelName(part.to) })}
+                {t('{from} declined this request, so {to} answered instead.', { from: modelName(part.from, models), to: modelName(part.to, models) })}
               </div>
             )
         }
@@ -431,7 +443,7 @@ const AssistantMessage = memo(function AssistantMessage({ item, conversationId, 
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent-blue opacity-60" />
             <span className="relative inline-flex size-2 rounded-full bg-accent-blue" />
           </span>
-          {item.parts.length ? t('Working…') : t('Thinking…')}
+          {item.silent || !item.parts.length ? t('Thinking…') : t('Working…')}
         </div>
       ) : null}
       {streaming ? null : (

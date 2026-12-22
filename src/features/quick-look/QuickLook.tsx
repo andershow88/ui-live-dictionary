@@ -73,7 +73,8 @@ function QuickLookBody({ pattern, hearKeys }: { pattern: AnyPattern; hearKeys: (
   const select = useUi((s) => s.select)
   const visibleSlugs = useUi((s) => s.visibleSlugs)
   const defaultSpeed = useSettings((s) => s.defaultSpeed)
-  const controller = useController({ mode: 'automatic', speed: defaultSpeed })
+  const loop = useSettings((s) => s.loopDemos)
+  const controller = useController({ mode: 'automatic', speed: defaultSpeed, loop })
   const snapshot = useControllerSnapshot(controller)
   const index = visibleSlugs.indexOf(pattern.slug)
   const previous = index > 0 ? visibleSlugs[index - 1] : undefined

@@ -162,16 +162,26 @@ export function stopTyping(id: string) {
 
 <!-- Announced once when typing starts; empty otherwise. -->
 <span id="typing-status" role="status" class="sr-only"></span>`
-  const react = `import { useEffect, useRef } from 'react'
+  const react = `import { useEffect, useRef, useState } from 'react'
 
 export function TypingIndicator({ names }: { names: string[] }) {
   const dots = useRef<HTMLSpanElement>(null)
   const active = names.length > 0
-  const text =
+  const last = useRef('')
+  const label =
     names.length === 0 ? '' :
     names.length === 1 ? \`\${names[0]} is typing\` :
     names.length >= ${collapseAt} ? 'Several people are typing' :
     \`\${names.slice(0, -1).join(', ')} and \${names.at(-1)} are typing\`
+  if (label) last.current = label
+  const text = label || last.current   // keep the old text while the row fades out
+  const [announced, setAnnounced] = useState('')
+
+  // Announce once: only the change from "nobody" to "somebody" (and back) touches the live region, not each new name.
+  useEffect(() => {
+    setAnnounced(active ? label : '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
 
   useEffect(() => {
     if (!active || matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -190,8 +200,7 @@ export function TypingIndicator({ names }: { names: string[] }) {
         <span ref={dots} className="dots"><i className="dot" /><i className="dot" /><i className="dot" /></span>
         <span className="text">{text}</span>
       </div>
-      {/* Only the transition from "nobody" to "somebody" changes this text. */}
-      <span role="status" className="sr-only">{active ? text : ''}</span>
+      <span role="status" className="sr-only">{announced}</span>
     </>
   )
 }`

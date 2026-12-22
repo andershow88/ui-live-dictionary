@@ -74,7 +74,7 @@ function implementation(_config: MentionAutocompleteConfig): ReturnType<DocsTran
   return {
     react: {
       explanation: 'Die Kernlogik: Erkennen des Auslösers, Abgleich, atomare Bereiche für Erwähnungen und Tastaturbehandlung. Die Liste unter der Zeile des „@“ und die Bereiche als Tokens rendern.',
-      notes: ['Ein Popup mit role="listbox" und aria-activedescendant am Feld verwenden sowie eine höfliche Live-Region für „2 Personen gefunden“.', 'Die IDs der Erwähnungen zusammen mit dem Text an den Server senden; Namen nie aus dem String zurückparsen.'],
+      notes: ['Wenn du den Text vor dem Speichern trimmst, verschiebe die Bereiche um die Zahl der Zeichen, die am Anfang abgeschnitten wurden: Sie sind Positionen im ungetrimmten Text.', 'Ein Popup mit role="listbox" und aria-activedescendant am Feld verwenden sowie eine höfliche Live-Region für „2 Personen gefunden“.', 'Die IDs der Erwähnungen zusammen mit dem Text an den Server senden; Namen nie aus dem String zurückparsen.'],
     },
   }
 }

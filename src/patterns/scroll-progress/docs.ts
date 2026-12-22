@@ -37,7 +37,8 @@ const documentation: PatternDocumentation = {
       'The scroll container needs to be reachable by keyboard when it has no focusable content.',
     ],
     compatibility: [
-      'CSS scroll-driven animations are available in current Chromium-based browsers, and other engines are adding support. Feature-detect and keep the JavaScript fallback until your support targets all have it.',
+      // Looked up on 22 December 2026: MDN, release notes of Firefox 159 (27 October 2026); caniuse, animation-timeline.
+      'CSS scroll-driven animations are available in Chromium-based browsers, in Safari 26 and later and in Firefox 159 and later. Feature-detect and keep the JavaScript fallback until your support targets all have it.',
     ],
   },
   bestPractices: {

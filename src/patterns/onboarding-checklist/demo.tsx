@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -59,6 +59,9 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
   const reduced = useReducedMotionAlternative()
   const timers = useDemoTimers()
   const restoreRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const dismissRef = useRef<HTMLButtonElement>(null)
+  const focusDismiss = useRef(false)
   const focusRestore = useRef(false)
   const [done, setDone] = useState<boolean[]>([true, true, false, false, false])
   const [collapsed, setCollapsed] = useState(false)
@@ -85,7 +88,11 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
     })
   }
 
+  // Announce a change of the count, never the count the demo mounts with.
+  const lastCount = useRef(count)
   useEffect(() => {
+    if (lastCount.current === count) return
+    lastCount.current = count
     setAnnounce(enhanced ? t('{count} of {total} steps done', { count, total }) : '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count, enhanced])
@@ -97,8 +104,19 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
       setCollapsed(false)
       return
     }
-    return timers.after(reduced ? Math.min(300, config.successDelay) : config.successDelay, () => setCollapsed(true))
+    return timers.after(reduced ? Math.min(300, config.successDelay) : config.successDelay, () => {
+      // Focus inside the list would be lost when the list turns inert: hand it to the Dismiss button.
+      if (focusWithin(listRef.current)) focusDismiss.current = true
+      setCollapsed(true)
+    })
   }, [finished, enhanced, mode, reduced, timers, config.successDelay])
+
+  useEffect(() => {
+    if (collapsed && focusDismiss.current) {
+      focusDismiss.current = false
+      dismissRef.current?.focus({ preventScroll: true })
+    }
+  }, [collapsed])
 
   useEffect(() => {
     if (dismissed && focusRestore.current) {
@@ -195,7 +213,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
 
         <div className="grid" style={{ gridTemplateRows: isCollapsed ? '0fr' : '1fr', opacity: isCollapsed ? 0 : 1, transition: gridTransition }} inert={isCollapsed}>
           <div className="min-h-0 overflow-hidden">
-            <ul className={cn('p-0.5', compact ? 'mt-1.5 space-y-0.5' : 'mt-4 space-y-1.5')}>
+            <ul ref={listRef} className={cn('p-0.5', compact ? 'mt-1.5 space-y-0.5' : 'mt-4 space-y-1.5')}>
               {TASKS.map((task, index) => {
                 const isDone = tasks[index]
                 const isNext = index === nextIndex
@@ -241,6 +259,7 @@ export default function OnboardingChecklistDemo({ config, mode, variant, step, s
             <div className={cn('flex items-center justify-between gap-3', compact ? 'pt-2' : 'pt-4')}>
               <p className={cn('text-muted-foreground', compact ? 'text-[10px] leading-tight' : 'text-[13px]')}>{t('Your workspace is ready. Your team can start collaborating.')}</p>
               <button
+                ref={dismissRef}
                 type="button"
                 data-demo="dismiss"
                 onClick={() => {

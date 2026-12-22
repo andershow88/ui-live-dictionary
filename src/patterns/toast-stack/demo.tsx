@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { CircleCheckIcon, CircleXIcon, DownloadIcon, InfoIcon, RefreshCwIcon, SaveIcon, TriangleAlertIcon, WifiOffIcon, XIcon } from 'lucide-react'
 import { capturePointer, releasePointer, screenScale, useDemoFrame, useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
@@ -110,7 +110,10 @@ export default function ToastStackDemo({ config, mode, variant, step, size }: De
   useEffect(() => {
     const leaving = toasts.filter((t) => t.leaving)
     if (leaving.length === 0) return
-    const cancel = timers.after(260, () => setToasts((current) => current.filter((t) => !t.leaving)))
+    const cancel = timers.after(260, () => {
+      for (const t of leaving) remaining.current.delete(t.id)
+      setToasts((current) => current.filter((t) => !t.leaving))
+    })
     return cancel
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toasts.filter((t) => t.leaving).map((t) => t.id).join(',')])
@@ -142,7 +145,7 @@ export default function ToastStackDemo({ config, mode, variant, step, size }: De
   const duration = reduced ? 120 : 360
 
   const onDragStart = (event: ReactPointerEvent, id: number) => {
-    if ((event.target as HTMLElement).closest('button')) return
+    if ((event.pointerType === 'mouse' && event.button !== 0) || (event.target as HTMLElement).closest('button')) return
     capturePointer(event)
     dragStart.current = { x: event.clientX, scale: screenScale(rootRef.current), id }
     setDrag({ id, dx: 0 })
@@ -239,7 +242,11 @@ export default function ToastStackDemo({ config, mode, variant, step, size }: De
               onPointerUp={onDragEnd}
               onPointerCancel={onDragEnd}
             >
-              <ToastBody toast={toast} Icon={Icon} colorClass={type.color} showContent={expanded || position === 0 || !stacked} compact={compact} onClose={() => dismiss(toast.id)} fraction={toast.fraction} reduced={reduced} />
+              <ToastBody toast={toast} Icon={Icon} colorClass={type.color} showContent={expanded || position === 0 || !stacked} compact={compact} onClose={(event) => {
+                dismiss(toast.id)
+                // A person who closed it with the keyboard keeps their place: the toast and its button are about to go.
+                if (event.isTrusted && event.detail === 0) rootRef.current?.querySelector<HTMLElement>('[data-demo^="action-"]')?.focus()
+              }} fraction={toast.fraction} reduced={reduced} />
             </div>
           )
         })}
@@ -263,7 +270,7 @@ function ToastBody({
   colorClass: string
   showContent: boolean
   compact: boolean
-  onClose: () => void
+  onClose: (event: ReactMouseEvent<HTMLButtonElement>) => void
   fraction: number
   reduced: boolean
 }) {
@@ -304,7 +311,7 @@ function ToastBody({
 const STACK = '[data-demo="stack"]'
 const FRONT = '[data-demo="toast"][data-front="true"]'
 
-export const script: ScriptFactory<ToastStackConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<ToastStackConfig> = (b, { config, size, variant }) => {
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.9, 0.2] }),
@@ -349,16 +356,16 @@ export const script: ScriptFactory<ToastStackConfig> = (b, { size, variant }) =>
     ...b.click('[data-demo="action-update"]', { moveDuration: 450 }),
     b.mark('Stack'),
     b.caption('New toasts arrive in front; older ones recede behind'),
-    b.notice('Older toasts peek out behind the newest, smaller and offset', { target: STACK, placement: 'left', hold: 2400 }),
+    b.notice(config.scaleStep > 0 ? 'Older toasts peek out behind the newest, smaller and offset' : 'Older toasts peek out behind the newest, each a little higher', { target: STACK, placement: 'left', hold: 2400 }),
     b.wait(500),
     ...b.click('[data-demo="action-offline"]', { moveDuration: 450 }),
     b.wait(700),
-    b.mark('Expand'),
-    b.caption('Hover expands the stack and pauses every timer'),
+    b.mark(config.expandOnHover ? 'Expand' : 'Hover'),
+    b.caption(config.expandOnHover ? 'Hover expands the stack and pauses every timer' : 'Without the expansion, hovering changes nothing: the countdowns run on'),
     b.moveTo(STACK, { duration: 800 }),
     b.wait(500),
-    b.notice('The countdown bars stop while the stack is hovered, so nothing expires while it is being read', { target: STACK, placement: 'left', hold: 2600 }),
-    b.wait(1900),
+    config.expandOnHover && b.notice('The countdown bars stop while the stack is hovered, so nothing expires while it is being read', { target: STACK, placement: 'left', hold: 2600 }),
+    b.wait(config.expandOnHover ? 1900 : 1200),
     b.mark('Dismiss'),
     b.caption('A swipe or the close button dismisses a toast'),
     ...b.swipe(FRONT, { dx: 190, duration: 450 }),

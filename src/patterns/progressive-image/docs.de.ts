@@ -71,8 +71,8 @@ function implementation(_config: ProgressiveImageConfig): ReturnType<DocsTransla
     'html-css': {
       explanation: 'Ein reservierter Bereich, ein unscharfer Platzhalter und das echte Bild, das beim Laden einblendet. width- und height-Attribute plus aspect-ratio halten das Layout stabil.',
       notes: [
-        'Data-URI des Vorschaubilds und dominante Farbe beim Upload oder Build erzeugen, nicht im Browser.',
-        'Ist das Bild im Cache, kann es bereits fertig sein, bevor onload angehängt wird: beim Mounten zusätzlich img.complete prüfen.',
+        'REPLACE_WITH_THUMBNAIL_BASE64 durch ein etwa 20 px breites JPEG ersetzen (Base64-kodiert); es und die dominante Farbe beim Upload oder Build erzeugen, nicht im Browser.',
+        'Das Skript prüft img.complete, weil ein Bild aus dem Cache bereits fertig sein kann, bevor der Listener angehängt wird.',
       ],
     },
     react: {

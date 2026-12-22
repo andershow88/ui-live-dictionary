@@ -85,7 +85,7 @@ const documentation: PatternDocumentation = {
 
 function implementation(config: ModalDialogConfig): ImplementationExample[] {
   const { duration, scrim, closeOnScrim, blur, initialFocus } = config
-  const focusLine = initialFocus === 'safe' ? 'dialog.querySelector<HTMLElement>("[data-cancel]")?.focus()' : 'dialog.querySelector<HTMLElement>("input")?.focus()'
+  const focusLine = initialFocus === 'safe' ? "dialog.querySelector<HTMLElement>('[data-cancel]')?.focus()   // mark your Cancel button with data-cancel" : "dialog.querySelector<HTMLElement>('input')?.focus()"
   return [
     {
       id: 'native',
@@ -147,16 +147,18 @@ export function ModalDialog({ open, onClose, title, description, children }: {
     opener.current = document.activeElement as HTMLElement | null
     const dialog = dialogRef.current!
     ${focusLine}
-    return () => opener.current?.focus()   // runs after the page stops being inert
+    return () => opener.current?.focus()   // runs after the commit that removed inert from the page
   }, [open])
 
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
     if (event.key !== 'Tab') return
     const items = Array.from(dialogRef.current!.querySelectorAll<HTMLElement>(FOCUSABLE))
+    if (!items.length) { event.preventDefault(); return }
     const first = items[0], last = items[items.length - 1]
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || active === dialogRef.current)) { event.preventDefault(); last.focus() }
+    else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus() }
   }
 
   return (

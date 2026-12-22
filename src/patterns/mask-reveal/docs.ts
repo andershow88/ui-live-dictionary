@@ -116,7 +116,16 @@ function implementation(config: MaskRevealConfig): ImplementationExample[] {
     ]
   }
   const shapes = hiddenAndShown(config)!
-  const end = edge === 'soft' ? 'mask-image: linear-gradient(#000, #000);' : `clip-path: ${type === 'circular' ? 'circle(75% at 50% 50%)' : type === 'diagonal' ? 'polygon(0 0, 200% 0, 0 200%)' : 'inset(0)'};`
+  const reverse = direction === 'reverse'
+  // The end of the hard-edge reveal: the same shape as the demo, for the direction that is chosen.
+  const hardEnd = type === 'circular' ? (reverse ? 'circle(142% at 0% 0%)' : 'circle(72% at 50% 50%)') : type === 'diagonal' ? (reverse ? 'polygon(100% 100%, -100% 100%, 100% -100%)' : 'polygon(0% 0%, 200% 0%, 0% 200%)') : 'inset(0)'
+  const end = `clip-path: ${hardEnd};`
+  // The soft edge: the gradient of the chosen shape, its band moved by the registered --reveal.
+  const band = '#000 calc(var(--reveal) - var(--feather)), transparent var(--reveal)'
+  const gradient =
+    type === 'circular'
+      ? `radial-gradient(circle farthest-corner at ${reverse ? '0% 0%' : '50% 50%'}, ${band})`
+      : `linear-gradient(${type === 'vertical' ? (reverse ? 'to top' : 'to bottom') : type === 'diagonal' ? (reverse ? '315deg' : '135deg') : reverse ? 'to left' : 'to right'}, ${band})`
   return [
     {
       id: 'css',
@@ -144,8 +153,8 @@ function implementation(config: MaskRevealConfig): ImplementationExample[] {
 .reveal {
   --reveal: 0%;
   --feather: 18%;
-  mask-image: linear-gradient(${direction === 'reverse' ? 'to left' : 'to right'}, #000 calc(var(--reveal) - var(--feather)), transparent var(--reveal));
-  -webkit-mask-image: inherit;
+  mask-image: ${gradient};
+  -webkit-mask-image: ${gradient};
   transition: --reveal ${duration}ms ${easing};
 }
 .reveal.is-visible { --reveal: 118%; }
@@ -167,7 +176,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   element.animate(
     [
       { ${js(revealStyle(type, direction, edge, 0.0001))} },
-      { clipPath: ${JSON.stringify(type === 'circular' ? (direction === 'reverse' ? 'circle(142% at 0% 0%)' : 'circle(72% at 50% 50%)') : type === 'diagonal' ? (direction === 'reverse' ? 'polygon(100% 100%, -100% 100%, 100% -100%)' : 'polygon(0% 0%, 200% 0%, 0% 200%)') : 'inset(0)')} },
+      { clipPath: ${JSON.stringify(hardEnd)} },
     ],
     { duration: ${duration}, easing: '${easing}', fill: 'both' },
   )

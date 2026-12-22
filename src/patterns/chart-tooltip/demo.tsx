@@ -68,7 +68,9 @@ export default function ChartTooltipDemo({ config, variant, size }: DemoProps<Ch
   const interactive = variant === 'enhanced'
   const reduced = useReducedMotionAlternative()
   const g = compact ? CARD : STAGE
-  const [table, setTable] = useState(false)
+  const [tableOn, setTable] = useState(false)
+  // The table can only be left through its toggle: when the toggle is switched off, the chart returns.
+  const table = tableOn && config.showTableToggle
   // The card preview rests with one point pinned so it shows what the interaction produces.
   const [active, setActive] = useState<number | null>(compact ? 8 : null)
   const [source, setSource] = useState<'pointer' | 'keyboard'>(compact ? 'keyboard' : 'pointer')

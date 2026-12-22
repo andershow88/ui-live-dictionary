@@ -12,9 +12,10 @@ import { desktopApp } from '@/lib/desktop-app'
 import { AssistantError, removeKey, saveKey, testConnection } from './api'
 import { ProjectFolderRow, SharedKeyFileRow, useDesktopSettings } from './DesktopSettings'
 import { EffortGauge } from './EffortGauge'
-import { modelNote } from './models'
+import { ModelsRow } from './ModelSettings'
+import { modelNote, useChosenModel, useCustomModels, useModels } from './models'
 import { useAssistantPreferences } from './preferences'
-import { LIMITS, MODELS, type AssistantStatus, type ModelId } from './protocol'
+import { LIMITS, type AssistantStatus } from './protocol'
 import { useAssistantServer } from './server'
 import type { AnswerLanguage } from './types'
 import { notRunningText, restartText, serverErrorText } from './wording'
@@ -48,6 +49,9 @@ export function AiSettings() {
   const refresh = useAssistantServer((state) => state.refresh)
   const setStatus = useAssistantServer((state) => state.set)
   const preferences = useAssistantPreferences()
+  const models = useModels()
+  const custom = useCustomModels()
+  const model = useChosenModel(preferences.model)
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState<'save' | 'remove' | 'test' | null>(null)
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
@@ -175,15 +179,10 @@ export function AiSettings() {
 
         {desktopApp ? <SharedKeyFileRow app={desktopApp} settings={desktop} onChange={setDesktop} onKeyChange={() => void refresh()} /> : null}
 
-        <Row label={t('Model')} description={modelNote(t, preferences.model)}>
-          <Select
-            value={preferences.model}
-            onValueChange={(value) => preferences.set({ model: value as ModelId })}
-            aria-label={t('Model')}
-            triggerClassName="w-[200px]"
-            options={MODELS.map((model) => ({ value: model.id, label: model.name }))}
-          />
+        <Row label={t('Model')} description={<span className="[overflow-wrap:anywhere]">{modelNote(t, model, custom)}</span>}>
+          <Select value={model.id} onValueChange={(value) => preferences.set({ model: value })} aria-label={t('Model')} triggerClassName="w-[200px]" options={models.map((entry) => ({ value: entry.id, label: entry.name }))} />
         </Row>
+        <ModelsRow />
 
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4">
           <div className="min-w-0 flex-1 basis-[220px]">

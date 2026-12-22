@@ -159,7 +159,10 @@ export default function RangeSliderDemo({ config, variant, size }: DemoProps<Ran
   /* ——— Number inputs ——— */
   const commit = (thumb: Thumb, text: string) => {
     setEditing(null)
-    const parsed = Number.parseInt(text.replace(/[^0-9]/g, ''), 10)
+    // Only a whole number is a price: "12.5" or "-50" is not read as 125 or 50, the field goes back to the value it had.
+    const trimmed = text.trim()
+    if (!/^\$?(\d+|\d{1,3}(,\d{3})+)$/.test(trimmed)) return
+    const parsed = Number.parseInt(trimmed.replace(/[^0-9]/g, ''), 10)
     if (Number.isNaN(parsed)) return
     setThumb(thumb, parsed)
     setAnnounce(summary(current.current.low, current.current.high))
@@ -373,17 +376,23 @@ const along = (fraction: number) => ({ selector: TRACK, anchor: [fraction, 0.5] 
 const THUMB_MIN = '[data-demo="thumb-min"]'
 const THUMB_MAX = '[data-demo="thumb-max"]'
 
-export const script: ScriptFactory<RangeSliderConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<RangeSliderConfig> = (b, { config, size, variant }) => {
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('Two fields, and no picture of what there is to find'),
       b.pointer('mouse', { at: [0.8, 0.8] }),
       ...b.click('[data-demo="input-min"]', { moveDuration: 650 }),
       b.clear('[data-demo="input-min"]'),
       b.type('[data-demo="input-min"]', '180', { perChar: 160 }),
       ...b.click('[data-demo="input-max"]', { moveDuration: 600 }),
       b.clear('[data-demo="input-max"]'),
+      stage && b.caption('Every number has to be typed in full'),
       b.type('[data-demo="input-max"]', '275', { perChar: 160 }),
-      b.wait(1200),
+      stage && b.notice('A maximum below the minimum would be accepted as well', { target: '[data-demo="input-max"]', placement: 'bottom', hold: 1900 }),
+      b.wait(stage ? 1900 : 1200),
+      b.caption(null),
       b.hidePointer(),
     ]
   }
@@ -413,7 +422,9 @@ export const script: ScriptFactory<RangeSliderConfig> = (b, { size, variant }) =
     ...b.press(),
     b.wait(150),
     b.drag(along(0.34), { duration: 900 }),
-    b.notice('The bars inside the range are tinted and the count updates live', { target: '[data-demo="histogram"]', placement: 'top', hold: 1800 }),
+    config.histogram
+      ? b.notice('The bars inside the range are tinted and the count updates live', { target: '[data-demo="histogram"]', placement: 'top', hold: 1800 })
+      : b.notice('The count updates live', { target: '[data-demo="count"]', placement: 'bottom', hold: 1800 }),
     b.wait(300),
     b.release({ click: false }),
     b.wait(350),

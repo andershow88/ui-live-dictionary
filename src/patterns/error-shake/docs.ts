@@ -109,7 +109,7 @@ export function PasswordField({ verify }: { verify: (value: string) => Promise<b
       <label htmlFor={id}>Password</label>
       <div ref={wrapper}>
         <input ref={input} id={id} type="password" aria-invalid={error} aria-describedby={error ? \`\${id}-error\` : undefined} onChange={() => setError(false)} />
-        {error && <ErrorIcon aria-hidden />}
+        {error && <span aria-hidden="true">⚠</span>}
       </div>
       <p id={\`\${id}-error\`} role="alert">{error ? 'Incorrect password. Check Caps Lock or reset your password.' : null}</p>
       <button type="button" onClick={submit}>Sign in</button>

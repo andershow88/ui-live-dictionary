@@ -371,7 +371,7 @@ export const script: ScriptFactory<DohertyConfig> = (b, { config, variant, size 
   sweep.forEach((ms, i) => {
     items.push(b.mark(`${label(ms)}`), setRt(ms), b.wait(200), ...b.click(ACTION, { moveDuration: i === 0 ? 800 : 450 }))
     if (ms === 400) items.push(b.notice('The ≈400 ms marker is a historical reference point, not a hard boundary', { target: '[data-demo="timeline"]', placement: 'top', hold: 2600 }))
-    if (ms === 1500) items.push(b.notice(variant === 'baseline' ? 'Same delay, but nothing on screen shows that the action was received' : 'Same delay, but the feedback shows that the interface has understood the action', { target: '[data-demo="list"]', placement: 'bottom', hold: 2400 }))
+    if (ms === 1500) items.push(b.notice(variant === 'baseline' || config.feedback === 'none' ? 'Same delay, but nothing on screen shows that the action was received' : 'Same delay, but the feedback shows that the interface has understood the action', { target: '[data-demo="list"]', placement: 'bottom', hold: 2400 }))
     items.push(b.wait(ms + 450))
   })
   const alt = config.feedback === 'none' ? 'skeleton' : 'none'

@@ -2,6 +2,11 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'The field takes whatever is typed': 'Das Feld nimmt an, was getippt wird',
+  'Only now does it say that this day does not exist': 'Erst jetzt erfährst du, dass es diesen Tag nicht gibt',
+  'The next attempt': 'Der nächste Versuch',
+  'A second round: the field did not show that this day is a Sunday': 'Eine zweite Runde: Das Feld zeigte nicht, dass dieser Tag ein Sonntag ist',
   // Month and weekday names; the two-letter weekdays are the German calendar abbreviations.
   January: 'Januar',
   February: 'Februar',

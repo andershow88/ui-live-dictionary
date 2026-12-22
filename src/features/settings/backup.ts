@@ -23,7 +23,8 @@ export const BACKUP_VERSION = 2
 export type ExportKind = 'favorites' | 'collections' | 'notes' | 'backup'
 
 /**
- * The one limit of a file: 100 MiB, because the whole file is read into memory in one piece.
+ * The one limit of a file: 300 MiB, because the whole file is read into memory in one piece. It is well above what one
+ * conversation can grow to (`LIMITS.bodyBytes`), so a single one always fits.
  *
  * Nothing else is counted. The application keeps as many conversations as somebody has, and a conversation keeps
  * every message and every picture it was given, also those of a request the endpoints refused as too long or too
@@ -31,7 +32,7 @@ export type ExportKind = 'favorites' | 'collections' | 'notes' | 'backup'
  * one it reads. The exception is a file larger than this limit, and the export says so when it writes one
  * (`importRefusal`).
  */
-export const BACKUP_LIMITS = { fileBytes: 100 * 1024 * 1024 } as const
+export const BACKUP_LIMITS = { fileBytes: 300 * 1024 * 1024 } as const
 
 const tooLarge = () => translate('The file is larger than {size} MB.', { size: BACKUP_LIMITS.fileBytes / 1024 / 1024 })
 
@@ -46,12 +47,12 @@ export interface BackupSources {
 
 /** The object that is written to the file. Only these fields are read from the stores: nothing else can leak into it. */
 export function buildBackup({ library, settings, preferences, conversations }: BackupSources, exportedAt = new Date().toISOString()) {
-  const { favorites, collections, notes, statuses, learning, presets, savedFilters } = library
+  const { favorites, collections, notes, statuses, learning, presets, savedFilters, noticeOverrides } = library
   return {
     kind: `${KIND_PREFIX}backup`,
     version: BACKUP_VERSION,
     exportedAt,
-    data: { favorites, collections, notes, statuses, learning, presets, savedFilters },
+    data: { favorites, collections, notes, statuses, learning, presets, savedFilters, noticeOverrides },
     settings: sanitizeSettings(settings),
     assistant: { preferences: sanitizePreferences(preferences), conversations },
   }
@@ -110,6 +111,8 @@ export interface ImportResult {
   kept: number
   /** false: the device could not store the conversations. They are there for this session only. */
   stored: boolean
+  /** Notes that were left out: with the one that is there already the text would be longer than a note can be. */
+  notesTooLong: number
 }
 
 const knownSlug = (slug: string) => !!getPattern(slug)
@@ -199,9 +202,12 @@ function checkActivity(value: unknown, path: string) {
       parseSources(a.sources, `${path}.sources`)
       flag(a.failed, `${path}.failed`)
       break
-    default:
+    case 'other':
       text(a.name, `${path}.name`)
       optionalText(a.preview, `${path}.preview`)
+      break
+    default:
+      fail(`${path}.tool`)
   }
 }
 
@@ -419,6 +425,7 @@ export function prepareImport(raw: unknown, expected: ExportKind): PendingImport
     data.statuses = Object.fromEntries(Object.entries(clean.statuses).filter(([slug]) => knownSlug(slug)))
     data.learning = Object.fromEntries(Object.entries(clean.learning).filter(([slug]) => knownSlug(slug)))
     data.savedFilters = clean.savedFilters
+    data.noticeOverrides = Object.fromEntries(Object.entries(clean.noticeOverrides).filter(([slug]) => knownSlug(slug)))
     summary.push({ what: 'preset', count: Object.values(data.presets).reduce((n, entries) => n + entries.length, 0) })
     // The parts of version 2 are optional; a part that is there must be what it should be.
     if (raw.settings !== undefined) {
@@ -469,8 +476,8 @@ export function importRefusal(backup: unknown, bytes: number): { message: string
  * that is there already is kept).
  */
 export async function applyImport(pending: PendingImport): Promise<ImportResult> {
-  const result: ImportResult = pending.conversations.length ? await useAssistant.getState().importConversations(pending.conversations) : { added: 0, kept: 0, stored: true }
-  useLibrary.getState().mergeImport(pending.data)
+  const conversations = pending.conversations.length ? await useAssistant.getState().importConversations(pending.conversations) : { added: 0, kept: 0, stored: true }
+  const result: ImportResult = { ...conversations, notesTooLong: useLibrary.getState().mergeImport(pending.data) }
   if (pending.preferences) useAssistantPreferences.getState().set(pending.preferences)
   if (pending.settings) {
     const { language, ...rest } = pending.settings

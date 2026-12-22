@@ -91,7 +91,7 @@ function implementation(config: FileDropzoneConfig): ImplementationExample[] {
 const MAX_SIZE_MB = ${maxSizeMb}
 const ACCEPT = ['application/pdf', 'image/png', 'image/jpeg']
 
-type Upload = { id: number; name: string; status: 'uploading' | 'done' | 'error' | 'rejected'; progress: number; reason?: string }
+type Upload = { id: number; name: string; status: 'uploading' | 'done' | 'error' | 'canceled' | 'rejected'; progress: number; reason?: string }
 
 function validate(file: File): string | null {
   if (!ACCEPT.includes(file.type)) return 'This file type isn’t supported'
@@ -106,19 +106,24 @@ export function FileDropzone({ onUpload }: { onUpload: (file: File, onProgress: 
   const depth = useRef(0)            // dragenter/dragleave also fire for children
   const nextId = useRef(1)
   const controllers = useRef(new Map<number, AbortController>())
+  const files = useRef(new Map<number, File>())   // kept so that Retry can send the same file again
 
-  async function start(file: File) {
-    const id = nextId.current++
+  async function start(file: File, retryId?: number) {
+    const id = retryId ?? nextId.current++
     const reason = validate(file)
     if (reason) return setUploads((u) => [...u, { id, name: file.name, status: 'rejected', progress: 0, reason }])
     const controller = new AbortController()
     controllers.current.set(id, controller)
-    setUploads((u) => [...u, { id, name: file.name, status: 'uploading', progress: 0 }])
+    files.current.set(id, file)
+    setUploads((u) => (retryId === undefined ? [...u, { id, name: file.name, status: 'uploading', progress: 0 }] : u.map((x) => (x.id === id ? { ...x, status: 'uploading', progress: 0 } : x))))
     try {
       await onUpload(file, (progress) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, progress } : x))), controller.signal)
       setUploads((u) => u.map((x) => (x.id === id ? { ...x, status: 'done', progress: 100 } : x)))
     } catch {
-      if (!controller.signal.aborted) setUploads((u) => u.map((x) => (x.id === id ? { ...x, status: 'error' } : x)))
+      const status = controller.signal.aborted ? 'canceled' : 'error'
+      setUploads((u) => u.map((x) => (x.id === id ? { ...x, status } : x)))
+    } finally {
+      controllers.current.delete(id)
     }
   }
 
@@ -162,7 +167,8 @@ export function FileDropzone({ onUpload }: { onUpload: (file: File, onProgress: 
                 <button type="button" onClick={() => controllers.current.get(u.id)?.abort()}>Cancel</button>
               </>
             )}
-            {u.status === 'error' && <button type="button" onClick={() => { /* start the upload again */ }}>Retry</button>}
+            {u.status === 'error' && <button type="button" onClick={() => { const file = files.current.get(u.id); if (file) void start(file, u.id) }}>Retry</button>}
+            {u.status === 'canceled' && <span>Canceled</span>}
             {u.status === 'rejected' && <span>{u.reason}</span>}
           </li>
         ))}

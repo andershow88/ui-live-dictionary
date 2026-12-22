@@ -2,6 +2,10 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'Two date fields that know nothing of each other': 'Zwei Datumsfelder, die nichts voneinander wissen',
+  'How long the period is has to be worked out': 'Wie lang der Zeitraum ist, musst du selbst ausrechnen',
+  'An end before the start would be accepted as well': 'Auch ein Ende vor dem Beginn würde angenommen',
   // Month and weekday names. The short month names follow the German abbreviations (as Intl de-DE writes them).
   January: 'Januar',
   February: 'Februar',
@@ -86,6 +90,7 @@ export default {
   'Open the picker from the field': 'Öffne die Datumsauswahl über das Feld',
   Pick: 'Auswählen',
   'The first click sets the start date': 'Der erste Klick setzt das Startdatum',
+  'The second click sets the end': 'Der zweite Klick setzt das Ende',
   'Hovering previews the range; the second click sets the end': 'Hovern zeigt den Zeitraum als Vorschau; der zweite Klick setzt das Ende',
   'The range is previewed while the pointer moves': 'Der Zeitraum erscheint als Vorschau, während sich der Zeiger bewegt',
   'The selection has an accessible name: “Selected range: 4 – 11 January 2027”': 'Die Auswahl hat einen zugänglichen Namen: „Ausgewählter Zeitraum: 4. – 11. Januar 2027“',

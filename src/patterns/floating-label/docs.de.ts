@@ -128,7 +128,7 @@ Verhalten: Die Beschriftung ist absolut über dem Eingabefeld positioniert, vert
 
 Barrierefreiheit und Details:
 - Sichtbarer Fokus am Feld selbst (ein 2 px Rahmen oder eine Linie unten in Akzentfarbe) und die Beschriftung in einer Akzentfarbe mit mindestens 4,5:1 Kontrast, solange das Feld fokussiert ist.
-- Die schwebende Beschriftung behält mindestens 4,5:1 Textkontrast; lange Beschriftungen enden mit einer Ellipse, statt sich zu überlagern.
+- Die schwebende Beschriftung behält mindestens 4,5:1 Textkontrast; lange Beschriftungen enden mit Auslassungspunkten (…), statt sich zu überlagern.
 - Hinweise und Fehler sind Text unter dem Feld, verbunden mit aria-describedby; setze bei Fehlern aria-invalid.
 - Kennzeichne optionale Felder im Text der Beschriftung, zum Beispiel „Firma (optional)“.
 - Verwende für jedes Feld den passenden type und das passende autocomplete-Token (email, name, organization …).

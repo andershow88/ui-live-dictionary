@@ -296,7 +296,7 @@ export default function TreeViewDemo({ config, variant, size }: DemoProps<TreeVi
         {...(enhanced ? {} : { tabIndex: 0, role: 'region', 'aria-labelledby': labelId })}
         className={cn(
           'min-h-0 flex-1 overflow-y-auto py-1',
-          !enhanced && 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
+          !enhanced && 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus',
         )}
       >
         {enhanced ? (
@@ -424,7 +424,7 @@ export const script: ScriptFactory<TreeViewConfig> = (b, { variant, size, config
     b.caption('Click a folder to expand it'),
     b.pointer('mouse', { at: [0.55, 0.7] }),
     ...b.click(ROW('hooks'), { moveDuration: 900 }),
-    b.notice('The chevron rotates while the group grows to its natural height', { target: ROW('hooks'), placement: 'right', hold: 2400 }),
+    b.notice(config.duration > 0 ? 'The chevron rotates while the group grows to its natural height' : 'The group has its natural height at once', { target: ROW('hooks'), placement: 'right', hold: 2400 }),
     b.wait(settle),
     ...b.click(ROW('button'), { moveDuration: 700 }),
     b.wait(500),

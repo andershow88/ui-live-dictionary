@@ -7,9 +7,12 @@ export default {
   Save: 'Speichern',
   'Copy link': 'Link kopieren',
   Bookmark: 'Merken',
+  '{action}: done': '{action}: erledigt',
 
   // Script
   'Saving the document': 'Das Dokument wird gespeichert',
+  'Nothing happens on the screen': 'Auf dem Bildschirm passiert nichts',
+  'Was it saved? The icon looks as it did before': 'Wurde gespeichert? Das Icon sieht aus wie vorher',
   'A ring expands from the button edge and fades out': 'Ein Ring breitet sich vom Rand des Buttons aus und verblasst',
   'The icon changes to a check — confirmation without any text': 'Das Icon wird zum Häkchen – eine Bestätigung ganz ohne Text',
   Copy: 'Kopieren',

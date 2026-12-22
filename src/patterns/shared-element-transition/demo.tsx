@@ -453,7 +453,8 @@ export default function SharedElementDemo({ config, mode, variant, step, size }:
   )
 }
 
-export const script: ScriptFactory<SharedElementConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<SharedElementConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const d = config.duration
   const item = (index: number) => ({ selector: ITEM, index })
   if (size === 'card') {
@@ -472,16 +473,16 @@ export const script: ScriptFactory<SharedElementConfig> = (b, { config, size }) 
     ...b.click(item(1), { moveDuration: 900 }),
     b.wait(d * 0.45),
     b.mark('Expand'),
-    b.caption('The same image and title travel into the detail view'),
-    b.notice('The image is the same element in both views — it moves and scales from the card instead of fading in', { target: '[data-dst="media"]', placement: 'bottom', hold: 1700 }),
+    b.caption(plain ? 'The whole detail view fades in' : config.example === 'thumbnail' ? 'The same image travels into the detail view' : 'The same image and title travel into the detail view'),
+    b.notice(plain ? 'Nothing connects this image with the card that was clicked' : 'The image is the same element in both views — it moves and scales from the card instead of fading in', { target: '[data-dst="media"]', placement: 'bottom', hold: 1700 }),
     b.wait(d * 0.7 + 1500),
-    b.notice('The rest of the content waits until the shared elements have arrived', { target: '[data-dst="title"]', placement: 'right', hold: 2400 }),
+    b.notice(plain ? 'Image, title and text arrive together' : 'The rest of the content waits until the shared elements have arrived', { target: config.example === 'thumbnail' ? '[data-dst="media"]' : '[data-dst="title"]', placement: config.example === 'thumbnail' ? 'bottom' : 'right', hold: 2400 }),
     b.wait(2000),
     b.mark('Collapse'),
-    b.caption('Closing runs the transition in reverse'),
+    b.caption(plain ? 'Closing fades the view out again' : 'Closing runs the transition in reverse'),
     ...b.click(CLOSE, { moveDuration: 800 }),
     b.wait(d * 0.5),
-    b.notice('The element returns to exactly where it came from', { target: `[data-card="${TARGET_ID}"]`, placement: 'bottom', hold: 2200 }),
+    b.notice(plain ? 'Which card was it? The grid does not say' : 'The element returns to exactly where it came from', { target: `[data-card="${TARGET_ID}"]`, placement: 'bottom', hold: 2200 }),
     b.wait(d * 0.6 + 600),
     b.mark('Another item'),
     b.caption('Any item can be opened the same way'),

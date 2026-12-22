@@ -1,0 +1,5 @@
+# Text files have the same line ends on every system: the pre-commit hook is a shell script, and tests read files as they
+# are committed. Without this a clone on Windows would turn them into CRLF.
+* text=auto eol=lf
+*.icns binary
+*.png binary

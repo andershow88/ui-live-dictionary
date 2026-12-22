@@ -14,7 +14,7 @@ export default definePatternTranslation({
     'Seitenpanel mit Hintergrund-Abdunkelung',
     'Drawer schließt mit Esc oder Klick auf den Hintergrund',
   ],
-  performanceNote: 'Das Panel wird per transform bewegt, und der Scrim blendet per opacity ein, sodass beides kein Layout auslöst. Die Seite darunter wird nicht neu umbrochen.',
+  performanceNote: 'Das Panel wird per transform bewegt, und der Scrim blendet per opacity ein, sodass beides kein Layout auslöst. Die Seite darunter wird nicht neu angeordnet.',
   interactionLabel: 'Zustandswechsel',
   trigger: 'Aktivieren eines Buttons in der Symbolleiste wie „Filter“ oder Auswählen einer Zeile, um ihre Details zu sehen',
   techniques: ['Gleiten per transform', 'Scrim', 'Fokusverwaltung', 'Inerter Hintergrund', 'Unabhängiger Scrollbereich'],

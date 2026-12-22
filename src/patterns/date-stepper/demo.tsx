@@ -991,15 +991,21 @@ export const script: ScriptFactory<DateStepperConfig> = (b, { config, size, vari
   const unit = unitOf(config)
   const days = stepDays(unit)
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     // The same journey as the stepper (back, back, forward, today), each change through the calendar.
     const pick = (day: number) => [...b.click(FIELD, { moveDuration: 600 }), b.wait(300), ...b.click(cell(day), { moveDuration: 550 }), b.wait(450)]
     return [
+      stage && b.caption('Every single step goes through the calendar'),
       b.pointer('mouse', { at: [0.62, 0.82] }),
       ...pick(DEMO_TODAY - days),
+      stage && b.caption('Open it, find the day, click: each time again'),
       ...pick(DEMO_TODAY - 2 * days),
       ...pick(DEMO_TODAY - days),
+      stage && b.caption('There is no short way back to today either'),
       ...pick(DEMO_TODAY),
       b.wait(500),
+      b.caption(null),
       b.hidePointer(),
     ]
   }

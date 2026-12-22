@@ -152,6 +152,7 @@ export function ResizableFrame({ children }: { children: React.ReactNode }) {
         aria-valuenow={width}
         style={{ position: 'absolute', right: -12, top: 0, bottom: 0, width: 24, cursor: 'ew-resize', touchAction: 'none' }}
         onPointerDown={(e) => {
+          if (e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
           start.current = { x: e.clientX, width }
         }}

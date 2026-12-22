@@ -54,7 +54,7 @@ const documentation: DocsTranslation<SideDrawerConfig>['documentation'] = {
     whenNotToUse: [
       'Primäre Inhalte, die Nutzer ständig brauchen (eine dauerhafte Seitenleiste verwenden)',
       'Eine einzelne kleine Auswahl (ein Popover oder Menü verwenden)',
-      'Wichtige Entscheidungen, die den Nutzer unterbrechen müssen (einen modalen Dialog verwenden)',
+      'Kritische Entscheidungen, die den Nutzer unterbrechen müssen (einen modalen Dialog verwenden)',
     ],
     recommendedBehavior: [
       'Das Panel an dem Rand verankern, den Nutzer erwarten: am Endrand für Details und Filter, am Startrand für Navigation',
@@ -100,7 +100,7 @@ function implementation(_config: SideDrawerConfig): ReturnType<DocsTranslation<S
 function prompt(config: SideDrawerConfig): string {
   return `Implementiere einen barrierefreien modalen Side Drawer für eine Listenseite („Bestellungen“ mit einem Button „Filter“).
 
-Verhalten: Das Aktivieren des Buttons „Filter“ lässt ein ${config.width} px breites Panel (höchstens 88 % des Containers) über ${config.duration} ms vom ${config.side === 'right' ? 'rechten' : 'linken'} Rand hereingleiten, per transform: translateX mit cubic-bezier(0.22, 1, 0.36, 1), während ein schwarzer Scrim auf ${config.scrim} % Deckkraft einblendet. Die Liste dahinter bewegt sich nicht und wird nicht neu umbrochen. Das Panel hat eine feste Kopfzeile (Titel „Filter“ und ein Icon-Button zum Schließen), einen scrollbaren Inhaltsbereich (overflow-y: auto, overscroll-behavior: contain) mit gruppierten Checkboxen und Radiobuttons (Status, Zahlungsart, Zeitraum, Region) und eine feste Fußzeile mit „Zurücksetzen“ und einem Haupt-Button, der die Anzahl der Treffer als Vorschau zeigt und die Filter anwendet.
+Verhalten: Das Aktivieren des Buttons „Filter“ lässt ein ${config.width} px breites Panel (höchstens 88 % des Containers) über ${config.duration} ms vom ${config.side === 'right' ? 'rechten' : 'linken'} Rand hereingleiten, per transform: translateX mit cubic-bezier(0.22, 1, 0.36, 1), während ein schwarzer Scrim auf ${config.scrim} % Deckkraft einblendet. Die Liste dahinter bewegt sich nicht und wird nicht neu angeordnet. Das Panel hat eine feste Kopfzeile (Titel „Filter“ und ein Icon-Button zum Schließen), einen scrollbaren Inhaltsbereich (overflow-y: auto, overscroll-behavior: contain) mit gruppierten Checkboxen und Radiobuttons (Status, Zahlungsart, Zeitraum, Region) und eine feste Fußzeile mit „Leeren“ (zum Zurücksetzen der Filter) und einem Haupt-Button, der die Anzahl der Treffer als Vorschau zeigt und die Filter anwendet.
 
 Fokus und Schließen: Der Fokus wandert beim Öffnen in das Panel; Tab und Umschalt+Tab laufen darin um; die Seite dahinter ist inert; Esc, der Schließen-Button und ein Klick auf den Scrim schließen das Panel und geben den Fokus an den Button „Filter“ zurück. Das Anwenden der Filter schließt das Panel und sagt die Anzahl der Treffer in einer höflichen Live-Region an.
 

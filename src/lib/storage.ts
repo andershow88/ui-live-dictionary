@@ -52,6 +52,32 @@ function backupCorrupt(name: string, raw: string) {
   }
 }
 
+/** Removes the copies of unreadable data that were put aside: they hold what the person had stored. */
+export function removeCorruptCopies() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(STORAGE_PREFIX) && /:backup-\d+$/.test(key)) localStorage.removeItem(key)
+  } catch {
+    /* no storage, no copies */
+  }
+}
+
+/**
+ * Keeps a stored state in step with the other windows of the application. Every window writes its state whole, so one
+ * that has not heard of a change would undo it with the next change of its own. `prepare` runs before the new state is
+ * taken over, with the text that was stored.
+ */
+export function followOtherWindows(store: { persist: { getOptions: () => { name?: string }; rehydrate: () => void | Promise<void> } }, prepare?: (stored: string) => Promise<unknown>) {
+  if (typeof window === 'undefined') return
+  window.addEventListener('storage', (event) => {
+    const stored = event.newValue
+    if (stored === null || event.key !== store.persist.getOptions().name) return
+    void Promise.resolve(prepare?.(stored)).then(
+      () => store.persist.rehydrate(),
+      () => undefined,
+    )
+  })
+}
+
 /* ——— small validation helpers ——— */
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>

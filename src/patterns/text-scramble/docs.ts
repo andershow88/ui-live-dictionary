@@ -95,11 +95,24 @@ function hash(a: number, b: number, c: number) {
 }
 
 function ranksFor(text: string) {
-  const indices = [...text].map((_, i) => i).filter((i) => text[i] !== ' ')
+  const chars = [...text]
+  const indices = chars.map((_, i) => i).filter((i) => chars[i] !== ' ')
   const ranks = new Map<number, number>()
   ${rankCode}
   return ranks
 }
+
+/** The characters to show time ms after the start: a pure function of its inputs. */
+export function frame(text: string, time: number) {
+  const ranks = ranksFor(text)
+  const step = Math.floor(time / CYCLE)
+  return [...text].map((char, i) => {
+    if (char === ' ' || time >= (ranks.get(i) ?? 0) * STAGGER + DURATION) return { char, resolved: true }
+    return { char: CHARSET[hash(SEED, i, step) % CHARSET.length], resolved: false }
+  })
+}
+
+export const totalTime = (text: string) => DURATION + Math.max(0, ranksFor(text).size - 1) * STAGGER
 
 export function scramble(element: HTMLElement, text: string) {
   element.setAttribute('role', 'img')
@@ -114,22 +127,17 @@ export function scramble(element: HTMLElement, text: string) {
 
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {}
 
-  const ranks = ranksFor(text)
-  const total = DURATION + Math.max(0, ranks.size - 1) * STAGGER
+  const total = totalTime(text)
   const start = performance.now()
-  let frame = 0
+  let id = 0
 
   const render = (now: number) => {
-    const t = now - start
-    const step = Math.floor(t / CYCLE)
-    ;[...text].forEach((char, i) => {
-      if (char === ' ') return
-      cells[i].textContent = t >= (ranks.get(i) ?? 0) * STAGGER + DURATION ? char : CHARSET[hash(SEED, i, step) % CHARSET.length]
-    })
-    if (t < total) frame = requestAnimationFrame(render)
+    const t = Math.min(now - start, total)
+    frame(text, t === total ? Infinity : t).forEach((c, i) => { cells[i].textContent = c.char })
+    if (t < total) id = requestAnimationFrame(render)
   }
-  frame = requestAnimationFrame(render)
-  return () => cancelAnimationFrame(frame)
+  id = requestAnimationFrame(render)
+  return () => cancelAnimationFrame(id)
 }`,
       notes: ['Call scramble(heading, heading.textContent) when the heading appears; keep the returned function for cleanup.'],
     },
@@ -137,35 +145,39 @@ export function scramble(element: HTMLElement, text: string) {
       id: 'react',
       label: 'React hook',
       language: 'tsx',
-      explanation: 'A hook that returns the characters to render for the current time; combine it with the hash and ranks from the TypeScript version.',
+      explanation: 'A hook that returns the elapsed time for the current text; render it with the frame() function of the TypeScript version.',
       code: `import { useEffect, useState } from 'react'
+import { frame, totalTime } from './scramble' // the pure functions of the TypeScript version, with the same seed (${seed})
 
 export function useScramble(text: string, run: boolean) {
-  const [time, setTime] = useState(run ? 0 : Infinity)
+  // The time belongs to the text it was measured for: a new text starts at 0 in the same render, with no frame of the old time.
+  const [state, setState] = useState({ text, time: run ? 0 : Infinity })
+  const time = state.text === text ? state.time : run ? 0 : Infinity
 
   useEffect(() => {
-    if (!run || matchMedia('(prefers-reduced-motion: reduce)').matches) { setTime(Infinity); return }
+    if (!run || matchMedia('(prefers-reduced-motion: reduce)').matches) { setState({ text, time: Infinity }); return }
     const start = performance.now()
+    const total = totalTime(text)
     let id = 0
     const tick = (now: number) => {
-      setTime(now - start)
-      if (now - start < ${duration} + text.length * ${stagger}) id = requestAnimationFrame(tick)
-      else setTime(Infinity)
+      const elapsed = now - start
+      setState({ text, time: elapsed < total ? elapsed : Infinity })
+      if (elapsed < total) id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
   }, [text, run])
 
-  return time // pass to a pure render function: frame(text, time) → [{ char, resolved }]
+  return time
 }
 
 export function ScrambledText({ text }: { text: string }) {
   const time = useScramble(text, true)
-  const chars = frame(text, time) // from the TypeScript version, with the same seed (${seed})
+  const chars = frame(text, time)
   return (
-    <span role="img" aria-label={text} className="font-mono">
+    <span role="img" aria-label={text} className="scramble">
       {chars.map((c, i) => (
-        <span key={i} aria-hidden className={c.resolved ? '' : 'text-blue-500'}>{c.char}</span>
+        <span key={i} aria-hidden className={c.resolved ? undefined : 'unresolved'}>{c.char}</span>
       ))}
     </span>
   )

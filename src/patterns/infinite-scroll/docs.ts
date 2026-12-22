@@ -96,26 +96,52 @@ const TOTAL = ${pageSize * pages}
 const PREFETCH_PX = ${prefetch}
 const AUTO_LOADS = ${autoLoads}   // automatic loads before the button takes over
 
+type Update = { id: string; title: string }
+
+// Stand-ins for your own components. A row can take the focus from the script: it moves there from the button.
+const UpdateRow = ({ item }: { item: Update }) => <li tabIndex={-1}>{item.title}</li>
+const SkeletonRows = ({ count }: { count: number }) => <div aria-hidden="true">{Array.from({ length: count }, (_, i) => <div key={i} className="skeleton-row" />)}</div>
+
 export function Feed({ fetchPage }: { fetchPage: (offset: number, limit: number) => Promise<Update[]> }) {
   const scroller = useRef<HTMLDivElement>(null)
   const sentinel = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
+  const mounted = useRef(true)
+  const focusFrom = useRef<number | null>(null)
   const [items, setItems] = useState<Update[]>([])
   const [loading, setLoading] = useState(false)
   const [autoUsed, setAutoUsed] = useState(0)
   const [message, setMessage] = useState('')
   const done = items.length >= TOTAL
 
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  // The button is replaced by skeleton rows while loading, so the focus waits on the list and then moves to the first new row.
+  useEffect(() => {
+    const from = focusFrom.current
+    focusFrom.current = null
+    // Whoever has gone somewhere else in the meantime stays there.
+    if (from !== null && document.activeElement === scroller.current) scroller.current?.querySelectorAll<HTMLElement>('li')[from]?.focus()
+  }, [items.length])
+
   async function loadMore(auto: boolean) {
     if (inFlight.current || done) return
     inFlight.current = true
     setLoading(true)
     if (auto) setAutoUsed((n) => n + 1)
-    const next = await fetchPage(items.length, PAGE_SIZE)   // about ${latency} ms in the demo
-    setItems((current) => [...current, ...next])
-    setMessage(\`\${next.length} more updates loaded.\`)
-    inFlight.current = false
-    setLoading(false)
+    else { scroller.current?.focus(); focusFrom.current = items.length }
+    try {
+      const next = await fetchPage(items.length, PAGE_SIZE)   // about ${latency} ms in the demo
+      if (!mounted.current) return
+      setItems((current) => [...current, ...next])
+      setMessage(\`\${next.length} more updates loaded.\`)
+    } finally {
+      inFlight.current = false      // also after a failed request, so the button works again
+      if (mounted.current) setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -176,7 +202,7 @@ Behaviour
 - Keep the footer outside the scroll container so it stays reachable.
 
 Accessibility
-- Announce each load in a polite live region, for example "${pageSize} more updates loaded. Showing 15 of ${pageSize * pages}".
+- Announce each load in a polite live region, for example "${pageSize} more updates loaded. Showing ${pageSize * 3} of ${pageSize * pages}" after the first load, which starts from two pages.
 - Do not move focus when items are appended. All controls have visible focus styles and targets of at least 24 x 24 px.
 - With prefers-reduced-motion: reduce use a 120 ms opacity fade only, without movement, stagger or skeleton pulse.
 

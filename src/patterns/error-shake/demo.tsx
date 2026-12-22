@@ -39,7 +39,7 @@ export default function ErrorShakeDemo({ config, variant, size }: DemoProps<Erro
   const shaking = useRef<Animation | null>(null)
 
   const submit = () => {
-    if (phase !== 'idle') return
+    if (phase === 'checking') return // a signed-in form can be sent again (to try another password)
     setPhase('checking')
     timers.after(380, () => {
       if (inputRef.current && inputRef.current.value !== CORRECT) {

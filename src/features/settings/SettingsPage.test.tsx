@@ -107,7 +107,7 @@ describe('Settings → Data → Complete backup', () => {
     // The file is written all the same: what it holds is not lost by that.
     await waitFor(() => expect(downloads.json).toHaveBeenCalledTimes(1))
     expect(await screen.findByText('This backup cannot be imported as it is')).toBeInTheDocument()
-    expect(screen.getByText('The file is larger than 100 MB. Delete conversations you no longer need and export again.')).toBeInTheDocument()
+    expect(screen.getByText('The file is larger than 300 MB. Delete conversations you no longer need and export again.')).toBeInTheDocument()
     await userEvent.click(within(notice('This backup cannot be imported as it is')!).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(notice('This backup cannot be imported as it is')).toBeUndefined())
 

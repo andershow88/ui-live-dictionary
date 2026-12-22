@@ -114,7 +114,7 @@ export default function ScrollProgressDemo({ config, variant, mode, step, size }
           aria-label={t('Article')}
           tabIndex={0}
           style={enhanced && useCss ? { scrollTimeline: `${TIMELINE} block` } : undefined}
-          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus"
         >
           <article className={cn('mx-auto', compact ? 'px-3 py-3' : 'max-w-[620px] px-8 py-8')}>
             <p className={cn('font-semibold tracking-[0.06em] text-accent-blue-text uppercase', compact ? 'text-[8px]' : 'text-[11px]')}>{t('Product design')}</p>

@@ -30,7 +30,7 @@ const TREATMENT_PROPERTIES: Record<string, string> = {
   border: 'border-color',
   color: 'color',
   underline: 'transform: scaleX() + transform-origin',
-  combined: 'background + border + shadow + translateY',
+  combined: 'background + border + shadow + translateY + scale',
 }
 
 const BASE: Record<Kind, { bg: string; border: string; text: string; shadow: string }> = {
@@ -95,7 +95,8 @@ export function feedbackStyle(
     if (useScale && state.reduced) style.backgroundColor = kind === 'primary' ? 'color-mix(in oklch, var(--foreground) 80%, var(--background))' : 'color-mix(in oklch, var(--foreground) 6%, transparent)'
     if (useColor) {
       if (kind === 'primary') {
-        style.backgroundColor = `color-mix(in oklch, var(--accent-blue) ${clamp(70 + 30 * (i - 0.5), 55, 100)}%, var(--foreground))`
+        // Darkened with black, not with the theme's foreground: white text keeps 4.5 : 1 in both themes.
+        style.backgroundColor = `color-mix(in oklch, var(--accent-blue-solid) ${clamp(70 + 30 * (i - 0.5), 55, 100)}%, black)`
         style.color = '#fff'
       } else {
         style.color = `color-mix(in oklch, var(--accent-blue) ${clamp(80 * i, 40, 100)}%, var(--foreground))`
@@ -348,7 +349,7 @@ export default function HoverFeedbackDemo({ config, variant, size }: DemoProps<H
               </Item>
             </div>
           </div>
-  
+
           <div className={cn('grid gap-3', compact ? 'grid-cols-1' : 'grid-cols-[1.35fr_1fr]')}>
             <div className="flex flex-col gap-0.5">
               {files.map((file, index) => (
@@ -391,7 +392,7 @@ export default function HoverFeedbackDemo({ config, variant, size }: DemoProps<H
               </Item>
             ) : null}
           </div>
-  
+
           <div className={cn('flex items-center justify-between', compact ? 'mt-1.5 px-1' : 'mt-4 px-1')}>
             <span className="text-xs text-muted-foreground">{t('Synced 2 minutes ago')}</span>
             <Item
@@ -505,7 +506,7 @@ export const script: ScriptFactory<HoverFeedbackConfig> = (b, { config, variant,
       on
         ? config.duration > 0
           ? 'Moving to the next element — the previous one eases back to rest'
-          : 'Moving to the next element — the previous one returns back to rest'
+          : 'Moving to the next element — the previous one is back at rest at once'
         : 'Moving on, nothing marks which element is under the pointer',
     ),
     b.moveTo('[data-demo="card"]', { duration: 800 }),

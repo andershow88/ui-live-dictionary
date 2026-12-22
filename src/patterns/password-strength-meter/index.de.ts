@@ -25,7 +25,7 @@ export default definePatternTranslation({
     'Umsetzbarer Hinweistext',
   ],
   parameters: {
-    minLength: { label: 'Mindestlänge', description: 'Kürzestes Passwort, das die Anzeige akzeptiert; verschiebt auch jede Stufe.' },
+    minLength: { label: 'Mindestlänge', description: 'Kürzestes Passwort, das die Anzeige akzeptiert, in Zeichen gezählt; verschiebt auch jede Stufe.' },
     showHints: { label: 'Hinweise zeigen', description: 'Zeigt den umsetzbaren Satz unter der Anzeige.' },
     checkCommon: { label: 'Gängige Passwörter prüfen', description: 'Markiert Passwörter, die in der Demo-Liste bekannter Passwörter stehen.' },
     revealed: { label: 'Sichtbar starten', description: 'Startet mit sichtbarem statt verborgenem Passwort.' },

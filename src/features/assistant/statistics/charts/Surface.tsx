@@ -78,7 +78,8 @@ export function Surface({ count, max, integer, height = 240, top, formatAxis, ti
     setActive(frame.stepAt(event.clientX - box.left))
   }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!count) return
+    // With a modifier the key is the browser's or the system's (Alt + arrow: back).
+    if (!count || event.altKey || event.ctrlKey || event.metaKey) return
     let next: number | null = null
     if (event.key === 'ArrowRight') next = current === null ? 0 : Math.min(count - 1, current + 1)
     else if (event.key === 'ArrowLeft') next = current === null ? count - 1 : Math.max(0, current - 1)

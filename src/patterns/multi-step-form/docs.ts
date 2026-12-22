@@ -88,7 +88,7 @@ function implementation(config: MultiStepFormConfig): ImplementationExample[] {
       label: 'React + TypeScript',
       language: 'tsx',
       explanation: 'A wizard with per-step validation, direction-aware slide, focus management and a clickable stepper. Replace the field markup with your own components.',
-      code: `import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+      code: `import { useLayoutEffect, useRef, useState } from 'react'
 
 const STEPS = ['Account', 'Workspace', 'Invite', 'Review'] as const
 type Data = { name: string; email: string; workspace: string }
@@ -111,8 +111,7 @@ export function SetupWizard() {
   const [errors, setErrors] = useState<Errors>({})
   const panel = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const previous = useRef(0)
-  const first = useRef(true)
+  const previous = useRef(0) // the step this effect saw last: no change, no animation and no focus move (also on mount)
 
   const goTo = (target: number) => {
     if (target > step) {
@@ -127,7 +126,7 @@ export function SetupWizard() {
 
   // Slide in from the side the user is travelling toward, then move focus to the heading.
   useLayoutEffect(() => {
-    if (first.current) { first.current = false; return }
+    if (previous.current === step) return
     const direction = step >= previous.current ? 1 : -1
     previous.current = step
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -163,7 +162,7 @@ export function SetupWizard() {
               aria-invalid={errors.name ? true : undefined}
               aria-describedby={errors.name ? 'name-error' : undefined}
               onChange={(event) => setData({ ...data, name: event.target.value })}${validateOnBlur ? `
-              onBlur={() => setErrors({ ...errors, name: validate(0, data).name })}` : ''}
+              onBlur={() => data.name && setErrors({ ...errors, name: validate(0, data).name })} // a field left empty is not flagged by tabbing through it` : ''}
             />
             {errors.name ? <p id="name-error">{errors.name}</p> : null}
             {/* email, workspace… follow the same pattern */}

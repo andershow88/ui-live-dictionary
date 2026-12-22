@@ -126,7 +126,8 @@ export default function TiltCardDemo({ config, variant, size }: DemoProps<TiltCa
   )
 }
 
-export const script: ScriptFactory<TiltCardConfig> = (b, { size }) => {
+export const script: ScriptFactory<TiltCardConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const CARD = '[data-demo="tilt-area"]'
   if (size === 'card') {
     return [
@@ -142,15 +143,15 @@ export const script: ScriptFactory<TiltCardConfig> = (b, { size }) => {
     b.caption('The pointer enters the card near its top-left corner'),
     b.pointer('mouse', { at: [0.9, 0.9] }),
     b.moveTo({ selector: CARD, anchor: [0.12, 0.18] }, { duration: 1000 }),
-    b.notice('The edge under the pointer tilts away; the card rises slightly', { target: CARD, placement: 'top', hold: 2200 }),
+    b.notice(plain ? 'The card stays flat: it does not notice the pointer' : config.hoverScale > 1 ? 'The edge under the pointer tilts away; the card rises slightly' : 'The edge under the pointer tilts away', { target: CARD, placement: 'top', hold: 2200 }),
     b.wait(700),
     b.mark('Track'),
-    b.caption('Rotation follows the pointer position across the card'),
+    b.caption(plain ? 'The pointer moves across the card; nothing answers' : 'Rotation follows the pointer position across the card'),
     b.path([{ selector: CARD, anchor: [0.88, 0.2] }, { selector: CARD, anchor: [0.88, 0.85] }, { selector: CARD, anchor: [0.12, 0.85] }, { selector: CARD, anchor: [0.5, 0.5] }], { duration: 3000 }),
-    b.notice('The light reflection moves toward the pointer', { target: CARD, placement: 'bottom', hold: 2200 }),
+    ...(!plain && config.glare > 0 ? [b.notice('The light reflection moves toward the pointer', { target: CARD, placement: 'bottom', hold: 2200 })] : []),
     b.wait(400),
     b.mark('Return'),
-    b.caption('Leaving the card returns it to rest'),
+    b.caption(plain ? 'Leaving the card changes nothing: it never moved' : 'Leaving the card returns it to rest'),
     b.moveTo({ at: [0.9, 0.1] }, { duration: 900 }),
     b.wait(1200),
     b.caption(null),

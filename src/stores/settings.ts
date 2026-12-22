@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { STORAGE_PREFIX, asBoolean, asEnum, asNumber, isRecord, safeStorage } from '@/lib/storage'
+import { STORAGE_PREFIX, asBoolean, asEnum, asNumber, followOtherWindows, isRecord, safeStorage } from '@/lib/storage'
 import { LANGUAGE_IDS, activateLanguage, detectLanguage, type Language } from '@/i18n/language'
-import { msg } from '@/i18n/core'
+import { loadLanguage, msg } from '@/i18n/core'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type Density = 'compact' | 'comfortable' | 'spacious'
@@ -91,6 +91,12 @@ export const DEFAULT_SETTINGS: SettingsState = {
   sidebarOpen: {},
 }
 
+/**
+ * The language somebody chose, here or in another window, although its texts could not be loaded. The language that is
+ * shown stands in for it (English, when it was the start: main.tsx); what is stored stays the choice.
+ */
+let chosenLanguage: Language | null = null
+
 interface SettingsActions {
   update: (patch: Partial<SettingsState>) => void
   reset: () => void
@@ -142,7 +148,10 @@ export const useSettings = create<SettingsState & SettingsActions>()(
   persist(
     (set) => ({
       ...DEFAULT_SETTINGS,
-      update: (patch) => set(patch),
+      update: (patch) => {
+        if (patch.language !== undefined) chosenLanguage = null
+        set(patch)
+      },
       // The language is not a preference to reset: switching it means loading its texts first (changeLanguage).
       reset: () => set((state) => ({ ...DEFAULT_SETTINGS, language: state.language })),
     }),
@@ -152,9 +161,11 @@ export const useSettings = create<SettingsState & SettingsActions>()(
       storage: safeStorage((state) => sanitizeSettings(state)),
       partialize: (state) => {
         const { update: _update, reset: _reset, ...rest } = state
-        return rest as SettingsState & SettingsActions
+        return { ...rest, language: chosenLanguage ?? rest.language } as SettingsState & SettingsActions
       },
       migrate: (persisted) => sanitizeSettings(persisted) as SettingsState & SettingsActions,
+      // What is stored is taken over, but for a language that cannot be shown.
+      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<SettingsState> | undefined), ...(chosenLanguage === null ? {} : { language: current.language }) }),
     },
   ),
 )
@@ -164,4 +175,20 @@ export const useSettings = create<SettingsState & SettingsActions>()(
 activateLanguage(useSettings.getState().language)
 useSettings.subscribe((state, previous) => {
   if (state.language !== previous.language) activateLanguage(state.language)
+})
+
+/** Shows the application in English for this session: the texts of the chosen language could not be loaded. */
+export function standInEnglish() {
+  chosenLanguage = useSettings.getState().language
+  useSettings.setState({ language: 'en' })
+}
+
+// The texts of a language chosen in another window are loaded before this one switches to it. When they cannot be, the
+// other settings are taken over all the same.
+followOtherWindows(useSettings, async (stored) => {
+  const { language } = sanitizeSettings((JSON.parse(stored) as { state?: unknown }).state)
+  chosenLanguage = await loadLanguage(language).then(
+    () => null,
+    () => language,
+  )
 })

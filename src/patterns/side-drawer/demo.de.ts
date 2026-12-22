@@ -51,6 +51,7 @@ export default {
   'No transition and no scrim: the list is squeezed and the page keeps shifting': 'Kein Übergang und kein Scrim: Die Liste wird gestaucht, und die Seite verschiebt sich ständig',
   'Escape does nothing; the only way out is the close button': 'Esc bewirkt nichts; der einzige Ausweg ist der Schließen-Button',
   'Open the filter panel from the toolbar': 'Öffne das Filter-Panel über die Symbolleiste',
+  'The panel appears over a scrim; the list behind it stays in place': 'Das Panel erscheint über einem Scrim; die Liste dahinter bleibt an ihrem Platz',
   'The panel slides in over a scrim; the list behind it stays in place': 'Das Panel gleitet über einem Scrim herein; die Liste dahinter bleibt an ihrem Platz',
   Scroll: 'Scrollen',
   'The panel scrolls on its own; the page behind does not': 'Das Panel scrollt für sich; die Seite dahinter nicht',

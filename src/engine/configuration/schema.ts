@@ -9,7 +9,23 @@ import { formatNumber } from '@/i18n/format'
  */
 
 const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
-const EASING = /^(?:linear|ease|ease-in|ease-out|ease-in-out|cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)|steps\(\s*\d+\s*(?:,\s*[a-z-]+\s*)?\))$/
+const NUMBER = String.raw`\s*(-?(?:\d+(?:\.\d+)?|\.\d+))\s*`
+const EASING_KEYWORD = /^(?:linear|ease|ease-in|ease-out|ease-in-out)$/
+const CUBIC_BEZIER = new RegExp(String.raw`^cubic-bezier\(${NUMBER},${NUMBER},${NUMBER},${NUMBER}\)$`)
+const STEPS = /^steps\(\s*(\d{1,4})\s*(?:,\s*(jump-start|jump-end|jump-none|jump-both|start|end)\s*)?\)$/
+
+/**
+ * Whether a text is an easing function that CSS accepts: one it does not accept would be dropped by the browser, and
+ * it would stand in the code and the prompt people copy. The first and the third number of a cubic-bezier are moments
+ * and lie between 0 and 1; steps() needs one step, or two if it stops at neither end.
+ */
+export function isCssEasing(text: string): boolean {
+  if (EASING_KEYWORD.test(text)) return true
+  const bezier = CUBIC_BEZIER.exec(text)
+  if (bezier) return [bezier[1], bezier[3]].every((x) => Number(x) >= 0 && Number(x) <= 1)
+  const steps = STEPS.exec(text)
+  return !!steps && Number(steps[1]) >= (steps[2] === 'jump-none' ? 2 : 1)
+}
 
 export function validateValue(parameter: ParameterDefinition, value: unknown): ConfigValue | undefined {
   switch (parameter.type) {
@@ -32,12 +48,14 @@ export function validateValue(parameter: ParameterDefinition, value: unknown): C
       return undefined
     }
     case 'color': {
-      const s = String(value)
-      return COLOR.test(s) ? s.toLowerCase() : undefined
+      const s = String(value).trim().toLowerCase()
+      if (!COLOR.test(s)) return undefined
+      // Always six digits: the colour field of a browser knows no other form and shows black for it.
+      return s.length === 4 ? `#${[...s.slice(1)].map((digit) => digit + digit).join('')}` : s
     }
     case 'easing': {
       const s = String(value).trim()
-      return EASING.test(s) ? s : undefined
+      return isCssEasing(s) ? s : undefined
     }
   }
 }

@@ -52,14 +52,24 @@ function Choice<T extends string>({ label, value, options, onChange, prefix }: {
     <div className="flex flex-wrap items-center gap-2">
       <span id={labelId} className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</span>
       <div role="radiogroup" aria-labelledby={labelId} className="inline-flex rounded-lg bg-muted p-0.5">
-        {options.map((option) => (
+        {options.map((option, index) => (
           <button
             key={option.id}
             type="button"
             role="radio"
             aria-checked={value === option.id}
+            // One tab stop for the group (the checked one); the arrow keys move and select, as in a radio group.
+            tabIndex={value === option.id ? 0 : -1}
             data-demo={`${prefix}-${option.id}`}
             onClick={() => onChange(option.id)}
+            onKeyDown={(event) => {
+              const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+              if (step === 0 || event.altKey || event.ctrlKey || event.metaKey) return
+              event.preventDefault()
+              const next = options[(index + step + options.length) % options.length]
+              onChange(next.id)
+              event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-demo="${prefix}-${next.id}"]`)?.focus()
+            }}
             className={cn('h-7 rounded-md px-2.5 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus', value === option.id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground')}
           >
             {option.label}
@@ -179,9 +189,9 @@ export const script: ScriptFactory<VonRestorffConfig> = (b, { config, variant, s
   }
   return [
     b.mark('One item differs'),
-    b.caption('One plan differs from the rest: colour plus a badge'),
+    b.caption(config.cue === 'all' ? 'Every plan is emphasised: none differs from the rest' : config.cue === 'colour' ? 'One plan differs from the rest: tint plus a strong border' : 'One plan differs from the rest: colour plus a badge'),
     b.pointer('mouse', { at: [0.5, 0.95] }),
-    b.notice('Two cues: a tinted card with a strong border, and a badge', { target: `[data-demo="card-${config.highlighted}"]`, placement: 'bottom', hold: 2200 }),
+    b.notice(config.cue === 'all' ? 'Tint, border and badge on every card: the cues compete' : config.cue === 'colour' ? 'A tinted card with a strong border, without a badge' : 'Two cues: a tinted card with a strong border, and a badge', { target: `[data-demo="card-${config.highlighted}"]`, placement: 'bottom', hold: 2200 }),
     b.wait(1400),
     b.mark('Choose which'),
     b.caption('Any item can be the distinct one'),

@@ -8,8 +8,12 @@ export default {
   // Script
   Approach: 'Annäherung',
   'The pointer enters the card near its top-left corner': 'Der Zeiger erreicht die Karte nahe ihrer oberen linken Ecke',
+  'The edge under the pointer tilts away': 'Die Kante unter dem Zeiger kippt weg',
   'The edge under the pointer tilts away; the card rises slightly': 'Die Kante unter dem Zeiger kippt weg; die Karte hebt sich leicht an',
   Track: 'Verfolgen',
+  'The card stays flat: it does not notice the pointer': 'Die Karte bleibt flach: Sie bemerkt den Zeiger nicht',
+  'The pointer moves across the card; nothing answers': 'Der Zeiger wandert über die Karte; nichts antwortet',
+  'Leaving the card changes nothing: it never moved': 'Beim Verlassen ändert sich nichts: Sie hat sich nie bewegt',
   'Rotation follows the pointer position across the card': 'Die Drehung folgt der Zeigerposition über die ganze Karte',
   'The light reflection moves toward the pointer': 'Die Lichtreflexion wandert zum Zeiger',
   Return: 'Rückkehr',

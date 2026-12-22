@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, FileTextIcon, LoaderCircleIcon, SparklesIcon, Undo2Icon, XIcon } from 'lucide-react'
-import { useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { Button } from '@/components/ui/button'
@@ -66,6 +66,7 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
   const [focused, setFocused] = useState(false)
   const regionRef = useRef<HTMLDivElement>(null)
   const undoRef = useRef<HTMLButtonElement>(null)
+  const improveRef = useRef<HTMLButtonElement>(null)
 
   const pendingCount = decisions.filter((d) => d === 'pending').length
   const accepted = decisions.filter((d) => d === 'accepted').length
@@ -114,6 +115,9 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
     setPhase('idle')
     setDecisions(changes.map(() => 'pending'))
     setAnnounce(t('Edits undone. The original text was restored.'))
+    // The Undo button leaves with this change: hand its focus to the button that starts the next run.
+    const hadFocus = focusWithin(undoRef.current) !== null
+    if (hadFocus) timers.after(30, () => improveRef.current?.focus({ preventScroll: true }))
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -233,7 +237,7 @@ export default function AiDiffReviewDemo({ config, variant, size }: DemoProps<Ai
     </div>
   ) : (
     <div className={cn('flex items-center gap-2', compact ? 'min-h-7' : 'min-h-9')}>
-      <Button variant="accent" size={compact ? 'xs' : 'sm'} data-demo="improve" onClick={improve} aria-busy={phase === 'thinking'}>
+      <Button ref={improveRef} variant="accent" size={compact ? 'xs' : 'sm'} data-demo="improve" onClick={improve} aria-busy={phase === 'thinking'}>
         {phase === 'thinking' ? <LoaderCircleIcon className={reduced ? '' : 'animate-spin'} /> : <SparklesIcon />}
         {phase === 'thinking' ? t('Improving…') : t('Improve writing')}
       </Button>
@@ -294,7 +298,7 @@ export const script: ScriptFactory<AiDiffReviewConfig> = (b, { config, variant, 
       b.pointer('mouse', { at: [0.85, 0.9] }),
       ...b.click('[data-demo="improve"]', { moveDuration: 800 }),
       b.wait(think),
-      b.notice('The text changed everywhere, and there is no way to see or undo what', { target: region, placement: 'top', hold: 2400 }),
+      b.notice('The text changed everywhere, and there is no way to see or undo what changed', { target: region, placement: 'top', hold: 2400 }),
       b.wait(2200),
       b.hidePointer(),
       b.caption(null),

@@ -94,32 +94,42 @@ export function useConnectionStatus(flushQueue: () => Promise<number>) {
   const [status, setStatus] = useState<Status>(navigator.onLine ? 'online' : 'offline')
   const [synced, setSynced] = useState(0)
   const run = useRef(0)
+  const timer = useRef<number>(0)
 
   const reconnect = useCallback(async () => {
     const id = ++run.current
     setStatus('reconnecting')
     for (let attempt = 0; ; attempt++) {
-      if (await checkServer()) break
-      await new Promise((resolve) => setTimeout(resolve, RETRY_BASE * 2 ** attempt))
-      if (run.current !== id) return // went offline again
+      const reachable = await checkServer()
+      if (run.current !== id) return // went offline again (or a newer attempt started) while waiting
+      if (reachable) break
+      await new Promise((resolve) => (timer.current = window.setTimeout(resolve, RETRY_BASE * 2 ** attempt)))
+      if (run.current !== id) return
     }
-    setSynced(await flushQueue())
+    const count = await flushQueue()
+    if (run.current !== id) return
+    setSynced(count)
     setStatus('synced')
-    setTimeout(() => run.current === id && setStatus('online'), SYNCED_VISIBLE)
+    timer.current = window.setTimeout(() => run.current === id && setStatus('online'), SYNCED_VISIBLE)
   }, [flushQueue])
 
   useEffect(() => {
     // navigator.onLine is only a hint: false means offline for sure, true does not prove the server is reachable.
-    const offline = () => { run.current++; setStatus('offline') }
+    const offline = () => { run.current++; clearTimeout(timer.current); setStatus('offline') }
     window.addEventListener('offline', offline)
     window.addEventListener('online', reconnect)
     return () => {
+      run.current++ // an unmounted hook must not set state or keep retrying
+      clearTimeout(timer.current)
       window.removeEventListener('offline', offline)
       window.removeEventListener('online', reconnect)
     }
   }, [reconnect])
 
-  return { status, synced, reportFetchFailure: () => setStatus('offline'), reconnect }
+  // A failed request ends a running reconnect too: bump the run id so it stops instead of overwriting 'offline'.
+  const reportFetchFailure = useCallback(() => { run.current++; clearTimeout(timer.current); setStatus('offline') }, [])
+
+  return { status, synced, reportFetchFailure, reconnect }
 }`,
       notes: ['The back-off is shown unbounded for clarity; cap it (for example at 30 s) and add jitter in production.', 'Also call reportFetchFailure() when a real request fails with a network error.'],
     },

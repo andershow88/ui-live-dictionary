@@ -96,9 +96,12 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
     setQuery('')
     setActive(0)
   }
+  // The app behind the surface is inert until the commit that closes it, so the trigger takes the focus back
+  // in an effect after that commit (a focus() call in the handler itself would be ignored).
+  const returnFocus = useRef(false)
   const closeSurface = (focusTrigger = true) => {
     setOpen(false)
-    if (focusTrigger && !isStep) triggerRef.current?.focus({ preventScroll: true })
+    if (focusTrigger && !isStep) returnFocus.current = true
   }
   const run = () => closeSurface()
 
@@ -109,6 +112,12 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
     const target = latest.current.palette ? inputRef.current : panelRef.current?.querySelector<HTMLElement>('input')
     target?.focus({ preventScroll: true })
   }, [open, latest])
+
+  useEffect(() => {
+    if (open || !returnFocus.current) return
+    returnFocus.current = false
+    triggerRef.current?.focus({ preventScroll: true })
+  }, [open])
 
   let index = 0
   const next = () => index++
@@ -347,10 +356,15 @@ export default function StagedFocusDemo({ config, mode, variant, step, size }: D
 
 const TRIGGER = '[data-demo="trigger"]'
 
-export const script: ScriptFactory<StagedFocusConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<StagedFocusConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const palette = config.scene === 'palette'
   const d = config.duration
   const settle = d + config.stagger * 5 + 200
+  const dims = !plain && config.dimming > 0
+  const blurs = !plain && config.blur > 0
+  const rises = !plain && config.elevation
+  const staggers = !plain && config.stagger > 0
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.85, 0.8] }),
@@ -366,19 +380,28 @@ export const script: ScriptFactory<StagedFocusConfig> = (b, { config, size }) =>
     b.caption(palette ? 'The user opens the command palette' : 'The user opens the share dialog'),
     b.pointer('mouse', { at: [0.88, 0.86] }),
     ...b.click(TRIGGER, { moveDuration: 1000 }),
-    b.mark('Dim and blur'),
-    b.caption('First the background recedes: it dims and blurs'),
+    b.mark(dims && blurs ? 'Dim and blur' : 'Background'),
+    b.caption(dims && blurs ? 'First the background recedes: it dims and blurs' : dims ? 'First the background recedes: it dims' : blurs ? 'First the background recedes: it blurs' : 'The background stays as it is'),
     b.wait(d * 0.45),
-    b.notice('The scrim and blur remove contrast and detail from everything that is not the task', { target: '[data-demo="trigger"]', placement: 'left', hold: 2600 }),
-    b.wait(d * 0.7),
-    b.mark('Elevate'),
-    b.caption('Then the surface rises into place'),
-    b.notice('Shadow and a small scale-up make the surface read as the nearest layer', { target: '[data-demo="panel"]', placement: 'right', hold: 2400 }),
+    ...(dims || blurs
+      ? [
+          b.notice(
+            dims && blurs
+              ? 'The scrim and blur remove contrast and detail from everything that is not the task'
+              : dims ? 'The scrim removes contrast from everything that is not the task' : 'The blur removes detail from everything that is not the task',
+            { target: '[data-demo="trigger"]', placement: 'left', hold: 2600 },
+          ),
+        ]
+      : plain ? [b.notice('Everything behind the surface competes with it for attention', { target: '[data-demo="trigger"]', placement: 'left', hold: 2600 })] : []),
+    b.wait(Math.max(1300, d * 0.7)),
+    b.mark(rises ? 'Elevate' : 'Surface'),
+    b.caption(plain ? 'The surface pops up in a single frame' : rises ? 'Then the surface rises into place' : 'Then the surface appears'),
+    ...(rises ? [b.notice('Shadow and a small scale-up make the surface read as the nearest layer', { target: '[data-demo="panel"]', placement: 'right', hold: 2400 })] : []),
     b.wait(d * 0.6),
-    b.mark('Stagger'),
-    b.caption('Its content appears one item after another'),
-    b.wait(config.stagger * 5 + 700),
-    b.notice('Staggered items set a reading order from top to bottom', { target: '[data-demo="panel"]', placement: 'bottom', hold: 2400 }),
+    b.mark(staggers ? 'Stagger' : 'Content'),
+    b.caption(staggers ? 'Its content appears one item after another' : 'Its content appears all at once'),
+    b.wait(config.stagger * 5 + 900),
+    ...(staggers ? [b.notice('Staggered items set a reading order from top to bottom', { target: '[data-demo="panel"]', placement: 'bottom', hold: 2400 })] : []),
     b.wait(900),
     ...(palette
       ? [
@@ -390,7 +413,7 @@ export const script: ScriptFactory<StagedFocusConfig> = (b, { config, size }) =>
         ]
       : [
           b.mark('Dismiss'),
-          b.caption('Dismissing reverses the sequence'),
+          b.caption(plain ? 'Dismissing makes it vanish just as abruptly' : 'Dismissing reverses the sequence'),
           ...b.click('[data-demo="dismiss"]', { moveDuration: 900 }),
         ]),
     b.wait(d + 900),

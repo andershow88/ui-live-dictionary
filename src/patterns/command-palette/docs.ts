@@ -107,22 +107,30 @@ export function fuzzyMatch(query: string, text: string): Match | null {
     }
   }
 
-  const indices: number[] = []
-  let score = 0
-  let from = 0
-  let previous = -2
-  for (const char of q) {
-    let found = -1
-    for (let i = from; i < t.length; i++) {
-      if (t[i] !== char) continue
-      if (found === -1) found = i
-      if (i === 0 || WORD_START.test(t[i - 1])) { found = i; break } // prefer word starts
+  // Prefer a word start, but only when the rest of the query still matches after it.
+  const dead = new Set<number>()
+  const pick = (index: number, from: number): number[] | null => {
+    if (index === q.length) return []
+    const key = index * (t.length + 1) + from
+    if (dead.has(key)) return null
+    const candidates: number[] = []
+    for (let i = from; i < t.length; i++) if (t[i] === q[index]) candidates.push(i)
+    const wordStart = candidates.find((i) => i === 0 || WORD_START.test(t[i - 1]))
+    const order = [wordStart, candidates[0], ...candidates].filter((value, at, all): value is number => value !== undefined && all.indexOf(value) === at)
+    for (const i of order) {
+      const rest = pick(index + 1, i + 1)
+      if (rest) return [i, ...rest]
     }
-    if (found === -1) return null
-    indices.push(found)
+    dead.add(key)
+    return null
+  }
+  const indices = pick(0, 0)
+  if (!indices) return null
+  let score = 0
+  let previous = -2
+  for (const found of indices) {
     score += 1 + (found === previous + 1 ? 5 : 0) + (found === 0 || WORD_START.test(t[found - 1]) ? 4 : 0)
     previous = found
-    from = found + 1
   }
   return { score, indices }
 }`,
@@ -243,11 +251,14 @@ export function CommandPalette({ commands }: { commands: Command[] }) {
 @keyframes palette-in {
   from { opacity: 0; transform: scale(0.97); }
 }
+@keyframes palette-fade {
+  from { opacity: 0; }
+}
 [role='option'][aria-selected='true'] { background: var(--chip-on); }
 mark { background: transparent; font-weight: 600; text-decoration: underline; }
 
 @media (prefers-reduced-motion: reduce) {
-  .palette { animation: fade 120ms linear; }
+  .palette { animation: palette-fade 120ms linear; }
 }`,
     },
   ]

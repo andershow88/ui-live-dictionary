@@ -187,7 +187,8 @@ export default function ToggleSquashDemo({ config, variant, size }: DemoProps<To
   )
 }
 
-export const script: ScriptFactory<ToggleSquashConfig> = (b, { size }) => {
+export const script: ScriptFactory<ToggleSquashConfig> = (b, { variant, size, config }) => {
+  const plain = variant === 'baseline'
   const A = '[data-demo="switch-cellular"]'
   const B = '[data-demo="switch-refresh"]'
   const C = '[data-demo="switch-lowdata"]'
@@ -207,9 +208,9 @@ export const script: ScriptFactory<ToggleSquashConfig> = (b, { size }) => {
     b.caption('Turning a switch on'),
     b.pointer('mouse', { at: [0.88, 0.86] }),
     ...b.click(A, { moveDuration: 900 }),
-    b.notice('The thumb stretches along its direction of travel while it moves fast', { target: A, placement: 'right', hold: 1500 }),
+    ...(!plain && config.stretch > 0 ? [b.notice('The thumb stretches along its direction of travel while it moves fast', { target: A, placement: 'right', hold: 1500 })] : []),
     b.wait(1600),
-    b.notice('The track colour follows, and a quick squash marks the landing', { target: A, placement: 'right', hold: 1400 }),
+    b.notice(plain ? 'The thumb slides at constant speed and keeps its shape' : config.squash > 0 ? 'The track colour follows, and a quick squash marks the landing' : 'The track colour follows the thumb', { target: A, placement: 'right', hold: 1400 }),
     b.wait(1500),
     b.mark('Switch off'),
     b.caption('Turning a switch off reverses the motion'),
@@ -220,10 +221,10 @@ export const script: ScriptFactory<ToggleSquashConfig> = (b, { size }) => {
     b.moveTo({ selector: C, offset: [-40, 18] }, { duration: 500 }),
     b.focus(C),
     b.key(' ', { target: C }),
-    b.notice('The same spring runs for keyboard activation', { target: C, placement: 'right', hold: 1800 }),
+    b.notice(plain ? 'The same plain slide for keyboard activation' : 'The same spring runs for keyboard activation', { target: C, placement: 'right', hold: 1800 }),
     b.wait(1300),
     b.mark('Rapid toggling'),
-    b.caption('Toggling again mid-flight retargets the spring'),
+    b.caption(plain ? 'Toggling again mid-flight simply turns the slide around' : 'Toggling again mid-flight retargets the spring'),
     ...b.click(A, { moveDuration: 600 }),
     b.wait(160),
     ...b.click(A, { moveDuration: 0, pressDuration: 60 }),

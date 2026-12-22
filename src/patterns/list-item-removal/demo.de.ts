@@ -34,6 +34,8 @@ export default {
   'Undo restores the file with an enter animation': '„Rückgängig“ stellt die Datei mit einer Eintrittsanimation wieder her',
   'The row pops back in': 'Die Zeile springt wieder herein',
   'Rows make room and the file re-enters': 'Die Zeilen machen Platz, und die Datei kehrt zurück',
+  'Undo puts the file back': 'Rückgängig holt die Datei zurück',
+  'Several deletions in a row: one jump after another': 'Mehrere Löschungen hintereinander: ein Sprung nach dem anderen',
   'Several deletions in a row stay smooth': 'Auch mehrere Löschungen hintereinander bleiben flüssig',
 } satisfies Dictionary
 

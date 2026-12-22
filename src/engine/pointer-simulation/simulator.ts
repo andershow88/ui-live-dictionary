@@ -623,7 +623,9 @@ export class PointerSimulator {
   up(options: { click?: boolean } = {}) {
     if (!this.pressed) return
     const hit = this.hitTest()
-    const target = this.captureTarget() ?? (this.kind === 'touch' ? this.downTarget : null) ?? hit
+    // Asked before anybody hears of the release: a handler that lets go of the pointer does not change where the click goes.
+    const capturing = this.captureTarget()
+    const target = capturing ?? (this.kind === 'touch' ? this.downTarget : null) ?? hit
     this.pressed = false
     this.overlay.updatePointer({ pressed: false, holdProgress: null })
     if (target) {
@@ -635,8 +637,11 @@ export class PointerSimulator {
       releaseSimulatedCapture(this.root, this.pointerId)
       this.firePointer(captured, 'lostpointercapture')
     }
-    if (options.click !== false && hit && this.downTarget) {
-      const clickTarget = commonAncestor(this.downTarget, hit)
+    if (options.click !== false && this.downTarget) {
+      // As in a browser: the click of a captured press goes to the element that captured it, not to a button inside
+      // it, and wherever it is released. A demo that captures too early therefore fails for the script as it fails for a
+      // person.
+      const clickTarget = capturing ?? (hit && commonAncestor(this.downTarget, hit))
       if (clickTarget && this.root.contains(clickTarget)) this.fireMouse(clickTarget, 'click')
     }
     this.downTarget = null

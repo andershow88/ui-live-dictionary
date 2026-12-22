@@ -131,7 +131,7 @@ export function EmailField() {
 import { useEffect, useState } from 'react'
 
 export function useUsernameAvailability(name: string, enabled: boolean) {
-  const [state, setState] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle')
+  const [state, setState] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle')
 
   useEffect(() => {
     if (!enabled || name.length < 3) return setState('idle')
@@ -140,10 +140,13 @@ export function useUsernameAvailability(name: string, enabled: boolean) {
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(\`/api/username-available?name=\${encodeURIComponent(name)}\`, { signal: controller.signal })
-        const { available } = await res.json()
-        setState(available ? 'available' : 'taken')
+        if (!res.ok) throw new Error(\`HTTP \${res.status}\`) // a 5xx answer is not "taken"
+        const body: { available?: unknown } = await res.json()
+        if (typeof body.available !== 'boolean') throw new Error('Unexpected answer')
+        setState(body.available ? 'available' : 'taken')
       } catch {
-        /* aborted or offline: keep the field usable and re-check on submit */
+        if (controller.signal.aborted) return // a newer check replaced this one
+        setState('error') // offline or a failed answer: leave "checking", keep the field usable and re-check on submit
       }
     }, ${config.debounce})
     return () => {
@@ -157,7 +160,7 @@ export function useUsernameAvailability(name: string, enabled: boolean) {
 // Announce the result through <div role="status" aria-live="polite"> rather than on every keystroke.`
   return [
     { id: 'react', label: 'React + TypeScript', language: 'tsx', code: react, explanation: 'A field that validates ' + WHEN[config.validateOn] + ' and then live while an error is showing.', notes: ['Add noValidate to the form so your messages replace the browser bubbles.', 'Always validate again on the server.'] },
-    { id: 'async', label: 'Async availability hook', language: 'tsx', code: asyncCode, explanation: `Debounces the lookup by ${config.debounce} ms and cancels stale requests.`, notes: ['The demo simulates the request locally; a real product calls its own API.'] },
+    { id: 'async', label: 'Async availability hook', language: 'tsx', code: asyncCode, explanation: `Debounces the lookup by ${config.debounce} ms and cancels stale requests.`, notes: ['The demo simulates the request locally; a real product calls its own API.', 'If the person submits while a check is pending, do not ignore the submit: show that you are waiting and send the form when the check ends (or let the server decide).'] },
   ]
 }
 

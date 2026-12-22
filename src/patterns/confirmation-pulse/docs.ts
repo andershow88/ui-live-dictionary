@@ -91,15 +91,18 @@ export function pulse(button: HTMLButtonElement) {
   })
 
   button.querySelector('.pulse-body')!.animate(
-    [{ transform: 'scale(1)' }, { transform: 'scale(${(1 + bump).toFixed(2)})', offset: 0.28 }, { transform: 'scale(1)' }],
+    [{ transform: 'scale(1)' }, { transform: \`scale(\${1 + BUMP})\`, offset: 0.28 }, { transform: 'scale(1)' }],
     { duration: ${bumpDuration}, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
   )
   showCheck(button)
 }
 
+const timers = new WeakMap<HTMLButtonElement, number>()
+
 function showCheck(button: HTMLButtonElement) {
+  clearTimeout(timers.get(button)) // pressing again restarts the check's time instead of ending it early
   button.dataset.confirmed = 'true'
-  setTimeout(() => delete button.dataset.confirmed, ${Math.max(1300, Math.round(duration * 1.5))})
+  timers.set(button, window.setTimeout(() => delete button.dataset.confirmed, ${Math.max(1300, Math.round(duration * 1.5))}))
 }
 
 // navigator.clipboard.writeText(url).then(() => pulse(copyButton))`,
@@ -109,7 +112,7 @@ function showCheck(button: HTMLButtonElement) {
       label: 'React + TypeScript',
       language: 'tsx' as const,
       explanation: 'A button component that plays the pulse when its async action resolves successfully.',
-      code: `import { useRef, useState } from 'react'
+      code: `import { useEffect, useRef, useState } from 'react'
 import { Check, Save } from 'lucide-react'
 
 const RINGS = ${rings}
@@ -117,7 +120,10 @@ const RINGS = ${rings}
 export function PulseButton({ onAction, label }: { onAction: () => Promise<void> | void; label: string }) {
   const rings = useRef<Array<HTMLSpanElement | null>>([])
   const body = useRef<HTMLSpanElement>(null)
+  const timer = useRef<number>(0)
   const [confirmed, setConfirmed] = useState(false)
+
+  useEffect(() => () => clearTimeout(timer.current), [])
 
   async function handleClick() {
     try {
@@ -142,7 +148,8 @@ export function PulseButton({ onAction, label }: { onAction: () => Promise<void>
       )
     }
     setConfirmed(true)
-    setTimeout(() => setConfirmed(false), ${Math.max(1300, Math.round(duration * 1.5))})
+    clearTimeout(timer.current) // a second press restarts the time of the check
+    timer.current = window.setTimeout(() => setConfirmed(false), ${Math.max(1300, Math.round(duration * 1.5))})
   }
 
   return (
@@ -160,7 +167,7 @@ export function PulseButton({ onAction, label }: { onAction: () => Promise<void>
       id: 'css',
       label: 'CSS',
       language: 'css' as const,
-      explanation: 'Pure-CSS version: add the .is-confirmed class after success (and remove it after the animation).',
+      explanation: 'Pure-CSS version: add the .is-confirmed class after success (and remove it after the animation). To play it again on a second press, remove the class, read button.offsetWidth to force a reflow, then add it again.',
       code: `.pulse-button { position: relative; width: 56px; height: 56px; border: 0; border-radius: 16px; background: none; padding: 0; }
 .pulse-body { position: relative; display: grid; place-items: center; width: 100%; height: 100%;
   border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1); }
@@ -169,7 +176,7 @@ export function PulseButton({ onAction, label }: { onAction: () => Promise<void>
 .is-confirmed .pulse-ring { animation: pulse-ring ${duration}ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
 .is-confirmed .pulse-ring:nth-of-type(2) { animation-delay: 120ms; }
 .is-confirmed .pulse-ring:nth-of-type(3) { animation-delay: 240ms; }
-.is-confirmed .pulse-body { animation: pulse-bump ${bumpDuration}ms cubic-bezier(0.22, 1, 0.36, 1); }
+${rings < 3 ? `.pulse-ring:nth-of-type(n+${rings + 1}) { display: none; }   /* ${rings === 1 ? 'one ring' : 'two rings'} in this configuration */\n` : ''}.is-confirmed .pulse-body { animation: pulse-bump ${bumpDuration}ms cubic-bezier(0.22, 1, 0.36, 1); }
 
 @keyframes pulse-ring {
   from { box-shadow: 0 0 0 0 color-mix(in oklch, ${color} 60%, transparent); opacity: 1; }

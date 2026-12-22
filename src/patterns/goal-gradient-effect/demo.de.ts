@@ -51,6 +51,7 @@ export default {
   'Two displays': 'Zwei Anzeigen',
   'A checklist without any progress indication': 'Eine Checkliste ganz ohne Fortschrittsanzeige',
   'Both panels track the same real work': 'Beide Panels verfolgen dieselbe echte Arbeit',
+  'Without earlier steps, both displays start at zero': 'Ohne frühere Schritte beginnen beide Anzeigen bei null',
   'Same first step, different starting point: the second display already counts the earlier steps':
     'Gleicher erster Schritt, anderer Ausgangspunkt: Die zweite Anzeige zählt die früheren Schritte bereits mit',
   'Near the goal the remaining steps stand out more': 'Nahe am Ziel treten die verbleibenden Schritte stärker hervor',

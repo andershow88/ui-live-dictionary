@@ -24,6 +24,10 @@ export default {
   // Script
   Approach: 'Annäherung',
   'A pointer approaches the button': 'Ein Zeiger nähert sich dem Button',
+  'However close the pointer comes, the button does not react': 'Wie nah der Zeiger auch kommt, der Button reagiert nicht',
+  'The pointer moves around it; the button stays where it is': 'Der Zeiger kreist um ihn; der Button bleibt, wo er ist',
+  'A conventional hover: only the colour changes': 'Ein gewöhnlicher Hover: Nur die Farbe ändert sich',
+  'The pointer leaves — the colour goes back': 'Der Zeiger geht – die Farbe geht zurück',
   'Inside the activation radius, the button starts moving toward the pointer': 'Innerhalb des Aktivierungsradius beginnt der Button, sich zum Zeiger zu bewegen',
   Follow: 'Folgen',
   'The button follows as the pointer moves around it': 'Der Button folgt, während sich der Zeiger um ihn herum bewegt',

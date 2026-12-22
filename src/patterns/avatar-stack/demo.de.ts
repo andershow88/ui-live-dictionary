@@ -40,11 +40,13 @@ export default {
 
   // Script
   Collapsed: 'Eingeklappt',
+  'Without an overlap, the avatars stand side by side': 'Ohne Überlappung stehen die Avatare nebeneinander',
   'Many people, little space: the avatars overlap': 'Viele Personen, wenig Platz: Die Avatare überlappen sich',
   Hover: 'Hover',
   Click: 'Klicken',
   'Hovering the stack changes nothing': 'Hovern über dem Stapel ändert nichts',
   'Clicking the stack changes nothing': 'Ein Klick auf den Stapel ändert nichts',
+  'The avatars stay as they are: small faces without a name': 'Die Avatare bleiben, wie sie sind: kleine Gesichter ohne Namen',
   'The avatars stay overlapped: small, partly hidden faces': 'Die Avatare bleiben überlappt: kleine, teilweise verdeckte Gesichter',
   'Individual targets': 'Einzelne Ziele',
   'No one can be picked out or named': 'Niemand lässt sich einzeln auswählen oder benennen',

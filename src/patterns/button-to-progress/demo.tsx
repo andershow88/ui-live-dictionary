@@ -148,6 +148,9 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
         error: t('Export failed. Try again.'),
       }[phase]
 
+  // What is spoken changes in steps of a quarter: a polite message for every percent would be about a hundred.
+  const spoken = Math.min(75, Math.floor(percent / 25) * 25)
+  const liveCaption = !baseline && phase === 'progress' ? t('Exporting… {percent}%', { percent: spoken }) : caption
   const tone = shown === 'success' ? 'success' : shown === 'error' ? 'error' : 'neutral'
 
   return (
@@ -172,7 +175,7 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
           data-phase={shown}
           aria-busy={busy}
           aria-disabled={phase !== 'idle'}
-          aria-label={busy ? t('Exporting, {percent} percent', { percent }) : shown === 'success' ? t('Export complete') : shown === 'error' ? t('Export failed') : t('Export report')}
+          aria-label={busy ? t('Exporting, {percent} percent', { percent: spoken }) : shown === 'success' ? t('Export complete') : shown === 'error' ? t('Export failed') : t('Export report')}
           onClick={start}
           onPointerEnter={() => setHover(true)}
           onPointerLeave={() => {
@@ -220,9 +223,11 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
           </span>
         </button>
 
+        <div role="status" aria-live="polite" className="sr-only">
+          {liveCaption}
+        </div>
         <div
-          role="status"
-          aria-live="polite"
+          aria-hidden
           data-demo="caption"
           className={cn(
             'h-5 text-center tabular-nums transition-colors duration-200',
@@ -253,7 +258,8 @@ export default function ButtonToProgressDemo({ config, variant, mode, step, size
   )
 }
 
-export const script: ScriptFactory<ButtonToProgressConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<ButtonToProgressConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const run = (outcome: 'success' | 'error') =>
     config.morphDuration + config.loadingDuration + config.progressDuration * (outcome === 'error' ? ERROR_AT : 1) + 250
   const back = config.resetDelay + config.morphDuration + 250
@@ -268,6 +274,9 @@ export const script: ScriptFactory<ButtonToProgressConfig> = (b, { config, size 
     ]
   }
   const other = config.outcome === 'success' ? 'error' : 'success'
+  const working = Math.round(config.progressDuration * (config.outcome === 'error' ? ERROR_AT : 1)) + 150
+  // The export takes its own time: how much longer the notice about its beginning has to stand to be read.
+  const untilRead = Math.max(0, Math.min(1300 - (config.morphDuration + config.loadingDuration - Math.round(config.morphDuration * 0.6)), Math.round(working * 0.4)))
   return [
     b.mark('Idle'),
     b.caption('The button invites an action'),
@@ -279,15 +288,16 @@ export const script: ScriptFactory<ButtonToProgressConfig> = (b, { config, size 
     ...b.click(),
     b.mark('Loading'),
     b.wait(Math.round(config.morphDuration * 0.6)),
-    b.notice('The pill contracts into a circle and is disabled while work is running', { target: BUTTON, placement: 'right', hold: 1800 }),
-    b.caption('The button contracts; a spinner replaces the label'),
+    b.notice(plain ? 'The button looks as if nothing had happened' : 'The pill contracts into a circle and is disabled while work is running', { target: BUTTON, placement: 'right', hold: 1800 }),
+    b.caption(plain ? 'The export is running, but nothing shows it' : config.loadingDuration > 0 ? 'The button contracts; a spinner replaces the label' : 'The button contracts; a ring replaces the label'),
     b.wait(config.morphDuration + config.loadingDuration - Math.round(config.morphDuration * 0.6)),
     b.mark('Progress'),
-    b.caption(config.outcome === 'error' ? 'Progress advances …' : 'Progress advances as the file is prepared'),
-    b.notice('Once progress is measurable, the spinner becomes a determinate ring', { target: '[data-demo="caption"]', placement: 'right', hold: 1800 }),
-    b.wait(Math.round(config.progressDuration * (config.outcome === 'error' ? ERROR_AT : 1)) + 150),
+    b.caption(plain ? 'No progress, no end in sight' : config.outcome === 'error' ? 'Progress advances …' : 'Progress advances as the file is prepared'),
+    b.wait(untilRead),
+    b.notice(plain ? 'An invitation to click again' : config.loadingDuration > 0 ? 'Once progress is measurable, the spinner becomes a determinate ring' : 'Progress is measurable from the start: a determinate ring', { target: '[data-demo="caption"]', placement: 'bottom', hold: 1800 }),
+    b.wait(working - untilRead),
     b.mark(config.outcome === 'success' ? 'Success' : 'Error'),
-    b.caption(config.outcome === 'success' ? 'Success: the button turns green and confirms' : 'Error: the button turns red and shakes'),
+    b.caption(plain ? 'The result appears out of nowhere' : config.outcome === 'success' ? 'Success: the button turns green and confirms' : 'Error: the button turns red and shakes'),
     b.wait(Math.round(back * 0.7)),
     b.caption('The original state is restored'),
     b.wait(Math.round(back * 0.5)),
@@ -296,7 +306,7 @@ export const script: ScriptFactory<ButtonToProgressConfig> = (b, { config, size 
     b.call(({ api }) => (api.setOutcome as (o: string) => void)(other)),
     ...b.click(BUTTON, { moveDuration: 300 }),
     b.wait(run(other) - 150),
-    b.notice(other === 'error' ? 'A failure ends in a clear error state, not a frozen spinner' : 'Success is confirmed in the button itself', { target: BUTTON, placement: 'right', hold: 1600 }),
+    b.notice(plain ? 'Until the very end, nothing hinted at the outcome' : other === 'error' ? 'A failure ends in a clear error state, not a frozen spinner' : 'Success is confirmed in the button itself', { target: BUTTON, placement: 'right', hold: 1600 }),
     b.wait(back + 100),
     b.hidePointer(),
     b.caption(null),

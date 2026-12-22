@@ -98,8 +98,12 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
     layout(spring.get().p)
   })
 
+  // Where the carousel is heading: quick key presses add up from here, not from the position it has reached so far.
+  const heading = useRef(active)
+
   const goTo = (index: number, velocity = 0) => {
     const target = clamp(index, 0, N - 1)
+    heading.current = target
     if (reducedRef.current) spring.jump({ p: target * UNIT })
     else spring.set({ p: target * UNIT }, { p: velocity })
   }
@@ -112,6 +116,7 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
     const hit = (event.target as Element).closest('[data-cover]')
     const p = spring.get().p
     spring.jump({ p })
+    heading.current = clamp(Math.round(p / UNIT), 0, N - 1)
     drag.current = { x: event.clientX, scale: screenScale(event.currentTarget), startP: p, item: hit ? Number((hit as HTMLElement).dataset.cover) : null, moved: false, samples: [{ t: clock.time, p }] }
   }
 
@@ -149,7 +154,7 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
   }
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const current = Math.round(spring.get().p / UNIT)
+    const current = heading.current
     const next = event.key === 'ArrowRight' ? current + 1 : event.key === 'ArrowLeft' ? current - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? N - 1 : null
     if (next === null) return
     event.preventDefault()
@@ -174,7 +179,8 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
         style={{ perspective: flat ? 'none' : config.perspective, height: W * 1.28, touchAction: 'pan-y' }}
         className={cn('relative w-full cursor-grab outline-none select-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)]', compact ? 'max-w-[300px]' : 'max-w-[760px]')}
       >
-        <div className="absolute inset-0" style={{ transformStyle: flat ? 'flat' : 'preserve-3d' }}>
+        {/* The plane at z = 0 would be hit before every cover that lies behind it; only the covers take presses. */}
+        <div className="pointer-events-none absolute inset-0" style={{ transformStyle: flat ? 'flat' : 'preserve-3d' }}>
           {ALBUMS.map((a, i) => (
             <div
               key={a.title}
@@ -183,7 +189,6 @@ export default function CoverFlowDemo({ config, variant, size }: DemoProps<Cover
               }}
               data-cover={i}
               data-demo={`cover-${i}`}
-              role="button"
               aria-current={i === active}
               className={cn('absolute top-1/2 left-1/2 overflow-hidden rounded-[6px] will-change-transform', reduced && 'transition-opacity duration-150 ease-linear', reduced && i === active && 'ring-2 ring-accent-blue ring-offset-2 ring-offset-[var(--canvas)]')}
               style={{ width: W, height: W, marginLeft: -W / 2, marginTop: -W / 2 - W * 0.12, boxShadow: `0 ${18 * k}px ${40 * k}px rgb(0 0 0 / 0.3), 0 2px 6px rgb(0 0 0 / 0.2)` }}
@@ -231,7 +236,8 @@ const CENTER = (root: HTMLElement) => root.querySelector('[data-rel="0"]') as El
 const RIGHT = (root: HTMLElement) => root.querySelector('[data-rel="1"]') as Element | null
 const linear = (t: number) => t
 
-export const script: ScriptFactory<CoverFlowConfig> = (b, { size }) => {
+export const script: ScriptFactory<CoverFlowConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.8, 0.85] }),
@@ -253,7 +259,13 @@ export const script: ScriptFactory<CoverFlowConfig> = (b, { size }) => {
     b.pointer('mouse', { at: [0.82, 0.85] }),
     ...b.press(CENTER, { moveDuration: 800 }),
     b.dragBy(-110, 0, { duration: 700 }),
-    b.notice('The centre cover faces you; neighbours turn, recede and fade by their distance from the centre', { target: CAROUSEL, placement: 'top', hold: 1700 }),
+    b.notice(
+      plain ? 'Covers of equal size side by side, without depth or rotation'
+      : config.rotation > 0
+        ? config.depth > 0 ? 'The centre cover faces you; neighbours turn, recede and fade by their distance from the centre' : 'The centre cover faces you; neighbours turn and fade by their distance from the centre'
+        : config.depth > 0 ? 'The centre cover is in front; neighbours recede and fade by their distance from the centre' : 'The centre cover stands out; neighbours fade by their distance from the centre',
+      { target: CAROUSEL, placement: 'top', hold: 1700 },
+    ),
     b.dragBy(-90, 0, { duration: 500 }),
     b.release({ click: false }),
     b.wait(1100),

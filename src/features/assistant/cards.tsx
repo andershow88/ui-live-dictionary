@@ -13,7 +13,7 @@ import type { AnyPattern } from '@/registry/types'
 import { AssistantError } from './api'
 import { notRunningText } from './wording'
 import { buildPrompt } from './request-template'
-import { useAssistant } from './store'
+import { AnsweredElsewhere, useAssistant } from './store'
 import type { Part } from './types'
 
 /** A library pattern inside the conversation: the same live preview as in the library, and a link to the pattern. */
@@ -85,6 +85,8 @@ export function ProposalCard({ conversationId, part, onShowRequests }: { convers
   const lookup = usePatternLookup()
   const confirm = useAssistant((state) => state.confirmProposal)
   const dismiss = useAssistant((state) => state.dismissProposal)
+  /** Another window is receiving an answer in this conversation: until that is over, nothing can be decided here. */
+  const elsewhere = useAssistant((state) => state.elsewhere.includes(conversationId))
   const [open, setOpen] = useState(part.state === 'open')
   const [saving, setSaving] = useState(false)
   const { proposal, check, state } = part
@@ -92,12 +94,20 @@ export function ProposalCard({ conversationId, part, onShowRequests }: { convers
   const existing = check.exact?.kind === 'pattern' ? lookup(check.exact.slug) : undefined
   const file = `pattern-requests/${proposal.slug}.md`
 
+  const reason = (error: unknown) =>
+    error instanceof AnsweredElsewhere
+      ? t('This conversation is being answered in another window.')
+      : error instanceof AssistantError && error.code === 'unavailable'
+        ? notRunningText(t)
+        : error instanceof Error
+          ? error.message
+          : undefined
   const save = async () => {
     setSaving(true)
     try {
       await confirm(conversationId, part.id)
     } catch (error) {
-      toast.error(t('The request could not be saved'), { description: error instanceof AssistantError && error.code === 'unavailable' ? notRunningText(t) : error instanceof Error ? error.message : undefined })
+      toast.error(t('The request could not be saved'), { description: reason(error) })
     } finally {
       setSaving(false)
     }
@@ -198,14 +208,21 @@ export function ProposalCard({ conversationId, part, onShowRequests }: { convers
           <footer className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-3">
             {state === 'open' ? (
               <>
-                <Button variant="accent" size="sm" onClick={() => void save()} disabled={saving}>
+                <Button variant="accent" size="sm" onClick={() => void save()} disabled={saving || elsewhere}>
                   <CopyPlusIcon />
                   {saving ? t('Saving…') : t('Add as a request')}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => dismiss(conversationId, part.id)} disabled={saving}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void dismiss(conversationId, part.id).catch((error: unknown) => toast.error(t('The proposal could not be dismissed'), { description: reason(error) }))}
+                  disabled={saving || elsewhere}
+                >
                   {t('Dismiss')}
                 </Button>
-                <p className="min-w-[200px] flex-1 text-xs text-muted-foreground">{t('Saves a request with a build prompt for Claude Code. The pattern itself is built from that prompt, not here.')}</p>
+                <p className="min-w-[200px] flex-1 text-xs text-muted-foreground">
+                  {elsewhere ? t('This conversation is being answered in another window.') : t('Saves a request with a build prompt for Claude Code. The pattern itself is built from that prompt, not here.')}
+                </p>
               </>
             ) : state === 'saved' ? (
               <>

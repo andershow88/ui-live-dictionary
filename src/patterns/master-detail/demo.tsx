@@ -40,6 +40,7 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
   const [keyboard, setKeyboard] = useState(false)
   const [listFocused, setListFocused] = useState(false)
   const focusAfter = useRef<'list' | 'back' | null>(null)
+  const scrollToId = useRef<string | null>(null)
 
   // The layout follows the width of the demo's own frame, so the demo also reacts to the responsive preview.
   useLayoutEffect(() => {
@@ -69,6 +70,18 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
     if (focusAfter.current === 'list') listRef.current?.focus({ preventScroll: true })
     else if (focusAfter.current === 'back') backRef.current?.focus({ preventScroll: true })
     focusAfter.current = null
+  })
+
+  // The option the arrow keys moved to stays inside the list's visible part (the list scrolls, the page does not).
+  useLayoutEffect(() => {
+    const id = scrollToId.current
+    scrollToId.current = null
+    if (!id) return
+    const list = listRef.current
+    const option = list?.querySelector<HTMLElement>(`[data-demo="item-${id}"]`)
+    if (!list || !option) return
+    if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop
+    else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight
   })
 
   const selected = messages.find((m) => m.id === selectedId) ?? null
@@ -110,6 +123,7 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
     const id = messages[next].id
     if (split) open(id)
     else setSelectedId(id)
+    scrollToId.current = id
   }
 
   const duration = reduced || !enhanced ? 0 : config.duration
@@ -135,7 +149,7 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
           if (showsFocus(event.currentTarget)) setKeyboard(true)
         }}
         onBlur={() => setListFocused(false)}
-        className="min-h-0 flex-1 overflow-y-auto outline-none"
+        className="relative min-h-0 flex-1 overflow-y-auto outline-none"
       >
         {messages.map((m) => {
           const isSelected = selectedId === m.id
@@ -293,7 +307,7 @@ export default function MasterDetailDemo({ config, variant, size }: DemoProps<Ma
 
 const item = (id: string) => `[data-demo="item-${id}"]`
 
-export const script: ScriptFactory<MasterDetailConfig> = (b, { variant, size }) => {
+export const script: ScriptFactory<MasterDetailConfig> = (b, { config, variant, size }) => {
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.85, 0.85] }),
@@ -334,7 +348,7 @@ export const script: ScriptFactory<MasterDetailConfig> = (b, { variant, size }) 
     ...b.click('[data-demo="size-narrow"]', { moveDuration: 800 }),
     b.wait(900),
     ...b.click(item('invoice'), { moveDuration: 800 }),
-    b.notice('The detail pushes in and a Back button appears', { target: '[data-demo="frame"]', placement: 'right', hold: 2200 }),
+    b.notice(config.duration > 0 ? 'The detail pushes in and a Back button appears' : 'The detail takes the place of the list and a Back button appears', { target: '[data-demo="frame"]', placement: 'right', hold: 2200 }),
     b.wait(600),
     ...b.click('[data-demo="back"]', { moveDuration: 800 }),
     b.notice('Back returns to the list with the previous message still highlighted', { target: item('invoice'), placement: 'right', hold: 2400 }),

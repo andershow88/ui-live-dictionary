@@ -70,7 +70,7 @@ const documentation: DocsTranslation<TooltipConfig>['documentation'] = {
       'Sich für den einzigen zugänglichen Namen oder für wichtige Inhalte auf das title-Attribut verlassen',
       'Tooltips, die das Nachbarelement des gerade betrachteten Elements verdecken, sodass es nicht erreichbar ist',
     ],
-    mobile: ['Auf Touch-Geräten nicht auf Tooltips verlassen. Sichtbare Beschriftungen verwenden, einen Hinweis bei langem Drücken nur als Zusatz.'],
+    mobile: ['Sich auf Touch-Geräten nicht auf Tooltips verlassen. Sichtbare Beschriftungen verwenden, einen Hinweis bei langem Drücken nur als Zusatz.'],
     reducedMotion:
       'Bei reduzierter Bewegung wird der Tooltip nur 100 ms lang überblendet: kein Gleiten zwischen Bedienelementen. Die Verzögerungen, das Zeitfenster ohne Verzögerung, das Fokusverhalten und die Behandlung von Esc bleiben unverändert.',
   },

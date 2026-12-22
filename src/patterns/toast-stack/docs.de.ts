@@ -95,7 +95,7 @@ Inhalt
 Verhalten des Stapels
 - Der neueste Toast liegt vorn. Ältere Toasts rücken pro Ebene um ${offset}px nach oben und werden um ${scaleStep} verkleinert (transform-origin unten Mitte), und nur ihre Oberkante schaut hervor; den Inhalt der Toasts hinter dem vordersten ausblenden. Höchstens ${maxVisible} Toasts behalten; die ältesten zuerst schließen.
 - Neue Toasts steigen von unten an ihren Platz (etwa 380 ms, cubic-bezier(0.22, 1, 0.36, 1)), während ältere nach hinten rücken. Geschlossene Toasts gleiten in etwa 250 ms nach rechts hinaus, und die anderen rücken nach vorn.
-- ${expandOnHover ? 'Solange der Zeiger über dem Stapel ist oder der Fokus darin liegt, die Toasts in voller Größe mit 10px Abstand auffächern und jeden Countdown pausieren. Fortsetzen, wenn Zeiger und Fokus den Stapel verlassen.' : 'Den Stapel zusammengeklappt lassen; Countdowns pausieren, solange der Zeiger darüber ist.'}
+- ${expandOnHover ? 'Solange der Zeiger über dem Stapel ist oder der Fokus darin liegt, die Toasts in voller Größe mit 10px Abstand auffächern und jeden Countdown pausieren. Fortsetzen, wenn Zeiger und Fokus den Stapel verlassen.' : 'Den Stapel zusammengeklappt lassen: Zeiger oder Fokus darauf ändern nichts, und die Countdowns laufen weiter.'}
 - Jeder Toast läuft nach ${lifetime} ms ab und zeigt an seiner Unterkante einen dünnen Countdown-Balken (scaleX), der ohne erneutes Rendern von React aktualisiert wird.
 - Ein Toast lässt sich mit seinem Schließen-Button schließen oder indem man ihn mehr als 70px nach rechts wischt; unterhalb dieser Distanz springt er zurück.
 
@@ -107,7 +107,7 @@ Barrierefreiheit
 Performance
 - Nur transform und opacity animieren. Den Countdown in einem einzigen Timer oder einer einzigen Frame-Schleife ausführen, die nur aktiv ist, solange Toasts existieren.
 
-Erwartetes Ergebnis: Mehrere Benachrichtigungen können nebeneinander bestehen, sind nach Aktualität mit Tiefenwirkung geordnet, bleiben beim Hovern lesbar und verschwinden vorhersehbar.`
+Erwartetes Ergebnis: Mehrere Benachrichtigungen können nebeneinander bestehen, sind nach Aktualität mit Tiefenwirkung geordnet${expandOnHover ? ', bleiben beim Hovern lesbar' : ''} und verschwinden vorhersehbar.`
 }
 
 export { documentation, implementation, prompt }

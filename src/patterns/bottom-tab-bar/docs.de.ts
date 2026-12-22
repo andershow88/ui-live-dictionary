@@ -7,7 +7,7 @@ const documentation: DocsTranslation<BottomTabBarConfig>['documentation'] = {
       'Eine untere Tab-Leiste ist eine Reihe von drei bis fünf Zielen der obersten Ebene, fest am unteren Rand eines mobilen Bildschirms und in Reichweite des Daumens. Das aktuelle Ziel ist hervorgehoben, meist mit einem gefüllten Icon und einem Indikator, und jedes Ziel behält seinen eigenen Zustand.',
     howItWorks:
       'Jeder Tab ist ein Link zu einem Bereich der obersten Ebene. Die Wahl eines Tabs bewegt einen einzigen pillenförmigen Indikator per transform unter das Icon, füllt das aktive Icon und überblendet den Inhalt. Alle Bereiche bleiben gemountet, sodass jeder seine Scrollposition behält; die Wahl des bereits aktiven Tabs scrollt seine Liste wieder nach oben, statt nichts zu tun. Ein Badge an einem Tab (hier „Eingang“) zeigt eine Anzahl und steht assistiven Technologien auch als Text zur Verfügung.',
-    trigger: 'Tippen (oder Klicken) auf einen Tab; Enter oder Leertaste, wenn ein Tab den Tastaturfokus hat.',
+    trigger: 'Tippen (oder Klicken) auf einen Tab; Enter, wenn ein Tab (ein Link) den Tastaturfokus hat.',
     whyUseful:
       'Alle Hauptziele sind sichtbar und nur ein Tippen entfernt, was schneller und leichter auffindbar ist als ein Hamburger-Menü. Weil jeder Tab seine Scrollposition behält, wechselt man zwischen Bereichen, ohne die Stelle zu verlieren.',
     userExperience:

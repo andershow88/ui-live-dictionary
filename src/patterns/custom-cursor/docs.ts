@@ -62,10 +62,13 @@ const documentation: PatternDocumentation = {
 }
 
 function css(config: CustomCursorConfig) {
-  return `/* Hide the native cursor only inside the area that owns the custom cursor */
-.cursor-area,
-.cursor-area * {
-  cursor: none;
+  return `/* Hide the native cursor only inside the area that owns the custom cursor, and only where the script that
+   draws the follower runs (a fine pointer, no reduced-motion preference). Everywhere else the native cursor stays. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cursor-area,
+  .cursor-area * {
+    cursor: none;
+  }
 }
 
 .cursor {
@@ -76,6 +79,7 @@ function css(config: CustomCursorConfig) {
   height: ${config.cursorSize}px;
   border: 1.5px solid currentColor;
   border-radius: 999px;
+  opacity: 0;                 /* shown by the script on the first pointer move */
   pointer-events: none;
   will-change: transform;
   transition: opacity 200ms, background-color 200ms, border-radius 200ms;
@@ -107,8 +111,7 @@ const HOVER_SCALE = ${hoverScale}
 const STIFFNESS = ${stiffness}
 const DAMPING = ${damping}
 const MAGNET = ${magneticStrength}   // 0 = no snapping, 1 = centred on the element
-${showLabels ? `const MEDIA_SIZE = 84
-` : ''}
+const MEDIA_SIZE = 84
 const pos = { x: 0, y: 0, vx: 0, vy: 0 }
 const size = { w: SIZE, h: SIZE, vw: 0, vh: 0 }
 let target = { x: 0, y: 0, w: SIZE, h: SIZE }
@@ -123,8 +126,8 @@ function retarget() {
   const press = pressed ? 0.8 : 1
   target = { x: pointer.x, y: pointer.y, w: SIZE * press, h: SIZE * press }
   if (kind === 'link') target.w = target.h = SIZE * HOVER_SCALE * press
-${showLabels ? `  if (kind === 'media') target.w = target.h = MEDIA_SIZE * (pressed ? 0.88 : 1)
-` : ''}  if (kind === 'magnetic' && el) {
+  if (kind === 'media') target.w = target.h = MEDIA_SIZE * (pressed ? 0.88 : 1)
+  if (kind === 'magnetic' && el) {
     const r = el.getBoundingClientRect()
     const a = area.getBoundingClientRect()
     const cx = r.left - a.left + r.width / 2

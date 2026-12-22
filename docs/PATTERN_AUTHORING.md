@@ -117,6 +117,16 @@ The simulated pointer dispatches **real** `pointerover/enter/move/down/up/out/le
 2. Use **Pointer Events** (`onPointerDown/Move/Up`), not touch/mouse-only events.
 3. For drags use `capturePointer(event)` / `releasePointer(event)` from `@/engine` instead of
    `setPointerCapture` (the simulated pointer cannot be captured natively).
+   - *Capture late.* A click goes to the element that holds the capture. Where the dragged area contains something to
+     press (days in a strip, the handle of a sheet, a close button), capture only once the pointer has moved past the
+     threshold of a drag (4 px), or leave presses on those controls alone. Captured with the press, the area takes the
+     click away from its own buttons, for a mouse and for the script alike.
+   - *Not captured, not told.* Until then a release outside the area reaches nobody. A move with `event.buttons === 0`
+     means that the press is over: end the drag.
+   - *The left button only*: `if (event.pointerType === 'mouse' && event.button !== 0) return`. The other button opens a
+     menu of the system that keeps the release to itself, and what was picked up would stick to the pointer.
+   - *The click after a drag* is not a press on what lies under the pointer: ignore the one that follows a drag, and
+     only that one. A flag that waits for it may wait for ever (a touch sends none) and swallow the next real click.
 4. For drop targets / hit testing during drags, use `document.elementFromPoint` or geometry — not
    `pointerenter` on the target (captured pointers do not fire it).
 5. Keyboard handling: `onKeyDown` on focusable elements *inside* the demo. Never listen on `window`/`document`.
@@ -149,8 +159,10 @@ that matter most in demo code:
 3. **Visible focus.** Every focusable element needs a `:focus-visible` indicator. An inline `boxShadow`
    overrides Tailwind's `ring-*`, so elements with animated shadows use `outline-*` utilities. If a demo
    shows focus rings only in a "keyboard mode", a real Tab into the demo must switch that mode on too.
-   With `outline-none` on the element, write `focus-visible:outline-solid` explicitly next to
-   `focus-visible:outline-2`.
+   With `outline-none` on the element, `focus-visible:outline-2` alone draws nothing: write
+   `focus-visible:outline-solid` next to it (`src/styles/focus-outline.test.ts` checks it). `tests/e2e/hands.spec.ts`
+   walks through the demo with a real Tab key and compares each stop with and without the focus. A control that is
+   not visible (it appears at the end, its panel is collapsed) is `inert`, or Tab stops at nothing.
 4. **Target size.** Interactive targets are at least 24 × 24 px and are not covered by other elements.
 5. **Contrast.** Text ≥ 4.5 : 1 (from 24 px, or from 18.66 px in bold, ≥ 3 : 1), in both themes and in every state
    the demonstration goes through.
@@ -312,7 +324,17 @@ so prefer targets that stay visible from 480 × 400 px up.
 
 Captions and notices must be true for every configuration the script can run with, presets included: when a
 parameter changes what happens (a control disappears, a popover no longer flips), branch on `config` and say
-what actually happens instead of describing the default.
+what actually happens instead of describing the default. Go through every switch, every option and the zero of every
+number (no stagger, no blur, no delay): a sentence about something that is switched off is left out or replaced.
+
+They must also be true for the side they stand on. The baseline of a comparison runs the same script with
+`variant === 'baseline'`, and what is said there is said about the baseline: `b.caption(plain ? 'From the keyboard,
+nothing happens' : 'The same menu works from the keyboard')`. The contract fails when a baseline has no sentence of its
+own.
+
+One notice stands at a time: the next takes the place of the one before it. Leave each at least 1.2 s before the next
+one, or the end of the script (the contract measures it at the default configuration), and let it be read before what
+it points at moves on.
 
 ### Step Through (`steps`)
 For patterns composed of distinct stages. Each step: `{ title, description, highlight?: selector, property?: 'transform: scale(0.96)' }`.
@@ -339,7 +361,9 @@ export function css(config: MyConfig): string { … }   // only if CSS alone exp
 - `implementation(config)` is **generated from the live configuration** — interpolate the values so the code
   always matches the preview. Offer only relevant technologies: CSS when CSS suffices; TypeScript/React when JS is
   required; a `Motion for React` variant only where it adds value; native APIs over libraries. List
-  `dependencies` (e.g. `['motion']`). Code must be correct and complete enough to run.
+  `dependencies` (e.g. `['motion']`). Code must be correct and complete enough to run: a name it uses is defined,
+  imported or declared in it, and what the reader brings along is a parameter or a small stand-in. The examples are
+  compiled for every setting (`src/registry/examples.test.ts`).
 - `prompt(config)` — a professional, ready-to-paste prompt for AI coding assistants: correct technical name,
   visual behaviour, trigger, animation behaviour, timing, easing, the current parameter values, accessibility,
   performance, expected final behaviour. It must reflect the current configuration.
@@ -347,7 +371,9 @@ export function css(config: MyConfig): string { … }   // only if CSS alone exp
   WAI-ARIA APG, Apple HIG, Material Design, web.dev, motion.dev, React docs). **Never fabricate** citations,
   research results, statistics or browser-support data. When unsure, leave it out.
 - `technical.compatibility` — only well-established facts (e.g. "View Transitions API: same-document
-  transitions are supported in Chromium-based browsers and Safari 18+; provide a fallback").
+  transitions are supported in Chromium-based browsers, Safari 18+ and Firefox 144+; provide a fallback"). Look them
+  up (MDN, caniuse) and write in a comment beside the sentence where and when: they change, and what nobody checks
+  again is out of date within a year.
 - `interpretationNote` — required when the original name is informal or ambiguous: explain the interpretation.
 
 UX laws (Fitts, Hick–Hyman, Doherty): present the model responsibly — state limitations; a personal in-browser
@@ -389,6 +415,8 @@ check the card in both languages.
   `npx vitest run src/features/search` checks that every name and other name finds the pattern in both languages.
 - End-to-end: `npx playwright test tests/e2e/patterns.spec.ts tests/e2e/cards.spec.ts tests/e2e/a11y.spec.ts`
   plays the automatic demo to the end, exercises manual mode and the card preview, and runs axe on the demo.
+  `npx playwright test tests/e2e/hands.spec.ts -g <slug>` presses its controls with a real mouse and walks through it
+  with Tab. A demo with something to drag gets an entry in `DRAGS` there.
 - Visual check: open `http://127.0.0.1:<port>/__harness/<slug>` (dev server: `npm run dev`) — renders the stage and
   card sizes with Play / Reset / Manual controls; verify automatic playback, manual interaction, baseline variant,
   step mode and light/dark canvases, in English and in German (the language switch is in the sidebar).

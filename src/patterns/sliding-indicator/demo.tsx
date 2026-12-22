@@ -236,7 +236,8 @@ export default function SlidingIndicatorDemo({ config, variant, size }: DemoProp
 
 const tab = (id: string) => `[data-demo="tab-${id}"]`
 
-export const script: ScriptFactory<SlidingIndicatorConfig> = (b, { size }) => {
+export const script: ScriptFactory<SlidingIndicatorConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.9, 0.9] }),
@@ -255,23 +256,23 @@ export const script: ScriptFactory<SlidingIndicatorConfig> = (b, { size }) => {
     b.caption('Select a tab with the pointer'),
     b.pointer('mouse', { at: [0.85, 0.85] }),
     ...b.click(tab('analytics'), { moveDuration: 900 }),
-    b.notice('One indicator element glides to the new tab — it is not recreated', { target: tab('analytics'), placement: 'bottom', hold: 2200 }),
+    b.notice(plain ? 'The highlight disappears on one tab and appears on the other' : 'One indicator element glides to the new tab — it is not recreated', { target: tab('analytics'), placement: 'bottom', hold: 2200 }),
     b.wait(900),
-    b.mark('Variable widths'),
-    b.caption('The indicator also resizes to fit each label'),
+    b.mark(config.equalWidths ? 'Equal widths' : 'Variable widths'),
+    b.caption(plain ? 'However far the jump, it looks the same' : config.equalWidths ? 'With equal widths only the position changes' : 'The indicator also resizes to fit each label'),
     ...b.click(tab('notifications'), { moveDuration: 600 }),
     b.wait(500),
     ...b.click(tab('overview'), { moveDuration: 700 }),
-    b.notice('A long jump uses the same spring — width and position settle together', { target: tab('overview'), placement: 'top', hold: 2400 }),
+    b.notice(plain ? 'Nothing shows where the selection came from' : config.equalWidths ? 'A long jump uses the same spring' : 'A long jump uses the same spring — width and position settle together', { target: tab('overview'), placement: 'top', hold: 2400 }),
     b.wait(900),
     b.mark('Keyboard'),
     b.caption('Arrow keys move focus and selection (roving tabindex)'),
     b.key('ArrowRight'),
     b.key('ArrowRight'),
     b.key('End'),
-    b.notice('Keyboard users get the same motion; only the selected tab is in the Tab order', { target: '[data-demo="tablist"]', placement: 'top', hold: 2200 }),
+    b.notice(plain ? 'The same jump from the keyboard; only the selected tab is in the Tab order' : 'Keyboard users get the same motion; only the selected tab is in the Tab order', { target: '[data-demo="tablist"]', placement: 'top', hold: 2200 }),
     b.key('Home'),
-    b.wait(800),
+    b.wait(950),
     b.hidePointer(),
     b.caption(null),
   ]

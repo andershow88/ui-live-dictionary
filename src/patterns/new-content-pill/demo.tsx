@@ -109,6 +109,18 @@ export default function NewContentPillDemo({ config, variant, size }: DemoProps<
     }
   }
 
+  /** Back at the top by hand: what waited is part of the feed now, in its order, and the pill has nothing left to offer. */
+  const flushAtTop = () => {
+    const scroller = scrollerRef.current
+    if (!enhanced || !scroller || pending.length === 0 || scroller.scrollTop > TOP) return
+    const items = pending
+    setPending([])
+    if (listRef.current) snapshot.current = captureLayout(listRef.current)
+    entering.current = items.length
+    setPosts((previous) => [...items, ...previous])
+    markFresh(items.map((item) => item.id))
+  }
+
   const reveal = () => {
     const scroller = scrollerRef.current
     if (!scroller || pending.length === 0) return
@@ -197,6 +209,7 @@ export default function NewContentPillDemo({ config, variant, size }: DemoProps<
             onWheel={interrupt}
             onTouchStart={interrupt}
             onKeyDown={interrupt}
+            onScroll={flushAtTop}
             className="size-full overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
             style={{ overflowAnchor: 'none' }}
           >
@@ -299,7 +312,7 @@ export const script: ScriptFactory<NewContentPillConfig> = (b, { config, variant
     b.caption(baseline ? 'The reader has to scroll back up by hand' : 'Activating the pill scrolls to the top and highlights the new posts'),
     ...back,
     b.notice(baseline ? 'No hint about what is new' : 'The new posts are highlighted for a moment', { target: '[data-demo="post"]', placement: 'bottom', hold: 2000 }),
-    b.wait(1000),
+    b.wait(1400),
     b.mark('At the top'),
     b.caption('When the reader is already at the top, new posts insert directly'),
     arrive,

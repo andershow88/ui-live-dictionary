@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { BoldIcon, CodeIcon, ItalicIcon, Link2Icon, ListIcon, UnderlineIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { layoutBox, layoutPoint, useDemoClock, useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { layoutBox, layoutPoint, showsFocus, useDemoClock, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn, MOD } from '@/lib/utils'
@@ -121,9 +121,15 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
       setTip(null)
     } else if (tipNow.current !== null) scheduleClose()
   }
-  const onFocus = (id: string) => {
+  const onFocus = (id: string, element: HTMLElement) => {
     setFocusId(id)
-    if (!baseline && kbdRef.current) show(id)
+    // Tab from outside the toolbar arrives without a key press inside it: ask the engine what shows focus.
+    const keyboardFocus = kbdRef.current || showsFocus(element)
+    if (keyboardFocus) {
+      kbdRef.current = true
+      setKbd(true)
+    }
+    if (!baseline && keyboardFocus) show(id)
   }
   const onBlur = (id: string) => {
     setFocusId((current) => (current === id ? null : current))
@@ -172,7 +178,11 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tip])
 
-  const current = TOOLS.find((tool) => tool.id === tip)
+  // The last tool stays in the box while it fades out, so the box does not empty first.
+  const shownTool = useRef<Tool | undefined>(undefined)
+  const found = TOOLS.find((tool) => tool.id === tip)
+  if (found) shownTool.current = found
+  const current = found ?? shownTool.current
   const text = t.rich('<notes>Release notes</notes> for version 2.4 are <status>ready for review</status>.', {
     notes: (children) => (pressed.bold ? <strong className="font-semibold">{children}</strong> : children),
     status: (children) => (
@@ -232,9 +242,9 @@ export default function TooltipDemo({ config, variant, size }: DemoProps<Tooltip
                   } else hide()
                 }}
                 onClick={() => toggle(tool.id)}
-                onFocus={() => {
+                onFocus={(event) => {
                   setRove(index)
-                  onFocus(tool.id)
+                  onFocus(tool.id, event.currentTarget)
                 }}
                 onBlur={() => onBlur(tool.id)}
                 className={cn(
@@ -341,20 +351,20 @@ export const script: ScriptFactory<TooltipConfig> = (b, { size, variant, config 
       b.tab({ to: TOOL('bold') }),
       b.wait(1400),
       b.notice('Focused, but no tooltip: keyboard users never see the hint', { target: TOOL('bold'), placement: 'bottom', hold: 1800 }),
-      b.wait(500),
+      b.wait(1400),
       b.hidePointer(),
       b.caption(null),
     ]
   }
   return [
     b.mark('Delay'),
-    b.caption('The first tooltip waits for the open delay'),
+    b.caption(config.openDelay > 0 ? 'The first tooltip waits for the open delay' : 'Without an open delay, the tooltip appears at once'),
     b.pointer('mouse', { at: [0.5, 0.8] }),
     b.moveTo(TOOL('bold'), { duration: 800 }),
     b.wait(wait),
-    b.notice('After the delay the label and shortcut appear', { target: TIP, placement: 'bottom', hold: 1700 }),
+    b.notice(config.openDelay > 0 ? 'After the delay the label and shortcut appear' : 'The tooltip names the tool and its shortcut', { target: TIP, placement: 'bottom', hold: 1700 }),
     b.mark('Skip delay'),
-    b.caption('Moving to a neighbour shows its tooltip immediately'),
+    b.caption(config.openDelay > 0 && config.skipDelay <= 0 ? 'Without a skip-delay window, every neighbour waits for the delay again' : 'Moving to a neighbour shows its tooltip immediately'),
     b.moveTo(TOOL('italic'), { duration: 400 }),
     b.wait(450),
     b.moveTo(TOOL('link'), { duration: 400 }),
@@ -374,7 +384,7 @@ export const script: ScriptFactory<TooltipConfig> = (b, { size, variant, config 
     b.wait(600),
     b.key('Escape'),
     b.notice('Escape hides the tooltip without moving focus', { target: TOOL('italic'), placement: 'top', hold: 1600 }),
-    b.wait(700),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]

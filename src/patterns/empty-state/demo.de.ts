@@ -53,10 +53,12 @@ export default {
   // Script
   'An empty area that only says “No data”': 'Eine leere Fläche, auf der nur „Keine Daten“ steht',
   'First use: explain the space and offer one clear next step': 'Erste Nutzung: den Bereich erklären und einen klaren nächsten Schritt anbieten',
+  'One clear primary action': 'Eine klare Hauptaktion',
   'One primary action, one secondary': 'Eine Hauptaktion, eine Nebenaktion',
   Content: 'Inhalt',
   'The first project turns the empty state into content': 'Das erste Projekt verwandelt den leeren Zustand in Inhalt',
   'A search finds nothing': 'Eine Suche findet nichts',
+  'The message offers the way out': 'Die Meldung zeigt den Ausweg',
   'The message echoes the search term and offers the way out': 'Die Meldung wiederholt den Suchbegriff und zeigt den Ausweg',
   'Archiving the last project leaves the same blank area': 'Wird das letzte Projekt archiviert, bleibt dieselbe leere Fläche',
   'Finishing everything is a state worth celebrating': 'Alles erledigt zu haben, ist ein Grund zum Feiern',

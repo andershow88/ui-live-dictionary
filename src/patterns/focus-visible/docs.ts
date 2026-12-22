@@ -75,8 +75,9 @@ function implementation(config: FocusVisibleConfig): ImplementationExample[] {
 :where(a, button, input, select, textarea, [role='switch'], [tabindex]):focus-visible {
   outline: ${ringWidth}px solid var(--focus);
   outline-offset: ${ringOffset}px;
-  transition: outline-offset ${transitionMs}ms ease-out;
 }
+/* This ring appears on each control. A ring that travels from control to control (${transitionMs} ms in the demo) is one
+   extra absolutely positioned element that is moved to the focused control's box with transform, width and height. */
 
 /* Text fields match :focus-visible however they are focused. */
 ${scrollPadding ? `/* Keep focused controls clear of a ${52}px sticky header. */

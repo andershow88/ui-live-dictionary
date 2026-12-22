@@ -2,6 +2,8 @@ import { EASING_PRESETS, cubicBezier, steps, toLinearCss, type EasingFn } from '
 import { msg, type Vars } from '@/i18n'
 
 export type Bez = [number, number, number, number]
+/** How far the values of a cubic-bezier may be set beyond the start (0) and the end (1). CSS itself knows no limit. */
+export const BEZIER_Y = [-2, 3] as const
 export type StepPosition = 'jump-end' | 'jump-start' | 'jump-none' | 'jump-both'
 
 /** The native CSS keywords; each is defined by the CSS spec as an exact cubic-bezier(). */

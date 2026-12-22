@@ -6,7 +6,7 @@ const documentation: DocsTranslation<ButtonToProgressConfig>['documentation'] = 
     whatItIs:
       'Ein Button-to-Progress-Übergang macht den Button, der eine asynchrone Aktion gestartet hat, zu seiner eigenen Statusanzeige: Er zieht sich zusammen, zeigt eine Lade- oder Fortschrittsanzeige und endet schließlich in einem Erfolgs- oder Fehlerzustand, bevor er in den Ruhezustand zurückkehrt.',
     howItWorks:
-      'Der Button ist ein kleiner Zustandsautomat mit den Zuständen idle, loading, progress, success und error. Das Aktivieren wechselt zu loading: Die Breite animiert von einem Pill-Button zu einem Kreis, die Beschriftung blendet aus, ein Spinner erscheint, und der Button wird deaktiviert. Sobald sich der Fortschritt messen lässt, ersetzt ein Ring den Spinner, dessen stroke-dashoffset dem Fortschrittswert folgt. Wenn die Anfrage endet, weitet sich der Button wieder zu einem Pill-Button mit Bestätigung oder Fehler und kehrt nach kurzer Haltezeit in den Ruhezustand zurück. Der sichtbare Text unter dem Button ist eine Live-Region, damit assistive Technologien dieselbe Information erhalten.',
+      'Der Button ist ein kleiner Zustandsautomat mit den Zuständen idle, loading, progress, success und error. Das Aktivieren wechselt zu loading: Die Breite animiert von einem Pill-Button zu einem Kreis, die Beschriftung blendet aus, ein Spinner erscheint, und der Button wird deaktiviert. Sobald sich der Fortschritt messen lässt, ersetzt ein Ring den Spinner, dessen stroke-dashoffset dem Fortschrittswert folgt. Wenn die Anfrage endet, weitet sich der Button wieder zu einem Pill-Button mit Bestätigung oder Fehler und kehrt nach kurzer Haltezeit in den Ruhezustand zurück. Eine Live-Region mit demselben Text (der Fortschritt in Viertelschritten) lässt assistive Technologien dieselbe Information erhalten.',
     trigger: 'Klicken, Tippen oder Enter/Leertaste auf einem Button, der eine asynchrone Aktion startet (Absenden, Speichern, Exportieren, Hochladen).',
     whyUseful:
       'Nutzer bekommen sofort die Bestätigung, dass die Aktion angekommen ist, sehen, dass gearbeitet wird, und erfahren das Ergebnis dort, wo sie ohnehin hinschauen. Das Deaktivieren des Buttons während der Arbeit verhindert doppeltes Absenden.',
@@ -38,7 +38,7 @@ const documentation: DocsTranslation<ButtonToProgressConfig>['documentation'] = 
     ],
     accessibility: [
       'Während der Arbeit aria-busy setzen und den Button fokussierbar lassen, oder aria-disabled verwenden, damit der Fokus nicht verloren geht, wenn er beschäftigt ist.',
-      'Den Status in einer Live-Region ansagen (role="status" / aria-live="polite"): „Wird exportiert… 42 %“, „In Downloads gespeichert“, „Export fehlgeschlagen. Versuche es erneut.“',
+      'Den Status in einer Live-Region ansagen (role="status" / aria-live="polite"): „Wird exportiert… 50 %“ (in Schritten von 25 %, nicht bei jedem Prozent), „In Downloads gespeichert“, „Export fehlgeschlagen. Versuche es erneut.“',
       'Nie allein auf Farbe setzen: Erfolg und Fehler ändern auch Icon und Text.',
       'prefers-reduced-motion respektieren: den Zustand ohne Breitenanimation und Wackeln wechseln.',
     ],
@@ -95,7 +95,7 @@ Zustände: idle, pressed, loading, progress, success, error, reset. Modelliere s
 - Idle: ein Pill-Button mit Icon und Beschriftung. Hover dunkelt die Fläche ab und hebt den Schatten an; Drücken skaliert ihn auf 0,97.
 - Beim Aktivieren: die Breite über ${config.morphDuration} ms mit dem Easing ${config.easing} vom Pill-Button zu einem Kreis (so groß wie die Höhe des Buttons) animieren; die Beschriftung ausblenden; weiteres Aktivieren verhindern und aria-busy setzen.
 - Loading: ${config.loadingDuration} ms lang (oder bis der Fortschritt messbar ist) einen unbestimmten Spinner zeigen.
-- Progress: den Spinner durch einen bestimmten Ring (SVG stroke-dashoffset) ersetzen, der sich über etwa ${config.progressDuration} ms füllt; ein Text darunter meldet „Wird exportiert… 42 %“.
+- Progress: den Spinner durch einen bestimmten Ring (SVG stroke-dashoffset) ersetzen, der sich über etwa ${config.progressDuration} ms füllt; ein Text darunter meldet „Wird exportiert… 42 %“ (eine Live-Region sagt es in Schritten von 25 % an, nicht bei jedem Prozent).
 - Ergebnis: Die Anfrage ${config.outcome === 'success' ? 'gelingt: zu einem grünen Pill-Button mit Häkchen und „Fertig“ weiten' : 'schlägt bei etwa zwei Dritteln fehl: zu einem roten Pill-Button mit Kreuz und „Fehlgeschlagen“ weiten und etwa 380 ms lang horizontal wackeln lassen'}, und ein Text darunter nennt das Ergebnis.
 - Reset: nach ${config.resetDelay} ms mit demselben Morphing zum Aussehen im Ruhezustand zurückkehren.
 

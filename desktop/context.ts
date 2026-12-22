@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { createAssistantMiddleware, type AssistantContext } from '../server/assistant/handler.ts'
+import { MODELS_FILE, fileModels, memoryModelStores } from '../server/assistant/models.ts'
 import { REQUESTS_DIRECTORY } from '../server/assistant/requests.ts'
 import { USAGE_FILE, fileLedger, memoryLedgers } from '../server/assistant/usage.ts'
 import type { AssistantMiddleware } from './bridge.ts'
@@ -16,8 +17,9 @@ export interface DesktopAssistantOptions {
   /** ASSISTANT_MOCK=1: scripted answers, and nothing of the real application is touched. For automated tests. */
   mock: boolean
   /**
-   * The configuration folder: the key saved through the settings and the usage ledger live here. The application
-   * passes CONFIG_DIRECTORY (server/assistant/credentials.ts), a test a temporary folder of its own.
+   * The configuration folder: the key saved through the settings, the user's list of models and the usage ledger live
+   * here. The application passes CONFIG_DIRECTORY (server/assistant/credentials.ts), a test a temporary folder of its
+   * own.
    */
   configDirectory: string
   /** The application's own data folder: pattern requests are kept here while no project folder is chosen. */
@@ -45,11 +47,14 @@ export function requestsDirectoryOf(options: DesktopAssistantOptions): string {
  *   - "The library already has this pattern" is answered by the list of patterns the application was built
  *     with and, when a project folder is chosen, by that folder too: it may be newer than the application.
  *
- * The key file and the usage ledger stay where the dev server keeps them, so both count into one ledger.
+ * The key file, the list of models and the usage ledger stay where the dev server keeps them, so both offer the same
+ * models and count into one ledger.
  */
 export function desktopAssistant(options: DesktopAssistantOptions): AssistantMiddleware {
   const file = fileLedger(path.join(options.configDirectory, USAGE_FILE))
   const inMemory = memoryLedgers()
+  const models = fileModels(path.join(options.configDirectory, MODELS_FILE))
+  const modelsInMemory = memoryModelStores()
   const context = (): AssistantContext => {
     const { envFile, projectFolder } = options.config.get()
     return {
@@ -59,6 +64,7 @@ export function desktopAssistant(options: DesktopAssistantOptions): AssistantMid
       configDirectory: options.configDirectory,
       mock: options.mock,
       ledger: options.mock ? inMemory : () => file,
+      models: options.mock ? modelsInMemory : () => models,
       hasPattern: async (slug) => options.patterns.has(slug) || (!options.mock && !!projectFolder && (await exists(path.join(projectFolder, 'src', 'patterns', slug)))),
       desktop: { origin: ORIGIN },
     }

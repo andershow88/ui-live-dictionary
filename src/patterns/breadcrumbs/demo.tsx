@@ -139,6 +139,7 @@ export default function BreadcrumbsDemo({ config, variant, size }: DemoProps<Bre
   /* ——— resizing ——— */
   const clampWidth = useCallback((value: number) => Math.max(minWidth, Math.min(maxWidth, value)), [minWidth, maxWidth])
   const onHandleDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
     capturePointer(event)
     // clientX is in screen pixels; the stage may be scaled, so the distance is divided by the scale.
     drag.current = { startX: event.clientX, startWidth: boxWidth, scale: screenScale(boxRef.current) }

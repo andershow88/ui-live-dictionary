@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent } from 'react'
 import { BellIcon, ChevronRightIcon, MousePointer2Icon, KeyboardIcon } from 'lucide-react'
-import { layoutBox, showsFocus, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, layoutBox, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -97,6 +97,26 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
     if (box) setStepRing(step === 0 ? null : { x: box.x, y: box.y, w: box.w, h: box.h, r: box.r })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isStep, step, scrollPadding])
+
+  // The ring is placed when the focus arrives. When the layout changes under it (a narrower window, the other
+  // language, text that wraps differently) it is placed again, so it stays on the focused control.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller || isStep || typeof ResizeObserver === 'undefined') return
+    const replace = () => {
+      const focused = focusWithin(scroller)
+      if (!focused?.dataset.fk) return
+      const box = place(focused)
+      if (!box) return
+      setRing((current) => (current && (current.x !== box.x || current.y !== box.y || current.w !== box.w || current.h !== box.h) ? { x: box.x, y: box.y, w: box.w, h: box.h, r: box.r } : current))
+    }
+    const observer = new ResizeObserver(replace)
+    observer.observe(scroller)
+    if (scroller.firstElementChild) observer.observe(scroller.firstElementChild)
+    scroller.querySelectorAll('[data-fk]').forEach((element) => observer.observe(element))
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStep])
 
   const activeRing = isStep ? stepRing : ring
   const lastInput = isStep ? (step === 0 ? 'Pointer' : 'Keyboard') : pointerInput ? 'Pointer' : 'Keyboard'
@@ -231,7 +251,7 @@ export default function FocusVisibleDemo({ config, variant, mode, step, size }: 
   )
 }
 
-export const script: ScriptFactory<FocusVisibleConfig> = (b, { variant, size }) => {
+export const script: ScriptFactory<FocusVisibleConfig> = (b, { config, variant, size }) => {
   const baseline = variant === 'baseline'
   if (size === 'card') {
     return [
@@ -257,18 +277,18 @@ export const script: ScriptFactory<FocusVisibleConfig> = (b, { variant, size }) 
     b.caption(baseline ? 'Keyboard users cannot tell where they are' : 'Tab switches to keyboard input: the ring appears and moves'),
     b.tab({ hold: 50 }),
     b.tab({ hold: 50 }),
-    b.notice(baseline ? 'Nothing marks the focused field' : 'The ring glides to the next control', { target: '[data-demo="name"]', placement: 'right', hold: 2200 }),
+    b.notice(baseline ? 'Nothing marks the focused field' : config.transitionMs > 0 ? 'The ring glides to the next control' : 'The ring is on the next control at once', { target: '[data-demo="name"]', placement: 'right', hold: 2200 }),
     b.tab({ hold: 50 }),
     b.tab({ hold: 50 }),
     b.key(' '),
     b.tab({ hold: 50 }),
     b.mark('Not obscured'),
-    b.caption('The container scrolls so the sticky header never covers the focus'),
+    b.caption(config.scrollPadding ? 'The container scrolls so the sticky header never covers the focus' : 'Without scroll padding, the sticky header can cover the focus'),
     b.tab({ hold: 50 }),
     b.tab({ hold: 50 }),
     b.tab({ hold: 50 }),
     b.tab({ hold: 50 }),
-    b.notice('Scroll padding keeps the focused control clear of the header', { target: '[data-demo="header"]', placement: 'bottom', hold: 2400 }),
+    b.notice(config.scrollPadding ? 'Scroll padding keeps the focused control clear of the header' : 'The browser counts what lies under the header as visible', { target: '[data-demo="header"]', placement: 'bottom', hold: 2400 }),
     b.wait(1400),
     b.caption(null),
   ]

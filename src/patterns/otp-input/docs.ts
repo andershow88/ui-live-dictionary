@@ -117,7 +117,7 @@ export function OtpInput({ onComplete }: { onComplete: (code: string) => Promise
 
   return (
     <div>
-      <p id={\`\${id}-label\`}>Enter the \${LENGTH}-digit code we sent to •••• 4821</p>
+      <p id={\`\${id}-label\`}>Enter the {LENGTH}-digit code we sent to •••• 4821</p>
       <div style={{ position: 'relative', display: 'flex', gap: 8 }}>
         {Array.from({ length: LENGTH }, (_, i) => (
           <span key={i} aria-hidden data-active={focused && i === Math.min(cursor, LENGTH - 1)} className="box">
@@ -144,6 +144,9 @@ export function OtpInput({ onComplete }: { onComplete: (code: string) => Promise
           style={{ position: 'absolute', inset: 0, opacity: 0 }}
         />
       </div>
+      {!AUTO_SUBMIT && (
+        <button type="button" disabled={value.length < LENGTH || busy} onClick={() => void submit(value)}>Verify</button>
+      )}
       {error ? <p id={\`\${id}-error\`}>{error}</p> : null}
       <div role="status" aria-live="polite" className="sr-only">{busy ? 'Verifying code' : error}</div>
     </div>

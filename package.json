@@ -29,7 +29,7 @@
     "app:test:packaged": "npm run build && npm run app:compile && node scripts/package-desktop.mjs --test && ULD_APP=packaged playwright test -c playwright.app.config.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
+    "@anthropic-ai/sdk": "^1.24.0",
     "@fontsource-variable/geist": "^5.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -62,7 +62,14 @@
     "oxlint": "^1.98.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "minimatch@9": "^11.0.21",
+    "minimatch@10": "^11.0.21",
+    "plist": "^6.0.1",
+    "semver@7": "^7.8.6",
+    "tar": "^8.1.12"
   }
 }

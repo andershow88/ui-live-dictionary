@@ -4,7 +4,7 @@ export default definePatternTranslation({
   aliases: ['Verzögerter Ladeindikator', 'Verzögerter Spinner', 'Ladeanzeige mit Verzögerung', 'Mindestanzeigedauer für Spinner'],
   shortDescription: 'Zeigt einen Spinner erst nach einer Verzögerung und hält ihn eine Mindestzeit lang, damit schnelle Antworten nie flackern.',
   description:
-    'Die Anzeige erscheint nur, wenn eine Anfrage nach einer Schwelle noch läuft, und bleibt, sobald sie sichtbar ist, eine Mindestdauer lang stehen. Schnelle Antworten zeigen gar keine Anzeige; langsame erhalten eine ruhige. Eine Zeitachse veranschaulicht die Dauer der Anfrage, die Schwelle und das Mindestzeitfenster der Anzeige.',
+    'Die Anzeige erscheint nur, wenn eine Anfrage nach Ablauf der Schwelle noch läuft, und bleibt, sobald sie sichtbar ist, eine Mindestdauer lang stehen. Schnelle Antworten zeigen gar keine Anzeige; langsame erhalten eine ruhige. Eine Zeitachse veranschaulicht die Dauer der Anfrage, die Schwelle und das Mindestzeitfenster der Anzeige.',
   tags: ['Spinner', 'Laden', 'Verzögerung', 'Flackern', 'Schwelle', 'Mindestdauer', 'wahrgenommene Performance', 'useTransition'],
   searchKeywords: ['Spinner blitzt bei schnellen Anfragen auf', 'Flackern beim Laden vermeiden', 'Spinner erst nach Verzögerung zeigen', 'Mindestladezeit', 'Blinken des Spinners verhindern', 'Schwelle für Ladeanzeige'],
   performanceNote: 'Zwei Timer und ein boolescher Wert pro Anfrage; der Spinner dreht sich nur, solange er sichtbar ist.',

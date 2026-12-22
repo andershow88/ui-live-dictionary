@@ -29,9 +29,13 @@ export default {
   'The circle starts at the exact click position': 'Der Kreis beginnt genau an der Klickposition',
   'The circle starts at the centre, independent of the click': 'Der Kreis beginnt in der Mitte, unabhängig vom Klick',
   'The circle starts at the bottom-left corner, independent of the click': 'Der Kreis beginnt in der unteren linken Ecke, unabhängig vom Klick',
+  'Every colour changes in a single frame': 'Alle Farben wechseln in einem einzigen Bild',
+  'Nothing shows what caused the change, or where it began': 'Nichts zeigt, was den Wechsel ausgelöst hat oder wo er begann',
+  'A second trigger toggles back, just as abruptly': 'Ein zweiter Auslöser schaltet zurück, genauso abrupt',
   'Both themes are rendered at once; a clipping circle decides which one is visible':
     'Beide Erscheinungsbilder werden gleichzeitig gerendert; ein Clipping-Kreis entscheidet, welches sichtbar ist',
   Reverse: 'Umkehr',
+  'A second trigger toggles back, with the same origin': 'Ein zweiter Auslöser schaltet zurück, mit demselben Ursprung',
   'A second trigger toggles back, with the origin at the new click': 'Ein zweiter Auslöser schaltet zurück, mit dem Ursprung am neuen Klick',
   'Toggle state, icon and colours all belong to the demo, not to the application': 'Schalterzustand, Icon und Farben gehören zur Demo, nicht zur Anwendung',
 } satisfies Dictionary

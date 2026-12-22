@@ -41,11 +41,11 @@ export const BLOCKS: Block[] = [
 
 const tokenize = (block: Block, text: string) => (block.kind === 'code' ? (text.match(/[ \t]*\S+[ \t]*\n?/g) ?? []) : (text.match(/\S+\s*/g) ?? []))
 type Unit = { b: number; j: number; t: string }
-type Answer = { units: Unit[]; total: number; fullText: string; starts: number[] }
+type Answer = { units: Unit[]; total: number; fullText: string; starts: number[]; blocks: Block[] }
 
 const answers = new Map<string, Answer>()
 /** The answer in the current language (the stage remounts the demo when the language changes); the code stays as it is. */
-function answer(): Answer {
+export function answer(): Answer {
   const blocks: Block[] = BLOCKS.map((block) => (block.kind === 'code' ? block : { ...block, parts: block.parts.map((part) => t(part)) }))
   const key = blocks.map((block) => block.parts.join('\n')).join('\n\n')
   const cached = answers.get(key)
@@ -53,7 +53,7 @@ function answer(): Answer {
   const units: Unit[] = blocks.flatMap((block, b) => block.parts.flatMap((text, j) => tokenize(block, text).map((unit) => ({ b, j, t: unit }))))
   const fullText = blocks.map((block) => (block.kind === 'ul' ? block.parts.map((p) => `- ${p}`).join('\n') : block.kind === 'code' ? '```\n' + block.parts[0] + '\n```' : block.parts[0])).join('\n\n')
   const starts = blocks.map((_, b) => units.findIndex((unit) => unit.b === b))
-  const result = { units, total: units.length, fullText, starts }
+  const result = { units, total: units.length, fullText, starts, blocks }
   answers.set(key, result)
   return result
 }
@@ -173,7 +173,7 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
 
   const copy = (event: MouseEvent) => {
     // The clipboard is the person's: a press of the script shows the copy and leaves what they copied alone.
-    if (event.isTrusted) void navigator.clipboard?.writeText(content.fullText.split('\n\n').slice(0, countToBlocks(view.count, content)).join('\n\n')).catch(() => undefined)
+    if (event.isTrusted) void navigator.clipboard?.writeText(revealedText(view.count, content)).catch(() => undefined)
     setCopied(true)
     cancelFlash.current?.()
     cancelFlash.current = timers.after(1600, () => setCopied(false))
@@ -381,9 +381,18 @@ export default function StreamingResponseDemo({ config, mode, variant, step, siz
   )
 }
 
-function countToBlocks(count: number, { units, total }: Answer) {
-  const lastUnit = units[Math.min(count, total) - 1]
-  return lastUnit ? lastUnit.b + 1 : 0
+/** What is on screen, as the markdown source: the words that have arrived, not the whole block they belong to. */
+export function revealedText(count: number, { units, total, blocks }: Answer) {
+  const shown = blocks.map((block) => block.parts.map(() => ''))
+  for (let i = 0; i < Math.min(count, total); i++) shown[units[i].b][units[i].j] += units[i].t
+  return blocks
+    .flatMap((block, b) => {
+      const parts = shown[b].filter((part) => part !== '')
+      if (parts.length === 0) return []
+      const text = block.kind === 'ul' ? parts.map((p) => `- ${p.trimEnd()}`).join('\n') : block.kind === 'code' ? '```\n' + parts[0].trimEnd() + '\n```' : parts[0].trimEnd()
+      return [text]
+    })
+    .join('\n\n')
 }
 
 export const script: ScriptFactory<StreamingResponseConfig> = (b, { config, variant, size }) => {

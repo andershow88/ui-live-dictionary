@@ -78,7 +78,7 @@ function implementation(config: SlidingIndicatorConfig): ImplementationExample[]
       language: 'tsx',
       explanation:
         'Tabs plus one indicator. The indicator is measured from the selected tab and driven by a small spring integrator, so position and width settle together and can be retargeted mid-flight.',
-      code: `import { useLayoutEffect, useRef, useState } from 'react'
+      code: `import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const STIFFNESS = ${stiffness}
 const DAMPING = ${damping}
@@ -94,8 +94,10 @@ export function SlidingTabs() {
 
   function paint() {
     const a = anim.current
-    indicatorRef.current!.style.width = a.w + 'px'
-    indicatorRef.current!.style.transform = \`translate3d(\${a.x}px, 0, 0)\`
+    const el = indicatorRef.current
+    if (!el) return
+    el.style.width = a.w + 'px'
+    el.style.transform = \`translate3d(\${a.x}px, 0, 0)\`
   }
 
   function tick(now: number) {
@@ -121,6 +123,9 @@ export function SlidingTabs() {
     if (!animate || reduce) { a.x = a.tx; a.w = a.tw; a.vx = a.vw = 0; paint(); return }
     if (!a.frame) a.frame = requestAnimationFrame(tick)
   }
+
+  // A frame that is still pending when the component goes away must not run.
+  useEffect(() => () => { cancelAnimationFrame(anim.current.frame); anim.current.frame = 0; anim.current.last = 0 }, [])
 
   useLayoutEffect(() => {
     moveTo(selected, anim.current.placed)

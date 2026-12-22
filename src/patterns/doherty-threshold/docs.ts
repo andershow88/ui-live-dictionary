@@ -79,52 +79,82 @@ const documentation: PatternDocumentation = {
 function implementation(config: DohertyConfig) {
   const rt = Number(config.responseTime)
   const fb = config.feedback
-  const strategyJsx: Record<string, string> = {
-    none: `// No feedback: the list simply updates when the response arrives.
-{tasks.map((t) => <TaskRow key={t.id} task={t} />)}`,
-    immediate: `// Immediate visual feedback: the button acknowledges the click in the same frame.
-<button onClick={add} aria-busy={pending} data-pressed={pending}>
-  {pending ? 'Adding…' : 'Add task'}
-</button>
-{tasks.map((t) => <TaskRow key={t.id} task={t} />)}`,
-    spinner: `// Spinner row while pending.
-{pending && <li role="status"><Spinner /> Adding “{title}”…</li>}
-{tasks.map((t) => <TaskRow key={t.id} task={t} />)}`,
-    skeleton: `// Skeleton row with the same geometry as a real row.
-{pending && <li aria-hidden className="row skeleton"><span /><span /></li>}
-{tasks.map((t) => <TaskRow key={t.id} task={t} />)}`,
-    optimistic: `// Optimistic UI: show the expected row immediately, marked as pending.
-const [optimisticTasks, addOptimistic] = useOptimistic(tasks, (state, title: string) => [
-  { id: 'pending', title, pending: true },
-  ...state,
-])
-{optimisticTasks.map((t) => <TaskRow key={t.id} task={t} pending={t.pending} />)}`,
-    progress: `// Determinate progress while pending (duration known: ${rt} ms).
-{pending && <li><progress max={1} value={fraction} aria-label="Adding task" /></li>}
-{tasks.map((t) => <TaskRow key={t.id} task={t} />)}`,
+  // Per strategy: what is declared outside the component, which hook is needed, the button, and what stands above the rows.
+  const helpers: Record<string, string> = {
+    spinner: `function Spinner() {
+  return <span className="spinner" aria-hidden />   // see the CSS tab
+}
+
+`,
+    progress: `// Fraction (0 to 1) of the known response time that has passed while the action is pending.
+function useFraction(active: boolean) {
+  const [fraction, setFraction] = useState(0)
+  useEffect(() => {
+    if (!active) { setFraction(0); return }
+    const start = performance.now()
+    let frame = requestAnimationFrame(function tick(now) {
+      setFraction(Math.min(1, (now - start) / RESPONSE_MS))
+      frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [active])
+  return fraction
+}
+
+`,
   }
+  const hooks: Record<string, string> = {
+    optimistic: `  const [optimisticTasks, addOptimistic] = useOptimistic(tasks, (state, next: string) => [
+    { id: 'pending', title: next, pending: true },
+    ...state,
+  ])
+`,
+    progress: '  const fraction = useFraction(pending)\n',
+  }
+  const button =
+    fb === 'immediate'
+      ? `      {/* Immediate visual feedback: the button acknowledges the click in the same frame. */}
+      <button onClick={add} aria-busy={pending} data-pressed={pending}>
+        {pending ? 'Adding…' : 'Add task'}
+      </button>`
+      : '      <button onClick={add}>Add task</button>'
+  const above: Record<string, string> = {
+    none: '        {/* No feedback: the list simply updates when the response arrives. */}',
+    immediate: '        {/* The feedback is the button above. */}',
+    spinner: `        {/* Spinner row while pending. */}
+        {pending && <li role="status"><Spinner /> Adding “{title}”…</li>}`,
+    skeleton: `        {/* Skeleton row with the same geometry as a real row. */}
+        {pending && <li aria-hidden className="row skeleton"><span /><span /></li>}`,
+    optimistic: '        {/* Optimistic UI: the expected row is part of optimisticTasks, marked as pending. */}',
+    progress: `        {/* Determinate progress while pending (duration known: ${rt} ms). */}
+        {pending && <li><progress max={1} value={fraction} aria-label="Adding task" /></li>}`,
+  }
+  const rows = fb === 'optimistic' ? 'optimisticTasks' : 'tasks'
+  const imports = ['useState', 'useTransition', ...(fb === 'optimistic' ? ['useOptimistic'] : []), ...(fb === 'progress' ? ['useEffect'] : [])].sort()
   return [
     {
       id: 'tsx',
       label: 'React + TypeScript',
       language: 'tsx' as const,
       explanation: `Simulated ${rt} ms response with the "${fb}" strategy. Replace fakeRequest with your real request.`,
-      code: `import { useOptimistic, useState, useTransition } from 'react'
+      code: `import { ${imports.join(', ')} } from 'react'
 
 const RESPONSE_MS = ${rt}
 const fakeRequest = (title: string) =>
   new Promise<{ id: string; title: string }>((resolve) =>
     setTimeout(() => resolve({ id: crypto.randomUUID(), title }), RESPONSE_MS))
 
-export function Tasks() {
-  const [tasks, setTasks] = useState<Array<{ id: string; title: string; pending?: boolean }>>([])
+type Task = { id: string; title: string; pending?: boolean }
+
+function TaskRow({ task }: { task: Task }) {
+  return <li style={{ opacity: task.pending ? 0.6 : 1 }}>{task.title}</li>
+}
+
+${helpers[fb] ?? ''}export function Tasks() {
+  const [tasks, setTasks] = useState<Task[]>([])
   const [pending, startTransition] = useTransition()
   const title = 'Review roadmap'
-${fb === 'optimistic' ? `  const [optimisticTasks, addOptimistic] = useOptimistic(tasks, (state, next: string) => [
-    { id: 'pending', title: next, pending: true },
-    ...state,
-  ])
-` : ''}
+${hooks[fb] ?? ''}
   function add() {
     if (pending) return // ignore repeat clicks while the action is pending
     startTransition(async () => {
@@ -135,9 +165,10 @@ ${fb === 'optimistic' ? '      addOptimistic(title)\n' : ''}      const created 
 
   return (
     <section aria-busy={pending}>
-      <button onClick={add}>Add task</button>
+${button}
       <ul>
-        ${strategyJsx[fb] ?? strategyJsx.none}
+${above[fb] ?? above.none}
+        {${rows}.map((t) => <TaskRow key={t.id} task={t} />)}
       </ul>
     </section>
   )

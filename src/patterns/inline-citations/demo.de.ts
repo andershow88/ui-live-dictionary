@@ -41,6 +41,7 @@ export default {
   'The supported sentence is highlighted and the source previewed': 'Der belegte Satz wird hervorgehoben und die Quelle als Vorschau gezeigt',
   'Jump to source': 'Zur Quelle springen',
   'Activating a chip scrolls the sources panel and focuses the source': 'Ein aktivierter Chip scrollt die Quellenliste und fokussiert die Quelle',
+  'The source is previewed': 'Die Quelle wird als Vorschau gezeigt',
   'Source 3 is scrolled into view and highlighted': 'Quelle 3 wird in den sichtbaren Bereich gescrollt und hervorgehoben',
   Keyboard: 'Tastatur',
   'Focus shows the same preview, and Escape closes it': 'Fokus zeigt dieselbe Vorschau, und Esc schließt sie',

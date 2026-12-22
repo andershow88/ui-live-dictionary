@@ -2,6 +2,10 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'One plain field: nothing shows how long the code is': 'Ein einfaches Feld: Nichts zeigt, wie lang der Code ist',
+  'Every code has to be sent by hand': 'Jeder Code muss von Hand abgeschickt werden',
+  'The wrong code stays in the field until somebody deletes it': 'Der falsche Code bleibt im Feld, bis ihn jemand löscht',
   'Verifying code': 'Code wird geprüft',
   'Code verified. Signing you in.': 'Code bestätigt. Du wirst angemeldet.',
   'That code is not valid. Check the message and try again.': 'Dieser Code ist ungültig. Prüfe die Nachricht und versuche es erneut.',

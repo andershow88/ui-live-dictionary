@@ -264,7 +264,7 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
         data-demo="frame"
         className={cn('flex w-full overflow-hidden border border-border bg-card shadow-md', compact ? 'h-[128px] max-w-[290px] rounded-lg' : 'h-[330px] max-w-[880px] rounded-xl')}
       >
-        <section id={panelId.left} aria-label={t('File explorer')} data-demo="panel-left" className={cn(panelClasses, 'border-r-0')} style={{ width: fixed.left, transition: widthTransition }}>
+        <section id={panelId.left} aria-label={t('File explorer')} data-demo="panel-left" inert={fixed.left === 0} className={cn(panelClasses, 'border-r-0')} style={{ width: fixed.left, transition: widthTransition }}>
           <div className="h-full" style={{ minWidth: compact ? 50 : 140 }}>
             <div className={cn('flex items-center text-muted-foreground', compact ? 'h-5 px-2 text-[8px]' : 'h-9 px-3 text-[11px]')}>
               <span className="font-semibold tracking-[0.06em] uppercase">{t('Explorer')}</span>
@@ -320,7 +320,7 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
 
         {separator('right')}
 
-        <section id={panelId.right} aria-label={t('Preview')} data-demo="panel-right" className={panelClasses} style={{ width: fixed.right, transition: widthTransition }}>
+        <section id={panelId.right} aria-label={t('Preview')} data-demo="panel-right" inert={fixed.right === 0} className={panelClasses} style={{ width: fixed.right, transition: widthTransition }}>
           <div className="h-full" style={{ minWidth: compact ? 60 : L === LIMITS.narrow ? 100 : 180 }}>
             <div className={cn('flex items-center gap-1.5 border-b border-border text-muted-foreground', compact ? 'h-5 px-1.5 text-[8px]' : 'h-9 px-3 text-[11.5px]')}>
               <GlobeIcon className={compact ? 'size-2.5' : 'size-3.5'} aria-hidden />
@@ -349,7 +349,9 @@ export default function ResizablePanelsDemo({ config, variant, size }: DemoProps
 const LEFT = '[data-demo="sep-left"]'
 const RIGHT = '[data-demo="sep-right"]'
 
-export const script: ScriptFactory<ResizablePanelsConfig> = (b, { size }) => {
+export const script: ScriptFactory<ResizablePanelsConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
+  const snaps = config.collapseBelow > 0
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.5, 0.9] }),
@@ -369,11 +371,11 @@ export const script: ScriptFactory<ResizablePanelsConfig> = (b, { size }) => {
   }
   return [
     b.mark('Drag'),
-    b.caption('Drag the separator to give the editor more or less room'),
+    b.caption(plain ? 'The line between the columns cannot be dragged' : 'Drag the separator to give the editor more or less room'),
     b.pointer('mouse', { at: [0.5, 0.92] }),
     b.moveTo(LEFT, { duration: 900 }),
     ...b.press(),
-    b.notice('The separator highlights while it is held, and a badge shows the size', { target: LEFT, placement: 'bottom', hold: 2200 }),
+    b.notice(plain ? 'No handle and nothing that answers: it is only a border' : config.showSizes ? 'The separator highlights while it is held, and a badge shows the size' : 'The separator highlights while it is held', { target: LEFT, placement: 'bottom', hold: 2200 }),
     b.dragBy(80, 0, { duration: 900 }),
     b.dragBy(-110, 0, { duration: 900 }),
     b.release({ click: false }),
@@ -383,25 +385,25 @@ export const script: ScriptFactory<ResizablePanelsConfig> = (b, { size }) => {
     b.dragBy(-90, 0, { duration: 900 }),
     b.release({ click: false }),
     b.wait(500),
-    b.mark('Collapse'),
-    b.caption('Dragging past the minimum snaps the panel shut'),
+    b.mark(snaps ? 'Collapse' : 'Limit'),
+    b.caption(plain ? 'Whatever the task needs, every column keeps its width' : snaps ? 'Dragging past the minimum snaps the panel shut' : 'Dragging stops at the minimum width'),
     b.moveTo(LEFT, { duration: 800 }),
     ...b.press(),
     b.dragBy(-80, 0, { duration: 600 }),
     b.dragBy(-200, 0, { duration: 700 }),
-    b.notice('Below the collapse threshold the panel closes completely', { target: '[data-demo="panel-left"]', placement: 'right', hold: 2000 }),
+    b.notice(plain ? 'The file list cannot make room for the editor' : snaps ? 'Below the collapse threshold the panel closes completely' : 'However far the separator is pulled, the panel keeps its minimum width', { target: '[data-demo="panel-left"]', placement: 'right', hold: 2000 }),
     b.release({ click: false }),
     b.wait(500),
     b.mark('Keyboard'),
-    b.caption('From the keyboard: Enter restores, arrow keys resize'),
+    b.caption(plain ? 'From the keyboard there is nothing to reach' : snaps ? 'From the keyboard: Enter restores, arrow keys resize' : 'From the keyboard: Enter collapses, arrow keys resize'),
     b.focus(LEFT),
     b.key('Enter'),
     b.wait(600),
     b.key('ArrowRight'),
     b.wait(200),
     b.key('ArrowRight'),
-    b.notice('Separators are focusable with role="separator" and live aria-valuenow', { target: LEFT, placement: 'bottom', hold: 2200 }),
-    b.wait(500),
+    ...(plain ? [] : [b.notice('Separators are focusable with role="separator" and live aria-valuenow', { target: LEFT, placement: 'bottom', hold: 2200 })]),
+    b.wait(plain ? 500 : 1500),
     b.hidePointer(),
     b.caption(null),
   ]

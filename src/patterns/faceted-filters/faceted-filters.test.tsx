@@ -87,3 +87,26 @@ describe('faceted filters: results that drop out', () => {
     expect(exitDuration(100)).toBe(80)
   })
 })
+
+describe('faceted filters: the focus when a chip goes away', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('moves to a neighbouring chip, then to the option, and "Clear all" lands on an option', async () => {
+    recordAnimations()
+    const { root, unmount } = await renderDemo('faceted-filters')
+    await act(async () => fireEvent.click(root.querySelector(AURELLE)!))
+    await act(async () => fireEvent.click(root.querySelector('[data-demo="opt-type-over-ear"]')!))
+    const brandChip = root.querySelector<HTMLElement>('[data-demo="chip-brand-aurelle"]')!
+    brandChip.focus()
+    await act(async () => fireEvent.click(brandChip))
+    expect(document.activeElement).toBe(root.querySelector('[data-demo="chip-type-over-ear"]'))
+    const last = root.querySelector<HTMLElement>('[data-demo="chip-type-over-ear"]')!
+    await act(async () => fireEvent.click(last))
+    expect(document.activeElement).toBe(root.querySelector('[data-demo="opt-type-over-ear"]'))
+    await act(async () => fireEvent.click(root.querySelector(AURELLE)!))
+    root.querySelector<HTMLElement>('[data-demo="clear-all"]')!.focus()
+    await act(async () => fireEvent.click(root.querySelector('[data-demo="clear-all"]')!))
+    expect(document.activeElement?.getAttribute('data-demo')).toMatch(/^opt-/)
+    unmount()
+  })
+})

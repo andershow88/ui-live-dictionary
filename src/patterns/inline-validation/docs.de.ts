@@ -85,7 +85,7 @@ function implementation(config: InlineValidationConfig): ReturnType<DocsTranslat
     async: {
       label: 'Hook für asynchrone Verfügbarkeit',
       explanation: `Verzögert die Abfrage per Debounce um ${config.debounce} ms und bricht veraltete Anfragen ab.`,
-      notes: ['Die Demo simuliert die Anfrage lokal; ein echtes Produkt ruft seine eigene API auf.'],
+      notes: ['Die Demo simuliert die Anfrage lokal; ein echtes Produkt ruft seine eigene API auf.', 'Wird abgeschickt, während eine Prüfung läuft, den Versand nicht ignorieren: zeigen, dass gewartet wird, und das Formular senden, wenn die Prüfung endet (oder den Server entscheiden lassen).'],
     },
   }
 }

@@ -18,7 +18,7 @@ const documentation: PatternDocumentation = {
     animationProperties: ['transform: translate3d(0, y, 0) (sheet)', 'opacity (scrim, derived from the sheet height)'],
     implementationTechniques: [
       'One element with a fixed full height, moved with translateY; the visible height is the single animated value.',
-      'Pointer Events with pointer capture on the handle and header, and touch-action: none on the drag zone so the browser does not scroll or zoom instead.',
+      'Pointer Events on the handle and header, with pointer capture once the pointer has moved past a small threshold (so a tap still reaches the handle button), and touch-action: none on the drag zone so the browser does not scroll or zoom instead.',
       'Release velocity from a short sliding window of samples (about 100 ms), then position + velocity × projection time to choose the detent.',
       'Rubber banding outside the detent range, for example limit × (1 − 1 / (extra × c / limit + 1)).',
       'A spring (stiffness and damping) from the released position to the target detent, starting with the release velocity so the motion continues smoothly.',
@@ -101,7 +101,8 @@ export function BottomSheet({ frameHeight, children }: { frameHeight: number; ch
   const [detent, setDetent] = useState<Detent>('peek')
   const sheet = useRef<HTMLDivElement>(null)
   const scrim = useRef<HTMLDivElement>(null)
-  const state = useRef({ startY: 0, startV: 0, v: 0, samples: [] as { t: number; v: number }[] })
+  const draggedAt = useRef(-Infinity) // when the last drag ended: the click right after it must not cycle the height
+  const state = useRef({ startY: 0, startV: 0, v: 0, pressed: false, moved: false, samples: [] as { t: number; v: number }[] })
   const px = (d: Detent) => DETENTS[d] * frameHeight
   const sheetHeight = px('full') + 72
 
@@ -113,13 +114,25 @@ export function BottomSheet({ frameHeight, children }: { frameHeight: number; ch
   }
 
   function onPointerDown(event: React.PointerEvent) {
-    event.currentTarget.setPointerCapture(event.pointerId)
+    if (event.button !== 0) return
+    // No capture yet: a press that stays a press must reach the handle button's own click.
+    draggedAt.current = -Infinity
+    // Start from where the sheet is now, also while a snap animation is still running.
+    const shown = sheetHeight - new DOMMatrixReadOnly(getComputedStyle(sheet.current!).transform).m42
     sheet.current!.getAnimations().forEach((animation) => animation.cancel())
-    Object.assign(state.current, { startY: event.clientY, startV: state.current.v, samples: [{ t: event.timeStamp, v: state.current.v }] })
+    paint(shown)
+    Object.assign(state.current, { startY: event.clientY, startV: shown, pressed: true, moved: false, samples: [{ t: event.timeStamp, v: shown }] })
   }
 
   function onPointerMove(event: React.PointerEvent) {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const s = state.current
+    if (!s.pressed) return
+    if (!s.moved) {
+      if (event.buttons === 0) return onPointerUp(event) // released outside, before it was a drag
+      if (Math.abs(s.startY - event.clientY) <= 4) return // a tap, not a drag
+      s.moved = true
+      event.currentTarget.setPointerCapture(event.pointerId) // only a drag takes the pointer
+    }
     const raw = state.current.startV + (state.current.startY - event.clientY)
     const top = px('full'), bottom = px('peek')
     paint(raw > top ? top + band(raw - top) : raw < bottom ? bottom - band(bottom - raw) : raw)
@@ -129,7 +142,14 @@ export function BottomSheet({ frameHeight, children }: { frameHeight: number; ch
   }
 
   function onPointerUp(event: React.PointerEvent) {
-    const { samples, startY, startV } = state.current
+    const { samples, startY, startV, moved } = state.current
+    state.current.pressed = false
+    if (!moved) { // a tap: the handle's click cycles the height; finish a snap that the press interrupted
+      if (Math.abs(state.current.v - px(detent)) > 1) snapTo(detent)
+      return
+    }
+    state.current.moved = false
+    draggedAt.current = performance.now()
     const raw = startV + (startY - event.clientY)
     const recent = samples.filter((sample) => event.timeStamp - sample.t <= 100)
     const velocity = recent.length > 1 ? ((recent.at(-1)!.v - recent[0].v) / (recent.at(-1)!.t - recent[0].t)) * 1000 : 0 // px/s
@@ -158,7 +178,10 @@ export function BottomSheet({ frameHeight, children }: { frameHeight: number; ch
           <button
             type="button"
             aria-label="Resize places sheet"
-            onClick={() => snapTo(ORDER[(ORDER.indexOf(detent) + 1) % 3])}
+            onClick={() => {
+              if (performance.now() - draggedAt.current < 400) return // the click that follows a drag
+              snapTo(ORDER[(ORDER.indexOf(detent) + 1) % 3])
+            }}
             onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); step(1) } if (e.key === 'ArrowDown') { e.preventDefault(); step(-1) } }}
           />
           <h2>Coffee nearby</h2>
@@ -235,7 +258,7 @@ function prompt(config: BottomSheetConfig) {
 
 Detents: peek ${config.peek}%, half ${config.half}% and full ${config.full}% of the frame height. The sheet is one element of full height plus 72 px of spare height, moved with translate3d; the visible height is the single value that is animated.
 
-Gesture: the handle and header (and the content area while the sheet is below the full detent) are the drag zone, with touch-action: none and pointer capture. The sheet follows the pointer one to one. Beyond the peek and full limits apply rubber-band resistance (limit 64 px). On release estimate the velocity from the last ~100 ms of samples, project ${config.flick} ms ahead and spring to the nearest detent with stiffness ${config.stiffness}, damping ${config.damping}, mass 1, starting with the release velocity, so a flick skips a detent. A scrim over the map darkens from 0 at peek to ${config.scrim}% at full. The inner list scrolls only at the full detent (overflow-y: auto, overscroll-behavior: contain, focusable); below it, overflow is hidden.
+Gesture: the handle and header (and the content area while the sheet is below the full detent) are the drag zone, with touch-action: none. Capture the pointer only once it has moved more than 4 px, so a tap or click on the handle button still works. The sheet follows the pointer one to one. Beyond the peek and full limits apply rubber-band resistance (limit 64 px). On release estimate the velocity from the last ~100 ms of samples, project ${config.flick} ms ahead and spring to the nearest detent with stiffness ${config.stiffness}, damping ${config.damping}, mass 1, starting with the release velocity, so a flick skips a detent. A scrim over the map darkens from 0 at peek to ${config.scrim}% at full. The inner list scrolls only at the full detent (overflow-y: auto, overscroll-behavior: contain, focusable); below it, overflow is hidden.
 
 Accessibility: the sheet is role="region" with a label. The handle is a button of at least 24 x 24 px, labelled "Resize places sheet", described with the current height; Enter and Space cycle the detents, ArrowUp and ArrowDown move between them, and a polite live region announces the result. Do not make dragging the only way to change the height.
 

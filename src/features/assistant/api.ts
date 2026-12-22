@@ -2,7 +2,7 @@
  * The local assistant server, without the chat itself (see chat.ts): status, key and pattern requests. Kept free
  * of the SDK so that Settings can use it without loading the assistant.
  */
-import { API_BASE, CLIENT_HEADER, CLIENT_ID, type AssistantStatus, type ErrorBody, type ErrorCode, type PatternRequest, type UsageResponse } from './protocol'
+import { API_BASE, CLIENT_HEADER, CLIENT_ID, type AssistantStatus, type AvailableModel, type ErrorBody, type ErrorCode, type ModelInfo, type PatternRequest, type UsageResponse } from './protocol'
 
 /** A failure of the assistant, with a code the interface can explain in the application language. */
 export class AssistantError extends Error {
@@ -54,6 +54,12 @@ export const getStatus = () => json<AssistantStatus>('/status')
 export const testConnection = () => json<{ ok: true }>('/test', { method: 'POST', body: '{}' })
 export const saveKey = (apiKey: string) => json<AssistantStatus>('/key', { method: 'PUT', body: JSON.stringify({ apiKey }) })
 export const removeKey = () => json<AssistantStatus>('/key', { method: 'DELETE' })
+
+/** The list of models: the whole list is stored at once. Both answer with the status, which holds the list in use. */
+export const saveModels = (models: readonly ModelInfo[]) => json<AssistantStatus>('/models', { method: 'PUT', body: JSON.stringify({ models }) })
+export const resetModels = () => json<AssistantStatus>('/models', { method: 'DELETE' })
+/** What the API offers to the key in use. A question to Anthropic, free of charge. */
+export const availableModels = (signal?: AbortSignal) => json<{ models: AvailableModel[] }>('/models/available', { signal }).then((body) => body.models)
 
 export const listRequests = () => json<{ requests: PatternRequest[] }>('/requests').then((body) => body.requests)
 export const addRequest = (request: Pick<PatternRequest, 'slug' | 'name' | 'language' | 'markdown'>) =>

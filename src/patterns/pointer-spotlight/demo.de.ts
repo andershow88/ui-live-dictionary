@@ -25,6 +25,10 @@ export default {
   // Script
   Enter: 'Eintreten',
   'The pointer enters the feature grid': 'Der Zeiger bewegt sich in das Raster der Funktionen',
+  'The card under the pointer looks like all the others': 'Die Karte unter dem Zeiger sieht aus wie alle anderen',
+  'The pointer crosses the cards; nothing follows it': 'Der Zeiger fährt über die Karten; nichts folgt ihm',
+  'No tint, no edge, no light: the grid does not react': 'Keine Tönung, kein Rand, kein Licht: Das Raster reagiert nicht',
+  'Leaving the grid changes nothing either': 'Auch beim Verlassen ändert sich nichts',
   'A radial gradient is centred on the pointer inside each card': 'In jeder Karte ist ein radialer Verlauf auf den Zeiger zentriert',
   Follow: 'Folgen',
   'The light follows the pointer across card boundaries': 'Das Licht folgt dem Zeiger über die Kartengrenzen hinweg',

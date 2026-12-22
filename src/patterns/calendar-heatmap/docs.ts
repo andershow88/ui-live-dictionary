@@ -121,7 +121,7 @@ export type DailyCounts = Record<string, number>
 
 const MONTHS = ${range}            // range: the last ${range} months up to today
 const STEPS = ${levels}             // tinted steps for active days
-const WEEK_START: 'monday' | 'sunday' = '${weekStart}'
+const WEEK_START = '${weekStart}' as 'monday' | 'sunday'
 const WEEKDAY_LABELS = ${weekdayLabels}
 const STAGGER = ${stagger}          // fade the cells in week by week on mount
 const CELL = 14             // px

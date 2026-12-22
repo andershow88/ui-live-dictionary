@@ -66,6 +66,7 @@ export default {
   'Choosing a message shows its detail: beside the list when there is room, as its own view when there is not':
     'Eine gewählte Nachricht zeigt ihre Details: neben der Liste, wenn Platz ist, sonst als eigene Ansicht',
   'When the space gets narrow, the detail becomes its own view': 'Wird der Platz knapp, bekommen die Details eine eigene Ansicht',
+  'The detail takes the place of the list and a Back button appears': 'Die Details treten an die Stelle der Liste, und ein Zurück-Button erscheint',
   'The detail pushes in and a Back button appears': 'Die Details schieben sich herein, und ein Zurück-Button erscheint',
   'Back returns to the list with the previous message still highlighted': '„Zurück“ führt zur Liste, die vorherige Nachricht bleibt markiert',
   'Up and Down move through the messages': 'Pfeil nach oben und unten wechseln zwischen den Nachrichten',

@@ -90,7 +90,7 @@ function implementation(_config: ConfirmationPulseConfig): ReturnType<DocsTransl
       explanation: 'Eine Button-Komponente, die den Puls abspielt, wenn ihre asynchrone Aktion erfolgreich abgeschlossen ist.',
     },
     css: {
-      explanation: 'Version nur mit CSS: Nach dem Erfolg die Klasse .is-confirmed hinzufügen (und nach der Animation wieder entfernen).',
+      explanation: 'Version nur mit CSS: Nach dem Erfolg die Klasse .is-confirmed hinzufügen (und nach der Animation wieder entfernen). Soll die Animation bei einem zweiten Klick erneut laufen, die Klasse entfernen, button.offsetWidth lesen (erzwingt ein Reflow) und die Klasse wieder hinzufügen.',
     },
   }
 }

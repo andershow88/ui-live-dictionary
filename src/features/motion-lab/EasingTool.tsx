@@ -3,21 +3,23 @@ import { PlusIcon, XIcon } from 'lucide-react'
 import { Badge, CopyButton } from '@/components/ui/misc'
 import { Button } from '@/components/ui/button'
 import { CodeBlock } from '@/components/ui/code-block'
-import { Input, Select } from '@/components/ui/controls'
+import { Select } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { useT } from '@/i18n'
 import { cn, clamp } from '@/lib/utils'
 import {
-  Chip, Panel, PanelTitle, Param, Plot, Rail, SERIES_COLORS, Stat, ToolIntro, TransportBar, fmt, fmtDisplay, sample, useTimeline, type PlotScale,
+  Chip, Panel, PanelTitle, Param, Plot, Rail, SERIES_COLORS, Stat, ToolIntro, TransportBar, fmtDisplay, sample, useTimeline, type PlotScale,
 } from './shared'
 import {
-  CSS_KEYWORDS, MATH_FAMILIES, MATH_SOURCE, resolveEasing, bezierCss,
+  BEZIER_Y, CSS_KEYWORDS, MATH_FAMILIES, MATH_SOURCE, resolveEasing, bezierCss,
   type Bez, type EasingSelection, type MathDir, type ResolvedEasing, type StepPosition,
 } from './easing-data'
+import { BezierFields } from './BezierFields'
 import { EASING_PRESETS, type EasingFn } from '@/engine/animation/easing'
 
 const W = 420
 const H = 400
+/** The values the graph shows at least; it grows with a control point that is set beyond them. */
 const Y_DOMAIN = [-0.5, 1.5] as const
 const HANDLE_COLORS = ['var(--chart-3)', 'var(--chart-4)']
 
@@ -141,13 +143,17 @@ export function EasingTool() {
 
           {sel.kind === 'css' && sel.id === 'steps' ? (
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <Param label={t('Steps')} value={stepCount} min={1} max={20} onChange={setStepCount} />
+              {/* Without a jump at either end there are two steps at least: CSS takes no steps(1, jump-none). */}
+              <Param label={t('Steps')} value={stepCount} min={stepPos === 'jump-none' ? 2 : 1} max={20} onChange={setStepCount} />
               <div className="space-y-1">
                 <span className="text-[13px] font-medium">{t('Jump')}</span>
                 <Select
                   aria-label={t('Step position')}
                   value={stepPos}
-                  onValueChange={(v) => setStepPos(v as StepPosition)}
+                  onValueChange={(v) => {
+                    setStepPos(v as StepPosition)
+                    if (v === 'jump-none') setStepCount((count) => Math.max(2, count))
+                  }}
                   options={[
                     { value: 'jump-end', label: 'jump-end' },
                     { value: 'jump-start', label: 'jump-start' },
@@ -160,31 +166,8 @@ export function EasingTool() {
           ) : null}
 
           {easing.bez && sel.kind === 'css' && sel.id !== 'steps' ? (
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              {(['x1', 'y1', 'x2', 'y2'] as const).map((name, i) => {
-                const isX = i % 2 === 0
-                return (
-                  <label key={name} className="space-y-1">
-                    <span className="block text-[11px] text-muted-foreground uppercase">{name}</span>
-                    <Input
-                      type="number"
-                      step={0.01}
-                      min={isX ? 0 : -2}
-                      max={isX ? 1 : 3}
-                      className="h-7 px-2 font-mono text-xs tabular-nums"
-                      value={fmt(easing.bez![i], 2)}
-                      aria-label={name}
-                      onChange={(e) => {
-                        const n = Number(e.target.value)
-                        if (!Number.isFinite(n)) return
-                        const next = [...easing.bez!] as Bez
-                        next[i] = isX ? clamp(n, 0, 1) : clamp(n, -2, 3)
-                        onHandles(next)
-                      }}
-                    />
-                  </label>
-                )
-              })}
+            <div className="mt-3">
+              <BezierFields value={easing.bez} onChange={onHandles} />
             </div>
           ) : null}
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t(easing.note.text, easing.note.vars)}</p>
@@ -356,6 +339,16 @@ function BezierGraph({
   const [drag, setDrag] = React.useState<0 | 1 | null>(null)
   const [focusRing, setFocusRing] = React.useState<0 | 1 | null>(null)
   const bez = easing.bez ?? custom
+  const reach = easing.bez ? [easing.bez[1], easing.bez[3]] : []
+  // Up to the next half beyond the outermost point: there is always room to drag it further, as far as it may go.
+  const fitting: readonly [number, number] = [
+    Math.max(BEZIER_Y[0], Math.min(Y_DOMAIN[0], Math.ceil(Math.min(...reach, 0) * 2) / 2 - 0.5)),
+    Math.min(BEZIER_Y[1], Math.max(Y_DOMAIN[1], Math.floor(Math.max(...reach, 1) * 2) / 2 + 0.5)),
+  ]
+  // While a point is dragged the graph keeps its scale: under the pointer it must not run away.
+  const [held, setHeld] = React.useState<readonly [number, number] | null>(null)
+  const domain = held ?? fitting
+  const yTicks = Array.from({ length: Math.round((domain[1] - domain[0]) / 0.5) + 1 }, (_, index) => domain[0] + index * 0.5)
   const isCustom = easing.kind === 'css' && easing.bez !== null && bezierCss(easing.bez) === bezierCss(custom)
 
   const move = (index: 0 | 1, e: React.PointerEvent, scale: PlotScale) => {
@@ -365,8 +358,12 @@ function BezierGraph({
     const pos = scale.inv(((e.clientX - r.left) * W) / r.width, ((e.clientY - r.top) * H) / r.height)
     const next = [...bez] as Bez
     next[index * 2] = clamp(Math.round(pos.x * 100) / 100, 0, 1)
-    next[index * 2 + 1] = clamp(Math.round(pos.y * 100) / 100, -1, 2)
+    next[index * 2 + 1] = clamp(Math.round(pos.y * 100) / 100, domain[0], domain[1])
     onChange(next)
+  }
+  const release = () => {
+    setDrag(null)
+    setHeld(null)
   }
   const nudge = (index: 0 | 1, e: React.KeyboardEvent) => {
     const d = e.shiftKey ? 0.1 : 0.01
@@ -377,7 +374,7 @@ function BezierGraph({
     onGrab()
     const next = [...bez] as Bez
     next[index * 2] = clamp(Math.round((next[index * 2] + dx) * 100) / 100, 0, 1)
-    next[index * 2 + 1] = clamp(Math.round((next[index * 2 + 1] + dy) * 100) / 100, -1, 2)
+    next[index * 2 + 1] = clamp(Math.round((next[index * 2 + 1] + dy) * 100) / 100, BEZIER_Y[0], BEZIER_Y[1])
     onChange(next)
   }
 
@@ -393,9 +390,9 @@ function BezierGraph({
       width={W}
       height={H}
       x={[0, 1]}
-      y={Y_DOMAIN}
+      y={domain}
       xTicks={[0, 0.25, 0.5, 0.75, 1]}
-      yTicks={[-0.5, 0, 0.5, 1, 1.5]}
+      yTicks={yTicks}
       xLabel={t('time (fraction of duration)')}
       yLabel={t('progress')}
       cursorX={p}
@@ -446,13 +443,15 @@ function BezierGraph({
                       onBlur={() => setFocusRing(null)}
                       style={{ touchAction: 'none', transition: 'r 120ms ease-out' }}
                       onPointerDown={(e) => {
+                        if (e.button !== 0) return
                         e.currentTarget.setPointerCapture(e.pointerId)
                         onGrab()
+                        setHeld(fitting)
                         setDrag(i)
                       }}
                       onPointerMove={(e) => drag === i && move(i, e, scale)}
-                      onPointerUp={() => setDrag(null)}
-                      onPointerCancel={() => setDrag(null)}
+                      onPointerUp={release}
+                      onPointerCancel={release}
                       onKeyDown={(e) => nudge(i, e)}
                     />
                     <text x={sx(bez[i * 2]) + 12} y={sy(bez[i * 2 + 1]) - 10} fontSize={10.5} fill="currentColor" opacity={0.7} pointerEvents="none">

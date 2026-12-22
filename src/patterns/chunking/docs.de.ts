@@ -81,7 +81,7 @@ function implementation(config: ChunkingConfig): ReturnType<DocsTranslation<Chun
       explanation: `Reine Hilfsfunktionen für die Formatierung und die Einfügemarke, für die Gruppen ${groups}, verbunden durch „${sep}“.`,
     },
     react: {
-      explanation: 'Ein Eingabefeld, das beim Umformatieren die Einfügemarke behält und ohne Trennzeichen kopiert.',
+      explanation: 'Ein Eingabefeld, das beim Umformatieren die Einfügemarke behält und beim Kopieren und Ausschneiden die Trennzeichen weglässt.',
       notes: ['clean(value) absenden, nicht die formatierte Zeichenkette, sofern das Format nicht Teil der Daten ist.'],
     },
   }

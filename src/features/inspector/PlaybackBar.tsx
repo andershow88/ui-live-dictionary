@@ -15,8 +15,8 @@ export function formatTime(ms: number) {
 }
 
 export function primaryLabel(snapshot: ControllerSnapshot) {
-  if (snapshot.status === 'playing' || snapshot.stepPlaying) return translate('Pause')
   if (snapshot.status === 'paused') return translate('Resume')
+  if (snapshot.status === 'playing' || snapshot.stepPlaying) return translate('Pause')
   if (snapshot.status === 'finished') return translate('Replay')
   return translate('Play Demo')
 }
@@ -42,7 +42,7 @@ export function PlaybackBar({
   className?: string
   compact?: boolean
 }) {
-  const isPlaying = snapshot.status === 'playing' || snapshot.stepPlaying
+  const isPlaying = snapshot.status === 'playing' || (snapshot.stepPlaying && snapshot.status !== 'paused')
   const elapsed = snapshot.progress * snapshot.totalDuration
   const t = useT()
   return (

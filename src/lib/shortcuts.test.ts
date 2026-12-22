@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ignoreScriptedEscape, modalOpen, shouldHandleShortcut } from './shortcuts'
+import { eventToDescriptor, ignoreScriptedEscape, modalOpen, shouldHandleShortcut } from './shortcuts'
 
 /**
  * A key press of the person on `target`. A test cannot dispatch one (the browser alone marks an event as trusted),
@@ -83,5 +83,19 @@ describe('Escape for a layer of the shell', () => {
     expect(prevented).toBe(false)
     // Without a handler of its own the layer simply closes.
     expect(() => ignoreScriptedEscape()(person)).not.toThrow()
+  })
+})
+
+describe('the name of a key', () => {
+  const press = (key: string, modifiers: Partial<Record<'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey', boolean>> = {}) =>
+    eventToDescriptor({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...modifiers } as unknown as KeyboardEvent)
+  const on = (platform: string) => vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+  afterEach(() => vi.restoreAllMocks())
+
+  it('says which modifiers were held, so that a key of the system is never taken for a plain one', () => {
+    on('MacIntel')
+    expect([press('f'), press('k', { metaKey: true }), press('f', { ctrlKey: true }), press(' ', { ctrlKey: true }), press('F', { shiftKey: true })]).toEqual(['f', 'mod+k', 'ctrl+f', 'ctrl+space', 'shift+f'])
+    on('Win32')
+    expect([press('f'), press('k', { ctrlKey: true }), press('r', { metaKey: true }), press('?', { shiftKey: true })]).toEqual(['f', 'mod+k', 'meta+r', '?'])
   })
 })

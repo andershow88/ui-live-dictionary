@@ -9,7 +9,7 @@ import { getPattern } from '@/registry/patterns'
 import { CATEGORY_IDS } from '@/registry/categories'
 import { DIFFICULTIES, ENVIRONMENTS, MOTION_TYPES, NAME_STATUSES, PATTERN_TYPES, PERFORMANCE_CLASSES, PLATFORMS, TRIGGERS } from '@/registry/taxonomy'
 import { sanitizeConfig, validateValue } from '@/engine/configuration/schema'
-import { ScriptBuilder } from '@/engine/script/builder'
+import { NOTICE_HOLD, ScriptBuilder } from '@/engine/script/builder'
 import type { ScriptItem, ScriptStep } from '@/engine/script/types'
 import { DemoController } from '@/engine/playback/controller'
 import { DemoStage } from '@/components/preview/DemoStage'
@@ -39,6 +39,30 @@ export function alternateConfig(pattern: AnyPattern): PatternConfig | null {
     return sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, [parameter.key]: next })
   }
   return null
+}
+
+/** Both sides are the same experiment under other conditions, measured and explained the same way. */
+const SAME_ON_BOTH_SIDES = new Set(['fitts-law', 'hick-hyman-law'])
+
+/** The shortest time a notice may stand, at normal speed: about eight words, for somebody who also watches the demonstration. */
+const READING_TIME = 1200
+
+/** The text of a caption or a notice: the first thing its description names. */
+const textOf = (step: ScriptStep): string | null => (step.detail ? (JSON.parse(step.detail) as [string | null])[0] : null)
+
+/** Every configuration that differs from the defaults in one setting: each switch, each option, both ends of each number. */
+export function singleSettings(pattern: AnyPattern): Array<{ name: string; config: PatternConfig }> {
+  return pattern.parameters.flatMap((parameter) => {
+    const current = pattern.defaults[parameter.key]
+    const values: unknown[] =
+      parameter.type === 'boolean' ? [!current]
+      : parameter.type === 'number' ? [parameter.min, parameter.max]
+      : parameter.type === 'select' || parameter.type === 'segmented' ? parameter.options.map((option) => option.value)
+      : []
+    return values
+      .filter((value) => value !== current)
+      .map((value) => ({ name: `${parameter.key}=${String(value)}`, config: sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, [parameter.key]: value }) }))
+  })
 }
 
 /**
@@ -83,12 +107,19 @@ export async function renderDemo(slug: string, options: { size?: 'stage' | 'card
   if (!pattern) throw new Error(`Unknown pattern ${slug}`)
   const size = options.size ?? 'stage'
   const controller = new DemoController({ mode: 'manual' })
-  const config = sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, ...options.config })
-  const view = render(
+  const stage = (config?: Partial<PatternConfig>) => (
     <div style={{ width: size === 'card' ? 320 : 880, height: size === 'card' ? 190 : 520 }}>
-      <DemoStage pattern={pattern} controller={controller} config={config} variant={options.variant ?? 'enhanced'} size={size} reducedMotion={options.reducedMotion} />
-    </div>,
+      <DemoStage
+        pattern={pattern}
+        controller={controller}
+        config={sanitizeConfig(pattern.parameters, pattern.defaults, { ...pattern.defaults, ...config })}
+        variant={options.variant ?? 'enhanced'}
+        size={size}
+        reducedMotion={options.reducedMotion}
+      />
+    </div>
   )
+  const view = render(stage(options.config))
   await act(async () => {
     await pattern.demo()
   })
@@ -99,6 +130,8 @@ export async function renderDemo(slug: string, options: { size?: 'stage' | 'card
   return {
     root,
     controller,
+    /** Changes parameters while the demo is shown, as the Configure panel does. */
+    configure: (config: Partial<PatternConfig>) => act(() => view.rerender(stage({ ...options.config, ...config }))),
     unmount: () => {
       view.unmount()
       controller.dispose()
@@ -198,6 +231,63 @@ export function describePatternContract(slug: string) {
           expect(total, `${size}/${variant} duration`).toBeLessThan(30_000)
         }
       if (p.supports.stepThrough) expect(demo.steps?.length ?? 0).toBeGreaterThan(1)
+    })
+
+    it('has an automatic demonstration for every setting', async () => {
+      const p = pattern!
+      const demo = await p.demo()
+      const variants: DemoVariant[] = p.supports.comparison ? ['enhanced', 'baseline'] : ['enhanced']
+      const settings = [{ name: 'defaults', config: p.defaults }, ...singleSettings(p)]
+      for (const { name, config } of settings)
+        for (const size of ['stage', 'card'] as const)
+          for (const variant of variants) {
+            const steps = flattenScript(demo.script(new ScriptBuilder(), { config, variant, size }))
+            const run = `${name}, ${size}/${variant}`
+            expect(steps.filter((step) => !Number.isFinite(step.duration) || step.duration < 0).map((step) => step.kind), `${run}: steps without a duration`).toEqual([])
+            expect(steps.reduce((sum, step) => sum + step.duration, 0), `${run} duration`).toBeGreaterThan(500)
+            // A notice points at something; one that only repeats the caption below it says nothing.
+            let caption: string | null = null
+            for (const step of steps) {
+              if (step.kind === 'caption') caption = textOf(step)
+              else if (step.kind === 'notice') expect(textOf(step), `${run}: a notice repeats the caption`).not.toBe(caption)
+            }
+          }
+    })
+
+    it.runIf(pattern?.supports.comparison)('tells on the baseline side what happens there', async () => {
+      const p = pattern!
+      const demo = await p.demo()
+      const said = (variant: DemoVariant) =>
+        flattenScript(demo.script(new ScriptBuilder(), { config: p.defaults, variant, size: 'stage' }))
+          .filter((step) => step.kind === 'caption' || step.kind === 'notice')
+          .map(textOf)
+          .filter((text) => text !== null)
+      const enhanced = new Set(said('enhanced'))
+      const own = said('baseline').filter((text) => !enhanced.has(text))
+      // The same sentences on both sides are wrong on one of them: "the menu works from the keyboard" next to one that does not.
+      if (SAME_ON_BOTH_SIDES.has(slug)) expect(own).toEqual([])
+      else expect(own.length, 'every sentence of the baseline is one of the enhanced side').toBeGreaterThan(0)
+    })
+
+    it('leaves every notice on the screen long enough to be read', async () => {
+      const p = pattern!
+      const demo = await p.demo()
+      const hurried: string[] = []
+      for (const variant of (p.supports.comparison ? ['enhanced', 'baseline'] : ['enhanced']) as DemoVariant[]) {
+        const steps = flattenScript(demo.script(new ScriptBuilder(), { config: p.defaults, variant, size: 'stage' }))
+        const notices: Array<{ at: number; hold: number; text: string | null }> = []
+        let at = 0
+        for (const step of steps) {
+          if (step.kind === 'notice') notices.push({ at, hold: (JSON.parse(step.detail!) as [string, { hold?: number }])[1].hold ?? NOTICE_HOLD, text: textOf(step) })
+          at += step.duration
+        }
+        // A notice ends with its time, with the next notice or with the demonstration, whichever comes first.
+        notices.forEach((notice, i) => {
+          const shown = Math.min(notice.hold, (notices[i + 1]?.at ?? at) - notice.at)
+          if (shown < READING_TIME) hurried.push(`${variant}: ${Math.round(shown)} ms for “${notice.text}”`)
+        })
+      }
+      expect(hurried).toEqual([])
     })
 
     it('mounts in the stage and as a card preview without errors', async () => {

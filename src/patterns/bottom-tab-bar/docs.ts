@@ -7,7 +7,7 @@ const documentation: PatternDocumentation = {
       'A bottom tab bar is a row of three to five top-level destinations fixed to the bottom of a mobile screen, within thumb reach. The current destination is highlighted, usually with a filled icon and an indicator, and each destination keeps its own state.',
     howItWorks:
       'Each tab is a link to a top-level section. Selecting one moves a single indicator pill under the icon with a transform, fills the active icon and cross-fades the content. All sections stay mounted, so each keeps its scroll position; selecting the tab that is already active scrolls its list back to the top instead of doing nothing. A badge on a tab (here Inbox) shows a count and is also exposed to assistive technology as text.',
-    trigger: 'A tap (or click) on a tab; Enter or Space when a tab has keyboard focus.',
+    trigger: 'A tap (or click) on a tab; Enter when a tab (a link) has keyboard focus.',
     whyUseful:
       'All primary destinations are visible and one tap away, which makes it faster and more discoverable than a hamburger menu. Keeping scroll position per tab lets people move between sections without losing their place.',
     userExperience:
@@ -105,7 +105,7 @@ export function TabbedApp({ screens }: { screens: Record<TabId, React.ReactNode>
 
   const select = (id: TabId) => {
     if (id === active) {
-      ${resetOnReselect ? "scrollers.current[id]?.scrollTo({ top: 0, behavior: 'smooth' }) // re-selecting the active tab" : '// re-selecting the active tab does nothing in this configuration'}
+      ${resetOnReselect ? "scrollers.current[id]?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) // re-selecting the active tab" : '// re-selecting the active tab does nothing in this configuration'}
       return
     }
     setActive(id)

@@ -32,7 +32,7 @@ const documentation: DocsTranslation<HoverFeedbackConfig>['documentation'] = {
     performance: [
       'Eigenschaften in transition-property ausdrücklich auflisten statt „all“ zu verwenden.',
       'transform und opacity lassen sich im Compositor animieren; box-shadow und background-color lösen einen Repaint aus, sind für ein einzelnes Element aber günstig.',
-      'Beim Hovern weder width noch height oder margin animieren – das verschiebt benachbarte Inhalte.',
+      'Beim Hovern weder width noch height noch margin animieren – das verschiebt benachbarte Inhalte.',
     ],
     accessibility: [
       'Auf Touchscreens gibt es kein Hovern: Alle Informationen oder Aktionen, die nur beim Hovern erscheinen, müssen auch per Fokus und Tippen erreichbar sein.',

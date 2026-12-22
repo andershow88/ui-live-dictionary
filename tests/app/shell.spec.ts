@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, open, ORIGIN, ROOT, test, trackErrors } from './fixtures.ts'
+import { PATTERN_SLUGS } from '../e2e/helpers.ts'
 
 /** Start, addresses and the walk through the main pages, in both themes and both languages. */
 
@@ -32,9 +33,9 @@ const GERMAN: Record<string, string> = {
 }
 
 test.describe('start and addresses', () => {
-  test('starts at the library with 114 pattern cards under the application\'s own address', async ({ desktop }) => {
+  test('starts at the library with a card for every pattern, under the application\'s own address', async ({ desktop }) => {
     const { page, electronApp } = await desktop.launch()
-    await expect(page.locator('[data-pattern-card]')).toHaveCount(114)
+    await expect(page.locator('[data-pattern-card]')).toHaveCount(PATTERN_SLUGS.length)
     expect(page.url()).toBe(`${ORIGIN}/patterns`)
     expect(await page.evaluate(() => location.origin)).toBe(ORIGIN)
     await expect(page.locator('html')).toHaveAttribute('data-desktop', 'mac')

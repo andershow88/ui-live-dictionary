@@ -62,7 +62,7 @@ export default definePattern<LiveRegionConfig>({
   defaults,
   presets: [
     { id: 'balanced', name: 'Balanced', values: { ...defaults } },
-    { id: 'immediate', name: 'Immediate', description: 'No debounce: every keystroke is announced (usually too chatty).', values: { debounceMs: 0, errorMode: 'alert' } },
+    { id: 'immediate', name: 'Immediate', description: 'No debounce: every new number of results is announced at once (usually too chatty).', values: { debounceMs: 0, errorMode: 'alert' } },
     { id: 'patient', name: 'Patient', description: 'Waits for a longer pause before announcing results.', values: { debounceMs: 1200, errorMode: 'alert' } },
     { id: 'polite-errors', name: 'Polite errors', values: { debounceMs: 600, errorMode: 'status' } },
   ],

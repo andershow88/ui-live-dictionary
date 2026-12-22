@@ -149,7 +149,7 @@ document.querySelectorAll<HTMLAnchorElement>('nav a[href^="#"]').forEach((link) 
 })
 
 // Never fight the user: any input cancels the animation.
-for (const type of ['wheel', 'touchstart', 'keydown'] as const) {
+for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) {   // pointerdown also covers the scrollbar
   scroller.addEventListener(type, cancel, { passive: true })
 }
 

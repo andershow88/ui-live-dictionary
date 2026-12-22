@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ImageIcon, Loader2Icon, MoreHorizontalIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/controls'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -8,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useT } from '@/i18n'
 import { desktopApp } from '@/lib/desktop-app'
 import { cn, formatRelativeTime } from '@/lib/utils'
-import { useAssistant } from './store'
+import { AnsweredElsewhere, useAssistant } from './store'
 import type { ConversationSummary } from './types'
 
 /** Earlier conversations, newest first. They are stored on this device only. */
@@ -41,7 +42,7 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
             const active = summary.id === activeId
             return (
               <li key={summary.id} className={cn('group/row relative flex items-center rounded-lg transition-colors duration-(--duration-hover)', active ? 'bg-secondary' : 'hover:bg-muted/70')}>
-                <Link to={`/assistant/${summary.id}`} onClick={onNavigate} aria-current={active ? 'page' : undefined} className="min-w-0 flex-1 rounded-lg py-1.5 pr-1 pl-2.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)">
+                <Link to={`/assistant/${summary.id}`} onClick={onNavigate} aria-current={active ? 'page' : undefined} className="min-w-0 flex-1 rounded-lg py-1.5 pr-1 pl-2.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--focus)">
                   <span className={cn('flex items-center gap-1.5 text-[13px]', active && 'font-medium')}>
                     {summary.imageOnly && !summary.title ? <ImageIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
                     <span className="truncate">{titleOf(summary)}</span>
@@ -59,7 +60,7 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
                 </Link>
                 <DropdownMenu>
                   <DropdownMenuTrigger
-                    className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity outline-none group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-(--focus) aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+                    className="mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity outline-none group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--focus) aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
                     aria-label={t('Options for “{title}”', { title: titleOf(summary) })}
                   >
                     <MoreHorizontalIcon className="size-4" />
@@ -94,7 +95,11 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
           <form
             onSubmit={(event) => {
               event.preventDefault()
-              if (renaming) void rename(renaming.id, name)
+              if (renaming) {
+                rename(renaming.id, name).catch((error: unknown) =>
+                  toast.error(t('The conversation could not be renamed'), { description: error instanceof AnsweredElsewhere ? t('This conversation is being answered in another window.') : undefined }),
+                )
+              }
               setRenaming(null)
             }}
           >
@@ -124,7 +129,10 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
         onConfirm={() => {
           if (!removing) return
           const id = removing.id
-          void remove(id).then(() => onRemoved(id))
+          void remove(id).then(
+            () => onRemoved(id),
+            () => toast.error(t('The conversation could not be deleted')),
+          )
         }}
       />
     </div>

@@ -77,7 +77,7 @@ function implementation(_config: TextScrambleConfig): ReturnType<DocsTranslation
     },
     react: {
       label: 'React-Hook',
-      explanation: 'Ein Hook, der die Zeichen für die aktuelle Zeit liefert; mit dem Hash und den Rängen aus der TypeScript-Version kombinieren.',
+      explanation: 'Ein Hook, der die vergangene Zeit für den aktuellen Text liefert; mit der Funktion frame() aus der TypeScript-Version darstellen.',
     },
     css: {
       explanation: 'Glyphen mit fester Breite halten das Layout stabil, während Zeichen wechseln.',

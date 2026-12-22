@@ -39,7 +39,7 @@ const documentation: PatternDocumentation = {
     whenToUse: ['Icon-only buttons that toggle between two meanings', 'Feedback that an action took effect (copy, save)', 'Controls that appear many times, where subtlety matters'],
     whenNotToUse: ['Controls that change state hundreds of times per second', 'Where the two icons have a natural shape morph (use an SVG morph instead)', 'Places where the new state needs a text explanation anyway'],
     recommendedBehavior: ['Keep the box size constant so nothing shifts', 'Keep the duration short', 'Update the accessible name together with the icon'],
-    commonMistakes: ['Opposite rotations that make the icons spin in different directions', 'Heavy blur that makes the control look broken', 'Animating width or margins instead of transform', 'Forgetting the reduced-motion alternative'],
+    commonMistakes: ['The same rotation sign on both hidden poses, so the swap does not read as one continuous turn', 'Heavy blur that makes the control look broken', 'Animating width or margins instead of transform', 'Forgetting the reduced-motion alternative'],
     mobile: ['Keep touch targets at least 44 × 44 px; the icon itself can stay at 20–24 px.', 'Touch interactions should trigger the transition on press end, not on a hover state.'],
     reducedMotion: 'Drop blur, scale and rotation and use a short opacity fade or an instant swap.',
   },

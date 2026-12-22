@@ -2,6 +2,11 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'The labels are one text, separated by commas': 'Die Labels sind ein einziger Text, durch Kommas getrennt',
+  '“design” is there twice now, and nothing objects': '„design“ steht jetzt zweimal da, und nichts widerspricht',
+  'A pasted list joins the text as it is': 'Eine eingefügte Liste kommt unverändert zum Text dazu',
+  'A label can only be removed by editing the text': 'Ein Label lässt sich nur entfernen, indem du den Text bearbeitest',
   // Notes and announcements
   '“{label}” is already added.': '„{label}“ ist bereits vorhanden.',
   'You can add up to {max} labels.': 'Du kannst bis zu {max} Labels hinzufügen.',
@@ -34,6 +39,7 @@ export default {
   'A duplicate is rejected and the existing chip is highlighted': 'Ein Duplikat wird abgelehnt und der vorhandene Chip hervorgehoben',
   'The existing chip flashes instead of a second copy being added': 'Der vorhandene Chip blinkt auf, statt dass eine zweite Kopie hinzukommt',
   Remove: 'Entfernen',
+  'Backspace on an empty field removes the last chip': 'Rücktaste in einem leeren Feld entfernt den letzten Chip',
   'Backspace on an empty field selects the last chip; again removes it': 'Die Rücktaste im leeren Feld wählt den letzten Chip aus; ein zweites Mal entfernt ihn',
   'The last chip is highlighted first, so nothing is deleted by accident': 'Der letzte Chip wird zuerst hervorgehoben, damit nichts versehentlich gelöscht wird',
   Paste: 'Einfügen',

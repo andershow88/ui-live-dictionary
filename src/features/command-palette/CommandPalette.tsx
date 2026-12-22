@@ -319,8 +319,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       })
     }
     // Always last: what the library does not answer can be asked. The text goes into the assistant's message field.
+    // The row shows its beginning: there is no room for more, and somebody may have pasted a page of text.
     const assistant = t('Assistant')
-    result.push({ title: assistant, items: [{ id: 'ask-assistant', group: assistant, label: t('Ask the assistant: “{query}”', { query: q }), hint: t('Opens the assistant with your text'), icon: BotMessageSquareIcon, run: () => go(askAssistant(q)) }] })
+    const beginning = q.length > 120 ? `${q.slice(0, 120)}…` : q
+    result.push({ title: assistant, items: [{ id: 'ask-assistant', group: assistant, label: t('Ask the assistant: “{query}”', { query: beginning }), hint: t('Opens the assistant with your text'), icon: BotMessageSquareIcon, run: () => go(askAssistant(q)) }] })
     return result
 
     function patternItem(slug: string, name: string, hint: string, group: string): PaletteItem {

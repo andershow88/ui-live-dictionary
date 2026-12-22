@@ -117,3 +117,13 @@ server/assistant/        the Assistant's local server part (a Vite plugin on the
     a home of its own and the scripted assistant (`docs/ARCHITECTURE.md` § Desktop application,
     `PROGRESS.md` § Phase 12). Not included: Windows and Linux, the Mac App Store, automatic updates, an icon in
     the menu bar, a system-wide shortcut.
+13. ✅ Models as data and a review of everything (fifth session, 2026-12-22) — Claude Opus 5.6 and Sonnet 5.6 in the
+    assistant, and a list of models the owner changes in the settings instead of in the code (Settings → AI assistant →
+    Models; an own list is a file in the configuration folder, and the endpoints ask no model that is not on it). A
+    review of the whole code by ten readers with a part each, with everything confirmed corrected and tested. What it
+    changed for good: the simulated pointer gives the click of a captured press to the capturing element, as a browser
+    does; `tests/e2e/hands.spec.ts` uses every demonstration as a person does (a real press on each control, a real
+    drag, the Tab key with a picture of every stop); a run starts afresh when a changed setting asks for another script;
+    several windows of the assistant share its conversations without undoing each other; every code example is compiled
+    for every setting (`src/registry/examples.test.ts`); what a script says holds for every setting; the packaging tool
+    brings no known vulnerability along (`PROGRESS.md` § Phase 13, `docs/ARCHITECTURE.md`).

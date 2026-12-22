@@ -80,29 +80,35 @@ export function useDelayedFlag(loading: boolean, delay = DELAY, minDisplay = MIN
   const [visible, setVisible] = useState(false)
   const shownAt = useRef(0)
 
+  // Show: start the delay when loading begins. Not dependent on "visible", so turning it on never restarts the timer.
   useEffect(() => {
-    if (loading) {
-      const show = setTimeout(() => {
-        shownAt.current = performance.now()
-        setVisible(true)
-      }, delay)
-      return () => clearTimeout(show) // the response arrived before the delay: never shown
-    }
-    if (visible) {
-      const remaining = Math.max(0, shownAt.current + minDisplay - performance.now())
-      const hide = setTimeout(() => setVisible(false), remaining)
-      return () => clearTimeout(hide)
-    }
-  }, [loading, visible, delay, minDisplay])
+    if (!loading) return
+    const show = setTimeout(() => {
+      shownAt.current = performance.now()
+      setVisible(true)
+    }, delay)
+    return () => clearTimeout(show) // the response arrived before the delay: never shown
+  }, [loading, delay])
+
+  // Hide: once loading has ended, keep the indicator until it has been up for the minimum time.
+  useEffect(() => {
+    if (loading || !visible) return
+    const remaining = Math.max(0, shownAt.current + minDisplay - performance.now())
+    const hide = setTimeout(() => setVisible(false), remaining)
+    return () => clearTimeout(hide)
+  }, [loading, visible, minDisplay])
 
   return visible
 }
+
+const Spinner = () => <span aria-hidden="true">◌</span> // stands for your own spinner
 
 export function Results({ loading, children }: { loading: boolean; children: React.ReactNode }) {
   const showSpinner = useDelayedFlag(loading)
   return (
     <div aria-busy={loading}>
-      {showSpinner ? <p role="status"><Spinner /> Loading…</p> : null}
+      {/* The live region is always in the DOM; only its text changes, so screen readers announce it. */}
+      <p role="status">{showSpinner ? <><Spinner /> Loading…</> : null}</p>
       {!loading && !showSpinner ? children : null}
     </div>
   )

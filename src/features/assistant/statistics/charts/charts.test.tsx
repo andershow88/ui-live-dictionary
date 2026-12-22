@@ -149,6 +149,19 @@ describe('line chart', () => {
     expect(surface.getAttribute('data-active')).toBe('5')
   })
 
+  it('leaves the arrow keys with a modifier to the browser and to the system', () => {
+    const { surface } = line([cost])
+    fireEvent.keyDown(surface, { key: 'End' })
+    expect(surface.getAttribute('data-active')).toBe('5')
+    // Alt + arrow goes back in the history, ⌘ + arrow and Ctrl + arrow belong to the system.
+    for (const modifier of ['altKey', 'metaKey', 'ctrlKey'] as const) {
+      expect(fireEvent.keyDown(surface, { key: 'ArrowLeft', [modifier]: true }), modifier).toBe(true)
+      expect(surface.getAttribute('data-active'), modifier).toBe('5')
+    }
+    expect(fireEvent.keyDown(surface, { key: 'ArrowLeft' })).toBe(false)
+    expect(surface.getAttribute('data-active')).toBe('4')
+  })
+
   it('says "–" for a step without a value instead of inventing a zero', () => {
     const { container, surface } = line([{ ...cost, values: [0.5, 0.4, null, null, null, null] }])
     fireEvent.pointerMove(surface, { clientX: frameFor(0.5).x(3) })

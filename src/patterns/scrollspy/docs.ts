@@ -130,12 +130,16 @@ document.querySelector('.toc')!.addEventListener('click', (event) => {
   if (!link) return
   event.preventDefault()
   const section = document.getElementById(link.hash.slice(1))!
-  locked = true
+  // Distance of the section from the top of the scroller, whatever its offsetParent is.
+  const top = scroller.scrollTop + section.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12
+  const focusHeading = () => section.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
   setActive(section.id)
-  scroller.scrollTo({ top: section.offsetTop - 12, behavior: ${scrollMs > 0 ? "'smooth'" : "'auto'"} })
+  if (Math.abs(top - scroller.scrollTop) < 1) return focusHeading()   // nothing to scroll: scrollend would never come
+  locked = true
+  scroller.scrollTo({ top, behavior: ${scrollMs > 0 ? "'smooth'" : "'auto'"} })
   scroller.addEventListener('scrollend', () => {
     locked = false
-    section.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+    focusHeading()
   }, { once: true })   // feature-detect scrollend or use a tween that reports completion
 })`
   return [

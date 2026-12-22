@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { loadLanguage } from '@/i18n/core'
 import { CATEGORY_IDS } from '@/registry/categories'
 import { PATTERNS } from '@/registry/patterns'
+import { useSettings } from '@/stores/settings'
 import { buildTools, runTool, type ToolContext } from './tools'
 
 const none: ToolContext = { requests: async () => [] }
@@ -108,6 +110,34 @@ describe('get_pattern', () => {
     expect(details.implementation_prompt.length).toBeGreaterThan(200)
     expect(outcome.activity).toEqual({ tool: 'get_pattern', slug: 'tooltip', name: 'Tooltip' })
   })
+
+  it('names what can be set as the application shows it when it speaks German, next to the English names', async () => {
+    const english = sent(await call('get_pattern', { slug: 'tooltip' }))
+    await loadLanguage('de')
+    useSettings.getState().update({ language: 'de' })
+    try {
+      const german = sent(await call('get_pattern', { slug: 'tooltip' }))
+      expect(german.parameters.map((parameter: Record<string, string>) => [parameter.key, parameter.label, parameter.german_label])).toEqual([
+        ['openDelay', 'Open Delay', 'Öffnungsverzögerung'],
+        ['skipDelay', 'Skip-delay Window', 'Zeitfenster ohne Verzögerung'],
+        ['closeDelay', 'Close Delay', 'Schließverzögerung'],
+        ['side', 'Side', 'Seite'],
+      ])
+      expect(german.german_presets).toHaveLength(german.presets.length)
+      expect(german.german_presets).toContain('Schnell')
+      // The texts stay the English source: only the names on the screen are added.
+      const { german_presets: _presets, parameters: _parameters, ...rest } = german
+      const { parameters: _same, ...before } = english
+      expect(rest).toEqual(before)
+      // A pattern German has a name of its own for.
+      expect(sent(await call('get_pattern', { slug: 'accordion' }))).toMatchObject({ name: 'Accordion', german_name: 'Akkordeon' })
+    } finally {
+      useSettings.getState().update({ language: 'en' })
+    }
+    // In English nothing is added, also once the German texts are loaded.
+    expect(sent(await call('get_pattern', { slug: 'tooltip' }))).toEqual(english)
+    expect(JSON.stringify(english)).not.toContain('german_')
+  }, 25_000)
 
   it('says so when the slug is unknown', async () => {
     const outcome = await call('get_pattern', { slug: 'not-a-pattern' })

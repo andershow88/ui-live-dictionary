@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { STORAGE_PREFIX, asBoolean, asEnum, asNumber, isRecord, safeStorage } from '@/lib/storage'
-import { DEFAULT_EFFORT, DEFAULT_MODEL, DEFAULT_WEB_SEARCH_MAX, EFFORTS, LIMITS, MODEL_IDS, type Effort, type ModelId } from './protocol'
+import { STORAGE_PREFIX, asBoolean, asEnum, asNumber, followOtherWindows, isRecord, safeStorage } from '@/lib/storage'
+import { DEFAULT_EFFORT, DEFAULT_MODEL, DEFAULT_WEB_SEARCH_MAX, EFFORTS, LIMITS, isModelId, type Effort } from './protocol'
 import { MAX_BUDGET, RANGE_CHOICES, STEP_CHOICES, type RangeChoice, type StepChoice } from './statistics/options'
 import type { AnswerLanguage } from './types'
 
@@ -15,7 +15,11 @@ export const clampWebSearchMax = (value: number): number => Math.min(LIMITS.webS
  * one set, not a default and an override.
  */
 export interface AssistantPreferences {
-  model: ModelId
+  /**
+   * The id of the chosen model. The list of models can change after the choice (and is not known yet when this is
+   * read), so what is asked is the entry the id stands for: `resolveModel` in protocol.ts.
+   */
+  model: string
   /** Thinking depth: how much the model reasons before and while it answers. */
   effort: Effort
   /** The language of the answers: the one the user writes in ('auto'), or always the same one. */
@@ -66,7 +70,7 @@ export function sanitize(state: unknown): AssistantPreferences {
   const s = isRecord(state) ? state : {}
   const d = DEFAULT_PREFERENCES
   return {
-    model: asEnum(s.model, MODEL_IDS, d.model),
+    model: isModelId(s.model) ? s.model : d.model,
     effort: asEnum(s.effort, EFFORTS, d.effort),
     answerLanguage: asEnum(s.answerLanguage, ANSWER_LANGUAGES, d.answerLanguage),
     webSearch: asBoolean(s.webSearch, d.webSearch),
@@ -113,3 +117,5 @@ export const useAssistantPreferences = create<AssistantPreferences & Actions>()(
     },
   ),
 )
+
+followOtherWindows(useAssistantPreferences)

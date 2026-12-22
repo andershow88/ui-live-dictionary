@@ -36,7 +36,7 @@ const documentation: DocsTranslation<CollapsibleSidebarConfig>['documentation'] 
       'Der Umschalter ist ein Button mit aria-expanded und aria-controls, das auf die Seitenleiste verweist; sein Name ändert sich nur, wenn der reine Icon-Zustand eine klarere Beschriftung braucht, und er muss weiterhin jeden sichtbaren Text enthalten.',
       'Den Linktext in der Icon-Leiste im DOM behalten, damit assistive Technologien jedes Ziel weiterhin ansagen; ihn nicht durch eine abweichende Beschriftung nur für das Icon ersetzen.',
       'Die aktuelle Seite mit aria-current="page" kennzeichnen und sich nicht allein auf Farbe verlassen (die Demo nutzt zusätzlich einen Balken).',
-      'Tooltips bei Tastaturfokus wie bei Hover zeigen und sie in einem echten Produkt mit Esc schließbar machen (WCAG: Inhalt bei Hover oder Fokus).',
+      'Tooltips bei Tastaturfokus wie bei Hover zeigen und sie in einem echten Produkt mit Esc schließbar machen (WCAG 1.4.13 Content on Hover or Focus).',
       'Verborgene Einträge einer Gruppe sind inert, sodass sie keinen Fokus erhalten können.',
     ],
     compatibility: [

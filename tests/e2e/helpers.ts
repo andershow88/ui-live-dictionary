@@ -154,3 +154,87 @@ export const QUIET = {
   showClickIndicators: false,
   previewAutoplay: 'off',
 }
+
+/**
+ * Walks with Tab from the start of an area until the focus leaves it (in a dialog: until it comes round again), and
+ * looks at every stop: it has to be on the screen, it must not be hidden from assistive technology, and it has to look
+ * different with the focus than without. The last is measured, not read from the styles: one picture with the focus,
+ * one without it (the caret of a text field is in neither, so a field needs a mark of its own, and neither is the
+ * tooltip that a button opens when it gets the focus). A class that names an outline proves nothing; ten controls had
+ * one that was never drawn.
+ */
+export async function walkWithTab(page: Page, within: string, { limit = 60, pause = 260, key = 'Tab', dialog = false } = {}) {
+  await page.addStyleTag({ content: '[data-radix-popper-content-wrapper]:has([role="tooltip"]) { visibility: hidden !important }' })
+  await page.evaluate(
+    ([selector, inside]) => {
+      const area = document.querySelector(selector)!
+      const mark = document.createElement('span')
+      mark.tabIndex = -1
+      mark.id = 'walk-start'
+      mark.style.cssText = 'position:absolute;width:0;height:0;outline:none'
+      // A dialog keeps the focus to itself: the mark has to be in it.
+      if (inside) area.prepend(mark)
+      else area.parentElement!.insertBefore(mark, area)
+      mark.focus({ preventScroll: true })
+    },
+    [within, dialog] as const,
+  )
+  const faults: string[] = []
+  let stops = 0
+  let first: string | null = null
+  for (; stops < limit; stops++) {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(pause)
+    const stop = await page.evaluate((selector) => {
+      const area = document.querySelector(selector)
+      const el = document.activeElement as HTMLElement | null
+      if (!el || !area?.contains(el)) return null
+      el.dataset.walk ??= String(Math.random())
+      const frame = area.getBoundingClientRect()
+      // A link that covers its card with a pseudo-element draws its mark around the card.
+      const covers = ['::before', '::after'].some((part) => getComputedStyle(el, part).position === 'absolute' && getComputedStyle(el, part).content !== 'none')
+      const box = (covers && el.offsetParent ? el.offsetParent : el).getBoundingClientRect()
+      const left = Math.max(box.left, frame.left, 0)
+      const top = Math.max(box.top, frame.top, 0)
+      const right = Math.min(box.right, frame.right, innerWidth)
+      const bottom = Math.min(box.bottom, frame.bottom, innerHeight)
+      const x = Math.max(0, Math.floor(left - 20))
+      const y = Math.max(0, Math.floor(top - 20))
+      return {
+        id: el.dataset.walk,
+        name: `${el.tagName.toLowerCase()}${el.dataset.demo ? ` ${el.dataset.demo}` : ''} «${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 48)}»`,
+        hidden: !!el.closest('[aria-hidden="true"], [inert]'),
+        seen: right > left && bottom > top,
+        clip: { x, y, width: Math.min(innerWidth, Math.ceil(right + 20)) - x, height: Math.min(innerHeight, Math.ceil(bottom + 20)) - y },
+      }
+    }, within)
+    if (!stop || stop.id === first) break
+    first ??= stop.id
+    if (stop.hidden) faults.push(`${stop.name}: focused although it is hidden from assistive technology`)
+    if (!stop.seen) {
+      faults.push(`${stop.name}: focused although it is not on the screen`)
+      continue
+    }
+    const focused = await page.screenshot({ clip: stop.clip })
+    const place = await page.evaluateHandle(() => {
+      const el = document.activeElement as HTMLElement
+      document.getElementById('walk-start')!.focus({ preventScroll: true })
+      return el
+    })
+    await page.waitForTimeout(pause)
+    if ((await page.screenshot({ clip: stop.clip })).equals(focused)) faults.push(`${stop.name}: nothing shows the focus`)
+    const back = await place.evaluate((el) => {
+      el.focus({ preventScroll: true })
+      return document.activeElement === el
+    })
+    await place.dispose()
+    if (back) continue
+    // What held it (a card that is open while it has the focus) has closed: the same way again.
+    await page.evaluate(() => document.getElementById('walk-start')!.focus({ preventScroll: true }))
+    for (let step = 0; step <= stops; step++) {
+      await page.keyboard.press(key)
+      await page.waitForTimeout(pause)
+    }
+  }
+  return { faults, stops, trapped: stops >= limit }
+}

@@ -32,7 +32,7 @@ const documentation: DocsTranslation<OdometerConfig>['documentation'] = {
     ],
     accessibility: [
       'Die visuellen Spalten vor assistiven Technologien verbergen (aria-hidden) und den vollständigen formatierten Wert als Text bereitstellen, z. B. in einem visuell versteckten Element, damit Screenreader keine einzelnen Ziffern ansagen.',
-      'Nicht jeden Zwischenwert ansagen. Wenn die Änderung wichtig ist, eine höfliche Live-Region (polite) einmal pro Änderung aktualisieren.',
+      'Nicht jeden Zwischenwert ansagen. Wenn die Änderung wichtig ist, eine Live-Region mit aria-live="polite" einmal pro Änderung aktualisieren.',
       'prefers-reduced-motion respektieren: den Wert sofort aktualisieren.',
     ],
   },

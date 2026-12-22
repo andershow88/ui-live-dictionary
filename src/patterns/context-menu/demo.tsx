@@ -212,9 +212,16 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
       case 'duplicate': {
         animateList()
         const extension = /\.[^.]+$/.exec(file.name)?.[0] ?? ''
-        const copy: FileItem = { ...file, id: `${file.id}-copy`, name: t('{name} copy', { name: file.name.slice(0, file.name.length - extension.length) }) + extension }
+        // A second Duplicate of the same file makes a second copy ("… copy 2"), so the list and the status agree.
+        let number = 1
+        while (files.some((entry) => entry.id === `${file.id}-copy${number === 1 ? '' : `-${number}`}`)) number++
+        const stem = file.name.slice(0, file.name.length - extension.length)
+        const copy: FileItem = {
+          ...file,
+          id: `${file.id}-copy${number === 1 ? '' : `-${number}`}`,
+          name: (number === 1 ? t('{name} copy', { name: stem }) : t('{name} copy {number}', { name: stem, number })) + extension,
+        }
         setFiles((list) => {
-          if (list.some((entry) => entry.id === copy.id)) return list
           const index = list.findIndex((entry) => entry.id === fileId)
           return [...list.slice(0, index + 1), copy, ...list.slice(index + 1)]
         })
@@ -262,8 +269,10 @@ export default function ContextMenuDemo({ config, variant, size }: DemoProps<Con
     setSelectedId(file.id)
     setRovingId(file.id)
     tileRefs.current.get(file.id)?.focus({ preventScroll: true })
-    if (!enhanced || event.pointerType !== 'touch') return
+    // A press that already opened the menu only swallows the contextmenu of its own touch: every new press starts clean.
     press.current?.cancel()
+    press.current = null
+    if (!enhanced || event.pointerType !== 'touch') return
     const startX = event.clientX
     const startY = event.clientY
     setPressingId(file.id)
@@ -749,11 +758,12 @@ export const script: ScriptFactory<ContextMenuConfig> = (b, { size, variant, con
     b.key('ArrowDown'),
     b.key('ArrowRight'),
     b.notice('Arrow keys move through items; → opens the submenu, ← closes it', { target: '[data-demo="submenu"]', placement: 'auto', hold: 2200 }),
+    b.wait(800),
     b.key('ArrowLeft'),
     b.key('Escape'),
     b.notice('Escape closes the menu and returns focus to the file', { hold: 1800 }),
     b.mark('Edges'),
-    b.caption('Near an edge the menu flips so it stays visible'),
+    b.caption(config.flipToFit ? 'Near an edge the menu flips so it stays visible' : 'Without flipping, a menu near an edge is cut off'),
     ...b.rightClick({ selector: file('hero'), anchor: [0.8, 0.8] }, { moveDuration: 700 }),
     b.wait(1100),
     b.key('Escape'),

@@ -90,12 +90,13 @@ export function implementation(config: FacetedFiltersConfig): ReturnType<DocsMod
 type Facet = 'brand' | 'type' | 'price'
 type Selection = Record<Facet, string[]>
 const FACETS: Facet[] = ['brand', 'type', 'price']
+type Item = { id: string; name: string } & Record<Facet, string>
 
 // AND across facets, OR within a facet; "ignore" leaves one facet out (for its own counts).
 const matches = (item: Item, sel: Selection, ignore?: Facet) =>
   FACETS.every((f) => f === ignore || sel[f].length === 0 || sel[f].includes(item[f]))
 
-export function Catalog({ items }: { items: Item[] }) {
+export function Catalog({ items, options }: { items: Item[]; options: Record<Facet, string[]> }) {
   const [sel, setSel] = useState<Selection>({ brand: [], type: [], price: [] })
   const [message, setMessage] = useState('')
   const grid = useRef<HTMLUListElement>(null)

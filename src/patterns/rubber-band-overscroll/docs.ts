@@ -92,6 +92,8 @@ const unresist = (o: number) => { const k = Math.min(o, D * 0.999); return (k * 
 export function elasticScroller(viewport: HTMLElement, content: HTMLElement) {
   viewport.style.touchAction = 'none'
   viewport.style.overflow = 'hidden'
+  const stop = new AbortController()   // removes every listener below at once
+  const { signal } = stop
   let pos = 0, raw = 0, vel = 0, frame = 0
   let drag: { y: number; raw: number; samples: { t: number; pos: number }[] } | null = null
   const max = () => Math.max(0, content.offsetHeight - viewport.clientHeight)
@@ -127,15 +129,16 @@ export function elasticScroller(viewport: HTMLElement, content: HTMLElement) {
   }
 
   viewport.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
     cancelAnimationFrame(frame); viewport.setPointerCapture(e.pointerId)
     drag = { y: e.clientY, raw: toRaw(pos), samples: [{ t: e.timeStamp, pos }] }
-  })
+  }, { signal })
   viewport.addEventListener('pointermove', (e) => {
     if (!drag) return
     raw = drag.raw - (e.clientY - drag.y)
     pos = toDisplay(raw); render()
     drag.samples = [...drag.samples, { t: e.timeStamp, pos }].slice(-6)
-  })
+  }, { signal })
   const end = (e: PointerEvent) => {
     if (!drag) return
     const [a, b] = [drag.samples[0], drag.samples[drag.samples.length - 1]]
@@ -143,8 +146,8 @@ export function elasticScroller(viewport: HTMLElement, content: HTMLElement) {
     release(stale ? 0 : ((b.pos - a.pos) / Math.max(16, b.t - a.t)) * 1000)
     drag = null
   }
-  viewport.addEventListener('pointerup', end)
-  viewport.addEventListener('pointercancel', end)
+  viewport.addEventListener('pointerup', end, { signal })
+  viewport.addEventListener('pointercancel', end, { signal })
 
   let wheelTimer = 0
   let wheeling = false
@@ -152,11 +155,15 @@ export function elasticScroller(viewport: HTMLElement, content: HTMLElement) {
     e.preventDefault() // needs { passive: false }
     cancelAnimationFrame(frame)
     if (!wheeling) { wheeling = true; raw = toRaw(pos) }
-    raw += e.deltaY
+    // deltaMode 1 = lines (a mouse wheel in Firefox), 2 = pages; the maths below is in pixels
+    raw += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * viewport.clientHeight : e.deltaY
     pos = toDisplay(raw); render()
     clearTimeout(wheelTimer)
     wheelTimer = window.setTimeout(() => { wheeling = false; release(0) }, 110)
-  }, { passive: false })
+  }, { passive: false, signal })
+
+  // Call it when the element goes away (for example in the cleanup of a React effect).
+  return () => { stop.abort(); cancelAnimationFrame(frame); clearTimeout(wheelTimer) }
 }`,
     },
     {

@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { EMPTY_LIBRARY, LIBRARY_KEY, sanitizeLibrary, useLibrary } from './library'
-import { DEFAULT_SETTINGS, SETTINGS_KEY, sanitizeSettings, useSettings } from './settings'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EMPTY_LIBRARY, LIBRARY_KEY, NOTE_LENGTH, sanitizeLibrary, useLibrary } from './library'
+import { DEFAULT_SETTINGS, SETTINGS_KEY, sanitizeSettings, standInEnglish, useSettings } from './settings'
 import { EMPTY_FILTERS, filtersFromSearch, filtersToSearch } from './filters'
-import { safeStorage } from '@/lib/storage'
+import { translate } from '@/i18n'
+import { loadLanguage } from '@/i18n/core'
+import { removeCorruptCopies, safeStorage } from '@/lib/storage'
 
 describe('settings', () => {
   beforeEach(() => {
@@ -157,16 +159,183 @@ describe('library data', () => {
     expect(state.collections).toHaveLength(1)
     expect(state.collections[0].id).toBe(existing.id)
     expect(state.collections[0].slugs).toEqual(['odometer', 'tilt-card'])
+    // What was there before the import is not changed in place: whoever still shows it shows what it was.
+    expect(existing.slugs).toEqual(['odometer'])
+  })
+
+  it('adds an imported note once, however often the file is imported', () => {
+    const lib = useLibrary.getState()
+    lib.setNote('odometer', 'Mine')
+    const file = { notes: { odometer: { text: 'Theirs', updatedAt: 1 } } }
+    lib.mergeImport(file)
+    const once = useLibrary.getState().notes.odometer.text
+    lib.mergeImport(file)
+    lib.mergeImport({ notes: { odometer: { text: once, updatedAt: 1 } } })
+    expect(useLibrary.getState().notes.odometer.text).toBe(once)
+  })
+
+  it('adds a note that is only a part of the one here: a word in a sentence is not the same note', () => {
+    const lib = useLibrary.getState()
+    lib.setNote('odometer', 'Use for modals and sheets')
+    lib.mergeImport({ notes: { odometer: { text: 'modals', updatedAt: 1 } } })
+    expect(useLibrary.getState().notes.odometer.text).toBe('Use for modals and sheets\n\n— Imported —\nmodals')
+    // From another device, which has it with an addition of its own: only that addition is new.
+    lib.mergeImport({ notes: { odometer: { text: 'modals\n\n— Imported —\nand drawers', updatedAt: 1 } } })
+    expect(useLibrary.getState().notes.odometer.text).toBe('Use for modals and sheets\n\n— Imported —\nmodals\n\n— Imported —\nand drawers')
+  })
+
+  it('knows the line between two notes in every language, whichever was active at the import', async () => {
+    const lib = useLibrary.getState()
+    await loadLanguage('de')
+    const file = { notes: { odometer: { text: 'Theirs', updatedAt: 1 } } }
+    try {
+      for (const [first, second] of [['de', 'de'], ['de', 'en'], ['en', 'de']] as const) {
+        lib.setNote('odometer', 'Mine')
+        useSettings.getState().update({ language: first })
+        lib.mergeImport(file)
+        const { text } = useLibrary.getState().notes.odometer
+        expect(text).toBe(`Mine\n\n${translate('— Imported —')}\nTheirs`)
+        useSettings.getState().update({ language: second })
+        lib.mergeImport(file)
+        lib.mergeImport({ notes: { odometer: { text, updatedAt: 1 } } })
+        expect(useLibrary.getState().notes.odometer.text, `${first}, then ${second}`).toBe(text)
+      }
+    } finally {
+      useSettings.getState().update({ language: 'en' })
+    }
+  }, 25_000)
+
+  it('leaves out a note that does not fit, and says how many', () => {
+    const lib = useLibrary.getState()
+    const long = 'x'.repeat(NOTE_LENGTH - 10)
+    lib.setNote('odometer', long)
+    expect(lib.mergeImport({ notes: { odometer: { text: 'more than ten characters', updatedAt: 1 }, tooltip: { text: 'fits', updatedAt: 1 } } })).toBe(1)
+    expect(useLibrary.getState().notes.odometer.text).toBe(long)
+    expect(useLibrary.getState().notes.tooltip.text).toBe('fits')
+  })
+
+  it('keeps every character of a note the field lets somebody type', () => {
+    const text = 'x'.repeat(NOTE_LENGTH)
+    useLibrary.getState().setNote('odometer', text)
+    expect(useLibrary.getState().notes.odometer.text).toHaveLength(NOTE_LENGTH)
+    expect(sanitizeLibrary({ notes: { odometer: { text, updatedAt: 1 } } }).notes.odometer.text).toHaveLength(NOTE_LENGTH)
+  })
+
+  it('gives a preset whose id is taken one of its own', () => {
+    const preset = (name: string) => ({ id: 'dup', name, values: {}, createdAt: 1, updatedAt: 1 })
+    const { presets } = sanitizeLibrary({ presets: { odometer: [preset('n'), preset('m')] } })
+    expect(presets.odometer.map((entry) => entry.name)).toEqual(['n', 'm'])
+    expect(new Set(presets.odometer.map((entry) => entry.id)).size).toBe(2)
+    expect(presets.odometer[0].id).toBe('dup')
+  })
+
+  it('takes over the choice about annotations, and never replaces one made here', () => {
+    useLibrary.setState({ noticeOverrides: { odometer: false } })
+    useLibrary.getState().mergeImport({ noticeOverrides: { odometer: true, 'tilt-card': false } })
+    expect(useLibrary.getState().noticeOverrides).toEqual({ odometer: false, 'tilt-card': false })
+  })
+})
+
+/** What the browser tells a window when another one has written to the storage they share. */
+const written = async (key: string, state: unknown) => {
+  const newValue = JSON.stringify({ state, version: 1 })
+  localStorage.setItem(key, newValue)
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+describe('two windows of the application', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useLibrary.getState().resetAll()
+    useSettings.getState().reset()
+  })
+
+  it('do not undo each other’s changes: this one takes over what the other one has stored', async () => {
+    useLibrary.getState().toggleFavorite('odometer')
+    const here = JSON.parse(localStorage.getItem(LIBRARY_KEY)!).state as { favorites: Record<string, number> }
+    await written(LIBRARY_KEY, { ...here, favorites: { ...here.favorites, tooltip: 5 } })
+    // A change of this window now carries both.
+    useLibrary.getState().recordView('accordion')
+    expect(Object.keys(JSON.parse(localStorage.getItem(LIBRARY_KEY)!).state.favorites).sort()).toEqual(['odometer', 'tooltip'])
+  })
+
+  it('follow the settings, with the texts of the language loaded first', async () => {
+    await written(SETTINGS_KEY, { ...DEFAULT_SETTINGS, theme: 'dark', language: 'de' })
+    // The German texts are a module of half a megabyte: on a busy computer it takes a while to arrive.
+    await vi.waitFor(() => expect(useSettings.getState()).toMatchObject({ theme: 'dark', language: 'de' }), { timeout: 20_000 })
+    expect(translate('Settings')).toBe('Einstellungen')
+    useSettings.getState().update({ language: 'en' })
+  }, 25_000)
+
+  it('leave this one alone when something else, or nothing, was stored', async () => {
+    useLibrary.getState().toggleFavorite('odometer')
+    await written('ui-live-dictionary:other', { favorites: {} })
+    window.dispatchEvent(new StorageEvent('storage', { key: LIBRARY_KEY, newValue: null }))
+    window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(Object.keys(useLibrary.getState().favorites)).toEqual(['odometer'])
+  })
+})
+
+describe('a language whose texts could not be loaded', () => {
+  afterEach(() => useSettings.getState().update({ language: 'en' }))
+
+  it('stays the chosen one: English stands in for this session only', () => {
+    localStorage.clear()
+    useSettings.getState().update({ language: 'de' })
+    standInEnglish()
+    expect(useSettings.getState().language).toBe('en')
+    const stored = () => (JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as { state: { language: string } }).state.language
+    expect(stored()).toBe('de')
+    // Another setting does not store the stand-in either…
+    useSettings.getState().update({ theme: 'dark' })
+    expect(stored()).toBe('de')
+    // …but choosing English does.
+    useSettings.getState().update({ language: 'en' })
+    expect(stored()).toBe('en')
+  })
+
+  it('does not keep the window from what another one stores, and never undoes what was chosen there', async () => {
+    localStorage.clear()
+    vi.resetModules()
+    vi.doMock('@/i18n/de', () => {
+      throw new Error('The texts did not arrive.')
+    })
+    try {
+      const { useSettings: here, standInEnglish: standIn } = await import('./settings')
+      const stored = () => (JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as { state: { language: string } }).state
+      here.getState().update({ language: 'de' })
+      standIn()
+      await written(SETTINGS_KEY, { ...DEFAULT_SETTINGS, theme: 'dark', language: 'de' })
+      await vi.waitFor(() => expect(here.getState()).toMatchObject({ theme: 'dark', language: 'en' }))
+      here.getState().update({ density: 'compact' })
+      expect(stored()).toMatchObject({ theme: 'dark', density: 'compact', language: 'de' })
+      // English is chosen in the other window: that is the choice now.
+      await written(SETTINGS_KEY, { ...DEFAULT_SETTINGS, theme: 'light', language: 'en' })
+      await vi.waitFor(() => expect(here.getState()).toMatchObject({ theme: 'light', language: 'en' }))
+      here.getState().update({ density: 'spacious' })
+      expect(stored()).toMatchObject({ theme: 'light', density: 'spacious', language: 'en' })
+    } finally {
+      vi.doUnmock('@/i18n/de')
+      vi.resetModules()
+    }
   })
 })
 
 describe('safe storage', () => {
   it('backs up corrupt JSON instead of crashing', () => {
+    localStorage.clear()
     localStorage.setItem('ui-live-dictionary:test', '{not json')
     const storage = safeStorage((state) => state)
     expect(storage.getItem('ui-live-dictionary:test')).toBeNull()
     const backups = Object.keys(localStorage).filter((key) => key.startsWith('ui-live-dictionary:test:backup-'))
     expect(backups.length).toBe(1)
+    // The copy holds what the person had stored: deleting the personal data deletes it, and nothing else.
+    localStorage.setItem('ui-live-dictionary:library', '{}')
+    localStorage.setItem('another-application:backup-1', 'x')
+    removeCorruptCopies()
+    expect(Object.keys(localStorage).sort()).toEqual(['another-application:backup-1', 'ui-live-dictionary:library', 'ui-live-dictionary:test'])
   })
 })
 

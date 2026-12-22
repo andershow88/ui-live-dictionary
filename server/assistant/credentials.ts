@@ -30,8 +30,11 @@ export interface ResolvedKey {
   location: string
 }
 
-/** A path as it is shown to the user: the home folder shortened to ~. */
-export const tilde = (file: string) => (file.startsWith(homedir()) ? `~${file.slice(homedir().length)}` : file)
+/** A path as it is shown to the user: the home folder shortened to ~ (the folder itself, not one whose name begins like it). */
+export const tilde = (file: string) => {
+  const home = homedir()
+  return file === home || file.startsWith(home.endsWith(path.sep) ? home : `${home}${path.sep}`) ? `~${file.slice(home.length)}` : file
+}
 const expand = (file: string) => (file === '~' || file.startsWith('~/') ? path.join(homedir(), file.slice(1)) : path.resolve(file))
 
 function plausible(key: unknown): key is string {

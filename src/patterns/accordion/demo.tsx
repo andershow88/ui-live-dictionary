@@ -154,7 +154,8 @@ export default function AccordionDemo({ config, variant, size }: DemoProps<Accor
 
 const header = (id: string) => `[data-demo="header-${id}"]`
 
-export const script: ScriptFactory<AccordionConfig> = (b, { size }) => {
+export const script: ScriptFactory<AccordionConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.85, 0.85] }),
@@ -170,10 +171,10 @@ export const script: ScriptFactory<AccordionConfig> = (b, { size }) => {
     b.caption('Select a question to reveal its answer'),
     b.pointer('mouse', { at: [0.88, 0.85] }),
     ...b.click(header('billing'), { moveDuration: 900 }),
-    b.notice('The panel grows to its natural height while the chevron rotates', { target: '[data-demo="section-billing"]', placement: 'bottom', hold: 2200 }),
+    b.notice(plain ? 'The panel pops open, and everything below it jumps' : config.duration <= 0 ? 'The panel has its natural height at once' : config.rotateChevron ? 'The panel grows to its natural height while the chevron rotates' : 'The panel grows to its natural height', { target: '[data-demo="section-billing"]', placement: 'bottom', hold: 2200 }),
     b.wait(1000),
-    b.mark('Switch'),
-    b.caption('In single mode, opening another section closes the first'),
+    b.mark(config.selection === 'multiple' ? 'Several' : 'Switch'),
+    b.caption(config.selection === 'multiple' ? 'Several sections can stay open at the same time' : 'In single mode, opening another section closes the first'),
     ...b.click(header('data'), { moveDuration: 800 }),
     b.wait(1200),
     b.mark('Keyboard'),

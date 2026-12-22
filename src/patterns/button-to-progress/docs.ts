@@ -6,7 +6,7 @@ const documentation: PatternDocumentation = {
     whatItIs:
       'A button-to-progress transition turns the button that started an asynchronous action into its own status display: it contracts, shows a loading or progress indicator, and finally resolves into a success or error state before returning to idle.',
     howItWorks:
-      'The button is a small state machine with the states idle, loading, progress, success and error. Activating it moves to loading: the width animates from a pill to a circle, the label fades out and a spinner appears and the button is disabled. When progress can be measured, the spinner is replaced by a ring whose stroke-dashoffset follows the progress value. When the request ends, the button widens again into a confirmation or an error pill and, after a short hold, resets to idle. The visible text below the button is a live region so that assistive technology receives the same information.',
+      'The button is a small state machine with the states idle, loading, progress, success and error. Activating it moves to loading: the width animates from a pill to a circle, the label fades out and a spinner appears and the button is disabled. When progress can be measured, the spinner is replaced by a ring whose stroke-dashoffset follows the progress value. When the request ends, the button widens again into a confirmation or an error pill and, after a short hold, resets to idle. A live region with the same text (progress in steps of a quarter) lets assistive technology receive the same information.',
     trigger: 'Clicking, tapping or pressing Enter/Space on a button that starts an asynchronous action (submit, save, export, upload).',
     whyUseful:
       'The user gets immediate confirmation that the action was received, sees that work is under way, and learns the result at the place they are already looking. Disabling the button during the work prevents duplicate submissions.',
@@ -31,7 +31,7 @@ const documentation: PatternDocumentation = {
     ],
     accessibility: [
       'Set aria-busy while working and keep the button focusable, or use aria-disabled so focus is not lost when it becomes busy.',
-      'Announce the status in a live region (role="status" / aria-live="polite"): “Exporting… 42%”, “Saved to Downloads”, “Export failed. Try again.”',
+      'Announce the status in a live region (role="status" / aria-live="polite"): “Exporting… 50%” (in steps of 25 %, not for every percent), “Saved to Downloads”, “Export failed. Try again.”',
       'Never rely on colour alone: success and error also change icon and text.',
       'Respect prefers-reduced-motion: change state without the width animation and shake.',
     ],
@@ -110,8 +110,9 @@ export function ProgressButton({
     setTimeout(() => setPhase('idle'), HOLD + MORPH)
   }
 
+  // Spoken in steps of a quarter: a polite message for every percent would be about a hundred.
   const status =
-    phase === 'progress' ? \`Working… \${Math.round(progress * 100)}%\` : phase === 'success' ? 'Done' : phase === 'error' ? 'Failed. Try again.' : ''
+    phase === 'progress' ? \`Working… \${Math.min(75, Math.floor(progress * 4) * 25)}%\` : phase === 'success' ? 'Done' : phase === 'error' ? 'Failed. Try again.' : ''
 
   return (
     <>
@@ -121,6 +122,7 @@ export function ProgressButton({
         onClick={run}
         aria-busy={busy}
         aria-disabled={phase !== 'idle'}
+        aria-label={phase === 'idle' ? label : status} // the layers below change opacity only: without a name they would all be read
         data-phase={phase}
         style={{ width: WIDTH[phase], height: 44, transition: \`width \${MORPH}ms \${EASING}, background-color 220ms\` }}
         className="progress-button"
@@ -194,7 +196,7 @@ States: idle, pressed, loading, progress, success, error, reset. Model them as a
 - Idle: a pill-shaped button with an icon and a label. Hover darkens the surface and lifts the shadow; pressing scales it to 0.97.
 - On activation: animate the width from the pill to a circle (the button height) over ${config.morphDuration} ms with the easing ${config.easing}; fade the label out; disable further activation and set aria-busy.
 - Loading: show an indeterminate spinner for ${config.loadingDuration} ms (or until progress is measurable).
-- Progress: replace the spinner with a determinate ring (SVG stroke-dashoffset) that fills over about ${config.progressDuration} ms; a caption below reports "Exporting… 42%".
+- Progress: replace the spinner with a determinate ring (SVG stroke-dashoffset) that fills over about ${config.progressDuration} ms; a caption below reports "Exporting… 42%" (a live region announces it in steps of 25 %, not for every percent).
 - Result: the request ${config.outcome === 'success' ? 'succeeds: widen into a green pill with a check mark and "Done"' : 'fails at about two thirds: widen into a red pill with a cross and "Failed", shake it horizontally for about 380 ms'}, and a caption states the result.
 - Reset: after ${config.resetDelay} ms return to the idle appearance with the same morph.
 

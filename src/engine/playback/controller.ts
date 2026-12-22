@@ -2,7 +2,7 @@ import { screenScale } from '../animation/flip'
 import { DemoClock, isAbortError } from '../clock'
 import { OverlayStore } from '../pointer-simulation/overlay-store'
 import { PointerSimulator, releaseSimulatedCapture, returnFocus } from '../pointer-simulation/simulator'
-import { ScriptBuilder, flattenScript } from '../script/builder'
+import { scriptOutline, ScriptBuilder, flattenScript } from '../script/builder'
 import type {
   DemoApi,
   DemoTimeline,
@@ -60,6 +60,9 @@ export interface StageBinding<C extends PatternConfig = PatternConfig> {
 
 const builder = new ScriptBuilder()
 
+/** How long a configuration has to rest before a run that no longer fits it starts afresh. */
+const RESTART_DELAY = 350
+
 /**
  * The DemoController (spec §23). One instance per demonstration stage. It owns the stage clock
  * (speed, pause) and the overlay, runs automatic scripts with cancellation, and exposes a
@@ -82,6 +85,11 @@ export class DemoController {
   private run: AbortController | null = null
   private pendingPlay = false
   private seekPosition: number | null = null
+  /** The script that is running, as text; null while none runs (or a timeline, which follows its configuration anyway). */
+  private outline: string | null = null
+  /** The configuration has changed so that it asks for another script than the running one. */
+  private outdated = false
+  private restart: ReturnType<typeof setTimeout> | undefined
 
   constructor(options: { mode?: DemoMode; speed?: number; loop?: boolean; supportsSeek?: boolean } = {}) {
     this.supportsSeek = options.supportsSeek ?? false
@@ -153,15 +161,30 @@ export class DemoController {
     this.overlay.clear()
     this.binding = null
     this.pointer = null
-    this.set({ ready: false })
+    // The controller can outlive its stage (Compare shows another pattern in the same place): what was playing is
+    // over, and the next stage starts at rest.
+    this.seekPosition = null
+    this.clock.setPaused(false)
+    this.set({ ready: false, status: 'idle', stepPlaying: false, progress: 0 })
   }
 
-  /** Re-evaluates markers when the configuration changes (durations may depend on it). */
+  /**
+   * Follows a change of the configuration. What the script does not depend on is seen live. A run keeps the script
+   * it started with, though: when the new configuration asks for another one, it would press what is no longer
+   * there and say what is no longer true. It then starts afresh, once the change has come to rest (a slider changes
+   * many times a second); a paused one does so when it is resumed.
+   */
   refreshScript(context: ScriptContext) {
     if (!this.binding) return
     this.binding = { ...this.binding, context }
-    const markers = this.computeMarkers(this.binding)
-    this.set({ markers: markers.markers, totalDuration: markers.total })
+    const { markers, total, outline } = this.computeMarkers(this.binding)
+    this.set({ markers, totalDuration: total })
+    clearTimeout(this.restart)
+    this.outdated = this.outline !== null && this.outline !== outline
+    if (!this.outdated) return
+    this.restart = setTimeout(() => {
+      if (this.outdated && this.snapshot.status === 'playing') this.replay()
+    }, RESTART_DELAY)
   }
 
   /** Called by the stage when a timeline registers after attach. */
@@ -218,14 +241,18 @@ export class DemoController {
       void this.start(this.seekPosition)
       return
     }
+    if (this.outdated) {
+      this.replay()
+      return
+    }
     this.clock.setPaused(false)
     this.set({ status: this.snapshot.stepPlaying ? 'idle' : 'playing' })
   }
 
   togglePlay() {
-    const { status } = this.snapshot
-    if (status === 'playing' || this.snapshot.stepPlaying) this.pause()
-    else if (status === 'paused') this.resume()
+    const { status, stepPlaying } = this.snapshot
+    if (status === 'paused') this.resume()
+    else if (status === 'playing' || stepPlaying) this.pause()
     else this.play()
   }
 
@@ -283,23 +310,22 @@ export class DemoController {
     this.set({ mode, step: 0 })
   }
 
+  /** Shows a step. Whoever chooses one has taken over: steps that follow each other by themselves stop there. */
   setStep(step: number) {
     const count = this.snapshot.stepCount
     if (count === 0) return
     const next = Math.max(0, Math.min(count - 1, step))
     if (this.snapshot.mode !== 'step') this.setMode('step')
-    this.set({ step: next })
+    this.abortRun()
+    this.clock.setPaused(false)
+    this.set({ step: next, stepPlaying: false, status: 'idle' })
   }
 
   nextStep() {
-    this.abortRun()
-    this.set({ stepPlaying: false, status: 'idle' })
     this.setStep(this.snapshot.step + 1)
   }
 
   previousStep() {
-    this.abortRun()
-    this.set({ stepPlaying: false, status: 'idle' })
     this.setStep(this.snapshot.step - 1)
   }
 
@@ -338,6 +364,9 @@ export class DemoController {
   /* ——— internals ——— */
 
   private abortRun() {
+    clearTimeout(this.restart)
+    this.outdated = false
+    this.outline = null
     if (this.run) {
       this.run.abort()
       this.run = null
@@ -358,7 +387,7 @@ export class DemoController {
       if (s.label && total > 0) markers.push({ at: elapsed / total, label: s.label })
       elapsed += s.duration
     }
-    return { total, markers }
+    return { total, markers, outline: scriptOutline(steps) }
   }
 
   private createRuntime(binding: StageBinding, signal: AbortSignal): ScriptRuntime {
@@ -373,7 +402,10 @@ export class DemoController {
       signal,
       pointer,
       overlay: this.overlay,
-      settings: binding.getSettings(),
+      // Asked each time: captions, notices and click indicators can be switched in the middle of a run.
+      get settings() {
+        return binding.getSettings()
+      },
       api: binding.getApi(),
       timeline: binding.getTimeline(),
       sleep: (ms) => clock.sleep(ms, signal),
@@ -438,6 +470,7 @@ export class DemoController {
     } else {
       try {
         steps = flattenScript(binding.script(binding.translate ? new ScriptBuilder(binding.translate) : builder, binding.context))
+        this.outline = scriptOutline(steps)
       } catch (error) {
         this.set({ error: error instanceof Error ? error.message : String(error), status: 'idle' })
         return
@@ -477,12 +510,22 @@ export class DemoController {
         this.replay()
       }
     } catch (error) {
-      if (isAbortError(error)) return
+      // A run that was ended can still stumble over what is gone by then: that says nothing about the run that followed.
+      if (isAbortError(error) || signal.aborted) return
       console.error('[demo] script failed', error)
-      this.set({ status: 'idle', error: error instanceof Error ? error.message : String(error) })
+      // Steps that ran beside the failed one end with it, and nothing of the simulated input stays on the stage.
+      run.abort()
+      this.pointer?.cancel()
+      this.pointer?.hide()
+      this.overlay.clear()
+      this.set({ status: 'idle', progress: 0, error: error instanceof Error ? error.message : String(error) })
     } finally {
       unsubscribeProgress()
-      if (this.run === run) this.run = null
+      if (this.run === run) {
+        this.run = null
+        this.outline = null
+        this.outdated = false
+      }
       returnFocus(binding.root, focusOrigin)
     }
   }

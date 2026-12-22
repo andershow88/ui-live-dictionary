@@ -167,7 +167,10 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>, id: string) => {
-    if (event.button !== 0 || drag.current) return
+    if (event.button !== 0) return
+    // A pick-up with the keyboard ends when the pointer takes over: it would otherwise block every drag.
+    if (drag.current?.source === 'key') drop(true)
+    if (drag.current) return
     capturePointer(event)
     const rect = event.currentTarget.getBoundingClientRect()
     pickUp(id, 'pointer', event.clientX, event.clientY, event.clientY - rect.top)
@@ -261,6 +264,12 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
                   onPointerUp={(e) => onPointerEnd(e, id, false)}
                   onPointerCancel={(e) => onPointerEnd(e, id, true)}
                   onKeyDown={(e) => onKeyDown(e, id)}
+                  onBlur={(e) => {
+                    // Focus went to another element (Tab) while the item was held with the keyboard: put it back.
+                    // A blur without a target is the browser moving the node while it is being reordered.
+                    const d = drag.current
+                    if (d?.id === id && d.source === 'key' && e.relatedTarget && e.relatedTarget !== e.currentTarget) drop(true)
+                  }}
                   className={cn(
                     'relative flex touch-none items-center gap-3 rounded-xl border bg-card text-card-foreground outline-none select-none',
                     'shadow-[0_1px_2px_rgb(0_0_0/0.06)] will-change-transform focus-visible:ring-2 focus-visible:ring-focus',
@@ -308,7 +317,10 @@ export default function DragLiftDemo({ config, variant, size }: DemoProps<DragLi
 }
 
 
-export const script: ScriptFactory<DragLiftConfig> = (b, { size }) => {
+export const script: ScriptFactory<DragLiftConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
+  // The three signs of being picked up; each can be switched off.
+  const lifts = config.liftScale > 1 && config.rotation > 0 && config.elevation > 0
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.85, 0.9] }),
@@ -327,19 +339,19 @@ export const script: ScriptFactory<DragLiftConfig> = (b, { size }) => {
     b.pointer('mouse', { at: [0.9, 0.85] }),
     b.moveTo({ selector: '[data-demo="item-checkout"]', anchor: [0.4, 0.5] }, { duration: 800 }),
     ...b.press(),
-    b.notice('The card scales up, tilts and casts a larger shadow — it now sits above the list', { target: '[data-demo="item-checkout"]', placement: 'right', hold: 2400 }),
+    b.notice(plain ? 'The card looks as it did before: nothing says that it is held' : lifts ? 'The card scales up, tilts and casts a larger shadow — it now sits above the list' : 'The picked-up card now sits above the list', { target: '[data-demo="item-checkout"]', placement: 'right', hold: 2400 }),
     b.wait(900),
     b.mark('Drag'),
-    b.caption('Other cards slide apart to make room'),
+    b.caption(plain ? 'The list jumps when the order changes' : config.reorderDuration > 0 ? 'Other cards slide apart to make room' : 'Other cards make room at once'),
     b.drag({ selector: '[data-demo="item-copy"]', anchor: [0.4, 0.5] }, { duration: 700 }),
     b.wait(200),
     b.drag({ selector: '[data-demo="item-review"]', anchor: [0.45, 0.1] }, { duration: 700 }),
-    b.notice('Neighbours animate with FLIP while the held card stays under the pointer', { target: '[data-demo="item-copy"]', placement: 'right', hold: 2200 }),
-    b.wait(500),
+    b.notice(plain ? 'From one frame to the next, the cards are somewhere else' : config.reorderDuration > 0 ? 'Neighbours animate with FLIP while the held card stays under the pointer' : 'Neighbours jump to their new places while the held card stays under the pointer', { target: '[data-demo="item-copy"]', placement: 'right', hold: 2200 }),
+    b.wait(1300),
     b.mark('Drop'),
-    b.caption('Release — the card springs into its slot'),
+    b.caption(plain ? 'Release — the card snaps into place' : 'Release — the card springs into its slot'),
     b.release({ click: false }),
-    b.notice('Scale, tilt and shadow ease back to rest as the card settles', { target: '[data-demo="item-checkout"]', placement: 'right', hold: 2200 }),
+    b.notice(plain ? 'Nothing says that it has been put down' : lifts ? 'Scale, tilt and shadow ease back to rest as the card settles' : 'The card comes to rest in its new place', { target: '[data-demo="item-checkout"]', placement: 'right', hold: 2200 }),
     b.wait(1300),
     ...b.dragFromTo({ selector: '[data-demo="item-audit"]', anchor: [0.4, 0.5] }, { selector: '[data-demo="item-copy"]', anchor: [0.4, 0.5] }, { duration: 900 }),
     b.wait(1400),

@@ -47,6 +47,18 @@ function closestList(proposal: Proposal, similar: readonly string[]): string[] {
   return [...new Set([...proposal.closest, ...similar])].filter((slug) => getPattern(slug))
 }
 
+/**
+ * The name as an argument in double quotes. The model chose it, perhaps after it had read a web page, and whoever
+ * pastes the prompt lets the command run: nothing stays that a shell would act on, and nothing at its beginning that
+ * the script would take for an option.
+ */
+const commandText = (proposal: Proposal) =>
+  proposal.name
+    .replace(/[^\p{L}\p{N} .,'&()/+-]/gu, ' ')
+    .replace(/ +/g, ' ')
+    .replace(/^[-\s]+/, '')
+    .trim() || proposal.slug
+
 /** The prompt that builds the pattern. It restates the project's own rules, because it is pasted into a fresh session. */
 export function buildPrompt(proposal: Proposal, similar: readonly string[], language: Language): string {
   const closest = closestList(proposal, similar)
@@ -76,7 +88,7 @@ export function buildPrompt(proposal: Proposal, similar: readonly string[], lang
       ...(closest.length ? [`Abgrenzung zu den vorhandenen Patterns: ${proposal.difference}`] : []),
       '',
       'So baust du es:',
-      `- Lege das Pattern mit \`npm run pattern:create -- "${proposal.name}"\` an und folge docs/PATTERN_AUTHORING.md für index.ts, demo.tsx und docs.ts sowie für die deutschen Dateien (index.de.ts, docs.de.ts, demo.de.ts).`,
+      `- Lege das Pattern mit \`npm run pattern:create -- "${commandText(proposal)}"\` an und folge docs/PATTERN_AUTHORING.md für index.ts, demo.tsx und docs.ts sowie für die deutschen Dateien (index.de.ts, docs.de.ts, demo.de.ts).`,
       '- Die Demo muss echt und abspielbar sein: automatische Demonstration über die Engine, manueller Modus, eine Alternative für reduzierte Bewegung. Kein setTimeout, setInterval oder requestAnimationFrame in der Demo, sondern die Hooks der Engine.',
       '- Dokumentation: Erfinde keine Standards, Statistiken, Browser-Unterstützung oder Quellen. Nenne nur URLs, die du geöffnet und geprüft hast.',
       `- Wenn das Pattern fertig ist, lösche pattern-requests/${proposal.slug}.md.`,
@@ -108,7 +120,7 @@ export function buildPrompt(proposal: Proposal, similar: readonly string[], lang
     ...(closest.length ? [`How it differs from the existing patterns: ${proposal.difference}`] : []),
     '',
     'How to build it:',
-    `- Create the pattern with \`npm run pattern:create -- "${proposal.name}"\` and follow docs/PATTERN_AUTHORING.md for index.ts, demo.tsx and docs.ts, and for the German files (index.de.ts, docs.de.ts, demo.de.ts).`,
+    `- Create the pattern with \`npm run pattern:create -- "${commandText(proposal)}"\` and follow docs/PATTERN_AUTHORING.md for index.ts, demo.tsx and docs.ts, and for the German files (index.de.ts, docs.de.ts, demo.de.ts).`,
     '- The demonstration has to be real and playable: an automatic demonstration through the engine, manual mode, an alternative for reduced motion. No setTimeout, setInterval or requestAnimationFrame in the demo; use the engine hooks.',
     '- Documentation: do not invent standards, statistics, browser support or references. Cite only URLs you opened and checked.',
     `- When the pattern exists, delete pattern-requests/${proposal.slug}.md.`,

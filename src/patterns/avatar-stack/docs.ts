@@ -76,7 +76,7 @@ export const documentation: PatternDocumentation = {
 export function implementation(config: AvatarStackConfig): ImplementationExample[] {
   const { trigger, overlap, gap, duration, stagger, maxVisible } = config
   const diameter = 44
-  const expandOn = trigger === 'hover' ? '.stack:hover, .stack:focus-within' : '.stack[aria-expanded="true"]'
+  const expandOn = trigger === 'hover' ? '.stack:hover .avatar,\n.stack:focus-within .avatar' : '.stack[aria-expanded="true"] .avatar'
   return [
     {
       id: 'css',
@@ -112,7 +112,7 @@ export function implementation(config: AvatarStackConfig): ImplementationExample
   transition-delay: calc(var(--i) * ${stagger}ms);
 }
 
-${expandOn} .avatar {
+${expandOn} {
   translate: calc(var(--i) * (var(--size) + var(--gap))) 0;
 }
 

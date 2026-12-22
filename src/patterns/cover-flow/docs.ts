@@ -93,6 +93,11 @@ const STIFFNESS = ${stiffness}, DAMPING = ${damping}
 export function coverFlow(viewport: HTMLElement) {
   const scene = viewport.querySelector<HTMLElement>('.scene')!
   const covers = Array.from(scene.querySelectorAll<HTMLElement>('.cover'))
+  const stop = new AbortController()   // removes every listener below at once
+  const { signal } = stop
+  // The scene's own box lies at depth 0 and would be hit before every cover behind it: only the covers take presses.
+  scene.style.pointerEvents = 'none'
+  covers.forEach((el) => { el.style.pointerEvents = 'auto' })
   viewport.style.perspective = '${perspective}px'
   scene.style.transformStyle = 'preserve-3d'
   viewport.style.touchAction = 'pan-y'
@@ -131,11 +136,12 @@ export function coverFlow(viewport: HTMLElement) {
 
   let drag: { x: number; p: number; moved: boolean; item: number | null; samples: { t: number; p: number }[] } | null = null
   viewport.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
     cancelAnimationFrame(frame)
     viewport.setPointerCapture(e.pointerId)
     const hit = (e.target as Element).closest('.cover')
     drag = { x: e.clientX, p, moved: false, item: hit ? covers.indexOf(hit as HTMLElement) : null, samples: [{ t: e.timeStamp, p }] }
-  })
+  }, { signal })
   viewport.addEventListener('pointermove', (e) => {
     if (!drag) return
     const dx = e.clientX - drag.x
@@ -144,30 +150,30 @@ export function coverFlow(viewport: HTMLElement) {
     p = clamp(drag.p - (dx * UNIT) / GAP_CENTER, -40, (covers.length - 1) * UNIT + 40)
     drag.samples = [...drag.samples, { t: e.timeStamp, p }].slice(-6)
     render()
-  })
+  }, { signal })
   const end = (e: PointerEvent) => {
     if (!drag) return
     const d = drag; drag = null
     // Select on pointerup, not click: with pointer capture the click targets the viewport.
-    if (!d.moved) return d.item === null ? undefined : animateTo(d.item)
+    if (!d.moved) return d.item === null || e.type === 'pointercancel' ? undefined : animateTo(d.item)
     const [a, b] = [d.samples[0], d.samples[d.samples.length - 1]]
     const velocity = e.timeStamp - b.t > 90 ? 0 : ((b.p - a.p) / Math.max(16, b.t - a.t)) * 1000
     animateTo(Math.round((p + velocity * 0.18) / UNIT), velocity)
   }
-  viewport.addEventListener('pointerup', end)
-  viewport.addEventListener('pointercancel', end)
+  viewport.addEventListener('pointerup', end, { signal })
+  viewport.addEventListener('pointercancel', end, { signal })
 
   viewport.tabIndex = 0
   viewport.addEventListener('keydown', (e) => {
     const i = Math.round(p / UNIT)
-    if (e.key === 'ArrowRight') animateTo(i + 1)
-    if (e.key === 'ArrowLeft') animateTo(i - 1)
-    if (e.key === 'Home') animateTo(0)
-    if (e.key === 'End') animateTo(covers.length - 1)
-  })
+    const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? covers.length - 1 : null
+    if (next === null) return
+    e.preventDefault()   // Home and End would scroll the page
+    animateTo(next)
+  }, { signal })
 
   render()
-  return { goTo: animateTo }
+  return { goTo: animateTo, destroy: () => { stop.abort(); cancelAnimationFrame(frame) } }
 }`,
     },
     {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LockKeyholeIcon, RotateCcwIcon } from 'lucide-react'
 import { useDemoTimeline, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
@@ -29,7 +29,10 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
   const text = messageText(index)
   const total = totalDuration(text, config)
   const [time, setTime] = useState(Number.POSITIVE_INFINITY) // idle: fully decoded
+  const [announce, setAnnounce] = useState('')
   const cancelRef = useRef<(() => void) | null>(null)
+  const timeRef = useRef(Number.POSITIVE_INFINITY)
+  const runTotal = useRef(0)
   const indexRef = useRef(0)
   indexRef.current = index
   const configRef = useRef(config)
@@ -42,22 +45,52 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
     cancelRef.current = null
     setIndex(next)
     indexRef.current = next
+    // The scrambled text is decoration: a screen reader hears the message once, when it arrives. The same message again
+    // would change nothing in the region, so it would not be heard: a space at its end makes it a new one.
+    setAnnounce((current) => (current === messageText(next) ? `${messageText(next)}\u00a0` : messageText(next)))
     if (instant) {
       setTime(Number.POSITIVE_INFINITY)
       return
     }
-    const duration = totalDuration(messageText(next), configRef.current)
-    const run = tween({ from: 0, to: duration, duration, onUpdate: setTime })
-    cancelRef.current = run.cancel
-    void run.promise.then((done) => {
-      if (done) setTime(Number.POSITIVE_INFINITY)
+    run(0, totalDuration(messageText(next), configRef.current))
+  }
+
+  /** Plays the display from `from` ms to the end of a decode that lasts `duration` ms. */
+  const run = (from: number, duration: number) => {
+    runTotal.current = duration
+    const playing = tween({
+      from,
+      to: duration,
+      duration: duration - from,
+      onUpdate: (value) => {
+        timeRef.current = value
+        setTime(value)
+      },
+    })
+    cancelRef.current = playing.cancel
+    void playing.promise.then((done) => {
+      if (!done) return
+      cancelRef.current = null
+      timeRef.current = Number.POSITIVE_INFINITY
+      setTime(Number.POSITIVE_INFINITY)
     })
   }
+
+  // A change of the duration or the stagger while a decode runs: carry on from the same fraction of the new length.
+  useEffect(() => {
+    if (!cancelRef.current || !Number.isFinite(timeRef.current) || runTotal.current === total) return
+    const fraction = Math.min(1, timeRef.current / runTotal.current)
+    cancelRef.current()
+    cancelRef.current = null
+    run(fraction * total, total)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total])
 
   // Scrubbable: the display is a pure function of time, so the whole effect can be seeked.
   useDemoTimeline(total, (progress) => {
     cancelRef.current?.()
     cancelRef.current = null
+    timeRef.current = progress >= 1 ? Number.POSITIVE_INFINITY : progress * totalDuration(messageText(indexRef.current), configRef.current)
     setTime(progress >= 1 ? Number.POSITIVE_INFINITY : progress * totalDuration(messageText(indexRef.current), configRef.current))
   })
 
@@ -128,11 +161,13 @@ export default function TextScrambleDemo({ config, variant, size }: DemoProps<Te
           </div>
         ) : null}
       </div>
+      <div className="sr-only" role="status" aria-live="polite">{announce}</div>
     </div>
   )
 }
 
-export const script: ScriptFactory<TextScrambleConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<TextScrambleConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const settle = (i: number) => totalDuration(messageText(i), config) + 350
   if (size === 'card') {
     return [
@@ -142,7 +177,7 @@ export const script: ScriptFactory<TextScrambleConfig> = (b, { config, size }) =
       b.hidePointer(),
     ]
   }
-  const orderNote = {
+  const orderNote = config.stagger <= 0 ? 'Without a stagger, all characters settle at the same moment' : {
     'left-to-right': 'Characters settle one by one, from left to right',
     'right-to-left': 'Characters settle one by one, from right to left',
     'center-out': 'Characters settle one by one, from the centre outward',
@@ -154,14 +189,14 @@ export const script: ScriptFactory<TextScrambleConfig> = (b, { config, size }) =
     b.pointer('mouse', { at: [0.86, 0.88] }),
     ...b.click('[data-demo="message-1"]', { moveDuration: 1000 }),
     b.mark('Decode'),
-    b.caption('Every character cycles through random glyphs'),
+    b.caption(plain ? 'It simply replaces the old one' : 'Every character cycles through random glyphs'),
     b.wait(Math.round(totalDuration(messageText(1), config) * 0.3)),
-    b.notice(orderNote, { target: '[data-demo="message"]', placement: 'top', hold: 2000 }),
+    b.notice(plain ? 'No moment of arrival: the text is just another one' : orderNote, { target: '[data-demo="message"]', placement: 'top', hold: 2000 }),
     b.wait(settle(1) - Math.round(totalDuration(messageText(1), config) * 0.3)),
-    b.notice('Real text stays in the accessibility tree; the scrambled glyphs are decoration', { target: '[data-demo="message"]', placement: 'bottom', hold: 2200 }),
+    ...(plain ? [] : [b.notice('Real text stays in the accessibility tree; the scrambled glyphs are decoration', { target: '[data-demo="message"]', placement: 'bottom', hold: 2200 })]),
     b.wait(1000),
     b.mark('Replay'),
-    b.caption('The same seed always produces the same sequence'),
+    b.caption(plain ? 'The next message arrives the same way' : 'The same seed always produces the same sequence'),
     ...b.click('[data-demo="message-2"]', { moveDuration: 700 }),
     b.wait(settle(2) + 400),
     ...b.click('[data-demo="decode"]', { moveDuration: 800 }),

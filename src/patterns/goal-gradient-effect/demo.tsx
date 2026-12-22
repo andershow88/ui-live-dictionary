@@ -168,8 +168,8 @@ export const script: ScriptFactory<GoalGradientConfig> = (b, { config, variant, 
     const last = i === clicks - 1
     items.push(...b.click(undefined, { pressDuration: 90 }), b.wait(last ? 300 : 520))
     if (variant === 'enhanced' && i === 0)
-      items.push(b.notice('Same first step, different starting point: the second display already counts the earlier steps', { target: '[data-demo="panel-prior-count"]', placement: 'top', hold: 2300 }))
-    if (variant === 'enhanced' && i === clicks - 3) items.push(b.caption('Near the goal the remaining steps stand out more'))
+      items.push(b.notice(config.priorDone > 0 ? 'Same first step, different starting point: the second display already counts the earlier steps' : 'Without earlier steps, both displays start at zero', { target: '[data-demo="panel-prior-count"]', placement: 'top', hold: 2300 }))
+    if (variant === 'enhanced' && config.nearGoal && i === clicks - 3) items.push(b.caption('Near the goal the remaining steps stand out more'))
   }
   items.push(
     ...(variant === 'enhanced' ? [b.notice('Only real, completed steps are counted: no padding with invented steps', { target: '[data-demo="panel-prior"]', placement: 'top', hold: 2200 })] : []),

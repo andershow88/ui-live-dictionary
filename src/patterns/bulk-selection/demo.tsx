@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { ArchiveIcon, CheckIcon, MinusIcon, RotateCcwIcon, TagIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { captureLayout, showsFocus, useDemoApi, useReducedMotionAlternative } from '@/engine'
+import { captureLayout, focusWithin, showsFocus, useDemoApi, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -107,6 +107,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
   const snapshot = useRef<ReturnType<typeof captureLayout> | null>(null)
   const cfg = useRef(config)
   cfg.current = config
+  const refocus = useRef(false)
 
   const count = all ? total : selected.size
   const pageSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
@@ -118,6 +119,20 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
     snapshot.current = null
     if (snap && listRef.current && !reduced) snap.play(listRef.current, { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
   }, [rows, reduced])
+
+  // The toolbar goes inert once nothing is selected, and with it the button that had the focus: if the focus was in
+  // the bar (or on "Clear selection"), it moves on to a row. A demo whose focus is emulated or elsewhere is left alone.
+  useLayoutEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    const index = Math.max(0, Math.min(rows.length - 1, focusIndex))
+    boxes.current[index]?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, selected, all])
+  const keepFocus = () => {
+    const active = focusWithin(listRef.current?.closest('[data-demo-root]') ?? listRef.current)
+    if (active?.closest('[data-demo="action-bar"], [data-demo="clear-all"]')) refocus.current = true
+  }
 
   const announce = (text: string) => setAnnouncement(text)
   const allSelected = (n: number) => t.n(n, 'All {count} conversation selected', 'All {count} conversations selected', { count: formatNumber(n) })
@@ -153,6 +168,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
   }
 
   const clear = () => {
+    keepFocus()
     setSelected(new Set())
     setAll(false)
     anchor.current = null
@@ -162,6 +178,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
   const remove = (kind: 'archived' | 'deleted') => {
     const ids = all ? new Set(rows.map((row) => row.id)) : selected
     if (!ids.size) return
+    keepFocus()
     const n = all ? total : ids.size
     if (listRef.current) snapshot.current = captureLayout(listRef.current)
     setRows((current) => current.filter((row) => !ids.has(row.id)))
@@ -363,7 +380,7 @@ export default function BulkSelectionDemo({ config, variant, size }: DemoProps<B
                     rowId={`row-${index}`}
                     label={t('Select conversation: {subject}', { subject: t(row.subject) })}
                     checked={isSelected}
-                    tabIndex={focusIndex === index ? 0 : -1}
+                    tabIndex={Math.min(focusIndex, rows.length - 1) === index ? 0 : -1}
                     ring={ringId === `row-${index}`}
                     inputRef={(node) => {
                       boxes.current[index] = node

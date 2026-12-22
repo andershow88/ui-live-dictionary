@@ -107,7 +107,7 @@ Verhalten
 - Halte die Fußzeile außerhalb des Scroll-Containers, damit sie erreichbar bleibt.
 
 Barrierefreiheit
-- Sage jeden Ladevorgang in einer Live-Region mit aria-live="polite" an, zum Beispiel „${pageSize} weitere Updates geladen. 15 von ${pageSize * pages} werden angezeigt“.
+- Sage jeden Ladevorgang in einer Live-Region mit aria-live="polite" an, zum Beispiel „${pageSize} weitere Updates geladen. ${pageSize * 3} von ${pageSize * pages} werden angezeigt“ nach dem ersten Laden, das mit zwei Seiten beginnt.
 - Verschiebe den Fokus nicht, wenn Einträge angehängt werden. Alle Bedienelemente haben sichtbare Fokusstile und Zielflächen von mindestens 24 x 24 px.
 - Bei prefers-reduced-motion: reduce nur eine Überblendung der opacity über 120 ms, ohne Bewegung, Staffelung oder Pulsieren des Skeletons.
 

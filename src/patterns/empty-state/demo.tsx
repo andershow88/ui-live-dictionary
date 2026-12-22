@@ -97,7 +97,14 @@ export default function EmptyStateDemo({ config, mode, variant, step, size }: De
   }
   const archive = (id: number) => {
     setItems((list) => list.map((p) => (p.id === id ? { ...p, archived: true } : p)))
-    if (active.length === 1) focusLater(() => headRef.current)
+    // The button that was pressed leaves with its row: focus the empty state's heading, or the next row's button.
+    const index = visible.findIndex((p) => p.id === id)
+    if (visible.length <= 1) focusLater(() => headRef.current)
+    else
+      focusLater(() => {
+        const buttons = listRef.current?.querySelectorAll<HTMLElement>('[data-demo="archive"]')
+        return buttons && buttons.length ? buttons[Math.min(index, buttons.length - 1)] : listRef.current
+      })
   }
   const restore = () => {
     setItems((list) => list.map((p) => ({ ...p, archived: false })))
@@ -262,11 +269,14 @@ export default function EmptyStateDemo({ config, mode, variant, step, size }: De
               type="button"
               data-demo="shared"
               aria-pressed={shownShared}
+              aria-label={t('Shared with me')}
               disabled={isStep}
               onClick={() => setSharedOnly((v) => !v)}
-              className={cn('hidden h-8 rounded-full border px-3 text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus @min-[520px]:inline-flex @min-[520px]:items-center', shownShared ? 'border-chip-on-border bg-chip-on text-foreground' : 'border-border bg-secondary text-muted-foreground')}
+              className={cn('inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-full border px-2 text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus @min-[520px]:px-3', shownShared ? 'border-chip-on-border bg-chip-on text-foreground' : 'border-border bg-secondary text-muted-foreground')}
             >
-              {t('Shared with me')}
+              {/* Narrow container: an icon keeps the filter reachable; the name stays on the button. */}
+              <UsersIcon aria-hidden className="size-3.5 @min-[520px]:hidden" />
+              <span aria-hidden className="hidden @min-[520px]:inline">{t('Shared with me')}</span>
             </button>
           ) : null}
           {kind === 'content' || !enhanced ? (
@@ -284,7 +294,7 @@ export default function EmptyStateDemo({ config, mode, variant, step, size }: De
   )
 }
 
-export const script: ScriptFactory<EmptyStateConfig> = (b, { variant, size }) => {
+export const script: ScriptFactory<EmptyStateConfig> = (b, { config, variant, size }) => {
   const baseline = variant === 'baseline'
   const compact = size === 'card'
   const create = baseline ? '[data-demo="header-create"]' : '[data-demo="create"]'
@@ -304,7 +314,7 @@ export const script: ScriptFactory<EmptyStateConfig> = (b, { variant, size }) =>
     b.caption(baseline ? 'An empty area that only says “No data”' : 'First use: explain the space and offer one clear next step'),
     b.pointer('mouse', { at: [0.85, 0.9] }),
     b.wait(900),
-    ...(baseline ? [] : [b.notice('One primary action, one secondary', { target: '[data-demo="create"]', placement: 'right', hold: 2200 })]),
+    ...(baseline ? [] : [b.notice(config.secondaryAction ? 'One primary action, one secondary' : 'One clear primary action', { target: '[data-demo="create"]', placement: 'right', hold: 2200 })]),
     b.wait(baseline ? 500 : 900),
     ...b.click(create, { moveDuration: 900 }),
     b.mark('Content'),
@@ -315,7 +325,7 @@ export const script: ScriptFactory<EmptyStateConfig> = (b, { variant, size }) =>
     ...b.click('[data-demo="search"]', { moveDuration: 700 }),
     b.type('[data-demo="search"]', t(QUERY), { perChar: 90 }),
     b.wait(600),
-    ...(baseline ? [] : [b.notice('The message echoes the search term and offers the way out', { target: '[data-demo="empty"]', placement: 'top', hold: 2400 })]),
+    ...(baseline ? [] : [b.notice(config.echoQuery ? 'The message echoes the search term and offers the way out' : 'The message offers the way out', { target: '[data-demo="empty"]', placement: 'top', hold: 2400 })]),
     b.wait(1400),
     ...(baseline ? [b.clear('[data-demo="search"]'), b.wait(600)] : b.click('[data-demo="clear-filters"]', { moveDuration: 800 })),
     b.wait(900),

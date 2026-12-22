@@ -87,6 +87,8 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
   const [highlight, setHighlight] = useState<BlockType | null>(null)
   const [converted, setConverted] = useState<{ id: string; n: number } | null>(null)
   const [announce, setAnnounce] = useState('')
+  // The compact card is shown with the menu already open: it says nothing until the editor takes focus.
+  const [engaged, setEngaged] = useState(!(compact && enhanced))
   const [place, setPlace] = useState({ top: 0, left: 0, maxHeight: 240 })
 
   const activeBlock = blocks.find((block) => block.id === activeId) ?? null
@@ -338,7 +340,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
   return (
     <div data-demo="window" className="relative flex size-full flex-col overflow-hidden bg-card">
       {toolbar}
-      <div ref={editorRef} data-demo="editor" className={cn('relative min-h-0 flex-1 overflow-hidden', compact ? 'px-3 py-2' : 'mx-auto w-full max-w-[560px] px-8 py-8 @max-[519px]/demo:px-4 @max-[519px]/demo:pt-12')}>
+      <div ref={editorRef} data-demo="editor" onFocusCapture={() => setEngaged(true)} className={cn('relative min-h-0 flex-1 overflow-hidden', compact ? 'px-3 py-2' : 'mx-auto w-full max-w-[560px] px-8 py-8 @max-[519px]/demo:px-4 @max-[519px]/demo:pt-12')}>
         {!compact && enhanced ? <div className="mb-3 text-[11px] font-semibold tracking-[0.06em] text-tertiary uppercase">{t('Team notes')}</div> : null}
         <div className={cn('flex flex-col', compact ? 'gap-0.5' : 'gap-1')}>{blocks.map(blockEl)}</div>
 
@@ -399,7 +401,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
       </div>
       <div className="sr-only" role="status" aria-live="polite">
         {/* English says “blocks” for every count; the separate one-form key lets German use the singular. */}
-        {open ? (items.length ? t.n(items.length, '{count} block available', '{count} blocks available') : t('No results')) : announce}
+        {open ? (!engaged ? '' : items.length ? t.n(items.length, '{count} block available', '{count} blocks available') : t('No results')) : announce}
       </div>
     </div>
   )
@@ -408,7 +410,7 @@ export default function SlashCommandMenuDemo({ config, variant, size }: DemoProp
 const input = (id: string) => `[data-demo="input-${id}"]`
 const tool = (type: string) => `[data-demo="tool-${type}"]`
 
-export const script: ScriptFactory<SlashCommandMenuConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<SlashCommandMenuConfig> = (b, { config, size, variant }) => {
   if (variant === 'baseline') {
     if (size === 'card') {
       return [
@@ -463,7 +465,7 @@ export const script: ScriptFactory<SlashCommandMenuConfig> = (b, { size, variant
     b.key('ArrowDown'),
     b.key('Enter'),
     b.caption('Enter converts the block — the “/hea” text is consumed'),
-    b.notice('The block turns into Heading 2 with a short transition', { target: '[data-demo="block-b3"]', placement: 'right', hold: 1700 }),
+    b.notice(config.transition > 0 ? 'The block turns into Heading 2 with a short transition' : 'The block turns into Heading 2 at once', { target: '[data-demo="block-b3"]', placement: 'right', hold: 1700 }),
     b.type(input('b3'), t('Next steps'), { perChar: 55 }),
     b.key('Enter'),
     b.type(input('b10'), '/to', { perChar: 110 }),

@@ -154,6 +154,12 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
     },
     [controller, writeParams],
   )
+  /** Plays the demonstration from its start. A run is automatic: the page leaves Manual and Step Through for it, and says so. */
+  const replay = () => {
+    if (mode === 'compare') return
+    if (mode !== 'automatic') setMode('automatic')
+    controller.replay()
+  }
   // Keep the controller's mode aligned with the URL (back/forward, shared links).
   useEffect(() => {
     const target = mode === 'manual' ? 'manual' : mode === 'step' ? 'step' : 'automatic'
@@ -199,7 +205,7 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
       if (mode === 'manual' || mode === 'compare') return
       controller.togglePlay()
     },
-    r: () => mode !== 'compare' && controller.replay(),
+    r: replay,
     'shift+r': () => controller.reset(),
     f: () => {
       const added = toggleFavorite(pattern.slug)
@@ -341,10 +347,10 @@ function InspectorPage({ pattern }: { pattern: AnyPattern }) {
                 <BotMessageSquareIcon /> {t('Ask the Assistant About This Pattern')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => controller.replay()}>
+              <DropdownMenuItem disabled={mode === 'compare'} onSelect={replay}>
                 {t('Replay')} <DropdownMenuShortcut>R</DropdownMenuShortcut>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => controller.reset()}>
+              <DropdownMenuItem disabled={mode === 'compare'} onSelect={() => controller.reset()}>
                 {t('Reset Demonstration')} <DropdownMenuShortcut>⇧R</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => fullscreen.toggle()}>

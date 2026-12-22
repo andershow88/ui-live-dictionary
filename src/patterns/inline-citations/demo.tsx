@@ -230,7 +230,7 @@ export default function InlineCitationsDemo({ config, variant, size }: DemoProps
   )
 }
 
-export const script: ScriptFactory<InlineCitationsConfig> = (b, { variant, size }) => {
+export const script: ScriptFactory<InlineCitationsConfig> = (b, { variant, size, config }) => {
   if (variant === 'baseline')
     return size === 'card'
       ? [b.pointer('mouse', { at: [0.8, 0.5] }), b.moveTo('[data-demo="sources"]', { duration: 900 }), b.wait(1800), b.hidePointer()]
@@ -263,7 +263,7 @@ export const script: ScriptFactory<InlineCitationsConfig> = (b, { variant, size 
     b.caption('Each claim carries a numbered citation'),
     b.pointer('mouse', { at: [0.85, 0.85] }),
     ...b.hover('[data-demo="chip-4"]', { duration: 900, dwell: 300 }),
-    b.notice('The supported sentence is highlighted and the source previewed', { target: '[data-sentence="4"]', placement: 'top', hold: 2400 }),
+    b.notice(config.highlightSentence ? 'The supported sentence is highlighted and the source previewed' : 'The source is previewed', { target: '[data-sentence="4"]', placement: 'top', hold: 2400 }),
     b.wait(2100),
     ...b.hover('[data-demo="chip-3"]', { duration: 600, dwell: 1200 }),
     b.mark('Jump to source'),

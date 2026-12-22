@@ -88,6 +88,8 @@ function PulseButton({ icon: Icon, label, demo, config, enhanced, compact }: Pul
         </span>
       </button>
       <span className={cn('text-muted-foreground', compact ? 'text-[11px]' : 'text-xs')}>{label}</span>
+      {/* The confirmation is not only motion: the result is also said in a polite live region. */}
+      <span role="status" className="sr-only">{confirmed && enhanced ? t('{action}: done', { action: label }) : ''}</span>
     </div>
   )
 }
@@ -120,7 +122,8 @@ export default function ConfirmationPulseDemo({ config, variant, size }: DemoPro
   )
 }
 
-export const script: ScriptFactory<ConfirmationPulseConfig> = (b, { size }) => {
+export const script: ScriptFactory<ConfirmationPulseConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const SAVE = '[data-demo="pulse-save"]'
   const COPY = '[data-demo="pulse-copy"]'
   const MARK = '[data-demo="pulse-bookmark"]'
@@ -140,9 +143,9 @@ export const script: ScriptFactory<ConfirmationPulseConfig> = (b, { size }) => {
     b.caption('Saving the document'),
     b.pointer('mouse', { at: [0.2, 0.86] }),
     ...b.click(SAVE, { moveDuration: 900 }),
-    b.notice('A ring expands from the button edge and fades out', { target: SAVE, placement: 'left', hold: 1500 }),
-    b.wait(1100),
-    b.notice('The icon changes to a check — confirmation without any text', { target: SAVE, placement: 'left', hold: 1500 }),
+    b.notice(plain ? 'Nothing happens on the screen' : 'A ring expands from the button edge and fades out', { target: SAVE, placement: 'left', hold: 1500 }),
+    b.wait(1300),
+    b.notice(plain ? 'Was it saved? The icon looks as it did before' : 'The icon changes to a check — confirmation without any text', { target: SAVE, placement: 'left', hold: 1500 }),
     b.wait(1500),
     b.mark('Copy'),
     b.caption('Copying the link'),
@@ -151,7 +154,7 @@ export const script: ScriptFactory<ConfirmationPulseConfig> = (b, { size }) => {
     b.mark('Bookmark'),
     b.caption('Bookmarking the file'),
     ...b.click(MARK, { moveDuration: 700 }),
-    b.notice('A slight scale bump adds weight to the acknowledgement', { target: MARK, placement: 'right', hold: 1500 }),
+    ...(!plain && config.bump > 0 ? [b.notice('A slight scale bump adds weight to the acknowledgement', { target: MARK, placement: 'right', hold: 1500 })] : []),
     b.wait(2000),
     b.caption(null),
     b.hidePointer(),

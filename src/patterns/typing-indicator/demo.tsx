@@ -258,7 +258,7 @@ export default function TypingIndicatorDemo({ config, variant, size }: DemoProps
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') send()
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) send()
                 }}
                 aria-label={t('Message #design-team')}
                 placeholder={t('Message #design-team')}

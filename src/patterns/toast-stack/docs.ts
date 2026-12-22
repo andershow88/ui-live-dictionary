@@ -170,9 +170,14 @@ function ToastItem({ toast, style, showContent, onDismiss }: { toast: Toast; sty
       role={toast.type === 'error' ? 'alert' : 'status'}
       className="absolute right-0 bottom-0 h-[68px] w-full touch-pan-y rounded-xl border bg-popover p-3 shadow-lg"
       style={{ ...style, translate: \`\${dx}px 0\`, opacity: 1 - Math.min(0.5, dx / 240) }}
-      onPointerDown={(e) => { start.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId) }}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return // a captured press would take the button's click away
+        start.current = e.clientX
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
       onPointerMove={(e) => start.current !== null && setDx(Math.max(0, e.clientX - start.current))}
-      onPointerUp={() => { if (dx > 70) onDismiss(); start.current = null; setDx(0) }}
+      onPointerUp={() => { if (start.current !== null && dx > 70) onDismiss(); start.current = null; setDx(0) }}
+      onPointerCancel={() => { start.current = null; setDx(0) }}
     >
       <div style={{ opacity: showContent ? 1 : 0, transition: 'opacity 200ms' }}>
         <strong>{toast.title}</strong>
@@ -225,7 +230,7 @@ Content
 Stack behaviour
 - The newest toast is in front. Older toasts move up by ${offset}px and scale down by ${scaleStep} per level (transform-origin bottom centre), and only their top edge peeks out; hide the content of toasts behind the front one. Keep at most ${maxVisible} toasts; dismiss the oldest first.
 - New toasts rise into place from below (about 380 ms, cubic-bezier(0.22, 1, 0.36, 1)) while older toasts move back. Dismissed toasts slide out to the right in about 250 ms and the others move forward.
-- ${expandOnHover ? 'While the pointer is over the stack or focus is inside it, spread the toasts out at full size with a 10px gap and pause every countdown. Resume when the pointer and focus leave.' : 'Keep the stack collapsed; pause countdowns while the pointer is over it.'}
+- ${expandOnHover ? 'While the pointer is over the stack or focus is inside it, spread the toasts out at full size with a 10px gap and pause every countdown. Resume when the pointer and focus leave.' : 'Keep the stack collapsed: hovering or focusing it changes nothing, and the countdowns run on.'}
 - Each toast expires after ${lifetime} ms and shows a thin countdown bar (scaleX) at its bottom edge, updated without re-rendering React.
 - A toast can be dismissed with its close button or by swiping it right more than 70px; below that distance it snaps back.
 
@@ -237,5 +242,5 @@ Accessibility
 Performance
 - Animate transform and opacity only. Run the countdown in a single timer or frame loop that is active only while toasts exist.
 
-Final result: several notifications can coexist, are ordered by recency with a sense of depth, remain readable while hovered, and disappear predictably.`
+Final result: several notifications can coexist, are ordered by recency with a sense of depth${expandOnHover ? ', remain readable while hovered,' : ''} and disappear predictably.`
 }

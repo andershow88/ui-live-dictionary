@@ -18,7 +18,7 @@ const documentation: DocsTranslation<BottomSheetConfig>['documentation'] = {
     animationProperties: ['transform: translate3d(0, y, 0) (Sheet)', 'opacity (Abdunkelung, abgeleitet aus der Höhe des Sheets)'],
     implementationTechniques: [
       'Ein Element mit fester voller Höhe, per translateY verschoben; die sichtbare Höhe ist der einzige animierte Wert.',
-      'Pointer Events mit Pointer Capture auf Griff und Kopfzeile und touch-action: none auf der Ziehzone, damit der Browser nicht stattdessen scrollt oder zoomt.',
+      'Pointer Events auf Griff und Kopfzeile, mit Pointer Capture erst nach einer kleinen Bewegung (so erreicht ein Tippen weiter den Griff-Button), und touch-action: none auf der Ziehzone, damit der Browser nicht stattdessen scrollt oder zoomt.',
       'Die Geschwindigkeit beim Loslassen aus einem kurzen gleitenden Fenster von Messpunkten (etwa 100 ms), dann Position + Geschwindigkeit × Projektionszeit, um die Raststufe zu wählen.',
       'Gummiband-Effekt außerhalb des Bereichs der Raststufen, zum Beispiel limit × (1 − 1 / (extra × c / limit + 1)).',
       'Eine Feder (Steifigkeit und Dämpfung) von der losgelassenen Position zur Ziel-Raststufe, die mit der Geschwindigkeit beim Loslassen startet, damit die Bewegung nahtlos weiterläuft.',
@@ -111,13 +111,13 @@ function implementation(_config: BottomSheetConfig): ReturnType<DocsTranslation<
 }
 
 function prompt(config: BottomSheetConfig): string {
-  return `Implementiere ein barrierefreies, ziehbares Bottom Sheet mit Raststufen für einen Kartenbildschirm in Smartphone-Größe (Ergebnisliste „Cafés nahebei“).
+  return `Implementiere ein barrierefreies, ziehbares Bottom Sheet mit Raststufen für einen Kartenbildschirm in Smartphone-Größe (Ergebnisliste „Cafés in der Nähe“).
 
 Raststufen: eingeklappt ${config.peek} %, halb offen ${config.half} % und ganz offen ${config.full} % der Rahmenhöhe. Das Sheet ist ein Element mit voller Höhe plus 72 px Reservehöhe, verschoben mit translate3d; die sichtbare Höhe ist der einzige Wert, der animiert wird.
 
-Geste: Griff und Kopfzeile (und der Inhaltsbereich, solange das Sheet unterhalb der obersten Raststufe ist) bilden die Ziehzone, mit touch-action: none und Pointer Capture. Das Sheet folgt dem Zeiger eins zu eins. Jenseits der untersten und der obersten Raststufe einen Gummiband-Widerstand anwenden (Grenze 64 px). Beim Loslassen die Geschwindigkeit aus den Messpunkten der letzten rund 100 ms schätzen, ${config.flick} ms vorausrechnen und in die nächstgelegene Raststufe federn, mit Steifigkeit ${config.stiffness}, Dämpfung ${config.damping} und Masse 1, beginnend mit der Geschwindigkeit beim Loslassen, sodass ein schnelles Wischen eine Raststufe überspringt. Eine Abdunkelung über der Karte nimmt von 0 im eingeklappten Zustand bis ${config.scrim} % im ganz geöffneten Zustand zu. Die innere Liste scrollt nur auf der obersten Raststufe (overflow-y: auto, overscroll-behavior: contain, fokussierbar); darunter ist overflow hidden.
+Geste: Griff und Kopfzeile (und der Inhaltsbereich, solange das Sheet unterhalb der obersten Raststufe ist) bilden die Ziehzone, mit touch-action: none. Erfasse den Zeiger erst nach mehr als 4 px Bewegung, damit ein Tippen oder Klicken auf den Griff-Button weiter funktioniert. Das Sheet folgt dem Zeiger eins zu eins. Jenseits der untersten und der obersten Raststufe einen Gummiband-Widerstand anwenden (Grenze 64 px). Beim Loslassen die Geschwindigkeit aus den Messpunkten der letzten rund 100 ms schätzen, ${config.flick} ms vorausrechnen und in die nächstgelegene Raststufe federn, mit Steifigkeit ${config.stiffness}, Dämpfung ${config.damping} und Masse 1, beginnend mit der Geschwindigkeit beim Loslassen, sodass ein schnelles Wischen eine Raststufe überspringt. Eine Abdunkelung über der Karte nimmt von 0 im eingeklappten Zustand bis ${config.scrim} % im ganz geöffneten Zustand zu. Die innere Liste scrollt nur auf der obersten Raststufe (overflow-y: auto, overscroll-behavior: contain, fokussierbar); darunter ist overflow hidden.
 
-Barrierefreiheit: Das Sheet ist role="region" mit einer Beschriftung. Der Griff ist ein Button von mindestens 24 × 24 px, beschriftet mit „Größe des Orte-Panels ändern“ und mit der aktuellen Höhe beschrieben; Enter und Leertaste wechseln reihum durch die Raststufen, ArrowUp und ArrowDown bewegen zwischen ihnen, und eine Live-Region mit aria-live="polite" sagt das Ergebnis an. Ziehen darf nicht der einzige Weg sein, die Höhe zu ändern.
+Barrierefreiheit: Das Sheet ist role="region" mit einer Beschriftung. Der Griff ist ein Button von mindestens 24 × 24 px, beschriftet mit „Größe des Orte-Sheets ändern“ und mit der aktuellen Höhe beschrieben; Enter und Leertaste wechseln reihum durch die Raststufen, ArrowUp und ArrowDown bewegen zwischen ihnen, und eine Live-Region mit aria-live="polite" sagt das Ergebnis an. Ziehen darf nicht der einzige Weg sein, die Höhe zu ändern.
 
 Reduzierte Bewegung: Die direkte Manipulation beim Ziehen beibehalten, aber beim Loslassen und bei Tastendrücken ohne Feder und ohne Überschwingen zur Raststufe springen.
 

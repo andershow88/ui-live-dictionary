@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { focusWithin, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps, StepDefinition } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -188,7 +188,11 @@ export default function AvatarStackDemo({ config, mode, variant, step, size }: D
             onPointerEnter={() => setHoverIdx(i)}
             onPointerLeave={() => setHoverIdx((current) => (current === i ? null : current))}
             onPointerDown={() => (keyboardRef.current = false)}
-            onFocus={() => setFocusIdx(i)}
+            onFocus={(event) => {
+              // A focus that arrives by Tab shows its ring at once; one that follows a press does not.
+              keyboardRef.current = showsFocus(event.currentTarget)
+              setFocusIdx(i)
+            }}
             onClick={() => activate(i)}
           >
             <span aria-hidden>{label}</span>
@@ -246,19 +250,21 @@ export const script: ScriptFactory<AvatarStackConfig> = (b, { config, variant, s
   const hover = config.trigger === 'hover'
   const settle = config.duration + config.stagger * 6 + 150
   const avatar = (index: number) => ({ selector: AVATAR, index })
+  // The fourth person is behind the "+N" chip when only three are shown.
+  const other = config.maxVisible > 3 ? 3 : 0
   if (variant === 'baseline' && size !== 'card') {
     // The static stack has no buttons: the same gestures land on the stack and nothing responds.
     const spot = (x: number) => ({ selector: '[data-demo="stack"]', anchor: [x, 0.5] as [number, number] })
     return [
       b.mark('Collapsed'),
-      b.caption('Many people, little space: the avatars overlap'),
+      b.caption(config.overlap > 0 ? 'Many people, little space: the avatars overlap' : 'Without an overlap, the avatars stand side by side'),
       b.pointer('mouse', { at: [0.9, 0.9] }),
       b.wait(600),
       b.mark(hover ? 'Hover' : 'Click'),
       b.caption(hover ? 'Hovering the stack changes nothing' : 'Clicking the stack changes nothing'),
       ...(hover ? [b.moveTo(spot(0.2), { duration: 1000 })] : b.click(spot(0.2), { moveDuration: 1000 })),
       b.wait(settle),
-      b.notice('The avatars stay overlapped: small, partly hidden faces', { target: '[data-demo="stack"]', placement: 'bottom', hold: 2600 }),
+      b.notice(config.overlap > 0 ? 'The avatars stay overlapped: small, partly hidden faces' : 'The avatars stay as they are: small faces without a name', { target: '[data-demo="stack"]', placement: 'bottom', hold: 2600 }),
       b.mark('Individual targets'),
       b.caption('No one can be picked out or named'),
       b.moveTo(spot(0.3), { duration: 700 }),
@@ -285,7 +291,7 @@ export const script: ScriptFactory<AvatarStackConfig> = (b, { config, variant, s
   }
   return [
     b.mark('Collapsed'),
-    b.caption('Many people, little space: the avatars overlap'),
+    b.caption(config.overlap > 0 ? 'Many people, little space: the avatars overlap' : 'Without an overlap, the avatars stand side by side'),
     b.pointer('mouse', { at: [0.9, 0.9] }),
     b.wait(600),
     b.mark(hover ? 'Hover' : 'Click'),
@@ -298,9 +304,9 @@ export const script: ScriptFactory<AvatarStackConfig> = (b, { config, variant, s
     b.moveTo(avatar(2), { duration: 700 }),
     b.wait(700),
     b.notice('The avatar under the pointer lifts and shows a name tooltip', { target: avatar(2), placement: 'bottom', hold: 2200 }),
-    b.moveTo(avatar(3), { duration: 600 }),
+    b.moveTo(avatar(other), { duration: 600 }),
     b.wait(500),
-    ...b.click(avatar(3), { moveDuration: 300 }),
+    ...b.click(avatar(other), { moveDuration: 300 }),
     b.wait(600),
     b.mark('Keyboard'),
     b.caption('The same works from the keyboard'),

@@ -80,7 +80,14 @@ export const documentation: PatternDocumentation = {
 
 export function implementation(config: LiveCursorsConfig): ImplementationExample[] {
   const { updateInterval, interpolate, smoothing } = config
-  const ts = `// Sender: normalised, throttled, nothing while the pointer is still.
+  const ts = `// What you bring along: the element the cursors are drawn in, and your realtime transport.
+declare const board: HTMLElement
+declare const channel: {
+  send: (position: { x: number; y: number }) => void
+  onmessage: (message: { id: string; name: string; x: number; y: number }) => void
+}
+
+// Sender: normalised, throttled, nothing while the pointer is still.
 const INTERVAL = ${updateInterval} // ms between messages
 let last = 0
 board.addEventListener('pointermove', (event) => {
@@ -97,8 +104,23 @@ type Cursor = { el: HTMLElement; x: number; y: number; tx: number; ty: number }
 const cursors = new Map<string, Cursor>()
 let frame = 0
 
-channel.onmessage = ({ id, x, y }: { id: string; x: number; y: number }) => {
-  const cursor = cursors.get(id) ?? createCursor(id)
+// A new cursor starts where its person is, not in a corner.
+function createCursor(id: string, name: string, x: number, y: number): Cursor {
+  const el = document.createElement('div')
+  el.className = 'remote-cursor'
+  el.setAttribute('aria-hidden', 'true')
+  const label = document.createElement('span')
+  label.className = 'name'
+  label.textContent = name
+  el.append(label) // the pointer icon goes in here as well
+  board.append(el)
+  const cursor = { el, x, y, tx: x, ty: y }
+  cursors.set(id, cursor)
+  return cursor
+}
+
+channel.onmessage = ({ id, name, x, y }) => {
+  const cursor = cursors.get(id) ?? createCursor(id, name, x, y)
   cursor.tx = x
   cursor.ty = y
 ${interpolate ? '  if (!frame) frame = requestAnimationFrame(step)' : '  cursor.x = x\n  cursor.y = y\n  draw(cursor)'}
@@ -190,7 +212,7 @@ export function LiveCursors({ people }: { people: Presence[] }) {
   )
 }`
   return [
-    { id: 'typescript', label: 'TypeScript', language: 'ts', code: ts, explanation: 'Throttled, normalised sending and a receiver that interpolates towards the latest position. The frame loop sleeps when nothing moves.', notes: ['`channel` stands for any realtime transport (WebSocket, a presence service); it is not defined here.', 'Call `createCursor(id)` to create the DOM element and register it in the map.'] },
+    { id: 'typescript', label: 'TypeScript', language: 'ts', code: ts, explanation: 'Throttled, normalised sending and a receiver that interpolates towards the latest position. The frame loop sleeps when nothing moves.', notes: ['`channel` stands for any realtime transport (WebSocket, a presence service): replace the declaration with your own.', 'Set the custom property --person on each cursor for its colour, and remove its element and its entry in the map when the person leaves.'] },
     { id: 'css', label: 'CSS', language: 'css', code: css, explanation: 'Cursor, name label and selection outline. Pointer events are disabled so remote cursors never block the local user.' },
     { id: 'react', label: 'React + TypeScript', language: 'tsx', code: react, explanation: 'A presentational component that positions cursors from normalised presence data.' },
   ]
@@ -215,4 +237,3 @@ Accessibility
 
 Result: remote people feel present and easy to follow without distracting or blocking the local user.`
 }
-

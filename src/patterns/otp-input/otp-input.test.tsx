@@ -34,3 +34,15 @@ describe('one-time code input: recovery after a rejected code', () => {
     unmount()
   })
 })
+
+describe('one-time code input: a shorter code chosen while digits are typed', () => {
+  it('keeps the digits that fit, so the code can still be completed and checked', async () => {
+    const { root, unmount, configure } = await renderDemo('otp-input', { config: { length: 6, autoSubmit: false } })
+    const input = () => root.querySelector<HTMLInputElement>('[data-demo="otp-input"]')!
+    fireEvent.change(input(), { target: { value: '12345' } })
+    expect(input().value).toBe('12345')
+    configure({ length: 4 })
+    expect(input().value).toBe('1234')
+    unmount()
+  })
+})

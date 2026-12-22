@@ -2,11 +2,14 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'One click puts the whole card into edit mode': 'Ein Klick versetzt die ganze Karte in den Bearbeitungsmodus',
+  'Every value has become a field, and everything has moved': 'Jeder Wert ist ein Feld geworden, und alles hat sich verschoben',
+  'All changes wait for the same Save button': 'Alle Änderungen warten auf denselben Speichern-Button',
   Title: 'Titel',
   Owner: 'Leitung',
   'Team size': 'Teamgröße',
-  // English says “people” for every count; German uses the singular for one.
-  '{n} people': '{n} Person',
+  '{n} person': '{n} Person',
   '{count} people': '{count} Personen',
   'Title can’t be empty.': 'Der Titel darf nicht leer sein.',
   'Use 40 characters or fewer.': 'Verwende höchstens 40 Zeichen.',
@@ -28,6 +31,7 @@ export default {
   'Select a value to edit it. Enter or clicking away saves; Escape cancels.': 'Wähle einen Wert aus, um ihn zu bearbeiten. Enter oder Wegklicken speichert; Esc bricht ab.',
 
   // Script
+  'A pencil marks each value; clicking turns the value into a field in place': 'Ein Stift kennzeichnet jeden Wert; ein Klick macht den Wert an Ort und Stelle zum Feld',
   'Hover shows a pencil; clicking turns the value into a field in place': 'Beim Hovern erscheint ein Stift; ein Klick macht den Wert an Ort und Stelle zum Feld',
   'The input takes the exact size of the value, so nothing around it moves': 'Das Eingabefeld hat genau die Größe des Werts, daher verschiebt sich nichts drumherum',
   Validate: 'Prüfen',

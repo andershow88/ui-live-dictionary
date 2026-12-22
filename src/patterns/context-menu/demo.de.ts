@@ -9,6 +9,7 @@ export default {
   '6.1 MB': '6,1 MB',
   '1.8 MB': '1,8 MB',
   '{name} copy': '{name} Kopie',
+  '{name} copy {number}': '{name} Kopie {number}',
 
   // Folders of the submenu
   Archive: 'Archiv',
@@ -59,6 +60,7 @@ export default {
   'Arrow keys move through items; → opens the submenu, ← closes it': 'Pfeiltasten wechseln zwischen den Einträgen; → öffnet das Untermenü, ← schließt es',
   'Escape closes the menu and returns focus to the file': 'Esc schließt das Menü und gibt den Fokus an die Datei zurück',
   Edges: 'Ränder',
+  'Without flipping, a menu near an edge is cut off': 'Ohne Umklappen wird ein Menü nahe am Rand abgeschnitten',
   'Near an edge the menu flips so it stays visible': 'Nahe einem Rand klappt das Menü um, damit es sichtbar bleibt',
   Touch: 'Touch',
   'On touch, a long press opens the same menu': 'Per Touch öffnet langes Drücken dasselbe Menü',

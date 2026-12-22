@@ -108,25 +108,46 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
 
   // Measure and place the menu after its content changed, then open it. The forced layout read
   // makes the browser register the closed style first so the entrance can transition.
-  useLayoutEffect(() => {
-    if (request === 0) return
+  const measure = () => {
     const root = rootRef.current
     const menu = menuRef.current
     const trigger = triggerRefs.current.get(activeId)
-    if (!root || !menu || !trigger) return
+    if (!root || !menu || !trigger) return null
     // Layout pixels throughout, like offsetWidth and the left/top it is written to (the stage may be shown scaled).
     const rootRect = layoutBox(root, root)
-    const next = computePlacement(
+    return computePlacement(
       layoutBox(trigger, root),
       { width: menu.offsetWidth, height: menu.offsetHeight },
       { width: rootRect.width, height: rootRect.height },
       { gap, margin: compact ? 6 : 10, originMode: config.originMode },
     )
-    void menu.getBoundingClientRect()
+  }
+
+  useLayoutEffect(() => {
+    if (request === 0) return
+    const next = measure()
+    if (!next) return
+    void menuRef.current?.getBoundingClientRect()
     setPlace(next)
     setOpen(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request])
+
+  // An open menu follows a changed origin setting and a window that is resized.
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const next = measure()
+      if (next) setPlace((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
+    }
+    place()
+    const root = rootRef.current
+    if (!root || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(place)
+    observer.observe(root)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, config.originMode, compact])
 
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false)
@@ -168,6 +189,11 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
     if (event.key === 'Escape') {
       event.preventDefault()
       close(true)
+      return
+    }
+    if (event.key === 'Tab') {
+      // The focus leaves the menu with Tab: the menu closes with it instead of staying open behind the focus.
+      close(false)
       return
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -359,7 +385,9 @@ export default function OriginAwareMenuDemo({ config, variant, size }: DemoProps
 const trigger = (id: MenuId) => `[data-demo="trigger-${id}"]`
 const item = (id: string) => `[data-demo="item-${id}"]`
 
-export const script: ScriptFactory<OriginAwareMenuConfig> = (b, { size }) => {
+export const script: ScriptFactory<OriginAwareMenuConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
+  const corner = config.originMode === 'corner'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.5, 0.6] }),
@@ -377,14 +405,14 @@ export const script: ScriptFactory<OriginAwareMenuConfig> = (b, { size }) => {
     b.caption('A trigger in the top-left corner'),
     b.pointer('mouse', { at: [0.5, 0.5] }),
     ...b.click(trigger('new'), { moveDuration: 900 }),
-    b.notice('The menu grows from the point below the trigger — transform-origin is top left', { target: item('doc'), placement: 'right', hold: 2400 }),
+    b.notice(plain ? 'The menu grows from its own centre and seems to float in' : corner ? 'The menu grows from the corner at the trigger — transform-origin is top left' : 'The menu grows from the point below the trigger: transform-origin is on its top edge', { target: item('doc'), placement: 'right', hold: 2400 }),
     b.wait(1300),
     ...b.click(item('folder'), { moveDuration: 600 }),
     b.wait(500),
     b.mark('Top-right'),
-    b.caption('Near the right edge the menu aligns to the end — and the origin follows'),
+    b.caption(plain ? 'Near the right edge the menu aligns to the end; the origin stays in its centre' : 'Near the right edge the menu aligns to the end — and the origin follows'),
     ...b.click(trigger('view'), { moveDuration: 800 }),
-    b.notice('Not enough room to the right, so the menu flips to end alignment; the origin moves to its top-right', { target: item('list'), placement: 'left', hold: 2600 }),
+    b.notice(plain ? 'Nothing in the motion connects it with the button that opened it' : corner ? 'Not enough room to the right, so the menu flips to end alignment; the origin moves to its top-right corner' : 'Not enough room to the right, so the menu flips to end alignment; it still grows from the point below the button', { target: item('list'), placement: 'left', hold: 2600 }),
     b.wait(1400),
     b.moveTo({ at: [0.45, 0.45] }, { duration: 600 }),
     ...b.click(),
@@ -392,7 +420,7 @@ export const script: ScriptFactory<OriginAwareMenuConfig> = (b, { size }) => {
     b.mark('Bottom-right'),
     b.caption('At the bottom there is no room below — the menu flips upward'),
     ...b.click(trigger('more'), { moveDuration: 800 }),
-    b.notice('It opens above the trigger, so the origin is now the bottom-right corner', { target: item('rename'), placement: 'left', hold: 2600 }),
+    b.notice(plain ? 'It opens above the trigger and still grows from its centre' : corner ? 'It opens above the trigger, so the origin is now the bottom-right corner' : 'It opens above the trigger, so the origin is now on its bottom edge, above the button', { target: item('rename'), placement: 'left', hold: 2600 }),
     b.wait(1500),
     b.key('Escape'),
     b.wait(600),

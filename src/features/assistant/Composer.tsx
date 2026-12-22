@@ -10,9 +10,9 @@ import { LANGUAGES, translate, useT, type Language } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { EffortGauge, EffortGlyph, effortLabel } from './EffortGauge'
 import { ACCEPTED_IMAGES, ImageError, imageUrl, prepareImage } from './images'
-import { modelNote, priceOf } from './models'
+import { modelNote, priceLabel, useChosenModel, useCustomModels, useModels } from './models'
 import { useAssistantPreferences } from './preferences'
-import { LIMITS, MODELS, PRICES_AS_OF, type ModelId } from './protocol'
+import { LIMITS, PRICES_AS_OF } from './protocol'
 import type { StoredImage } from './types'
 
 /** What is typed but not sent yet, per conversation: it survives leaving the page and coming back. */
@@ -48,7 +48,8 @@ export const Composer = forwardRef<
     large?: boolean
     /** Put the cursor into the field when it appears (not on touch devices, where that opens the keyboard). */
     autoFocus?: boolean
-    onSend: (text: string, images: StoredImage[]) => void
+    /** Sends the message; false when it could not be sent, and then nothing of it is lost. */
+    onSend: (text: string, images: StoredImage[]) => boolean
     onStop: () => void
   }
 >(function Composer({ draftKey, blocked, running, hasConversation, large = false, autoFocus = false, onSend, onStop }, ref) {
@@ -125,7 +126,7 @@ export const Composer = forwardRef<
   const cannotSend = blocked ?? (preparing ? t('The image is still being prepared.') : null)
   const submit = (message = text) => {
     if (running || cannotSend || (!message.trim() && !images.length)) return
-    onSend(message.trim(), images)
+    if (!onSend(message.trim(), images)) return
     setText('')
     setImages([])
     drafts.delete(draftKey)
@@ -140,7 +141,9 @@ export const Composer = forwardRef<
     submit(wishes ? `${request}\n\n${t('My instructions for the prompt:')} ${wishes}` : request)
   }
 
-  const model = MODELS.find((entry) => entry.id === preferences.model) ?? MODELS[0]
+  const models = useModels()
+  const custom = useCustomModels()
+  const model = useChosenModel(preferences.model)
   const promptPossible = hasConversation || !!text.trim()
 
   return (
@@ -224,18 +227,22 @@ export const Composer = forwardRef<
           </Tip>
           <DropdownMenuContent side="top" align="start" className="w-[300px]">
             <DropdownMenuLabel>{t('Model')}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={preferences.model} onValueChange={(value) => preferences.set({ model: value as ModelId })}>
-              {MODELS.map((entry) => (
+            <DropdownMenuRadioGroup value={model.id} onValueChange={(value) => preferences.set({ model: value })}>
+              {models.map((entry) => (
                 <DropdownMenuRadioItem key={entry.id} value={entry.id} className="h-auto items-start py-1.5">
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{entry.name}</span>
-                    <span className="block text-xs text-muted-foreground">{modelNote(t, entry.id)}</span>
+                    <span className="block text-xs [overflow-wrap:anywhere] text-muted-foreground">{modelNote(t, entry, custom)}</span>
                   </span>
-                  {priceOf(entry.id) ? <span className="mt-0.5 shrink-0 text-xs text-muted-foreground tabular">{priceOf(entry.id)}</span> : null}
+                  {entry.price ? <span className="mt-0.5 shrink-0 text-xs text-muted-foreground tabular">{priceLabel(entry)}</span> : null}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-            <p className="px-2 pt-1.5 pb-1 text-[11px] leading-snug text-muted-foreground">{t('Prices: US dollars per million tokens of input / output (list prices of {date}).', { date: PRICES_AS_OF })}</p>
+            <p className="px-2 pt-1.5 pb-1 text-[11px] leading-snug text-muted-foreground">
+              {custom
+                ? t('Prices: US dollars per million tokens of input / output, as entered in your list of models.')
+                : t('Prices: US dollars per million tokens of input / output (list prices of {date}).', { date: PRICES_AS_OF })}
+            </p>
           </DropdownMenuContent>
         </DropdownMenu>
 

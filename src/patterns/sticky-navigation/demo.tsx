@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, HexagonIcon, SearchIcon } from 'lucide-react'
-import { useReducedMotionAlternative } from '@/engine'
+import { showsFocus, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -90,7 +90,15 @@ export default function StickyNavigationDemo({ config, variant, size }: DemoProp
   return (
     <div className={cn('relative flex size-full flex-col', compact ? 'p-2' : 'p-4')}>
       <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-xl bg-card shadow-[var(--ring-card)]">
-        <div data-demo="scroller" tabIndex={0} role="region" aria-label={t('Dashboard content')} onScroll={onScroll} className="size-full overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+        <div data-demo="scroller" tabIndex={0} role="region" aria-label={t('Dashboard content')} onScroll={onScroll}
+          // A hidden header cannot take focus: bring it back before the keyboard moves into it.
+          onFocus={(event) => {
+            if (event.target === event.currentTarget && hiddenNow && showsFocus(event.currentTarget)) reveal()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Tab' && hiddenNow) reveal()
+          }}
+          className="size-full overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
           <header
             data-demo="header"
             data-state={hiddenNow ? 'hidden' : 'visible'}
@@ -217,6 +225,15 @@ const CAPTIONS: Record<string, [string, string, string]> = {
   translucent: ['The header turns translucent once content passes beneath it', 'The blurred backdrop keeps context without a heavy bar', 'At the top it is transparent over the hero'],
 }
 
+/** What the notices add to the captions while the reader scrolls down and up again. */
+const NOTES: Record<string, [string, string]> = {
+  always: ['The links are in the same place at every scroll position', 'The pinned bar costs its height on every screen'],
+  'hide-down': ['The header slides out of view once the direction is clear', 'Still hidden: the way back leads all the way to the top'],
+  'reveal-up': ['The header slides out of view once the direction is clear', 'A short movement upward is enough, anywhere in the page'],
+  condensed: ['A lower bar with the same links: the content gains the difference', 'The compact form stays in both directions'],
+  translucent: ['The content shows through, softened by the blur', 'The bar looks the same in both directions'],
+}
+
 export const script: ScriptFactory<StickyNavigationConfig> = (b, { config, variant, size }) => {
   if (size === 'card') {
     return [
@@ -234,6 +251,7 @@ export const script: ScriptFactory<StickyNavigationConfig> = (b, { config, varia
   const [c1, c2, c3] = plain
     ? ['The header scrolls away with the content', 'To navigate, the reader has to scroll all the way back', 'Only back at the top is the navigation reachable again']
     : (CAPTIONS[config.behavior] ?? CAPTIONS.always)
+  const [n1, n2] = plain ? ['The links are gone with the header', 'The way back to them is as long as the way down'] : (NOTES[config.behavior] ?? NOTES.always)
   const hidesHeader = config.behavior === 'hide-down' || config.behavior === 'reveal-up'
   return [
     b.mark('Scroll down'),
@@ -241,13 +259,13 @@ export const script: ScriptFactory<StickyNavigationConfig> = (b, { config, varia
     b.pointer('mouse', { at: [0.7, 0.65] }),
     b.wait(800),
     b.scroll(SCROLLER, { by: 520, duration: 2000 }),
-    b.notice(c1, plain ? { target: SCROLLER, placement: 'top', hold: 2200 } : { target: hidesHeader ? '[data-demo="status"]' : '[data-demo="bar"]', placement: hidesHeader ? 'top' : 'bottom', hold: 2200 }),
+    b.notice(n1, plain ? { target: SCROLLER, placement: 'top', hold: 2200 } : { target: hidesHeader ? '[data-demo="status"]' : '[data-demo="bar"]', placement: hidesHeader ? 'top' : 'bottom', hold: 2200 }),
     b.wait(700),
     b.mark('Scroll up'),
     b.caption(c2),
     b.scroll(SCROLLER, { by: -220, duration: 1300 }),
     b.wait(900),
-    b.notice(c2, plain ? { target: SCROLLER, placement: 'top', hold: 2200 } : { target: '[data-demo="status"]', placement: 'top', hold: 2200 }),
+    b.notice(n2, plain ? { target: SCROLLER, placement: 'top', hold: 2200 } : { target: '[data-demo="status"]', placement: 'top', hold: 2200 }),
     b.scroll(SCROLLER, { by: 380, duration: 1500 }),
     b.wait(400),
     b.mark('Back to top'),

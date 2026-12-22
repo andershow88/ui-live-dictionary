@@ -258,7 +258,8 @@ export default function CustomCursorDemo({ config, variant, size }: DemoProps<Cu
   )
 }
 
-export const script: ScriptFactory<CustomCursorConfig> = (b, { size }) => {
+export const script: ScriptFactory<CustomCursorConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.9, 0.92] }),
@@ -274,18 +275,18 @@ export const script: ScriptFactory<CustomCursorConfig> = (b, { size }) => {
   }
   return [
     b.mark('Follow'),
-    b.caption('The custom cursor follows the pointer with a spring lag'),
+    b.caption(plain ? 'The system cursor moves without any delay' : 'The custom cursor follows the pointer with a spring lag'),
     b.pointer('mouse', { at: [0.92, 0.9] }),
     b.moveTo({ at: [0.6, 0.12] }, { duration: 900 }),
-    b.notice('The ring trails the real pointer position', { target: '[data-demo="cursor"]', placement: 'bottom', hold: 1900 }),
+    b.notice(plain ? 'Precise and familiar, and the same everywhere' : 'The ring trails the real pointer position', { target: '[data-demo="cursor"]', placement: 'bottom', hold: 1900 }),
     b.mark('Link'),
-    b.caption('Over a link the cursor grows'),
+    b.caption(plain ? 'Over a link the cursor says nothing about where it leads' : config.hoverScale > 1 ? 'Over a link the cursor grows' : 'Over a link the cursor keeps its size'),
     b.moveTo('[data-demo="nav-work"]', { duration: 800 }),
     b.wait(900),
     b.mark('Media'),
-    b.caption('Over media it becomes a labelled button'),
+    b.caption(plain ? 'Over media nothing says what a click will do' : config.showLabels ? 'Over media it becomes a labelled button' : 'Over media it grows into a button'),
     b.moveTo({ selector: '[data-demo="media-main"]', anchor: [0.45, 0.45] }, { duration: 1000 }),
-    b.notice('The label tells the user what a click will do', { target: '[data-demo="cursor"]', placement: 'top', hold: 2000 }),
+    b.notice(plain ? 'Play, enlarge, open? The cursor does not tell' : config.showLabels ? 'The label tells the user what a click will do' : 'Without a label, only the shape hints at what a click will do', { target: '[data-demo="cursor"]', placement: 'top', hold: 2000 }),
     b.wait(600),
     ...b.press(),
     b.wait(350),
@@ -294,9 +295,9 @@ export const script: ScriptFactory<CustomCursorConfig> = (b, { size }) => {
     b.moveTo({ selector: '[data-demo="media-2"]', anchor: [0.5, 0.4] }, { duration: 800 }),
     b.wait(600),
     b.mark('Magnetic'),
-    b.caption('Near an icon button the cursor snaps onto it'),
+    b.caption(plain ? 'An icon button has to be hit exactly' : config.magneticStrength > 0 ? 'Near an icon button the cursor snaps onto it' : 'Over an icon button the cursor takes its shape'),
     b.moveTo({ selector: '[data-demo="icon-1"]', offset: [10, -8] }, { duration: 1000 }),
-    b.notice('The cursor adopts the shape of the control and is pulled towards its centre', { target: '[data-demo="icon-1"]', placement: 'top', hold: 2300 }),
+    b.notice(plain ? 'No pull towards the control and no change of shape' : config.magneticStrength > 0 ? 'The cursor adopts the shape of the control and is pulled towards its centre' : 'Without the pull it stays under the pointer', { target: '[data-demo="icon-1"]', placement: 'top', hold: 2300 }),
     b.wait(1000),
     b.moveTo({ selector: '[data-demo="icon-2"]', offset: [-6, 6] }, { duration: 700 }),
     ...b.click(),

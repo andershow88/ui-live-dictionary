@@ -147,6 +147,15 @@ export default function ProgressiveImageDemo({ config, variant, size }: DemoProp
     })
   }
 
+  // The timers of a started load end with the mount (the simulated unmount of the development server too): a load
+  // that is remembered as started would then never finish.
+  useEffect(
+    () => () => {
+      started.current.clear()
+    },
+    [],
+  )
+
   // Eager images start at once; the others wait until they approach the scroll container's viewport.
   const hasObserver = typeof IntersectionObserver !== 'undefined'
   useEffect(() => {
@@ -245,19 +254,19 @@ export const script: ScriptFactory<ProgressiveImageConfig> = (b, { config, varia
   const hero = config.loadTime + config.fade + 300
   return [
     b.mark('Reserve'),
-    b.caption(baseline ? 'No space is reserved: the page has no idea how tall the image will be' : 'The image box is reserved and a blurred placeholder fills it'),
+    b.caption(baseline ? 'No space is reserved: the page has no idea how tall the image will be' : config.blur > 0 ? 'The image box is reserved and a blurred placeholder fills it' : 'The image box is reserved and a placeholder fills it'),
     b.wait(700),
     b.notice(baseline ? 'There is nothing where the picture will be' : 'The text below stays put because the box already has its final size', { target: '[data-demo="hero"]', placement: 'right', hold: 1700 }),
     b.wait(Math.max(300, hero - 700)),
     b.mark('Crossfade'),
     b.caption(baseline ? 'The image pops in and pushes the text down' : 'The full image crossfades over the placeholder'),
     b.wait(900),
-    b.mark('Lazy'),
-    b.caption('Below the fold, images are requested only when they get close'),
+    b.mark(config.lazy ? 'Lazy' : 'Gallery'),
+    b.caption(config.lazy ? 'Below the fold, images are requested only when they get close' : 'Without lazy loading, every image is requested with the page'),
     b.pointer('mouse', { at: [0.5, 0.6] }),
     b.scroll('[data-demo="scroller"]', { to: 'end', duration: 1700, showIndicator: false }),
     b.wait(600),
-    b.notice(baseline ? 'Each picture that arrives moves the content below it' : 'Placeholders appear as the gallery scrolls into range; layout never moves', { target: '[data-demo="gallery"]', placement: 'top', hold: 2000 }),
+    b.notice(baseline ? 'Each picture that arrives moves the content below it' : config.lazy ? 'Placeholders appear as the gallery scrolls into range; layout never moves' : 'Every box was reserved, so the layout never moves', { target: '[data-demo="gallery"]', placement: 'top', hold: 2000 }),
     b.wait(Math.round(config.loadTime * 1.4) + config.fade + 500),
     b.hidePointer(),
     b.caption(null),

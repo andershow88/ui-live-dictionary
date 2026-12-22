@@ -82,7 +82,7 @@ function implementation(config: OnboardingChecklistConfig): ReturnType<DocsTrans
   return {
     typescript: {
       explanation: 'Aufgabenstatus, Fortschrittsring, die nächste vorgeschlagene Aufgabe und das verzögerte Zusammenklappen zum Erfolgszustand.',
-      notes: ['`inert` mit derselben Zustandsänderung vom sichtbaren Bereich entfernen, die den anderen zusammenklappt.'],
+      notes: ['`inert` wird von setState() zusammen mit data-state gesetzt: die offene Liste niemals mit `inert` ausliefern.'],
     },
     css: {
       explanation: `Das Zeichnen des Häkchens (${config.checkMs} ms), der Übergang des Rings (${config.ringMs} ms) und das Zusammenklappen per grid-template-rows, mit einer Variante für reduzierte Bewegung.`,

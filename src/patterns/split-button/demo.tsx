@@ -37,7 +37,10 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
   const pendingFocus = useRef<'first' | 'last' | 'none'>('none')
   const typed = useRef({ buffer: '', time: 0 })
 
-  const [defaultId, setDefaultId] = useState<ActionId>(config.defaultAction as ActionId)
+  // The remembered default follows the parameter "Initial Default" when it changes (base/override pair).
+  const [remembered, setRemembered] = useState<{ base: string; value: ActionId }>({ base: config.defaultAction, value: config.defaultAction as ActionId })
+  const defaultId = remembered.base === config.defaultAction ? remembered.value : (config.defaultAction as ActionId)
+  const setDefaultId = (value: ActionId) => setRemembered({ base: config.defaultAction, value })
   const [open, setOpen] = useState(false)
   const [dropUp, setDropUp] = useState(false)
   const [activeId, setActiveId] = useState<ActionId | null>(null)
@@ -239,7 +242,7 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => (open ? closeMenu(false) : openMenu('none'))}
-        onKeyDown={() => setKeyboard(true)}
+        onKeyDown={onArrowKeyDown}
         onPointerEnter={() => setHover('main')}
         onPointerLeave={() => setHover(null)}
         onPointerDown={() => setKeyboard(false)}
@@ -319,7 +322,12 @@ export default function SplitButtonDemo({ config, variant, size }: DemoProps<Spl
       ref={rootRef}
       className="relative flex size-full items-center justify-center overflow-hidden p-4"
       onFocusCapture={onFocusCapture}
-      onBlurCapture={() => setFocused(null)}
+      onBlurCapture={(event) => {
+        setFocused(null)
+        // Focus that leaves the button and its menu (Tab away) closes a menu that was opened with the mouse.
+        const next = event.relatedTarget as Node | null
+        if (open && next && !menuRef.current?.contains(next) && !groupRef.current?.contains(next)) closeMenu(false)
+      }}
       onPointerDown={(event) => {
         if (open && !menuRef.current?.contains(event.target as Node) && !groupRef.current?.contains(event.target as Node)) closeMenu(false)
       }}
@@ -433,11 +441,11 @@ export const script: ScriptFactory<SplitButtonConfig> = (b, { config, variant, s
     b.notice('A separate button with aria-expanded and the name “More merge options”', { target: ARROW, placement: 'top', hold: 2000 }),
     b.wait(600),
     ...b.click(item(alt), { moveDuration: 700 }),
-    b.mark('New default'),
-    b.caption('The chosen action runs and becomes the remembered default'),
+    b.mark(config.rememberChoice ? 'New default' : 'One-off'),
+    b.caption(config.rememberChoice ? 'The chosen action runs and becomes the remembered default' : 'The chosen action runs once; the default stays as it was'),
     b.wait(900),
     ...b.click(REOPEN, { moveDuration: 600 }),
-    b.notice('The main button now carries the remembered label', { target: '[data-demo="main-label"]', placement: 'top', hold: 2000 }),
+    b.notice(config.rememberChoice ? 'The main button now carries the remembered label' : 'The main button still carries its default', { target: '[data-demo="main-label"]', placement: 'top', hold: 2000 }),
     b.wait(900),
     b.mark('Keyboard'),
     b.caption('Keyboard: ArrowDown on the arrow opens the menu'),

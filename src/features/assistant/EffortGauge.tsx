@@ -81,8 +81,10 @@ export function EffortGauge({ value, onChange, className }: { value: Effort; onC
         aria-valuenow={index}
         aria-valuetext={effortLabel(t, value)}
         aria-orientation="horizontal"
-        className="w-full max-w-[236px] cursor-pointer touch-none rounded-xl outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus)"
+        className="w-full max-w-[236px] cursor-pointer touch-none rounded-xl outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--focus)"
         onKeyDown={(event) => {
+          // With a modifier the key is the browser's or the system's (Alt + arrow: back).
+          if (event.altKey || event.ctrlKey || event.metaKey) return
           const step = { ArrowRight: 1, ArrowUp: 1, PageUp: 1, ArrowLeft: -1, ArrowDown: -1, PageDown: -1 }[event.key]
           if (step !== undefined) set(index + step)
           else if (event.key === 'Home') set(0)

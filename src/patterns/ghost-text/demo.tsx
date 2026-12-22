@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent, ReactNode } from 'react'
 import { PaperclipIcon, SendIcon, SparklesIcon } from 'lucide-react'
 import { useDemoTimers } from '@/engine'
@@ -48,16 +48,26 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
   const keyboard = useRef(false)
   const dismissedAt = useRef<string | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const mirrorRef = useRef<HTMLDivElement>(null)
 
   // After a short pause in typing, ask the (scripted) model for a completion.
   useEffect(() => {
     if (suggestion || (ghost && focused !== 'body') || dismissedAt.current === value) return
     return timers.after(config.pauseDelay, () => {
+      // A suggestion belongs to the end of the text: with the caret anywhere else, nothing comes back by itself.
+      const el = bodyRef.current
+      if (focused === 'body' && el && el.selectionStart !== value.length) return
       const next = suggest(value)
       if (next) setSuggestion(next)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, suggestion, focused, ghost, config.pauseDelay])
+
+  // The text area scrolls inside itself once the text is longer than the field: the mirror with the ghost scrolls along.
+  const syncScroll = () => {
+    if (mirrorRef.current && bodyRef.current) mirrorRef.current.scrollTop = bodyRef.current.scrollTop
+  }
+  useLayoutEffect(syncScroll)
 
   const visible = suggestion !== null
   useEffect(() => {
@@ -142,7 +152,7 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
 
         <div className={cn('relative', focused === 'body' && 'bg-background/60')}>
           <div className={cn('relative', compact ? 'h-[104px]' : 'h-[190px] @min-[520px]:h-[232px] [@container_demo_(max-height:520px)]:h-[190px]')}>
-            <div aria-hidden className={cn('pointer-events-none absolute inset-0 text-foreground', typography)} data-demo="mirror">
+            <div ref={mirrorRef} aria-hidden className={cn('pointer-events-none absolute inset-0 overflow-hidden text-foreground', typography)} data-demo="mirror">
               <span className="invisible">{value}</span>
               {ghost && suggestion ? (
                 <span data-demo="ghost" className="text-muted-foreground">
@@ -160,6 +170,7 @@ export default function GhostTextDemo({ config, variant, size }: DemoProps<Ghost
               value={value}
               onChange={onChange}
               onKeyDown={onKeyDown}
+              onScroll={syncScroll}
               onFocus={(event) => {
                 setFocused('body')
                 const el = event.currentTarget

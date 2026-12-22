@@ -157,7 +157,8 @@ export default function MaskRevealDemo({ config, variant, size }: DemoProps<Mask
   )
 }
 
-export const script: ScriptFactory<MaskRevealConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<MaskRevealConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const wait = (type: RevealType) => totalDuration(type, config.duration, config.lineStagger) + 300
   if (size === 'card') {
     return [
@@ -166,32 +167,34 @@ export const script: ScriptFactory<MaskRevealConfig> = (b, { config, size }) => 
       b.call(({ api }) => (api.setType as (t: RevealType) => void)('text'), { duration: wait('text') }),
     ]
   }
+  const soft = config.edge === 'soft'
+  const reverse = config.direction === 'reverse'
   const note = config.edge === 'soft' ? 'A mask-image gradient feathers the edge of the reveal' : 'clip-path: inset() hides the part that has not been revealed yet'
   return [
     b.mark('Horizontal'),
-    b.caption('The banner is revealed through a horizontal clipping region'),
+    b.caption(plain ? 'The banner is simply there' : soft ? 'The banner is revealed through a horizontal gradient mask' : 'The banner is revealed through a horizontal clipping region'),
     b.pointer('mouse', { at: [0.9, 0.9] }),
     ...b.click('[data-demo="type-horizontal"]', { moveDuration: 900 }),
     b.wait(Math.round(config.duration * 0.45)),
-    b.notice(note, { target: '[data-demo="banner"]', placement: 'top', hold: 1800 }),
+    b.notice(plain ? 'No direction, no moment of arrival' : note, { target: '[data-demo="banner"]', placement: 'top', hold: 1800 }),
     b.wait(wait('horizontal') - Math.round(config.duration * 0.45) + 200),
     b.mark('Vertical'),
-    b.caption('Vertical: the region grows from top to bottom'),
+    b.caption(plain ? 'Vertical: no difference' : reverse ? 'Vertical: the region grows from bottom to top' : 'Vertical: the region grows from top to bottom'),
     ...b.click('[data-demo="type-vertical"]', { moveDuration: 500 }),
     b.wait(wait('vertical') + 200),
     b.mark('Circular'),
-    b.caption('Circular: clip-path circle() grows from the centre'),
+    b.caption(plain ? 'Circular: no difference either' : soft ? (reverse ? 'Circular: a radial-gradient mask grows from the top-left corner' : 'Circular: a radial-gradient mask grows from the centre') : reverse ? 'Circular: clip-path circle() grows from the top-left corner' : 'Circular: clip-path circle() grows from the centre'),
     ...b.click('[data-demo="type-circular"]', { moveDuration: 500 }),
     b.wait(wait('circular') + 200),
     b.mark('Diagonal'),
-    b.caption('Diagonal: a polygon sweeps across the corner'),
+    b.caption(plain ? 'Diagonal: the same again' : soft ? 'Diagonal: a gradient mask sweeps across the corner' : 'Diagonal: a polygon sweeps across the corner'),
     ...b.click('[data-demo="type-diagonal"]', { moveDuration: 500 }),
     b.wait(wait('diagonal') + 200),
     b.mark('Text'),
-    b.caption('Text reveal: each line rises out of its own mask'),
+    b.caption(plain ? 'Text: all lines are there at once' : 'Text reveal: each line rises out of its own mask'),
     ...b.click('[data-demo="type-text"]', { moveDuration: 500 }),
     b.wait(Math.round(config.duration * 0.5)),
-    b.notice(t('Lines start {stagger} ms apart; every line clips its own text', { stagger: config.lineStagger }), { target: '[data-demo="headline"]', placement: 'right', hold: 2000 }),
+    b.notice(plain ? 'Nothing leads the eye through the lines' : config.lineStagger > 0 ? t('Lines start {stagger} ms apart; every line clips its own text', { stagger: config.lineStagger }) : 'All lines start together; every line clips its own text', { target: '[data-demo="headline"]', placement: 'right', hold: 2000 }),
     b.wait(wait('text') + 500),
     b.hidePointer(),
     b.caption(null),

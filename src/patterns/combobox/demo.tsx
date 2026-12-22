@@ -482,7 +482,7 @@ function BaselineSelect({ compact }: { compact: boolean }) {
 const INPUT = '[data-demo="input"]'
 const opt = (id: string) => `[data-demo="option-${id}"]`
 
-export const script: ScriptFactory<ComboboxConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<ComboboxConfig> = (b, { config, size, variant }) => {
   if (variant === 'baseline') {
     return [
       b.mark('Scroll'),
@@ -516,11 +516,11 @@ export const script: ScriptFactory<ComboboxConfig> = (b, { size, variant }) => {
     b.pointer('mouse', { at: [0.8, 0.8] }),
     ...b.click(INPUT, { moveDuration: 850 }),
     b.notice('aria-expanded flips to true; the input keeps focus while the list is open', { hold: 1900 }),
-    b.wait(700),
+    b.wait(900),
     b.mark('Filter'),
-    b.caption('Typing filters the list and highlights the matching characters'),
+    b.caption(config.highlightMatches ? 'Typing filters the list and highlights the matching characters' : 'Typing filters the list'),
     b.type(INPUT, 'to', { perChar: 150 }),
-    b.notice('Groups with no matches disappear; the match is highlighted', { target: opt('tokyo'), placement: 'auto', hold: 1900 }),
+    b.notice(config.highlightMatches ? 'Groups with no matches disappear; the match is highlighted' : 'Groups with no matches disappear', { target: opt('tokyo'), placement: 'auto', hold: 1900 }),
     b.wait(900),
     b.mark('Keyboard'),
     b.caption('ArrowDown moves the active option, Enter selects it'),
@@ -542,7 +542,7 @@ export const script: ScriptFactory<ComboboxConfig> = (b, { size, variant }) => {
     b.key('ArrowDown'),
     b.key('Enter'),
     b.notice('The chosen zone is shown in the field with its offset', { target: '[data-demo="field"]', placement: 'auto', hold: 1700 }),
-    b.wait(1000),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]

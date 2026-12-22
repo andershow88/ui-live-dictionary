@@ -86,7 +86,7 @@ function implementation(_config: OptimisticUiConfig): ReturnType<DocsTranslation
       label: 'React · expliziter Rollback',
       explanation: 'Die Variante, die die Demo verwendet: Jedes Element trägt seinen eigenen Status, ein Fehlschlag stellt den vorherigen Wert wieder her und lässt das Element erneut versuchen.',
       notes: [
-        'Eine Antwort ignorieren, wenn für dasselbe Element bereits eine neuere Anfrage gesendet wurde (einen Anfragezähler pro Element vergleichen).',
+        'Eine Antwort ignorieren, wenn für dasselbe Element bereits eine neuere Anfrage gesendet wurde (einen Anfragezähler pro Element vergleichen). Die Demo vermeidet den Fall, indem sie keinen weiteren Klick auf ein Element annimmt, solange dessen Anfrage läuft (aria-disabled, damit der Tastaturfokus auf der Checkbox bleibt).',
         'Der Header Idempotency-Key ist eine Konvention, die manche APIs unterstützen; die eigene API muss ihn umsetzen, damit erneute Versuche sicher sind.',
       ],
     },

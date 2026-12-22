@@ -25,19 +25,24 @@ const FORBIDDEN_FILES = [
 /** Text that is a secret or a private detail wherever it stands. */
 const RULES = [
   { name: 'Anthropic API key', test: /sk-ant-[A-Za-z0-9_-]{16,}/g },
-  { name: 'OpenAI-style API key', test: /\bsk-(?:proj-)?[A-Za-z0-9]{32,}\b/g },
+  { name: 'OpenAI-style API key', test: /\bsk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{32,}|\bsk-[A-Za-z0-9]{32,}\b/g },
   { name: 'GitHub token', test: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b|\bgithub_pat_[A-Za-z0-9_]{30,}\b/g },
   { name: 'AWS access key id', test: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
   { name: 'Google API key', test: /\bAIza[0-9A-Za-z_-]{35}\b/g },
+  { name: 'Google OAuth client secret', test: /\bGOCSPX-[A-Za-z0-9_-]{20,}/g },
   { name: 'Slack token', test: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g },
+  { name: 'Slack webhook address', test: /\bhooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]{16,}/g },
+  { name: 'npm token', test: /\bnpm_[A-Za-z0-9]{36}\b/g },
+  { name: 'SendGrid API key', test: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g },
   { name: 'Stripe secret key', test: /\b[sr]k_live_[A-Za-z0-9]{16,}\b/g },
   { name: 'JSON Web Token', test: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
-  { name: 'private key block', test: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/g },
+  { name: 'private key block', test: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/g },
+  { name: 'credentials in a request header', test: /\b(?:Bearer|Basic)\s+([A-Za-z0-9._~+/-]{20,}=*)/g, accept: (match) => /[0-9]/.test(match[1]) && /[A-Za-z]/.test(match[1]) },
   { name: 'credentials inside a URL', test: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"`]+:[^\s/@'"`]{3,}@[^\s'"`]+/gi },
   // A value assigned to a name that says it is secret: API_KEY=…, "token": "…", password: '…'.
   {
     name: 'value assigned to a secret-looking name',
-    test: /\b[A-Za-z0-9_]*(?:API[_-]?KEY|SECRET|PASSWORD|PASSWD|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|PRIVATE[_-]?KEY)[A-Za-z0-9_]*["']?\s*[:=]\s*["']?([A-Za-z0-9+/_=.-]{20,})/gi,
+    test: /\b[A-Za-z0-9_]*(?:API[_-]?KEY|SECRET|PASSWORD|PASSWD|TOKEN|PRIVATE[_-]?KEY)[A-Za-z0-9_]*["']?\s*[:=]\s*["']?([A-Za-z0-9+/_=.-]{20,})/gi,
     // A long word is not yet a secret: random-looking values mix letters and digits.
     accept: (match) => /[0-9]/.test(match[1]) && /[A-Za-z]/.test(match[1]) && !/^(?:process|import|env|options|config|context|settings|undefined|null|true|false)\b/i.test(match[1]),
   },
@@ -46,6 +51,11 @@ const RULES = [
 
 const mask = (text) => (text.length <= 12 ? `${text.slice(0, 3)}…` : `${text.slice(0, 7)}…${text.slice(-2)} (${text.length} characters)`)
 
+/** A very long line (a file without line breaks) in overlapping pieces: some rules take far too long for it as a whole. */
+function* pieces(line, size = 4000, overlap = 600) {
+  for (let start = 0; start === 0 || start + overlap < line.length; start += size) yield line.slice(start, start + size + overlap)
+}
+
 /** Findings in one text. `path` only decides the file-name rules. */
 export function scan(path, text) {
   const findings = []
@@ -53,11 +63,18 @@ export function scan(path, text) {
   if (text === null) return findings
   const lines = text.split('\n')
   lines.forEach((line, index) => {
-    for (const rule of RULES) {
-      rule.test.lastIndex = 0
-      for (const match of line.matchAll(rule.test)) {
-        if (rule.accept && !rule.accept(match)) continue
-        findings.push({ path, line: index + 1, rule: rule.name, excerpt: mask(match[1] ?? match[0]) })
+    const seen = new Set()
+    for (const piece of pieces(line)) {
+      for (const rule of RULES) {
+        rule.test.lastIndex = 0
+        for (const match of piece.matchAll(rule.test)) {
+          if (rule.accept && !rule.accept(match)) continue
+          const excerpt = mask(match[1] ?? match[0])
+          // A secret where two pieces overlap is found in both.
+          if (seen.has(`${rule.name} ${excerpt}`)) continue
+          seen.add(`${rule.name} ${excerpt}`)
+          findings.push({ path, line: index + 1, rule: rule.name, excerpt })
+        }
       }
     }
   })
@@ -80,6 +97,17 @@ function selfTest() {
     ['AWS access key id', `${'AK' + 'IA' + random(16, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567')}`],
     ['Google API key', `${'AI' + 'za' + random(35)}`],
     ['Slack token', `${'xo' + 'xb-' + random(24, '0123456789')}`],
+    ['OpenAI-style API key', `const key = "${'sk-' + 'proj-' + random(20)}-${random(24)}_${random(30)}"`],
+    ['Google OAuth client secret', `${'GOC' + 'SPX-' + random(28)}`],
+    ['Slack webhook address', `https://${'hooks.' + 'slack.com/services/'}T0${random(8, 'ABCDEFGH123')}/B0${random(8, 'ABCDEFGH123')}/${random(24)}`],
+    ['npm token', `//registry.npmjs.org/:_authToken=${'np' + 'm_' + random(36)}`],
+    ['SendGrid API key', `${'S' + 'G.' + random(22)}.${random(43)}`],
+    ['private key block', `${'-----BEGIN ' + 'PGP PRIVATE KEY BLOCK-----'}`],
+    ['private key block', `${'-----BEGIN ' + 'OPENSSH PRIVATE KEY-----'}`],
+    ['credentials in a request header', `Authorization: ${'Bea' + 'rer '}${random(40)}`],
+    ['value assigned to a secret-looking name', `TOKEN=${random(40)}`],
+    // At the seam of two pieces of a line without breaks.
+    ['Anthropic API key', `${'x '.repeat(1990)}${'sk-' + 'ant-api03-' + random(60)}${' x'.repeat(3000)}`],
     ['private key block', `${'-----BEGIN ' + 'RSA PRIVATE KEY-----'}`],
     ['private key block', `${'-----BEGIN ' + 'PRIVATE KEY-----'}`],
     ['credentials inside a URL', `https://${'someone'}:${'pass' + 'word1'}@github.com/owner/repo.git`],
@@ -104,6 +132,9 @@ function selfTest() {
     'aria-label="Secret key input"',
     'secret: boolean = false',
     "token: 'tooltip'",
+    'maxTokens: 64000, thinkingTokens: record.thinking',
+    'The bearer of a token is trusted.',
+    'authToken: null, baseURL: address',
   ]
   let failed = 0
   for (const [rule, sample] of must) {

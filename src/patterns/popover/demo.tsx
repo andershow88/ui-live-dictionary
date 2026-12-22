@@ -90,26 +90,47 @@ export default function PopoverDemo({ config, variant, size }: DemoProps<Popover
 
   const triggerOf = (id: Id) => (id === 'share' ? shareRef.current : commentRef.current)
 
-  // Measure after the popover content for `openId` is in the DOM, then place it.
-  useLayoutEffect(() => {
-    if (!openId) return
+  const measure = () => {
     const root = rootRef.current
     const pop = popRef.current
-    const trigger = triggerOf(openId)
-    if (!root || !pop || !trigger) return
+    const trigger = openId ? triggerOf(openId) : null
+    if (!root || !pop || !trigger) return null
     // Layout pixels throughout, like offsetWidth and the left/top it is written to (the stage may be shown scaled).
     const r = layoutBox(root, root)
     const box = layoutBox(trigger, root)
     const popSize = { width: pop.offsetWidth, height: pop.offsetHeight }
     if (baseline) {
       // Baseline: always below the trigger, left-aligned, no collision handling.
-      setPlace({ left: box.left, top: box.top + box.height + config.gap, side: 'bottom', arrow: 0, originX: 0, originY: 0 })
-    } else {
-      setPlace(computePopover(box, popSize, { width: r.width, height: r.height }, { side: config.placement, gap: config.gap, margin: config.margin, flip: config.flip, shift: config.shift }))
+      return { left: box.left, top: box.top + box.height + config.gap, side: 'bottom' as const, arrow: 0, originX: 0, originY: 0 }
     }
+    return computePopover(box, popSize, { width: r.width, height: r.height }, { side: config.placement, gap: config.gap, margin: config.margin, flip: config.flip, shift: config.shift })
+  }
+
+  // Measure after the popover content for `openId` is in the DOM, then place it and take the focus.
+  useLayoutEffect(() => {
+    if (!openId) return
+    const next = measure()
+    if (!next) return
+    setPlace(next)
     if (!baseline) firstRef.current?.focus({ preventScroll: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId])
+
+  // An open popover follows a changed placement setting and a window that is resized.
+  useLayoutEffect(() => {
+    if (!openId) return
+    const replace = () => {
+      const next = measure()
+      if (next) setPlace((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
+    }
+    replace()
+    const root = rootRef.current
+    if (!root || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(replace)
+    observer.observe(root)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, config.placement, config.gap, config.margin, config.flip, config.shift])
 
   const close = useCallback((returnFocus: boolean) => {
     setOpenId(null)
@@ -450,7 +471,7 @@ export const script: ScriptFactory<PopoverConfig> = (b, { size, variant, config 
     b.caption('Escape closes it and returns focus to the trigger'),
     b.key('Escape'),
     b.notice('Focus is back on the Comment button', { target: COMMENT, placement: 'top', hold: 1700 }),
-    b.wait(900),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]

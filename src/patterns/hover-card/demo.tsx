@@ -118,7 +118,10 @@ export default function HoverCardDemo({ config, variant, size }: DemoProps<Hover
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card?.key, card?.user])
 
-  const user = card ? USERS[card.user] : null
+  // The box keeps the last person's content while it fades out, instead of emptying first.
+  const lastUser = useRef<User | null>(null)
+  if (card) lastUser.current = USERS[card.user]
+  const user = card ? USERS[card.user] : lastUser.current
   const isFollowing = user ? !!following[user.id] : false
 
   const toggleFollow = () => {
@@ -393,25 +396,29 @@ export const script: ScriptFactory<HoverCardConfig> = (b, { size, variant, confi
       b.moveTo(CARD, { duration: 700 }),
       b.wait(500),
       b.notice('The card vanished before the pointer arrived, so its button cannot be reached', { target: MENTION('jonasw'), placement: 'bottom', hold: 2200 }),
-      b.wait(700),
+      b.wait(1500),
       b.hidePointer(),
       b.caption(null),
     ]
   }
   return [
     b.mark('Open delay'),
-    b.caption('Resting on a mention opens a preview card after a short delay'),
+    b.caption(config.openDelay > 0 ? 'Resting on a mention opens a preview card after a short delay' : 'Pointing at a mention opens a preview card at once'),
     b.pointer('mouse', { at: [0.5, 0.95] }),
     b.moveTo(MENTION('jonasw'), { duration: 800 }),
     b.wait(wait),
     b.notice('The card adds detail; the name and the comment already say who this is', { hold: 2200 }),
     b.mark('Bridge'),
-    b.caption('A close delay and a hover bridge let the pointer travel into the card'),
+    b.caption(
+      config.bridge
+        ? config.closeDelay > 0 ? 'A close delay and a hover bridge let the pointer travel into the card' : 'A hover bridge lets the pointer travel into the card'
+        : config.closeDelay > 0 ? 'A close delay gives the pointer time to travel into the card' : 'Without a bridge or a close delay, the card closes on the way to it',
+    ),
     b.moveTo('[data-demo="follow"]', { duration: 800 }),
     ...b.click(undefined, { pressDuration: 110 }),
     b.wait(900),
     b.mark('Intent'),
-    b.caption('Passing over names without resting opens nothing'),
+    b.caption(config.openDelay > 0 ? 'Passing over names without resting opens nothing' : 'Without an open delay, passing over a name already opens its card'),
     b.moveTo({ at: [0.5, 0.95] }, { duration: 600 }),
     b.wait(config.closeDelay + 400),
     b.moveTo(AUTHOR('mayac'), { duration: 500 }),
@@ -425,7 +432,7 @@ export const script: ScriptFactory<HoverCardConfig> = (b, { size, variant, confi
     b.wait(600),
     b.key('Escape'),
     b.notice('Escape dismisses the card; the link keeps focus', { hold: 1700 }),
-    b.wait(700),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]

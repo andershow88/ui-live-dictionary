@@ -37,15 +37,20 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
   const [nextIn, setNextIn] = useState(0)
   const [syncedCount, setSyncedCount] = useState(0)
   const run = useRef(0)
+  // Edits made while offline, also those made while a reconnect is under way: read when the reconnect succeeds.
+  const queueRef = useRef<number[]>([])
 
   const offline = status !== 'online' && status !== 'synced'
 
   const toggleStar = (id: number) => {
     setNotes((current) => current.map((n) => (n.id === id ? { ...n, starred: !n.starred } : n)))
-    if (offline) setQueue((current) => [...current, id])
+    if (offline) {
+      queueRef.current = [...queueRef.current, id]
+      setQueue(queueRef.current)
+    }
   }
 
-  const attemptReconnect = (n: number, id: number, queued: number[]) => {
+  const attemptReconnect = (n: number, id: number) => {
     setStatus('trying')
     setAttempt(n)
     timers.after(cfg.current.retryBase, () => {
@@ -56,10 +61,12 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
         setStatus('waiting')
         setNextIn(delay)
         timers.after(delay, () => {
-          if (run.current === id) attemptReconnect(n + 1, id, queued)
+          if (run.current === id) attemptReconnect(n + 1, id)
         })
         return
       }
+      const queued = queueRef.current
+      queueRef.current = []
       setSyncedCount(queued.length)
       if (!enhanced) {
         // Without a status system the queued edits were never stored: they silently revert.
@@ -79,7 +86,7 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
       setStatus('offline')
       return
     }
-    attemptReconnect(1, run.current, queue)
+    attemptReconnect(1, run.current)
   }
 
   const bannerOpen = enhanced && status !== 'online'
@@ -140,7 +147,7 @@ export default function ConnectionStatusDemo({ config, variant, size }: DemoProp
         </header>
 
         {/* Banner: its region is always mounted so that changes are announced; the height is reserved only while it is shown */}
-        <div role="status" aria-live="polite" data-demo="banner-region" className="grid" style={{ gridTemplateRows: bannerOpen ? '1fr' : '0fr', transition: `grid-template-rows ${duration}ms cubic-bezier(0.22, 1, 0.36, 1)` }}>
+        <div role={enhanced ? 'status' : undefined} aria-live={enhanced ? 'polite' : undefined} aria-hidden={enhanced ? undefined : true} data-demo="banner-region" className="grid" style={{ gridTemplateRows: bannerOpen ? '1fr' : '0fr', transition: `grid-template-rows ${duration}ms cubic-bezier(0.22, 1, 0.36, 1)` }}>
           <div className="min-h-0 overflow-hidden">
             <div
               data-demo="banner"
@@ -229,7 +236,7 @@ export const script: ScriptFactory<ConnectionStatusConfig> = (b, { config, varia
     b.wait(500),
     b.notice(baseline ? 'Share link still looks available, but it can only fail' : 'Network-dependent actions are disabled, with a reason', { target: '[data-demo="share"]', placement: 'top', hold: 1700 }),
     b.mark('Reconnect'),
-    b.caption(baseline ? 'Back online: the offline edits are silently gone' : 'On reconnect the app retries with growing delays'),
+    b.caption(baseline ? 'Back online: the offline edits are silently gone' : failures > 0 ? 'On reconnect the app retries with growing delays' : 'On reconnect the queued edits are sent at once'),
     ...b.click('[data-demo="switch"]', { moveDuration: 700 }),
     b.wait(reconnect + 500),
     b.mark('Synced'),

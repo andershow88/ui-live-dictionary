@@ -4,7 +4,7 @@ import type { EmptyStateConfig } from './index'
 const documentation: DocsTranslation<EmptyStateConfig>['documentation'] = {
   overview: {
     whatItIs:
-      'Ein leerer Zustand (Empty State) ist das, was eine Liste, Tabelle oder Seite zeigt, wenn sie nichts anzuzeigen hat. Ein guter erklärt, warum sie leer ist, und bietet den nächsten Schritt an. Es gibt drei häufige Arten: erste Nutzung (noch wurde nichts erstellt), keine Ergebnisse (eine Suche oder ein Filter hat nichts gefunden) und alles erledigt (alles wurde abgearbeitet).',
+      'Ein leerer Zustand (Empty State) ist das, was eine Liste, Tabelle oder Seite zeigt, wenn sie nichts anzuzeigen hat. Ein guter erklärt, warum sie leer ist, und bietet den nächsten Schritt an. Es gibt drei häufige Arten: erste Nutzung (es wurde noch nichts erstellt), keine Ergebnisse (eine Suche oder ein Filter hat nichts gefunden) und alles erledigt (alles wurde abgearbeitet).',
     howItWorks:
       'Die Oberfläche leitet die Art aus ihren Daten ab: Gibt es gar keine Einträge, ist es die erste Nutzung; gibt es Einträge, aber keiner passt zur aktuellen Suche oder zu den Filtern, sind es keine Ergebnisse; ist jeder Eintrag abgeschlossen oder archiviert, ist alles erledigt. Jede Art bekommt ihre eigene Meldung und ihre eigene Hauptaktion: Erstellen, Filter entfernen oder die nächste Aufgabe. Ändern sich die Daten, weicht der leere Zustand dem Inhalt (oder umgekehrt) mit einer kurzen Überblendung.',
     trigger: 'Eine Sammlung hat nichts anzuzeigen, weil sie neu ist, wegen der aktuellen Suche oder Filter oder weil die Arbeit erledigt ist.',
@@ -18,7 +18,7 @@ const documentation: DocsTranslation<EmptyStateConfig>['documentation'] = {
     implementationTechniques: [
       'Die Art aus den Daten ableiten, nicht aus einem Flag, das an mehreren Stellen gesetzt wird: keine Einträge, keine sichtbaren Einträge bei aktiver Suche oder aktivem Filter, keine aktiven Einträge.',
       'Eine Komponente pro Art rendern, mit eigenem Text und eigener Aktion, aber gemeinsamem Layout (Illustration, Überschrift, Beschreibung, Aktionen).',
-      'Den Suchbegriff (maskiert und bei Bedarf gekürzt) in der Meldung ohne Ergebnisse wiederholen und die Hauptaktion die Ursache aufheben lassen: Suche und Filter zurücksetzen.',
+      'Den Suchbegriff (maskiert und bei Bedarf gekürzt) in der Meldung „Keine Ergebnisse“ wiederholen und die Hauptaktion die Ursache aufheben lassen: Suche und Filter zurücksetzen.',
       'Die Größe des Containers stabil halten, damit das Layout ringsum beim Wechsel zwischen Inhalt und leerem Zustand nicht springt.',
       'Illustrationen aus Icons oder Inline-SVG bauen und mit aria-hidden kennzeichnen; Überschrift und Beschreibung tragen die Bedeutung.',
       'Den Fokus gezielt verschieben, wenn das aktivierte Bedienelement verschwindet, zum Beispiel nach „Filter entfernen“ ins Suchfeld oder zur Überschrift, wenn die Liste leer wird.',

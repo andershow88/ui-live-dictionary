@@ -81,7 +81,7 @@ function implementation(config: LiveRegionConfig): ReturnType<DocsTranslation<Li
   return {
     html: { explanation: `Eine höfliche Statusregion und ${alert ? 'eine Alert-Region' : 'eine zweite Statusregion'} für Fehler, beide beim Laden leer.` },
     css: { explanation: 'Visuell verborgen, aber weiterhin für assistive Technologien zugänglich.' },
-    typescript: { explanation: `Hilfsfunktionen für Ansagen, mit ${debounceMs} ms Entprellung für schnelle Änderungen.` },
+    typescript: { explanation: debounceMs > 0 ? `Hilfsfunktionen für Ansagen, mit ${debounceMs} ms Entprellung für schnelle Änderungen.` : 'Hilfsfunktionen für Ansagen. Schnelle Änderungen werden in dieser Konfiguration nicht entprellt.' },
     react: { explanation: 'Ein Hook, der eine announce-Funktion und das Region-Element zurückgibt, das einmal gerendert wird.' },
   }
 }
@@ -96,7 +96,7 @@ Regionen
 
 Meldungen
 - In den Warenkorb: „<Produkt> in den Warenkorb gelegt. N Artikel im Warenkorb.“ (höflich). Gleichzeitig das sichtbare Warenkorb-Badge aktualisieren.
-- Filtern: die Liste bei jedem Tastendruck aktualisieren, aber „N Ergebnisse“ (oder „Keine Ergebnisse“) nur einmal ansagen, ${config.debounceMs} ms nachdem das Tippen aufhört.
+- Filtern: die Liste bei jedem Tastendruck aktualisieren, aber „N Ergebnisse“ (oder „Keine Ergebnisse“) nur ${config.debounceMs > 0 ? `einmal ansagen, ${config.debounceMs} ms nachdem das Tippen aufhört` : 'ansagen, wenn sich die Zahl geändert hat'}.
 - Fehler beim Speichern: „Speichern fehlgeschlagen. Prüfe deine Verbindung.“ als ${config.errorMode === 'alert' ? 'dringlicher Alert' : 'höfliche Statusmeldung'}.
 - Meldungen sind kurz, für sich verständlich und mit einer sichtbaren Entsprechung gekoppelt. Den Fokus nicht verschieben, um etwas anzusagen.
 

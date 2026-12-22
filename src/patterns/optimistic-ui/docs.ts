@@ -86,12 +86,9 @@ export function implementation(config: OptimisticUiConfig): ImplementationExampl
 type Task = { id: string; title: string; pending?: boolean }
 
 // Simulated server: answers after ${latency} ms${failOn > 0 ? `; request #${failOn} is rejected` : ''}.
-let requests = 0
-async function createTask(task: Task): Promise<Task> {
-  const n = ++requests
-  await new Promise((resolve) => setTimeout(resolve, ${latency}))
-  if (${failOn > 0 ? `n === ${failOn}` : 'false'}) throw new Error('Rejected')
-  return { id: task.id, title: task.title }
+${failOn > 0 ? 'let requests = 0\n' : ''}async function createTask(task: Task): Promise<Task> {
+  ${failOn > 0 ? 'const n = ++requests\n  ' : ''}await new Promise((resolve) => setTimeout(resolve, ${latency}))
+  ${failOn > 0 ? `if (n === ${failOn}) throw new Error('Rejected')\n  ` : ''}return { id: task.id, title: task.title }
 }
 
 export function Tasks({ initial }: { initial: Task[] }) {
@@ -142,7 +139,9 @@ export function Tasks({ initial }: { initial: Task[] }) {
       label: 'React · explicit rollback',
       language: 'tsx',
       explanation: 'The version used by the demo: each item carries its own status, a failure restores the previous value and keeps the item retryable.',
-      code: `type Status = 'pending' | 'confirmed' | 'failed'
+      code: `import { useState } from 'react'
+
+type Status = 'pending' | 'confirmed' | 'failed'
 type Task = { id: string; title: string; done: boolean; status: Status }
 
 async function patchTask(id: string, done: boolean, key: string) {
@@ -155,9 +154,9 @@ async function patchTask(id: string, done: boolean, key: string) {
   return (await response.json()) as Task
 }
 
-function useTasks(initial: Task[]) {
+export function useTasks(initial: Task[]) {
   const [tasks, setTasks] = useState(initial)
-  const patch = (id: string, change: Partial<Task>) => setTasks((all) => all.map((t) => (t.id === id ? { ...t, ...change } : t)))
+  const patch = (id: string, change: Partial<Task>) => setTasks((all) => all.map((item) => (item.id === id ? { ...item, ...change } : item)))
 
   async function toggle(task: Task) {
     const next = !task.done
@@ -172,7 +171,7 @@ function useTasks(initial: Task[]) {
   return { tasks, toggle }
 }
 // Simulated latency in the demo: ${latency} ms.`,
-      notes: ['Ignore a response if a newer request for the same item has been sent (compare a per-item request counter).', 'The Idempotency-Key header is a convention some APIs support; your API must implement it for retries to be safe.'],
+      notes: ['Ignore a response if a newer request for the same item has been sent (compare a per-item request counter). The demonstration avoids the case by not accepting another press on an item while its request is out (aria-disabled, so the keyboard focus stays on the checkbox).', 'The Idempotency-Key header is a convention some APIs support; your API must implement it for retries to be safe.'],
     },
   ]
 }

@@ -99,8 +99,8 @@ const CLOSE_DELAY = ${closeDelay}
 
 export function useTooltipGroup() {
   const [active, setActive] = useState<string | null>(null)
-  const open = useRef<number>()
-  const close = useRef<number>()
+  const open = useRef<number | undefined>(undefined)
+  const close = useRef<number | undefined>(undefined)
   const lastClosed = useRef(-Infinity)
   const current = useRef<string | null>(null)
   const suppressed = useRef<string | null>(null)

@@ -709,22 +709,25 @@ function SavedFiltersMenu({ filters, query, onApply }: { filters: LibraryFilters
         <DropdownMenuContent className="w-64">
           <DropdownMenuLabel>{t('Saved filters')}</DropdownMenuLabel>
           {saved.length === 0 ? <div className="px-2 py-1.5 text-[13px] text-muted-foreground">{t('No saved filters yet.')}</div> : null}
-          {saved.map((entry) => (
-            <DropdownMenuItem key={entry.id} onSelect={() => onApply(entry.filters, entry.query)} className="group/item justify-between">
-              <span className="truncate">{entry.name}</span>
-              <button
-                type="button"
-                className="rounded p-0.5 text-muted-foreground opacity-0 group-hover/item:opacity-100 hover:text-foreground"
+          {saved.map((entry, index) => (
+            // Two entries of the menu beside each other: both are reached with the arrow keys and with a finger.
+            <div key={entry.id} role="none" className="flex items-center gap-0.5">
+              <DropdownMenuItem onSelect={() => onApply(entry.filters, entry.query)} className="min-w-0 flex-1">
+                <span className="truncate">{entry.name}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="shrink-0 px-1.5 text-muted-foreground"
                 aria-label={t('Delete saved filter {name}', { name: entry.name })}
-                onClick={(event) => {
+                onSelect={(event) => {
+                  // The menu stays open: there may be more to tidy up.
                   event.preventDefault()
-                  event.stopPropagation()
                   deleteFilter(entry.id)
+                  toast(t('Deleted “{name}”', { name: entry.name }), { action: { label: t('Undo'), onClick: () => useLibrary.setState((state) => ({ savedFilters: state.savedFilters.toSpliced(index, 0, entry) })) } })
                 }}
               >
                 <XIcon className="size-3.5" />
-              </button>
-            </DropdownMenuItem>
+              </DropdownMenuItem>
+            </div>
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!canSave} onSelect={() => (setName(''), setNaming(true))}>

@@ -21,6 +21,11 @@ export default {
   'The finger travels 240 px, but the content moves far less and approaches a limit':
     'Der Finger legt 240 px zurück, der Inhalt bewegt sich aber viel weniger und nähert sich einer Grenze',
   'Spring back': 'Zurückfedern',
+  'The finger travels 240 px, and the content does not move at all': 'Der Finger legt 240 px zurück, und der Inhalt bewegt sich überhaupt nicht',
+  'Release: there is nothing to return from': 'Loslassen: Die Liste hat sich nicht bewegt, also kehrt nichts zurück',
+  'A flick scrolls with momentum and stops dead at the end': 'Schnelles Wischen scrollt mit Schwung und stoppt am Ende abrupt',
+  'Is this the end, or has it frozen? The stop does not say': 'Ist hier das Ende, oder hängt etwas? Der Stopp verrät es nicht',
+  'The same hard stop at the bottom': 'Derselbe harte Stopp am unteren Ende',
   'Release: a spring returns the list to its edge': 'Loslassen: Eine Feder bringt die Liste an ihren Rand zurück',
   Flick: 'Schnelles Wischen',
   'A flick scrolls with momentum and bounces softly at the end': 'Schnelles Wischen scrollt mit Schwung und federt am Ende sanft ab',

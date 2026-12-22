@@ -33,9 +33,14 @@ export default {
   'The card measures its container, not the window': 'Die Karte misst ihren Container, nicht das Fenster',
   Narrow: 'Schmal',
   'Dragging the handle shrinks the container only': 'Das Ziehen am Griff verkleinert nur den Container',
+  'The card starts in the widest container this range allows': 'Die Karte beginnt im breitesten Container dieses Bereichs',
   'Below the first breakpoint the media moves on top: a compact layout': 'Unter dem ersten Umbruchpunkt rückt das Bild nach oben: ein kompaktes Layout',
   'Narrower still: the stacked layout drops the description': 'Noch schmaler: Das gestapelte Layout lässt die Beschreibung weg',
   'Wide again': 'Wieder breit',
+  'The card asks for the width of the window, not of its container': 'Die Karte fragt nach der Breite des Fensters, nicht nach der ihres Containers',
+  'The window is as wide as before, so the layout stays': 'Das Fenster ist so breit wie vorher, also bleibt das Layout',
+  'Picture and text are squeezed into the width that is left': 'Bild und Text werden in die verbliebene Breite gezwängt',
+  'Widening the container gives the card its room back': 'Wird der Container breiter, hat die Karte wieder ihren Platz',
   'Widening the container brings the layouts back': 'Wird der Container breiter, kehren die Layouts zurück',
 } satisfies Dictionary
 

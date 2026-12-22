@@ -80,8 +80,14 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
     if (announces) setCounts((current) => ({ ...current, spoken: current.spoken + 1 }))
   }
 
+  /** What the polite region holds. The same text again changes nothing in it, and so nothing is announced. */
+  const polite = useRef('')
   const announcePolite = (text: string) => {
-    if (announces) setPoliteText(text)
+    if (announces) {
+      if (text === polite.current) return
+      polite.current = text
+      setPoliteText(text)
+    }
     record(text, 'polite')
   }
 
@@ -118,7 +124,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
       setSaving(false)
       const text = t('Couldn’t save changes. Check your connection.')
       setAlertText(text)
-      record(text, 'assertive')
+      record(text, errorRole === 'alert' ? 'assertive' : 'polite')
     })
   }
 
@@ -140,7 +146,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
 
           <div data-demo="filter">
             <label htmlFor={`${uid}-filter`} className="sr-only">{t('Filter products')}</label>
-            <div className={cn('flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus', compact ? 'h-6' : 'h-9')}>
+            <div className={cn('flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-solid focus-within:outline-focus', compact ? 'h-6' : 'h-9')}>
               <SearchIcon className={cn('shrink-0 text-muted-foreground', compact ? 'size-3' : 'size-4')} aria-hidden />
               <input
                 id={`${uid}-filter`}
@@ -167,7 +173,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
                   type="button"
                   data-demo={`add-${PRODUCTS.indexOf(product)}`}
                   onClick={() => add(product.name)}
-                  className={cn('shrink-0 rounded-md border border-border bg-card font-medium text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus', compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-3 py-1 text-xs')}
+                  className={cn('shrink-0 rounded-md border border-border bg-card font-medium text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-focus', compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-3 py-1 text-xs')}
                 >
                   {t('Add')}
                 </button>
@@ -191,7 +197,7 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
               data-demo="save"
               onClick={save}
               aria-busy={saving}
-              className={cn('inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-foreground font-semibold text-background outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus', compact ? 'px-2 py-1 text-[10px]' : 'px-3.5 py-2 text-[13px]')}
+              className={cn('inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-foreground font-semibold text-background outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus', compact ? 'px-2 py-1 text-[10px]' : 'px-3.5 py-2 text-[13px]')}
             >
               {saving && !reduced ? <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden /> : null}
               {saving ? t('Saving…') : t('Save changes')}
@@ -242,6 +248,9 @@ export default function LiveRegionDemo({ config, variant, mode, step, size }: De
 export const script: ScriptFactory<LiveRegionConfig> = (b, { config, variant, size }) => {
   const silent = variant === 'baseline'
   const wait = config.debounceMs + 500
+  /** Milliseconds between two keys. A pause that is not longer holds nothing back. */
+  const perChar = 110
+  const held = config.debounceMs > perChar
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.3, 0.8] }),
@@ -262,17 +271,17 @@ export const script: ScriptFactory<LiveRegionConfig> = (b, { config, variant, si
     b.notice(silent ? 'Visual only: screen reader users get no feedback' : 'Announced politely, without moving focus', { target: '[data-demo="log"]', placement: 'left', hold: 2400 }),
     b.wait(1400),
     b.mark('Filter results'),
-    b.caption(silent ? 'The list changes with every keystroke, silently' : 'Rapid updates are debounced into one announcement'),
+    b.caption(silent ? 'The list changes with every keystroke, silently' : held ? 'Rapid updates are debounced into one announcement' : 'The result count is announced while the typing goes on'),
     b.moveTo('[data-demo="filter-input"]', { duration: 600 }),
-    b.type('[data-demo="filter-input"]', 'ceram', { perChar: 110 }),
+    b.type('[data-demo="filter-input"]', 'ceram', { perChar }),
     b.wait(wait),
-    b.notice(silent ? 'No result count is announced' : 'Five keystrokes, one announcement', { target: '[data-demo="counts"]', placement: 'top', hold: 2400 }),
+    b.notice(silent ? 'No result count is announced' : held ? 'Five keystrokes, one announcement' : 'Five keystrokes, three announcements: every new number is spoken', { target: '[data-demo="counts"]', placement: 'top', hold: 2400 }),
     b.wait(900),
     b.mark('Error'),
-    b.caption(silent ? 'A failed save is only shown visually' : 'Errors use role="alert" so they interrupt immediately'),
+    b.caption(silent ? 'A failed save is only shown visually' : config.errorMode === 'status' ? 'Errors use role="status" so they wait for the speech in progress' : 'Errors use role="alert" so they interrupt immediately'),
     ...b.click('[data-demo="save"]', { moveDuration: 700 }),
     b.wait(1500),
-    b.notice(silent ? 'The error is invisible to assistive technology' : 'Assertive: spoken straight away', { target: '[data-demo="error-slot"]', placement: 'top', hold: 2400 }),
+    b.notice(silent ? 'The error is invisible to assistive technology' : config.errorMode === 'status' ? 'Polite: spoken when the screen reader is free' : 'Assertive: spoken straight away', { target: '[data-demo="error-slot"]', placement: 'top', hold: 2400 }),
     b.wait(1400),
     b.caption(null),
   ]

@@ -91,6 +91,20 @@ function matrixOf(css: string): string | null {
   }
 }
 
+/**
+ * Whether two transform lists put an element in the same place. Two different lists can: moves along both axes, or a
+ * turn and an even scale, may be written in either order. Without a browser that computes matrices only the text counts.
+ */
+export function sameTransform(a: string, b: string): boolean {
+  if (a === b) return true
+  try {
+    const [first, second] = [a, b].map((css) => new DOMMatrix(css === 'none' ? undefined : css).toFloat64Array())
+    return first.every((value, index) => Math.abs(value - second[index]) <= 1e-6 * Math.max(1, Math.abs(value)))
+  } catch {
+    return false
+  }
+}
+
 const ORIGIN_CELLS: Array<[number, number]> = [[0, 0], [50, 0], [100, 0], [0, 50], [50, 50], [100, 50], [0, 100], [50, 100], [100, 100]]
 const EASE = cubicBezier(0.65, 0, 0.35, 1)
 
@@ -108,7 +122,7 @@ export function TransformTool() {
   const reversed = React.useMemo(() => [...layers].reverse(), [layers])
   const cssA = layerCss(layers)
   const cssB = layerCss(reversed)
-  const same = cssA === cssB || layers.length < 2
+  const same = layers.length < 2 || sameTransform(cssA, cssB)
 
   const update = (id: number, patch: Partial<Layer>) => setLayers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)))
   const move = (index: number, dir: -1 | 1) =>

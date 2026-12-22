@@ -757,10 +757,11 @@ function NavButton({ label, compact, disabled, onClick, children }: { label: str
     <button
       type="button"
       aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
+      // aria-disabled keeps the focus on the button when the last month is reached; a disabled button would drop it to the body.
+      aria-disabled={disabled || undefined}
+      onClick={disabled ? undefined : onClick}
       className={cn(
-        'flex items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-35',
+        'flex items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus aria-disabled:opacity-35',
         compact ? 'size-[18px]' : `size-8 [@container_demo_(max-height:499px)]:size-7`,
       )}
     >
@@ -902,17 +903,24 @@ const DEC_22 = dayIndex(2026, 11, 22)
 export const script: ScriptFactory<DatePickerConfig> = (b, { config, variant, size }) => {
   const format = config.format as DateFormat
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('The field takes whatever is typed'),
       b.pointer('mouse', { at: [0.8, 0.86] }),
       ...b.click(INPUT, { moveDuration: 700 }),
       b.type(INPUT, typed(2027, 1, 31, format), { perChar: 60 }),
       b.wait(300),
       ...b.click('[data-demo="continue"]', { moveDuration: 650 }),
-      b.wait(1300),
+      stage && b.notice('Only now does it say that this day does not exist', { target: '[data-demo="message"]', placement: 'right', hold: 1900 }),
+      b.wait(stage ? 1900 : 1300),
+      stage && b.caption('The next attempt'),
       b.clear(INPUT),
       b.type(INPUT, typed(2026, 11, 20, format), { perChar: 60 }),
       ...b.click('[data-demo="continue"]', { moveDuration: 450 }),
-      b.wait(1600),
+      stage && b.notice('A second round: the field did not show that this day is a Sunday', { target: '[data-demo="message"]', placement: 'right', hold: 1900 }),
+      b.wait(stage ? 1900 : 1600),
+      b.caption(null),
       b.hidePointer(),
     ]
   }

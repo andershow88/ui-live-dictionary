@@ -208,6 +208,12 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
     if (start !== null && end === null) setHover(index)
   }
 
+  // Paging moves the grid's tab stop along, so the grid always has a day to Tab into.
+  const pageMonth = (delta: number) => {
+    setView((v) => v + delta)
+    setFocusDate((current) => addMonths(current, delta))
+  }
+
   const onGridKeyDown = (event: KeyboardEvent<HTMLElement>, index: number) => {
     setKeyboard(true)
     const p = parts(index)
@@ -287,7 +293,7 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
       <div key={key} className={cn('min-w-0', offset === 1 && '@max-[519px]/demo:hidden')} data-demo={`month-${offset}`}>
         <div className={cn('flex items-center justify-between', compact ? 'mb-0.5 h-5' : `mb-1.5 h-8 [@container_demo_(max-height:440px)]:mb-0.5 [@container_demo_(max-height:440px)]:h-7`)}>
           {firstVisible ? (
-            <NavButton label={t('Previous month')} onClick={() => setView((v) => v - 1)} compact={compact}>
+            <NavButton label={t('Previous month')} onClick={() => pageMonth(-1)} compact={compact}>
               <ChevronLeftIcon className="size-4" aria-hidden />
             </NavButton>
           ) : (
@@ -297,13 +303,13 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
             {t(MONTHS[((key % 12) + 12) % 12])} {Math.floor(key / 12)}
           </h2>
           {lastVisible ? (
-            <NavButton label={t('Next month')} onClick={() => setView((v) => v + 1)} compact={compact}>
+            <NavButton label={t('Next month')} onClick={() => pageMonth(1)} compact={compact}>
               <ChevronRightIcon className="size-4" aria-hidden />
             </NavButton>
           ) : offset === 0 ? (
             <>
               <span className="size-8 [@container_demo_(max-height:440px)]:size-7 @max-[519px]/demo:hidden" />
-              <NavButton label={t('Next month')} onClick={() => setView((v) => v + 1)} compact={compact} className="hidden @max-[519px]/demo:flex">
+              <NavButton label={t('Next month')} onClick={() => pageMonth(1)} compact={compact} className="hidden @max-[519px]/demo:flex">
                 <ChevronRightIcon className="size-4" aria-hidden />
               </NavButton>
             </>
@@ -416,6 +422,13 @@ export default function DateRangePickerDemo({ config, variant, size }: DemoProps
       aria-label={t('Choose a date range')}
       data-demo="panel"
       data-state={open ? 'open' : 'closed'}
+      onKeyDown={(event) => {
+        // Escape from a preset, Clear, Apply or a month button; the grid handles its own and marks it handled.
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault()
+          closePanel(true)
+        }
+      }}
       className={cn('z-20 rounded-2xl bg-popover text-popover-foreground shadow-popover ring-1 ring-border', compact ? 'relative w-full max-w-[372px] p-1.5' : `absolute top-[104px] left-6 max-w-[calc(100%-48px)] p-4 @max-[519px]/demo:left-4 @max-[519px]/demo:max-w-[calc(100%-32px)] [@container_demo_(max-height:440px)]:top-[84px] [@container_demo_(max-height:440px)]:p-2.5`)}
       style={
         compact
@@ -615,12 +628,19 @@ const JAN_11 = dayIndex(2027, 0, 11)
 
 export const script: ScriptFactory<DateRangePickerConfig> = (b, { size, variant, config }) => {
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('Two date fields that know nothing of each other'),
       b.pointer('mouse', { at: [0.8, 0.8] }),
       ...b.click('[data-demo="date-start"]', { moveDuration: 650 }),
       b.call(({ api }) => (api.fillBaseline as (a: number, b: number) => void)(JAN_4, JAN_4), { duration: 700 }),
       ...b.click('[data-demo="date-end"]', { moveDuration: 600 }),
-      b.call(({ api }) => (api.fillBaseline as (a: number, b: number) => void)(JAN_4, JAN_11), { duration: 1300 }),
+      b.call(({ api }) => (api.fillBaseline as (a: number, b: number) => void)(JAN_4, JAN_11), { duration: stage ? 700 : 1300 }),
+      stage && b.caption('How long the period is has to be worked out'),
+      stage && b.notice('An end before the start would be accepted as well', { target: '[data-demo="date-end"]', placement: 'bottom', hold: 2000 }),
+      stage && b.wait(2000),
+      b.caption(null),
       b.hidePointer(),
     ]
   }
@@ -650,9 +670,9 @@ export const script: ScriptFactory<DateRangePickerConfig> = (b, { size, variant,
     b.call(({ api }) => (api.showMonth as (index: number) => void)(JAN_4)),
     b.wait(250),
     ...b.click(day(JAN_4), { moveDuration: 800 }),
-    b.caption('Hovering previews the range; the second click sets the end'),
+    b.caption(config.previewHover ? 'Hovering previews the range; the second click sets the end' : 'The second click sets the end'),
     b.moveTo(day(JAN_8), { duration: 600 }),
-    b.notice('The range is previewed while the pointer moves', { target: day(JAN_8), placement: 'bottom', hold: 1000 }),
+    ...(config.previewHover ? [b.notice('The range is previewed while the pointer moves', { target: day(JAN_8), placement: 'bottom', hold: 1500 }), b.wait(700)] : []),
     b.moveTo(day(JAN_11), { duration: 450 }),
     ...b.click(),
     b.notice('The selection has an accessible name: “Selected range: 4 – 11 January 2027”', { target: '[data-demo="summary"]', placement: 'top', hold: 2000 }),
@@ -676,9 +696,8 @@ export const script: ScriptFactory<DateRangePickerConfig> = (b, { size, variant,
     b.wait(700),
     ...b.click('[data-demo="apply"]', { moveDuration: 700 }),
     b.notice('Apply closes the panel, updates the field and the metrics', { target: '[data-demo="trigger"]', placement: 'auto', hold: 1800 }),
-    b.wait(1000),
+    b.wait(1400),
     b.hidePointer(),
     b.caption(null),
   ]
 }
-

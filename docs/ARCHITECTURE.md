@@ -53,7 +53,7 @@ Routes (`src/app/router.tsx`):
 | `/patterns/:slug` | Inspector: live demo, playback, configuration, documentation tabs |
 | `/collections` | Collections overview |
 | `/compare?a=…&b=…` | Two patterns side by side |
-| `/playground?tool=…` | Motion Lab (duration, easing, spring, transform, stagger) |
+| `/playground?tool=…` | Motion Lab (easing, spring, duration, stagger, transform, curve comparison) |
 | `/glossary` · `/glossary/:termId` | Glossary |
 | `/learn` · `/learn/:pathId` | Learning paths |
 | `/contrast?fg=…&bg=…` | Contrast Checker (WCAG 2.2 contrast ratio, AA/AAA, closest passing colour) |
@@ -203,7 +203,9 @@ elements and anything clipped away by a scrolling or clipping ancestor, preferri
 then the later element. It is an approximation of the browser's own answer and is used only in that case.
 Pointer capture is emulated so drag code works unchanged; every simulator uses the same pointer ids, so
 emulated captures belong to the demo root they were made in, and two stages that drag at the same time (Compare)
-cannot take over or release each other's capture. Over nothing, the pointer counts as being over
+cannot take over or release each other's capture. The click that follows a captured press goes to the element that
+holds the capture, as in a browser: a demo that takes the click away from its own buttons misses in its automatic run
+too, instead of only in the hands of a person. Over nothing, the pointer counts as being over
 the element that holds the demo (never `relatedTarget: null`): React derives enter/leave handlers from out/over
 events, so a null related target would make the application around the demo see the real pointer leave or enter
 (a library card would stop its looping preview). Scripted presses verify that they reach their target, and a
@@ -336,6 +338,14 @@ remounts the demo (a new React key), which guarantees a clean state. While a scr
 shields the demo from real pointer input; any click on the canvas hands control to the reader (manual
 mode). After automatic playback, focus returns to where the reader left it.
 
+**A change of the configuration** is seen live by the demo, but a run keeps the script it started with. When the
+new configuration asks for another script (`scriptOutline` in `script/builder.ts` says the same script the same
+way), the run would press what is no longer there and say what is no longer true: it starts afresh once the change
+has rested for 350 ms (a slider changes many times a second), a paused run when it is resumed. A change the script
+does not depend on interrupts nothing. The settings of the application (speed, captions, the pointer) are read while
+a run goes on, not at its start. A script that fails ends its run and cleans up behind it: pointer, captions and
+notices are gone, and the next press on Play starts from a clean state.
+
 ### Stage (`components/preview/DemoStage.tsx`)
 `DemoStage` binds a controller to a demo: it lazy-loads `demo.tsx`, mounts the component with
 `config`/`mode`/`variant`/`step`/`size`, builds the script, provides the clock, syncs CSS/WAAPI
@@ -414,6 +424,9 @@ Rules:
   `formatTime` show a dash for a value that is no moment in time instead of throwing.
 - Library filters and the search query live in the URL (`src/stores/filters.ts`), not in storage, so
   views are shareable.
+- Two windows of the application share this storage. A store follows what another window saved
+  (`followOtherWindows`), so the window that saves last does not undo what the other one changed. A field that shows a
+  stored text (the personal notes) writes only what was typed in it, never a mere difference from the store.
 - Settings → Data exports favourites, collections, notes or a complete backup as JSON
   (`{ kind, version, exportedAt, … }`, code in `src/features/settings/backup.ts`). Reset clears everything
   after confirmation.
@@ -441,7 +454,7 @@ refused with a message.
   that does not hold refuses the whole file, with its number and the field. The confirmation dialog lists what the
   file holds.
 - A backup the application wrote is one it reads. The import therefore has one limit, the size of the file
-  (`BACKUP_LIMITS.fileBytes`, 100 MiB), and counts nothing else: not the conversations, and not the messages or
+  (`BACKUP_LIMITS.fileBytes`, 300 MiB), and counts nothing else: not the conversations, and not the messages or
   the pictures of a conversation. The application caps none of them itself (a request that is refused for its
   size leaves its message and its pictures in the stored conversation), so a count here would refuse a file the
   application had written. For the same reason what the import demands of a conversation is demanded where a
@@ -449,7 +462,7 @@ refused with a message.
   `runner.ts`). `backup.test.ts` reads back a conversation in every state the application stores.
 - Export asks the import (`importRefusal(backup, bytes)`: the size of the file, then `prepareImport`). The file
   is written all the same. If the import would refuse it, the page says so in the import's own words, and for a
-  file that is too large it says what helps (delete conversations, export again). A backup over 100 MiB cannot
+  file that is too large it says what helps (delete conversations, export again). A backup over 300 MiB cannot
   be imported; the limit is one of the import, not of what can be stored.
 - A notice about the safety of data (a backup that is incomplete, one that cannot be imported, conversations
   that were not stored) stays until it is closed (`lasting()` in `SettingsPage.tsx`); the others go by themselves.
@@ -561,6 +574,7 @@ request.
  history.ts    the conversation as the API sees it
  persistence.ts IndexedDB                        guard.ts        who may call
  Thread · Composer · EffortGauge · cards         credentials.ts  where the key comes from
+ ModelSettings the list of models                models.ts       the list of models in use
  statistics/   what the requests used            requests.ts     pattern-requests/<slug>.md
                ◀── GET /api/assistant/usage ──   usage.ts        one line of numbers per request
                                                  mock.ts         scripted answers for tests
@@ -575,16 +589,49 @@ comes from, never the key; error messages pass through `redact`.
 
 **Who may call.** `guard.ts` answers only requests from this computer, for a loopback host name, from the
 application's own origin, with the header `x-assistant-client`. `handler.ts` forwards only what the
-application is built to send: a model from the list in `protocol.ts`, an effort level, text and pictures of
+application is built to send: a model from the list in use, an effort level, text and pictures of
 the allowed types and sizes, the application's own tool definitions and the web search tool, and no system
-message other than the web-search switch. `protocol.ts` is shared by both sides and imports nothing.
+message other than the web-search switch. The client that carries the key talks to `https://api.anthropic.com` and
+nowhere else: the address is fixed in the code, so no variable of the environment can send the key to another
+server. `protocol.ts` is shared by both sides and imports nothing.
+
+**Models.** `MODELS` in `protocol.ts` is the built-in list: id, name, whether the API offers a fallback for the
+model, its prices, and the older ids it took the place of (`replaces`). The user can keep a list of their own
+instead (Settings → AI assistant → Models, `ModelSettings.tsx`); `server/assistant/models.ts` stores it as
+`models.json` in the configuration folder, where it holds for the browser version at every address and for the
+desktop application alike. The status names the list in use, and the page takes everything from it: pickers, names,
+prices, the colours of the statistics (by the place in the list). The chat endpoint checks every request against the
+same list and asks no other model.
+- *An older choice moves on.* The preferences keep the id that was chosen. `resolveModel` finds the entry for it: the
+  model itself, the one that replaced it, otherwise the default model. A conversation answered by a model that is no
+  longer on the list goes on with the model chosen now; its history is accepted unchanged.
+- *What the API can say.* **Look up at Anthropic** lists the models of the key (`GET /models/available`; asking is
+  free). `describeModel` marks what the assistant needs and a model lacks (adaptive thinking with all five levels,
+  pictures, web search); without the thinking modes it cannot be added. The API names no prices: they are typed in,
+  with the prices of the model it replaces as a starting point, and they only feed the estimate.
+- *Changed in two places.* The editor changes the list as it is at that moment, not the list it shows: it asks for the
+  status first and applies the one change (add, replace, remove, put back), so what another window or the other form of
+  the application has done stays. The page asks for the status again when its window gets the focus, and when a request
+  was refused because the model is no longer on the list.
+- *A file edited by hand* is read with `parseModels`, which accepts a complete, valid list or nothing. Otherwise the
+  built-in list is used, Settings says so, and the file is left as it is.
+- *A new model in the code*: add it to `MODELS` (with `replaces` when it takes over from another), check its prices
+  and what it supports in Anthropic's documentation, and set `PRICES_AS_OF`.
+
+**When a request fails**, the page gets one of the codes of `ErrorCode` (`protocol.ts`) and says what can be done
+about it (`errorText` in `Thread.tsx`): no key, a refused key, a model the key does not reach (`unknown_model`), an
+account without credit (`billing`), a rate limit, an overloaded API, a request that is too large, no connection. The
+API also reports an error inside an answer that has already begun, without a status: `handler.ts` tells it by its type
+(`STREAM_ERRORS`). A message of the API passes through `redact` before it leaves the server part.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/assistant/status` | Is the server there, is a key configured, where does it come from, is this test mode |
+| `GET /api/assistant/status` | Is the server there, is a key configured, where does it come from, which models are on the list, is this test mode |
 | `POST /api/assistant/chat` | One request to the model; the answer streams back as newline-delimited JSON |
 | `POST /api/assistant/test` | A minimal request that checks the key |
 | `PUT` · `DELETE /api/assistant/key` | Save or remove the own key |
+| `GET /api/assistant/models/available` | The models the key can use, the newest first |
+| `PUT` · `DELETE /api/assistant/models` | Save an own list of models, or go back to the built-in one |
 | `GET` · `POST /api/assistant/requests` · `DELETE /api/assistant/requests/<slug>` | Pattern requests |
 | `GET` · `DELETE /api/assistant/usage` | Read or delete the usage ledger (see [Statistics](#statistics)) |
 | `PUT /api/assistant/usage` | Test mode only: replace the ledger with the given records. Refused otherwise |
@@ -601,12 +648,45 @@ first request of a conversation, assistant turns are sent back exactly as they a
 switched with `tool_addition` / `tool_removal` messages instead of editing the tool list, and whatever the
 application wants to tell the model travels in the newest user message (`context.ts`: the application
 language, a fixed answer language, the date, what the user did meanwhile). Only a turn the model has not
-answered may change.
+answered may change. An answer the API paused (`pause_turn`) is such a turn as well: when it was interrupted, the next
+attempt continues it instead of asking again. The scripted server enforces the rule as the API does: the signature of
+its reasoning blocks is a hash of everything before them, and a request whose history was changed is refused
+(`checkReasoning` in `mock.ts`), so every browser test of the assistant also tests this.
+
+**The reasoning comes late.** The newer models send the summary of their reasoning only once it is complete; until
+then the stream carries an empty piece about once a second. The runner takes such a piece for thinking (`silent`),
+and the page shows it as such instead of nothing.
+
+**Several windows** (`windows.ts`). Each window holds the conversations it shows in memory and stores them whole.
+They tell each other over a `BroadcastChannel` what they stored or deleted, and a conversation in which a turn runs
+belongs to the window that runs it, held by a lock (`navigator.locks`) the browser releases even when the window
+crashes. Elsewhere the conversation can be read; its message field waits until the turn is over.
+- *Asked at the same moment.* A window stores a question only once it holds the lock. The one that comes second waits,
+  reads what the first has stored and puts its question behind that (`catchUp` in `store.ts`). Stop withdraws a
+  question that still waits.
+- *Every other change* (a new name, a decision about a proposal, an import) takes the same lock for a moment and is made
+  to what is stored then (`amend`). While another window is answering, it is refused, and the page says so.
+- *The end of a turn* is told when its last save is written, so nobody takes the answer for broken off; and another
+  window lets somebody ask only once it has read that end. A turn never begins on a state older than the stored one,
+  even if a message was lost.
+- *What a window reads for another one's sake* is read again when it has stored something itself in the meantime.
+- *Deleted elsewhere.* A window that was still writing something of a conversation another one deletes stops, and
+  deletes it once more behind that.
+- *Refused.* A browser that stores nothing for a site refuses locks and databases as well. A window is on its own then,
+  and everything lives for the session.
+
+**Storing** (`persistence.ts`). Reads and writes are done one after the other, in the order they were asked for: the
+version saved last stays, also when an earlier save fails late. A save that fails is reported and concerns that
+conversation only: it stays complete in memory and is tried again with the next change. A conversation counts as
+deleted when the database has deleted it, or when the database never had it.
 
 **Tools** (`tools.ts`): `search_library`, `get_pattern`, `show_patterns`, `propose_pattern`,
 `deliver_prompt`, and Anthropic's web search (off unless the user allows it; its sources appear under the
 answer). Tool input streams in while it is written and is validated by the application before anything acts
 on it.
+What a tool tells the model is the English source. Where the application speaks German, the names somebody sees on
+their screen are added next to the English ones (`german_name`, `german_label`, `german_presets`): asked what can be
+set, the model can name it as it stands there.
 
 **Web search, as the API really behaves** (each point was found with a real request and is reproduced by the
 scripted server):
@@ -878,7 +958,7 @@ works as in the browser.
 | Command | Does |
 |---|---|
 | `npm run app:compile` | `build-desktop.mjs`: bundles `desktop/main.ts` and `desktop/preload.ts` into `dist-desktop/` (CommonJS, everything inlined except Electron), and writes `patterns.json` and `build.json` |
-| `npm run app:dev` | builds and starts the application from the project folder. It has a profile of its own ("UI Live Dictionary (Development)": favourites, settings, conversations), and it shares the configuration folder with the installed application and the dev server: the key file, the statistics and the two settings of the application |
+| `npm run app:dev` | builds and starts the application from the project folder. It has a profile of its own ("UI Live Dictionary (Development)": favourites, settings, conversations), and it shares the configuration folder with the installed application and the dev server: the key file, the list of models, the statistics and the two settings of the application |
 | `npm run app:build` | `package-desktop.mjs`: `release/mac-arm64/UI Live Dictionary.app` and a `.dmg`, signed locally |
 | `npm run app:check` | `check-release.mjs`: checks that package (see [Testing](#testing)) |
 | `npm run app:test` · `npm run app:test:packaged` | the application's end-to-end tests, from the project folder or against the packaged variant for tests |
@@ -902,6 +982,12 @@ the application is signed. No file for automatic updates is written beside the d
 
 The signature is a local one ("ad hoc"): the application runs on the Mac that built it, without an Apple
 account. It is not signed for distribution and not notarised.
+
+`overrides` in `package.json` give the packaging tool newer versions of a few packages than it asks for itself (`tar`,
+`minimatch`, `plist`, `semver`), because the ones it brings along have known vulnerabilities. None of them is part of
+the application. Where older packages of the same tree need the older interface, the override names the major version it
+applies to (`minimatch@9`, `semver@7`). After an update of electron-builder: take them out, run `npm audit`, and keep only
+what is still needed; then `npm run app:build` and `npm run app:check`.
 
 **Tests never touch a person's data.** With `ULD_TEST_HOME=<folder>` (`test-home.ts`) the application takes
 that folder as its home: the configuration folder with the key file and the ledger, its profile and its
@@ -939,7 +1025,9 @@ working copy: `git config core.hooksPath .githooks`.
 | Server | `server/**/*.test.ts` | Vitest in Node (`// @vitest-environment node`): the guard, request files, the usage ledger and the endpoints on a real local server, with temporary folders, without a key and without the API. Every folder the endpoints read or write is named in the context a test builds (`configDirectory`, `ledger`, `requestsDirectory`), so a test cannot reach the user's configuration folder whatever the home folder of its process is. The home folder is set only for how paths are shown (`~/…`), which is why the tests run with one process per file (`pool: 'forks'`). |
 | Desktop application | `desktop/**/*.test.ts` | Vitest in Node: the modules of the main process that decide something (what the protocol answers, the bridge, the two settings, downloads, menu bar, context menu and labels, window state, the rules of the window, the look of system parts, links that open the application), and the endpoints' suite once more through the bridge. Electron is replaced where a module needs it. `main.ts`, `preload.ts` and `protocol.ts` only connect these modules to Electron; the end-to-end tests of the application run them. |
 | Languages | `src/i18n/*.test.ts(x)` | Every text has a German translation; every pattern's German files match its English ones (see [I18N.md](I18N.md#checks)). |
-| Pattern contract | `src/tests/pattern-contract.tsx` | `describePatternContract(slug)` — run for every pattern by the registry test and by generated pattern tests. Mounts each demo in strict mode (as the development server does): it must not take the focus, and must show the same text as without strict mode. Use `renderDemo(slug, options)` for behaviour tests. |
+| Pattern contract | `src/tests/pattern-contract.tsx` | `describePatternContract(slug)` — run for every pattern by the registry test and by generated pattern tests. Builds the script for every single setting (`singleSettings`): each step has a duration, and no notice repeats the caption below it. Mounts each demo in strict mode (as the development server does): it must not take the focus, and must show the same text as without strict mode. Use `renderDemo(slug, options)` for behaviour tests. |
+| Styles | `src/styles/*.test.ts` | Reads every class of the application: a colour class names a colour of the theme, and a focus outline has a style beside its width. Tailwind writes no rule for the one and an invisible outline for the other, and says nothing about either. |
+| Code examples | `src/registry/examples.test.ts` | Compiles every TypeScript example of the documentation, strictly, for the defaults and for every single setting (in memory, about three seconds). An example that imports from another tab finds it there. |
 | Demo conventions | `src/registry/focus-conventions.test.ts` | Reads the source of every demo: none asks the browser for the focus directly (`document.activeElement`, `matches(':focus-visible')`, a focus selector written by hand), and none writes to the clipboard except for a press of the person (`event.isTrusted`), reads it or copies through the document. |
 | End-to-end | `tests/e2e/*.spec.ts` | Playwright, Chromium and WebKit, against the production build (`playwright.config.ts` builds and serves on port 5399, with `ASSISTANT_MOCK=1`). |
 | End-to-end, desktop | `tests/app/*.spec.ts` | Playwright drives the application itself (`playwright.app.config.ts`, `npm run app:test`), each test with a home of its own and the scripted assistant. `npm run app:test:packaged` runs the same tests against the packaged variant for tests. |
@@ -967,9 +1055,20 @@ does not have: Tailwind writes no rule for it and says nothing. The tests look a
 Tilt Card under the pointer). What it shows while it plays was measured the same way once, every 600 ms in both
 themes (`DESIGN_SYSTEM.md`), and is not part of the tests.
 
+A script proves only that a demonstration works for the script. A strip that captured the pointer with every press
+took the click away from the days in it: nobody could choose a day with the mouse while every test was green. `hands`
+therefore uses the mouse and the keyboard as a person does. It presses up to 24 controls of every pattern and asks
+where the click went (a control that nothing covers and that is not switched off has to get it); it drags everything
+that can be dragged, first with the other mouse button, which must do nothing; and it walks through every pattern with
+Tab. Whether a stop shows the focus is measured, not read from the styles (`walkWithTab`): one picture of the place
+with the focus and one without must differ. `a11y` walks through every page of the application the same way,
+`assistant` and `statistics` through theirs.
+
 End-to-end suites: `patterns` (every demo: automatic playback, pause/resume, finish, reset, manual mode;
 speed, loop, configuration, reduced motion, scroll-driven animations at 2×; every demonstration played in the widest
-stage, 1132 px, with every press landing — Chromium only), `layout` (every demonstration, both sides of its
+stage, 1132 px, with every press landing — Chromium only), `hands` (every control pressed with a real mouse, every
+drag in both browsers, the Tab key through every demonstration), `controls` (the inspector's own controls while a
+demonstration runs: a changed parameter, Manual and Step Through, notes, colours, the browser's keys), `layout` (every demonstration, both sides of its
 comparison, drawn at 20 stage sizes from 482 × 400 to 1132 × 560 px in both languages and looked at by
 `inspectStages` (`layout.ts`): a control or a text cut off or covered, two texts on each other, an area that scrolls
 sideways, a part that must show whole; what a demonstration shows on purpose is listed with its reason —
@@ -977,7 +1076,7 @@ Chromium only), `cards` (hover previews),
 `library` (search, filters, shortcuts, palette, Quick Look), `shell` (theme toggle and circular reveal,
 sidebar groups and rail menu, breadcrumbs, contrast checker), `compare` (side-by-side sizes, focus isolation, and
 both sides of every comparison playing at their narrowest with every press landing — Chromium only), `persistence`,
-`journey` (the complete user journey), `a11y` (axe audits
+`journey` (the complete user journey), `a11y` (the visible keyboard focus and axe audits
 of every page, every tab of the documentation, every tool of the Motion Lab and every demo in both themes; the
 notice of a playing demonstration and Quick Look, both held still; the step mode; dialogs; focus), `contrast` (the
 texts inside every stage measured from pixels, both themes, Chromium only),
@@ -1010,7 +1109,8 @@ on a control of the shell does not blur the field a demonstration is typing into
 failing without an error of the page).
 
 The scripted server (`server/assistant/mock.ts`) answers in the wire format of the Messages API and rejects
-requests the API would reject for their structure. A keyword in the message chooses the script
+requests the API would reject for their structure or for a changed history. What it refused is on record, and after
+every test of the assistant the record has to be empty. A keyword in the message chooses the script
 (`mock:search`, `mock:propose`, `mock:web`, `mock:error`, `mock:wait` for an answer that does not begin, …; the file lists them); any other message is
 answered with what arrived: model, thinking mode, web search and its limit, and the context note.
 
@@ -1039,12 +1139,15 @@ file once the pattern exists.
    kebab-case `id`, the correct `term`, `aliases` (used for automatic term linking), a one-sentence
    `short`, a `detail` of 2–4 short paragraphs, a practical `example`, `relatedPatterns` (slugs),
    `relatedTerms` (glossary ids) and `references` (only real, authoritative URLs; helpers in `refs.ts`).
-2. Optional: add a small visual demonstration to `src/components/glossary/term-demos.tsx` (register it in
+2. Add the German entry under the same id in `src/content/glossary/de/` (the file with the same name; see
+   [I18N.md](I18N.md)).
+3. Optional: add a small visual demonstration to `src/components/glossary/term-demos.tsx` (register it in
    `DEMOS`) and set `demo` to its id.
-3. `npm test` — `src/content/glossary/glossary.test.ts` checks ids, completeness, sorting, links, demos
-   and references. The entry appears in the glossary, the command palette and wherever its term or aliases
-   occur in pattern documentation.
-4. To add a glossary **category**, extend `GLOSSARY_CATEGORIES` in `types.ts` and create its file.
+4. `npm test` — `src/content/glossary/glossary.test.ts` checks ids, completeness, sorting, links, demos
+   and references, `glossary.de.test.ts` the German entries. The entry appears in the glossary, the command
+   palette and wherever its term or aliases occur in pattern documentation.
+5. To add a glossary **category**, extend `GLOSSARY_CATEGORIES` in `types.ts`, create its file in both languages and
+   add them to `entries.ts` and `de/index.ts`, and give it a colour in `CATEGORY_DOT` (`GlossaryPage.tsx`).
 
 ### Add a category
 1. Append `{ id, label, icon, description }` to `CATEGORIES` in `src/registry/categories.ts` (icons from

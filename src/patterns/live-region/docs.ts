@@ -123,7 +123,7 @@ export function useAnnouncer(delay = ${debounceMs}) {
   return [
     { id: 'html', label: 'HTML', language: 'html', code: html, explanation: `A polite status region and ${alert ? 'an alert' : 'a second status'} region for errors, both empty at load.` },
     { id: 'css', label: 'CSS', language: 'css', code: css, explanation: 'Visually hidden but still exposed to assistive technology.' },
-    { id: 'typescript', label: 'TypeScript', language: 'ts', code: ts, explanation: `Helpers for announcing, with a ${debounceMs} ms debounce for rapid updates.` },
+    { id: 'typescript', label: 'TypeScript', language: 'ts', code: ts, explanation: debounceMs > 0 ? `Helpers for announcing, with a ${debounceMs} ms debounce for rapid updates.` : 'Helpers for announcing. Rapid updates are not debounced in this configuration.' },
     { id: 'react', label: 'React + TypeScript', language: 'tsx', code: react, explanation: 'A hook that returns an announce function and the region element to render once.' },
   ]
 }
@@ -138,7 +138,7 @@ Regions
 
 Messages
 - Add to cart: "<Product> added to cart. N items in cart." (polite). Update the visible cart badge at the same time.
-- Filtering: update the list on every keystroke, but announce "N results" (or "No results") only once, ${config.debounceMs} ms after typing stops.
+- Filtering: update the list on every keystroke, but ${config.debounceMs > 0 ? `announce "N results" (or "No results") only once, ${config.debounceMs} ms after typing stops` : 'announce "N results" (or "No results") only when the number has changed'}.
 - Save failure: "Couldn't save changes. Check your connection." as ${config.errorMode === 'alert' ? 'an assertive alert' : 'a polite status'}.
 - Messages are short, self-contained and paired with a visible equivalent. Do not move focus to announce.
 

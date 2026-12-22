@@ -251,7 +251,8 @@ export default function SnapCarouselDemo({ config, variant, size }: DemoProps<Sn
 
 const SCROLLER = '[data-demo="scroller"]'
 
-export const script: ScriptFactory<SnapCarouselConfig> = (b, { size }) => {
+export const script: ScriptFactory<SnapCarouselConfig> = (b, { variant, size, config }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.85, 0.2] }),
@@ -270,10 +271,10 @@ export const script: ScriptFactory<SnapCarouselConfig> = (b, { size }) => {
     b.caption('The next button scrolls the row by one page'),
     b.pointer('mouse', { at: [0.9, 0.15] }),
     ...b.click('[data-demo="next"]', { moveDuration: 800 }),
-    b.notice('Cards land exactly on their snap points; the next card stays partly visible', { target: SCROLLER, placement: 'top', hold: 2400 }),
+    b.notice(plain ? 'A button knows where the next page begins; a gesture does not' : config.strictness === 'mandatory' ? 'Cards land exactly on their snap points; the next card stays partly visible' : 'Cards settle on a snap point when a scroll ends near one; the next card stays partly visible', { target: SCROLLER, placement: 'top', hold: 2400 }),
     b.wait(900),
     b.mark('Drag'),
-    b.caption('A drag that ends between two cards settles on the nearest one'),
+    b.caption(plain ? 'A drag stays where it ends: the cards are cut in half' : 'A drag that ends between two cards settles on the nearest one'),
     b.moveTo({ selector: SCROLLER, anchor: [0.75, 0.45] }, { duration: 700 }),
     ...b.press(),
     b.wait(150),

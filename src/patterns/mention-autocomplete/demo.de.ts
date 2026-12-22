@@ -2,6 +2,10 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'The name is typed by hand, letter by letter': 'Der Name wird von Hand getippt, Buchstabe für Buchstabe',
+  'To the application it is ordinary text': 'Für die Anwendung ist er gewöhnlicher Text',
+  'Does this person exist? Will they be told? Nothing says so': 'Gibt es diese Person? Erfährt sie davon? Nichts sagt es',
   // Roles of the sample teammates (German tech teams often keep some titles in English)
   'Product Designer': 'Produktdesignerin',
   'Engineering Manager': 'Engineering Manager',

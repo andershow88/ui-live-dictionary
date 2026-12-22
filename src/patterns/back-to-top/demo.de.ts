@@ -62,6 +62,8 @@ export default {
   'The ring fills with the scroll position': 'Der Ring füllt sich mit der Scrollposition',
   Return: 'Zurück nach oben',
   'Activating it jumps to the top instantly': 'Beim Aktivieren springt die Seite sofort nach oben',
+  'Activating it jumps to the top and moves focus there': 'Beim Aktivieren springt die Seite sofort nach oben, und der Fokus wandert an den Anfang',
+  'Activating it returns smoothly to the top': 'Beim Aktivieren geht es sanft nach oben',
   'Activating it returns smoothly and moves focus to the top': 'Beim Aktivieren geht es sanft nach oben, und der Fokus wandert an den Anfang',
   'Focus now sits on the heading, so Tab continues from the top': 'Der Fokus liegt jetzt auf der Überschrift, daher macht Tab oben weiter',
   'The button hides again once the top region is reached': 'Der Button verschwindet wieder, sobald der obere Bereich erreicht ist',

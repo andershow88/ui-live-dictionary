@@ -38,7 +38,8 @@ export const documentation: PatternDocumentation = {
     ],
     compatibility: [
       'Element.animate() (Web Animations API) is available in current evergreen browsers.',
-      'The View Transitions API: same-document transitions (document.startViewTransition) are supported in Chromium-based browsers and Safari 18+. Provide a fallback (an instant change or a FLIP implementation) where it is unavailable.',
+      // Looked up on 22 December 2026: MDN, release notes of Firefox 144; web.dev, same-document view transitions.
+      'The View Transitions API: same-document transitions (document.startViewTransition) are supported in Chromium-based browsers, Safari 18+ and Firefox 144+. Provide a fallback (an instant change or a FLIP implementation) where it is unavailable.',
     ],
   },
   bestPractices: {
@@ -166,7 +167,7 @@ export async function closeDetail(id: string, detail: HTMLElement) {
 /* JS: wrap the state change.
    if (document.startViewTransition) document.startViewTransition(() => showDetail(id))
    else showDetail(id)  // fallback: instant change */`,
-      notes: ['Same-document view transitions are available in Chromium-based browsers and Safari 18+; keep a fallback.', 'Set view-transition-name on the clicked item only (for example from the click handler), so names stay unique.'],
+      notes: ['Same-document view transitions are available in Chromium-based browsers, Safari 18+ and Firefox 144+; keep a fallback.', 'Set view-transition-name on the clicked item only (for example from the click handler), so names stay unique.'],
     },
     {
       id: 'motion-react',

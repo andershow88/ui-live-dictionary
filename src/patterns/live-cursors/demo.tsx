@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MousePointer2Icon } from 'lucide-react'
-import { useDemoApi, useDemoClock, useDemoTimers, useLatest, useReducedMotionAlternative, useSprings } from '@/engine'
+import { focusWithin, showsFocus, useDemoApi, useDemoClock, useDemoTimers, useLatest, useReducedMotionAlternative, useSprings } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -258,7 +258,21 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
         <div
           ref={boardRef}
           data-demo="board"
-          className="relative min-h-0 flex-1 overflow-hidden bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_16%,transparent)_1px,transparent_1px)] bg-size-[18px_18px]"
+          role="group"
+          aria-label={t('Whiteboard')}
+          tabIndex={compact ? undefined : 0}
+          onFocus={() => {
+            // Without a pointer the session starts with the focus: the board is the only thing there is to reach.
+            stopTimer.current?.()
+            stopTimer.current = null
+            start()
+          }}
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+            stopTimer.current?.()
+            stopTimer.current = live.current ? timers.after(4000, stop) : null
+          }}
+          className="relative min-h-0 flex-1 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_16%,transparent)_1px,transparent_1px)] bg-size-[18px_18px]"
           onPointerEnter={() => {
             stopTimer.current?.()
             stopTimer.current = null
@@ -266,7 +280,9 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
           }}
           onPointerLeave={() => {
             stopTimer.current?.()
-            stopTimer.current = live.current ? timers.after(4000, stop) : null
+            // While the board has the focus of a keyboard the session goes on; a click has only left the focus here.
+            const focused = focusWithin(boardRef.current)
+            stopTimer.current = live.current && !(focused && showsFocus(focused)) ? timers.after(4000, stop) : null
           }}
           onPointerMove={onPointerMove}
         >
@@ -340,8 +356,8 @@ export default function LiveCursorsDemo({ config, variant, size }: DemoProps<Liv
 
 const BOARD = '[data-demo="board"]'
 
-export const script: ScriptFactory<LiveCursorsConfig> = (b, { variant, size }) => {
-  const baseline = variant === 'baseline'
+export const script: ScriptFactory<LiveCursorsConfig> = (b, { config, variant, size }) => {
+  const raw = variant === 'baseline' || !config.interpolate
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.5, 0.8] }),
@@ -362,8 +378,8 @@ export const script: ScriptFactory<LiveCursorsConfig> = (b, { variant, size }) =
     b.call(({ api }) => (api.start as () => void)()),
     b.wait(1100),
     b.mark('Movement'),
-    b.caption(baseline ? 'Raw positions jump at the rate they arrive' : 'Positions arrive a few times a second; the cursor glides between them'),
-    b.notice(baseline ? 'Each network message moves the cursor in a step' : 'Interpolation fills the gaps between messages', { target: '[data-demo="cursor-maya"]', placement: 'right', hold: 2400 }),
+    b.caption(raw ? 'Raw positions jump at the rate they arrive' : 'Positions arrive a few times a second; the cursor glides between them'),
+    b.notice(raw ? 'Each network message moves the cursor in a step' : 'Interpolation fills the gaps between messages', { target: '[data-demo="cursor-maya"]', placement: 'right', hold: 2400 }),
     b.moveTo({ selector: BOARD, anchor: [0.3, 0.6] }, { duration: 1300 }),
     b.moveTo({ selector: BOARD, anchor: [0.55, 0.45] }, { duration: 1300 }),
     b.mark('Selection'),

@@ -2,6 +2,10 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'Every single step goes through the calendar': 'Jeder einzelne Schritt führt über den Kalender',
+  'Open it, find the day, click: each time again': 'Öffnen, den Tag suchen, klicken: jedes Mal von vorn',
+  'There is no short way back to today either': 'Auch zurück zu heute gibt es keinen kurzen Weg',
   // Month and weekday names. The short forms follow the German abbreviations (as Intl de-DE writes them).
   January: 'Januar',
   February: 'Februar',

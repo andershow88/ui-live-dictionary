@@ -44,7 +44,7 @@ const documentation: DocsTranslation<IconCrossfadeConfig>['documentation'] = {
     ],
     recommendedBehavior: ['Die Boxgröße konstant halten, damit sich nichts verschiebt', 'Die Dauer kurz halten', 'Den zugänglichen Namen zusammen mit dem Icon aktualisieren'],
     commonMistakes: [
-      'Entgegengesetzte Drehungen, durch die sich die Icons in verschiedene Richtungen drehen',
+      'Dasselbe Drehvorzeichen bei beiden versteckten Posen, sodass der Tausch nicht wie eine durchgehende Drehung wirkt',
       'Starke Unschärfe, durch die das Bedienelement kaputt aussieht',
       'Breite oder Außenabstände statt transform animieren',
       'Die Alternative für reduzierte Bewegung vergessen',

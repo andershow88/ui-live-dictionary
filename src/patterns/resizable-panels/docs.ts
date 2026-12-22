@@ -32,7 +32,7 @@ const documentation: PatternDocumentation = {
     ],
     accessibility: [
       'Follow the APG window splitter pattern: focusable separator, role="separator", a value and limits, an accessible name, and arrow-key support.',
-      'Dragging is not the only way: WCAG 2.2 requires a single-pointer alternative to dragging, which the keyboard support and a collapse toggle provide.',
+      'Dragging is not the only way: WCAG 2.2 (2.5.7 Dragging Movements) asks for an alternative that needs only a single pointer, such as buttons that collapse, restore or step the pane. The keyboard support covers keyboard users; this demonstration offers a click on a collapsed separator (restores) and a double click (resets), but no button to collapse with a pointer, so add one.',
       'Make the hit area large enough: a thin visual line with a wider interactive area, at least 24 CSS pixels where space allows, and keep other targets out of it.',
       'Expose the state in text as well: aria-valuetext such as “Explorer 220 pixels wide” or “Explorer collapsed”.',
       'Do not rely on the :hover pseudo-class or the cursor alone to show that something is resizable; also change the separator’s appearance when it has focus or is held.',
@@ -109,7 +109,7 @@ export function SplitLayout({ left, right }: { left: React.ReactNode; right: Rea
 
   return (
     <div style={{ display: 'flex', height: '100%' }}>
-      <aside id={paneId} style={{ width: size, overflow: 'hidden', transition: active ? 'none' : 'width ${duration}ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+      <aside id={paneId} inert={size === 0} style={{ width: size, overflow: 'hidden', transition: active ? 'none' : 'width ${duration}ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
         {left}
       </aside>
 
@@ -125,6 +125,7 @@ export function SplitLayout({ left, right }: { left: React.ReactNode; right: Rea
         tabIndex={0}
         style={{ width: 10, cursor: 'col-resize', touchAction: 'none' }}
         onPointerDown={(e) => {
+          if (e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
           drag.current = { x: e.clientX, size }
           setActive(true)
@@ -136,10 +137,14 @@ export function SplitLayout({ left, right }: { left: React.ReactNode; right: Rea
           drag.current = null
           setActive(false)
         }}
+        onPointerCancel={() => {
+          drag.current = null
+          setActive(false)
+        }}
         onDoubleClick={() => set(DEFAULT)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') set(size === 0 ? last.current : resolve(size + KEY_STEP))
-          else if (e.key === 'ArrowLeft') set(Math.max(MIN, resolve(size - KEY_STEP)))
+          else if (e.key === 'ArrowLeft') { if (size > 0) set(Math.max(MIN, resolve(size - KEY_STEP))) }
           else if (e.key === 'Enter') toggle()
           else return
           e.preventDefault()

@@ -24,6 +24,7 @@ export default {
   'There is no keyboard model: arrow keys do nothing': 'Es gibt kein Tastaturmodell: Pfeiltasten bewirken nichts',
   Expand: 'Aufklappen',
   'Click a folder to expand it': 'Klicke auf einen Ordner, um ihn aufzuklappen',
+  'The group has its natural height at once': 'Die Gruppe hat sofort ihre natürliche Höhe',
   'The chevron rotates while the group grows to its natural height': 'Der Chevron dreht sich, während die Gruppe auf ihre natürliche Höhe wächst',
   Keyboard: 'Tastatur',
   'Arrow keys move through the visible nodes': 'Pfeiltasten bewegen sich durch die sichtbaren Knoten',

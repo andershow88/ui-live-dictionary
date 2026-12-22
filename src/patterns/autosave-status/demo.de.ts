@@ -2,6 +2,11 @@ import type { Dictionary } from '@/i18n'
 import type { Keep } from '@/i18n/demo'
 
 export default {
+  // The plain side of the comparison
+  'Nothing is saved until somebody presses Save': 'Nichts ist gespeichert, bis jemand auf „Speichern“ drückt',
+  'Was it saved? Nothing says so': 'Wurde gespeichert? Nichts sagt es',
+  'Without a connection, Save looks exactly the same': 'Ohne Verbindung sieht das Speichern genauso aus',
+  'It has failed, and nobody is told': 'Es ist fehlgeschlagen, und niemand erfährt es',
   // Document
   'Goals for Q4\n\n- Launch the new onboarding flow\n- Review the support backlog with the team\n- Confirm the hiring plan for design':
     'Ziele für Q4\n\n- Neuen Onboarding-Ablauf einführen\n- Support-Rückstand mit dem Team durchgehen\n- Einstellungsplan für Design bestätigen',

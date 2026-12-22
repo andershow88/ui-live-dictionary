@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { FileSpreadsheetIcon, FileTextIcon, FolderIcon, ImageIcon, PresentationIcon, Trash2Icon, UndoIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { captureLayout, useDemoTimers, useReducedMotionAlternative } from '@/engine'
+import { captureLayout, focusWithin, useDemoTimers, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -40,7 +40,12 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
   const [notice, setNotice] = useState<Notice | null>(null)
   const [entering, setEntering] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  // Deleted files that can still be restored, the last one on top: Undo takes them back in reverse order, so each returns to its own place.
+  const deleted = useRef<Notice[]>([])
+  // Where the focus goes when the row that has it is gone: the next row's delete button, else the previous one's, else Undo.
+  const refocus = useRef<string | 'undo' | null>(null)
   const wraps = useRef(new Map<string, HTMLLIElement>())
   const contents = useRef(new Map<string, HTMLDivElement>())
   const snapshot = useRef<ReturnType<typeof captureLayout> | null>(null)
@@ -57,6 +62,11 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
     const snap = snapshot.current
     snapshot.current = null
     if (snap && listRef.current) snap.play(listRef.current, { duration: cfg.current.collapseDuration, easing: cfg.current.easing })
+    const target = refocus.current
+    if (!target) return
+    refocus.current = null
+    const button = target === 'undo' ? rootRef.current?.querySelector<HTMLElement>('[data-demo="undo"]') : wraps.current.get(target)?.querySelector<HTMLElement>('button')
+    button?.focus({ preventScroll: true })
   }, [items])
 
   // Enter animation for a restored item.
@@ -78,9 +88,16 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
   }, [entering, enhanced, reduced])
 
   const showNotice = (next: Notice) => {
-    cancelNotice.current?.()
+    deleted.current.push(next)
     setNotice(next)
-    cancelNotice.current = timers.after(5000, () => setNotice(null))
+    expireNotice()
+  }
+  const expireNotice = () => {
+    cancelNotice.current?.()
+    cancelNotice.current = timers.after(5000, () => {
+      deleted.current = []
+      setNotice(null)
+    })
   }
 
   const finish = (item: FileItem, index: number) => {
@@ -98,6 +115,10 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
     const index = itemsRef.current.findIndex((x) => x.id === id)
     const item = itemsRef.current[index]
     if (!item || removing.has(id)) return
+    if (focusWithin(wraps.current.get(id)) && refocus.current === null) {
+      const neighbour = itemsRef.current[index + 1] ?? itemsRef.current[index - 1]
+      refocus.current = neighbour ? neighbour.id : 'undo'
+    }
     if (!enhanced) {
       finish(item, index)
       return
@@ -127,10 +148,17 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
   }
 
   const undo = () => {
-    if (!notice) return
-    const { item, index } = notice
-    cancelNotice.current?.()
-    setNotice(null)
+    const last = deleted.current.pop()
+    if (!last) return
+    const { item, index } = last
+    const below = deleted.current[deleted.current.length - 1]
+    if (below) {
+      setNotice(below)
+      expireNotice()
+    } else {
+      cancelNotice.current?.()
+      setNotice(null)
+    }
     if (enhanced && cfg.current.technique === 'flip' && listRef.current) snapshot.current = captureLayout(listRef.current)
     setItems((list) => {
       const next = list.slice()
@@ -142,7 +170,7 @@ export default function ListItemRemovalDemo({ config, variant, size }: DemoProps
   }
 
   return (
-    <div className="relative flex size-full items-center justify-center overflow-hidden">
+    <div ref={rootRef} className="relative flex size-full items-center justify-center overflow-hidden">
       <div className={cn('flex flex-col', compact ? 'h-[176px] w-[270px]' : 'h-[436px] w-[440px] max-w-full [@container_demo_(max-height:440px)]:h-[352px]')}>
         {!compact ? (
           <div className="mb-3 flex items-end justify-between px-1 [@container_demo_(max-height:440px)]:mb-2">
@@ -253,14 +281,15 @@ export const script: ScriptFactory<ListItemRemovalConfig> = (b, { size, variant 
     b.caption(baseline ? 'No transition: the list jumps' : 'The remaining rows glide up to fill the gap'),
     b.wait(1100),
     b.mark('Undo'),
-    b.caption('Undo restores the file with an enter animation'),
+    b.caption(baseline ? 'Undo puts the file back' : 'Undo restores the file with an enter animation'),
     ...b.click('[data-demo="undo"]', { moveDuration: 800 }),
     b.notice(baseline ? 'The row pops back in' : 'Rows make room and the file re-enters', { target: '[data-demo="list"]', placement: 'top', hold: 2200 }),
     b.wait(1500),
-    b.caption('Several deletions in a row stay smooth'),
-    ...b.click(DEL('assets'), { moveDuration: 700 }),
-    b.wait(250),
-    ...b.click(DEL('metrics'), { moveDuration: 450 }),
+    b.caption(baseline ? 'Several deletions in a row: one jump after another' : 'Several deletions in a row stay smooth'),
+    // From below to above: the second row stands still while the gap below it closes, however long that takes.
+    ...b.click(DEL('metrics'), { moveDuration: 700 }),
+    b.wait(100),
+    ...b.click(DEL('assets'), { moveDuration: 350 }),
     b.wait(1600),
     b.hidePointer(),
     b.caption(null),

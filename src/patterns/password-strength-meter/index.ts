@@ -38,7 +38,7 @@ export default definePattern<PasswordStrengthConfig>({
   cssProperties: ['background-color', 'transition'],
   jsApis: ['input event', 'aria-pressed', 'aria-describedby', 'autocomplete="new-password"'],
   parameters: [
-    { key: 'minLength', label: 'Minimum Length', type: 'number', min: 8, max: 16, step: 1, unit: 'items', urlKey: 'min', description: 'Shortest password the meter accepts; also shifts every level.' },
+    { key: 'minLength', label: 'Minimum Length', type: 'number', min: 8, max: 16, step: 1, unit: '', urlKey: 'min', description: 'Shortest password the meter accepts, counted in characters; also shifts every level.' },
     { key: 'showHints', label: 'Show Hints', type: 'boolean', urlKey: 'hints', description: 'Shows the actionable sentence under the meter.' },
     { key: 'checkCommon', label: 'Check Common Passwords', type: 'boolean', urlKey: 'common', description: 'Flags passwords that appear in the demo list of well-known passwords.' },
     { key: 'revealed', label: 'Start Revealed', type: 'boolean', urlKey: 'show', description: 'Starts with the password visible instead of hidden.' },

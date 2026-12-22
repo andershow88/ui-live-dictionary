@@ -76,7 +76,7 @@ export const documentation: PatternDocumentation = {
 }
 
 export function implementation(config: TagInputConfig): ImplementationExample[] {
-  const code = `import { useRef, useState } from 'react'
+  const code = `import { useEffect, useRef, useState } from 'react'
 
 const MAX_TAGS = ${config.maxTags}
 const ADD_ON_BLUR = ${config.addOnBlur}
@@ -89,12 +89,20 @@ export function TagInput({ initial = [] as string[] }) {
   const [armed, setArmed] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
   const [status, setStatus] = useState('')
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(flashTimer.current), [])
+
+  function highlight(tag: string) {
+    setFlash(tag)
+    clearTimeout(flashTimer.current)
+    flashTimer.current = setTimeout(() => setFlash(null), 900)   // the duplicate's highlight is short
+  }
 
   function add(values: string[]) {
     let next = tags
     for (const raw of values.map((v) => v.trim()).filter(Boolean)) {
       const dupe = next.find((t) => t.toLowerCase() === raw.toLowerCase())
-      if (dupe) { setFlash(dupe); setStatus(\`\${dupe} is already added.\`); continue }
+      if (dupe) { highlight(dupe); setStatus(\`\${dupe} is already added.\`); continue }
       if (next.length >= MAX_TAGS) { setStatus('Limit reached.'); break }
       next = [...next, raw]
       setStatus(\`\${raw} added. \${next.length} labels.\`)
@@ -130,6 +138,7 @@ export function TagInput({ initial = [] as string[] }) {
           else { setText(v); setArmed(null) }
         }}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return   // an input method that is composing owns Enter and Backspace
           if (e.key === 'Enter' && text.trim()) { e.preventDefault(); add([text]); setText('') }
           if (e.key === 'Backspace' && !text && tags.length) {
             const last = tags[tags.length - 1]

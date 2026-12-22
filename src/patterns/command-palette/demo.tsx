@@ -640,7 +640,7 @@ const KEY = (b: Parameters<ScriptFactory<CommandPaletteConfig>>[0]) => b.key('k'
 const INPUT = '[data-demo="palette-input"]'
 const PALETTE = '[data-demo="palette"]'
 
-export const script: ScriptFactory<CommandPaletteConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<CommandPaletteConfig> = (b, { config, size, variant }) => {
   const call = (name: string, ...args: unknown[]) => b.call(({ api }) => (api[name] as (...a: unknown[]) => void)(...args))
 
   if (size === 'card') {
@@ -705,7 +705,7 @@ export const script: ScriptFactory<CommandPaletteConfig> = (b, { size, variant }
     b.mark('Search'),
     b.caption('Fuzzy matching: a few letters are enough'),
     b.type(INPUT, t('inb'), { perChar: 110 }),
-    b.notice('Matched characters are highlighted; results stay grouped', { target: PALETTE, placement: 'auto', hold: 2000 }),
+    b.notice(config.showGroups ? 'Matched characters are highlighted; results stay grouped' : 'Matched characters are highlighted', { target: PALETTE, placement: 'auto', hold: 2000 }),
     b.wait(550),
     b.key('Enter'),
     b.wait(600),

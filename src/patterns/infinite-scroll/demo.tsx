@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, LoaderCircleIcon } from 'lucide-react'
-import { useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
+import { focusWithin, useDemoTimers, useLatest, useReducedMotionAlternative } from '@/engine'
 import type { ScriptFactory, ScriptItem } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -76,7 +76,9 @@ export default function InfiniteScrollDemo({ config, variant, size }: DemoProps<
   const [loading, setLoading] = useState(false)
   const [autoUsed, setAutoUsed] = useState(0)
   const [announcement, setAnnouncement] = useState('')
-  const [page, setPage] = useState(1)
+  const [pageState, setPage] = useState(1)
+  // A page count lowered in the configuration while a later page is shown leaves the last page, not a page that does not exist.
+  const page = Math.min(pageState, config.pages)
   const busy = useRef(false)
   const shown = useRef(initial)
   const configRef = useLatest(config)
@@ -84,6 +86,10 @@ export default function InfiniteScrollDemo({ config, variant, size }: DemoProps<
   const loadMore = (source: 'auto' | 'button') => {
     if (busy.current || shown.current >= total) return
     busy.current = true
+    if (source === 'button') {
+      focusNew.current = true
+      scrollerRef.current?.focus({ preventScroll: true })
+    }
     setLoading(true)
     if (source === 'auto') setAutoUsed((used) => used + 1)
     timers.after(configRef.current.latency, () => {
@@ -97,6 +103,14 @@ export default function InfiniteScrollDemo({ config, variant, size }: DemoProps<
     })
   }
   const loadMoreRef = useLatest(loadMore)
+  // A smaller configuration (fewer pages, smaller pages) while more is shown ends the list at the new total.
+  useEffect(() => {
+    if (shown.current <= total) return
+    shown.current = total
+    setCount(total)
+  }, [total])
+  // The button disappears while a page loads: its focus waits in the list and goes to the first new item.
+  const focusNew = useRef(false)
 
   // The sentinel is observed relative to the scroll container, not the browser viewport.
   useEffect(() => {
@@ -123,6 +137,11 @@ export default function InfiniteScrollDemo({ config, variant, size }: DemoProps<
     }
     const from = animatedCount.current
     animatedCount.current = count
+    if (focusNew.current) {
+      focusNew.current = false
+      // Whoever has gone somewhere else in the meantime stays there.
+      if (focusWithin(scroller)) scroller.querySelector<HTMLElement>(`[data-idx="${from}"]`)?.focus({ preventScroll: true })
+    }
     scroller.querySelectorAll<HTMLElement>('[data-idx]').forEach((row) => {
       const index = Number(row.dataset.idx)
       if (index < from) return
@@ -154,7 +173,7 @@ export default function InfiniteScrollDemo({ config, variant, size }: DemoProps<
   const hasMore = count < total
 
   const row = (item: Update, index: number) => (
-    <li key={item.id} data-idx={index} className="flex items-center gap-3 border-b border-separator px-4" style={{ height: rowHeight }}>
+    <li key={item.id} data-idx={index} tabIndex={-1} className="flex items-center gap-3 border-b border-separator px-4 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset" style={{ height: rowHeight }}>
       <span className={cn('flex shrink-0 items-center justify-center rounded-full font-semibold', item.tone, compact ? 'size-5 text-[8px]' : 'size-8 text-[11px]')}>{item.initials}</span>
       <div className="min-w-0 flex-1">
         <div className={cn('truncate font-medium text-foreground', compact ? 'text-[11px]' : 'text-[13.5px]')}>{item.title}</div>
@@ -295,7 +314,8 @@ export const script: ScriptFactory<InfiniteScrollConfig> = (b, { config, variant
       b.caption('Every page costs a click, and the position in the list is lost'),
       ...b.click('[data-demo="page-3"]', { moveDuration: 700 }),
       b.wait(wait),
-      ...b.click('[data-demo="page-4"]', { moveDuration: 600 }),
+      // The shortest list has three pages: from the last one back to the first.
+      ...b.click(config.pages > 3 ? '[data-demo="page-4"]' : '[data-demo="page-1"]', { moveDuration: 600 }),
       b.wait(wait + 400),
       b.caption(null),
     ]

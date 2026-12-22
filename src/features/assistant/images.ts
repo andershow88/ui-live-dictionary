@@ -8,7 +8,10 @@ import type { ImageMediaType, StoredImage } from './types'
  */
 const ACCEPTED: readonly ImageMediaType[] = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 export const ACCEPTED_IMAGES = ACCEPTED.join(',')
-/** Longest edge after scaling. Enough to read interface text in a full-screen screenshot. */
+/**
+ * Longest edge after scaling: what the newer models look at without scaling it down again. The API takes more than 20
+ * images in one request only while none is larger than 3,000 px, and a conversation can hold more than 20.
+ */
 const MAX_EDGE = 2576
 
 export type ImageProblem = 'type' | 'unreadable' | 'too-large'

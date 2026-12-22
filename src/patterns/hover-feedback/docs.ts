@@ -101,6 +101,24 @@ function hoverRules(config: HoverFeedbackConfig) {
   return rules.join('\n')
 }
 
+/** The same hover rules as a React style object (the lines inside HOVER = { ... }). */
+function hoverStyleLines(config: HoverFeedbackConfig) {
+  const i = config.intensity
+  const r = (n: number) => Math.round(n * 100) / 100
+  const t = config.treatment
+  const lines: string[] = []
+  if (t === 'background' || t === 'combined') lines.push(`  backgroundColor: 'color-mix(in oklch, var(--foreground) ${r(6 * i)}%, transparent)',`)
+  if (t === 'elevation' || t === 'combined') {
+    lines.push(`  backgroundColor: 'var(--card)',`)
+    lines.push(`  boxShadow: '0 ${r(4 * i)}px ${r(14 * i)}px rgb(0 0 0 / ${r(0.1 + 0.04 * i)}), 0 1px 3px rgb(0 0 0 / 0.08)',`)
+  }
+  if (t === 'border' || t === 'combined') lines.push(`  borderColor: 'color-mix(in oklch, var(--accent) ${Math.min(100, r(70 * i))}%, transparent)',`)
+  if (t === 'color') lines.push(`  color: 'color-mix(in oklch, var(--accent) ${Math.min(100, r(80 * i))}%, var(--foreground))',`)
+  // A later backgroundColor would replace an earlier one in an object literal: keep the last one only.
+  const seen = new Set<string>()
+  return lines.reverse().filter((line) => { const key = line.split(':')[0]; if (seen.has(key)) return false; seen.add(key); return true }).reverse()
+}
+
 /** Underline thickness: 2 px at intensity 1×, in half-pixel steps from 1 to 4 px (the demo uses the same rule). */
 const thickness = (intensity: number) => Math.min(4, Math.max(1, Math.round(4 * intensity) / 2))
 
@@ -308,9 +326,23 @@ const TRANSITION = {
   transitionTimingFunction: '${config.easing}',
 } as const
 
+// The "${LABELS[config.treatment] ?? config.treatment}" treatment: what changes while the pointer is over the element.
+const HOVER = {
+${hoverStyleLines(config).join('\n') || '  // (this treatment is drawn by the CSS tab)'}
+} satisfies React.CSSProperties
+${(() => {
+  const i = config.intensity
+  const r = (n: number) => Math.round(n * 100) / 100
+  const lift = config.treatment === 'elevation' ? 1.5 * i : config.treatment === 'combined' ? 1 * i : 0
+  const scale = config.treatment === 'scale' ? 1 + 0.022 * i : config.treatment === 'combined' ? 1 + 0.011 * i : 1
+  return `const LIFT = ${r(lift)}   // px
+const SCALE = ${r(scale)}`
+})()}
+
 export function HoverRow({ children, ...props }: ComponentProps<'button'>) {
   const [hovered, setHovered] = useState(false)
   const [pressed, setPressed] = useState(false)
+  const scale = (hovered ? SCALE : 1) * ${config.pressFeedback ? '(pressed ? 0.97 : 1)' : '1'}
 
   return (
     <button
@@ -323,8 +355,9 @@ export function HoverRow({ children, ...props }: ComponentProps<'button'>) {
       style={{
         ...TRANSITION,
         border: '1px solid transparent',
-        background: hovered ? 'color-mix(in oklch, currentColor ${Math.round(6 * config.intensity * 100) / 100}%, transparent)' : 'transparent',${config.pressFeedback ? `
-        transform: pressed ? 'scale(0.97)' : 'none',` : ''}
+        backgroundColor: 'transparent',
+        ...(hovered ? HOVER : null),
+        transform: \`translateY(\${hovered ? -LIFT : 0}px) scale(\${scale})\`,
       }}
     >
       {children}

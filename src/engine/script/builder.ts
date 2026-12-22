@@ -24,9 +24,15 @@ import type { DemoApi, Point, PointerKind, ScriptItem, ScriptRuntime, ScriptStep
 const DEFAULT_START: Target = { at: [0.88, 0.86] }
 const smooth = cubicBezier(0.4, 0, 0.2, 1)
 
-function step(kind: string, duration: number, run: ScriptStep['run'], label?: string): ScriptStep {
-  return { kind, duration, run, label }
+function step(kind: string, duration: number, run: ScriptStep['run'], label?: string, detail?: string): ScriptStep {
+  return { kind, duration, run, label, detail }
 }
+
+/** How long a notice stands unless the script says otherwise, in ms at normal speed. */
+export const NOTICE_HOLD = 2200
+
+/** The arguments of a step as text. Of a function only its source counts: what it has captured cannot be seen. */
+const said = (...parts: unknown[]): string => JSON.stringify(parts, (_key, value: unknown) => (typeof value === 'function' ? String(value) : value))
 
 /**
  * A scripted press has to reach the element it names. When that element is covered, hidden from the simulator
@@ -70,7 +76,7 @@ function clickStep(press: number, target: Target | undefined, action: string): S
     await rt.sleep(press)
     rt.pointer.up()
     await rt.sleep(60)
-  })
+  }, undefined, said(target, action))
 }
 
 function pressStep(target: Target | undefined): ScriptStep {
@@ -82,7 +88,7 @@ function pressStep(target: Target | undefined): ScriptStep {
       void rt.clock.sleep(700, rt.signal).then(() => rt.overlay.removeRipple(id), () => rt.overlay.removeRipple(id))
     }
     rt.pointer.down()
-  })
+  }, undefined, said(target))
 }
 
 function lerp(a: number, b: number, t: number) {
@@ -152,7 +158,7 @@ export class ScriptBuilder {
         return
       }
       await travel(rt, point, duration, options.easing ?? POINTER_EASING, options.curve ?? 0.12)
-    })
+    }, undefined, said(target, options))
   }
 
   /** Moves through several targets along a smooth Catmull–Rom curve. */
@@ -182,7 +188,7 @@ export class ScriptBuilder {
         },
         options.easing ?? smooth,
       )
-    })
+    }, undefined, said(targets, options))
   }
 
   /** Circles around a target — useful for proximity and position-based effects. */
@@ -212,7 +218,7 @@ export class ScriptBuilder {
         },
         (t) => t,
       )
-    })
+    }, undefined, said(target, options))
   }
 
   hover(target: Target, options: { duration?: number; dwell?: number } = {}): ScriptItem[] {
@@ -243,7 +249,7 @@ export class ScriptBuilder {
         await rt.sleep(110)
         rt.overlay.updatePointer({ pressed: false })
         await rt.sleep(60)
-      }),
+      }, undefined, said(target)),
     ]
   }
 
@@ -264,7 +270,7 @@ export class ScriptBuilder {
     return step('release', 0, (rt) => {
       rt.pointer.up({ click: options.click })
       rt.overlay.setTrail(null)
-    })
+    }, undefined, said(options))
   }
 
   /** Keeps the pointer pressed for `ms`, showing a hold-progress ring. */
@@ -288,7 +294,7 @@ export class ScriptBuilder {
         return
       }
       await travel(rt, point, duration, options.easing ?? smooth, options.curve ?? 0.04)
-    })
+    }, undefined, said(to, options))
   }
 
   /**
@@ -301,7 +307,7 @@ export class ScriptBuilder {
       const scale = screenScale(rt.root)
       const to = { x: rt.pointer.x + dx * scale, y: rt.pointer.y + dy * scale }
       await travel(rt, to, duration, options.easing ?? smooth, 0)
-    })
+    }, undefined, said(dx, dy, options))
   }
 
   dragFromTo(from: Target, to: Target, options: { duration?: number; holdBefore?: number; holdAfter?: number; kind?: PointerKind } = {}): ScriptItem[] {
@@ -370,7 +376,7 @@ export class ScriptBuilder {
         element.style.scrollBehavior = previousBehavior
         rt.overlay.updatePointer({ scrolling: false })
       }
-    })
+    }, undefined, said(container, options))
   }
 
   /** Dispatches wheel events at the pointer (for custom wheel handling such as overscroll). */
@@ -387,7 +393,7 @@ export class ScriptBuilder {
       } finally {
         rt.overlay.updatePointer({ scrolling: false })
       }
-    })
+    }, undefined, said(deltaY, options))
   }
 
   /** Presses a key on the focused element inside the demo (or `target`). Shows a key cap. */
@@ -401,7 +407,7 @@ export class ScriptBuilder {
       dispatchKey(element, key, 'keyup', options.modifiers)
       void rt.clock.sleep(900, rt.signal).then(() => rt.overlay.removeKey(id), () => rt.overlay.removeKey(id))
       await rt.sleep(260)
-    })
+    }, undefined, said(key, options))
   }
 
   /**
@@ -424,7 +430,7 @@ export class ScriptBuilder {
       dispatchKey(focusedElementIn(rt.root) ?? rt.root, 'Tab', 'keyup', modifiers)
       void rt.clock.sleep(900, rt.signal).then(() => rt.overlay.removeKey(id), () => rt.overlay.removeKey(id))
       await rt.sleep(260)
-    })
+    }, undefined, said(options))
   }
 
   /** Types text into an input or textarea inside the demo, character by character. */
@@ -444,7 +450,7 @@ export class ScriptBuilder {
         await rt.sleep(perChar)
       }
       await rt.sleep(100)
-    })
+    }, undefined, said(target, text))
   }
 
   /** Clears an input (as if the user selected all and deleted). */
@@ -453,14 +459,14 @@ export class ScriptBuilder {
       const element = rt.resolveElement(target)
       if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) setNativeValue(element, '', null)
       await rt.sleep(120)
-    })
+    }, undefined, said(target))
   }
 
   focus(target: Target): ScriptStep {
     return step('focus', 0, (rt) => {
       const element = rt.resolveElement(target)
       if (element instanceof HTMLElement) simulateFocus(rt.root, element)
-    })
+    }, undefined, said(target))
   }
 
   wait(ms: number): ScriptStep {
@@ -472,12 +478,13 @@ export class ScriptBuilder {
     const shown = text === null ? null : this.translate(text)
     return step('caption', 0, (rt) => {
       if (rt.settings.showCaptions) rt.overlay.setCaption(shown)
-    })
+    }, undefined, said(shown))
   }
 
   /**
    * "What to Notice" annotation pointing at a target. Non-blocking: playback continues while the
-   * note is visible for `hold` ms. Only shown when annotations are enabled. Without a visible target (none given,
+   * note is visible for `hold` ms, or until the next one takes its place (one at a time: leave each the time to be
+   * read, at least 1.2 s). Only shown when annotations are enabled. Without a visible target (none given,
    * missing, hidden at this stage size or outside the demo) it is a general note at the top of the stage.
    */
   notice(text: string, options: { target?: Target; placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'; hold?: number } = {}): ScriptStep {
@@ -495,11 +502,11 @@ export class ScriptBuilder {
         anchor: rect && visible ? { left: rect.left - root.left, top: rect.top - root.top, width: rect.width, height: rect.height } : null,
         placement: options.placement ?? 'auto',
       })
-      void rt.clock.sleep(options.hold ?? 2200, rt.signal).then(
+      void rt.clock.sleep(options.hold ?? NOTICE_HOLD, rt.signal).then(
         () => rt.overlay.removeNotice(id),
         () => rt.overlay.removeNotice(id),
       )
-    })
+    }, undefined, said(shown, options))
   }
 
   /** Calls the demo's imperative API (registered with useDemoApi) — for data-driven demos. */
@@ -552,7 +559,7 @@ export class ScriptBuilder {
     const duration = Math.max(0, ...steps.map((s) => s.duration))
     return step('parallel', duration, async (rt) => {
       await Promise.all(steps.map((s) => s.run(rt)))
-    })
+    }, undefined, scriptOutline(steps))
   }
 }
 
@@ -564,6 +571,9 @@ function keyTarget(rt: ScriptRuntime, target?: Target): Element {
   return focusedElementIn(rt.root) ?? rt.root
 }
 
+/** The steps of a script as text, to tell whether another configuration asks for another demonstration. */
+export const scriptOutline = (steps: readonly ScriptStep[]): string => said(steps.map((entry) => [entry.kind, entry.duration, entry.label, entry.detail]))
+
 export function flattenScript(items: ScriptItem[]): ScriptStep[] {
   const out: ScriptStep[] = []
   const visit = (item: ScriptItem) => {
@@ -574,4 +584,3 @@ export function flattenScript(items: ScriptItem[]): ScriptStep[] {
   items.forEach(visit)
   return out
 }
-

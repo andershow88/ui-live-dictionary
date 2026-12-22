@@ -9,7 +9,7 @@ const documentation: DocsTranslation<PointerSpotlightConfig>['documentation'] = 
       'Bei jeder Zeigerbewegung wird die Zeigerposition relativ zu jeder Karte in zwei CSS Custom Properties geschrieben, --x und --y. Ein Pseudo-Element oder eine darüberliegende Ebene nutzt einen radial-gradient, der an diesen Koordinaten positioniert ist. Eine optionale zweite Ebene wird auf einen 1 px breiten Ring maskiert, sodass nur der Rand leuchtet. Weil jede Karte im Raster ihre eigenen relativen Koordinaten berechnet, läuft das Licht über die Kartenränder hinweg und wirkt durchgehend.',
     trigger: 'Zeigerbewegung über einer Karte oder einem Raster aus Karten.',
     whyUseful:
-      'Er vermittelt Interaktivität und gibt Funktionsrastern und Dashboards Tiefe – mit einem rein visuellen Effekt: Layout, Text und Trefferflächen bleiben unberührt.',
+      'Es vermittelt Interaktivität und gibt Funktionsrastern und Dashboards Tiefe – mit einem rein visuellen Effekt: Layout, Text und Trefferflächen bleiben unberührt.',
     userExperience: 'Die Flächen scheinen auf eine Taschenlampe zu reagieren, die über sie wandert. Der Effekt ist ruhig, gerichtet und verdeckt nie Inhalte.',
     commonlyUsed: ['Funktionsraster auf Landingpages', 'Preis- und Tarifkarten', 'Dashboard-Kacheln', 'Befehlspaletten und Listenflächen'],
   },

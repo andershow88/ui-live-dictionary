@@ -83,8 +83,12 @@ function css(config: TiltCardConfig) {
   border-radius: 20px;
   transform-style: preserve-3d;
   transform: perspective(${config.perspective}px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--scale));
-  transition: transform ${config.returnMode === 'instant' ? '0ms' : config.returnMode === 'smooth' ? '450ms cubic-bezier(0.22, 1, 0.36, 1)' : '600ms cubic-bezier(0.34, 1.56, 0.64, 1)'};
   will-change: transform;
+}
+/* A script that writes --rx / --ry / --scale on every frame (the TypeScript tab) sets data-spring: a transition on
+   top of it would restart on each write and the card would trail behind the spring. */
+.tilt-card:not([data-spring]) {
+  transition: transform ${config.returnMode === 'instant' ? '0ms' : config.returnMode === 'smooth' ? '450ms cubic-bezier(0.22, 1, 0.36, 1)' : '600ms cubic-bezier(0.34, 1.56, 0.64, 1)'};
 }
 ${config.glare > 0 ? `
 .tilt-glare {
@@ -102,7 +106,7 @@ ${config.glare > 0 ? `
 .tilt-card .layer-mid   { transform: translateZ(18px); }
 ` : ''}
 @media (prefers-reduced-motion: reduce) {
-  .tilt-card { transform: none !important; transition: none; }
+  .tilt-card, .tilt-card:not([data-spring]) { transform: none !important; transition: none; }
 }`
 }
 
@@ -116,6 +120,7 @@ function implementation(config: TiltCardConfig): ImplementationExample[] {
       explanation: `Framework-free tilt with a small spring (stiffness ${spring.stiffness}, damping ${spring.damping}). The wrapper receives the events so the hit area never rotates. Pair it with the CSS tab.`,
       code: `const area = document.querySelector<HTMLElement>('.tilt-area')!
 const card = area.querySelector<HTMLElement>('.tilt-card')!
+card.dataset.spring = ''   // the spring moves the card: the CSS transition must stay out of it
 ${config.glare > 0 ? `const glare = card.querySelector<HTMLElement>('.tilt-glare')!
 ` : ''}
 const MAX_TILT = ${config.maxTilt}      // degrees
@@ -163,7 +168,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(pr
   })
   area.addEventListener('pointerleave', () => setTarget({ rx: 0, ry: 0, scale: 1 }))
 }`,
-      notes: ['The CSS tab uses a plain transition for the return; the TypeScript spring replaces it when both are combined — remove the transition on .tilt-card in that case.'],
+      notes: ['The CSS tab keeps a plain transition for scripts that only set the variables; the script sets data-spring on the card, which switches that transition off so that the spring alone moves it.'],
     },
     {
       id: 'css',

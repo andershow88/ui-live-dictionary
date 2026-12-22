@@ -59,8 +59,11 @@ export default {
   'Actions trigger notifications': 'Aktionen lösen Benachrichtigungen aus',
   Stack: 'Stapel',
   'New toasts arrive in front; older ones recede behind': 'Neue Toasts kommen nach vorn; ältere rücken nach hinten',
+  'Older toasts peek out behind the newest, each a little higher': 'Ältere Toasts schauen hinter dem neuesten hervor, jeder ein Stück höher',
   'Older toasts peek out behind the newest, smaller and offset': 'Ältere Toasts schauen kleiner und versetzt hinter dem neuesten hervor',
   Expand: 'Auffächern',
+  Hover: 'Hovern',
+  'Without the expansion, hovering changes nothing: the countdowns run on': 'Ohne das Auffächern ändert Hovern nichts: Die Countdowns laufen weiter',
   'Hover expands the stack and pauses every timer': 'Hovern fächert den Stapel auf und pausiert jeden Timer',
   'The countdown bars stop while the stack is hovered, so nothing expires while it is being read':
     'Die Countdown-Balken stehen still, solange der Zeiger auf dem Stapel ist, sodass nichts abläuft, während es gelesen wird',

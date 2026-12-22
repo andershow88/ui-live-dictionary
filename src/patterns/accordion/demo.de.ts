@@ -32,8 +32,13 @@ export default {
   // Script
   Open: 'Öffnen',
   'Select a question to reveal its answer': 'Wähle eine Frage aus, um ihre Antwort anzuzeigen',
+  'The panel has its natural height at once': 'Das Panel hat sofort seine natürliche Höhe',
+  'The panel grows to its natural height': 'Das Panel wächst auf seine natürliche Höhe',
+  'The panel pops open, and everything below it jumps': 'Das Panel springt auf, und alles darunter springt mit',
   'The panel grows to its natural height while the chevron rotates': 'Das Panel wächst auf seine natürliche Höhe, während sich der Chevron dreht',
   Switch: 'Wechseln',
+  Several: 'Mehrere',
+  'Several sections can stay open at the same time': 'Mehrere Abschnitte können gleichzeitig offen bleiben',
   'In single mode, opening another section closes the first': 'Im Einzelmodus schließt das Öffnen eines weiteren Abschnitts den ersten',
   Keyboard: 'Tastatur',
   'Arrow keys move between headers, Enter or Space toggles': 'Pfeiltasten wechseln zwischen den Überschriften, Enter oder Leertaste klappt auf und zu',

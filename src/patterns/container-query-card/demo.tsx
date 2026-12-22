@@ -171,7 +171,7 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
         </div>
 
         <div ref={trackRef} className="relative" style={{ width: shown }} data-demo="frame">
-          <div className="@container overflow-hidden rounded-xl border border-border bg-card shadow-md" data-demo="container">
+          <div className="@container overflow-hidden rounded-xl bg-card shadow-md ring-1 ring-border" data-demo="container">
             <article data-demo="card" data-layout={baseline ? 'viewport' : current.toLowerCase()} className={classes.article}>
               <div
                 className={cn('relative flex items-center justify-center overflow-hidden', classes.media)}
@@ -272,7 +272,8 @@ export default function ContainerQueryCardDemo({ config, variant, size }: DemoPr
 
 const HANDLE = '[data-demo="handle"]'
 
-export const script: ScriptFactory<ContainerQueryConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<ContainerQueryConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   if (size === 'card') {
     return [
       b.pointer('mouse', { at: [0.9, 0.85] }),
@@ -289,22 +290,26 @@ export const script: ScriptFactory<ContainerQueryConfig> = (b, { config, size })
     ]
   }
   const span = config.maxWidth - config.minWidth
+  // The demo starts at the widest container: what is said of the layouts must be true for this range.
+  const startLayout = layoutFor(config.maxWidth, 'stage')
+  const afterFirst = layoutFor(config.maxWidth - span * 0.45, 'stage')
+  const afterSecond = layoutFor(config.maxWidth - span * 0.9, 'stage')
   return [
     b.mark('Wide'),
-    b.caption('The card sits in a wide container and uses its horizontal layout'),
+    b.caption(startLayout === 'Horizontal' ? 'The card sits in a wide container and uses its horizontal layout' : 'The card starts in the widest container this range allows'),
     b.pointer('mouse', { at: [0.88, 0.2] }),
     b.moveTo(HANDLE, { duration: 900 }),
-    b.notice('The card measures its container, not the window', { target: '[data-demo="container"]', placement: 'bottom', hold: 2000 }),
+    b.notice(plain ? 'The card asks for the width of the window, not of its container' : 'The card measures its container, not the window', { target: '[data-demo="container"]', placement: 'bottom', hold: 2000 }),
     ...b.press(),
     b.wait(200),
     b.mark('Narrow'),
     b.caption('Dragging the handle shrinks the container only'),
     b.dragBy(-span * 0.45, 0, { duration: 1500 }),
-    b.notice('Below the first breakpoint the media moves on top: a compact layout', { target: '[data-demo="card"]', placement: 'top', hold: 2000 }),
+    ...(plain || afterFirst === 'Compact' ? [b.notice(plain ? 'The window is as wide as before, so the layout stays' : 'Below the first breakpoint the media moves on top: a compact layout', { target: '[data-demo="card"]', placement: 'top', hold: 2000 })] : []),
     b.dragBy(-span * 0.45, 0, { duration: 1500 }),
-    b.notice('Narrower still: the stacked layout drops the description', { target: '[data-demo="card"]', placement: 'top', hold: 2000 }),
+    ...(plain || afterSecond === 'Stacked' ? [b.notice(plain ? 'Picture and text are squeezed into the width that is left' : 'Narrower still: the stacked layout drops the description', { target: '[data-demo="card"]', placement: 'top', hold: 2000 })] : []),
     b.mark('Wide again'),
-    b.caption('Widening the container brings the layouts back'),
+    b.caption(plain ? 'Widening the container gives the card its room back' : 'Widening the container brings the layouts back'),
     b.dragBy(span * 0.9, 0, { duration: 1800 }),
     b.release({ click: false }),
     b.wait(600),

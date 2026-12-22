@@ -66,7 +66,7 @@ const catalog = {
   // Script
   Rewrite: 'Umschreiben',
   'The assistant rewrites the paragraph in place': 'Der Assistent schreibt den Absatz direkt um',
-  'The text changed everywhere, and there is no way to see or undo what': 'Der Text hat sich überall geändert – was genau, lässt sich weder sehen noch rückgängig machen',
+  'The text changed everywhere, and there is no way to see or undo what changed': 'Der Text hat sich überall geändert – was genau, lässt sich weder sehen noch rückgängig machen',
   Propose: 'Vorschlagen',
   '“Improve writing” proposes edits instead of replacing the text': '„Text verbessern“ schlägt Änderungen vor, statt den Text zu ersetzen',
   'Every change shows what is removed and what is inserted, not by colour alone': 'Jede Änderung zeigt, was entfernt und was eingefügt wird – nicht nur durch Farbe',

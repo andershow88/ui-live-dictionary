@@ -404,9 +404,12 @@ interface PreparedQuery {
   memo: Map<string, Float64Array>
 }
 
+/** Nobody searches for more than this; a page of text that was pasted into the field would keep the window busy for seconds. */
+const QUERY_LENGTH = 200
+
 function prepareQuery(query: string, language: Language = 'en'): PreparedQuery {
   const { stopwords, synonyms: synonymMap } = queryWords(language)
-  const normalized = normalize(query, language)
+  const normalized = normalize(query.slice(0, QUERY_LENGTH), language)
   const raw = normalized.split(/\s+/).filter(Boolean)
   const meaningful = raw.filter((token) => !stopwords.has(token))
   const tokens = (meaningful.length ? meaningful : raw).map((text) => {

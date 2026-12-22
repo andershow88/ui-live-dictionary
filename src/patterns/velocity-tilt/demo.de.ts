@@ -24,6 +24,13 @@ export default {
   'Pick up': 'Aufnehmen',
   'Pick up the card': 'Die Karte aufnehmen',
   'Fast drag': 'Schnell ziehen',
+  'The angle depends on where the card is, not on how fast it moves': 'Der Winkel hängt davon ab, wo die Karte ist, nicht davon, wie schnell sie sich bewegt',
+  'The further from the centre, the stronger the tilt': 'Je weiter von der Mitte, desto stärker die Neigung',
+  'Held still — the card stays tilted': 'Stillgehalten – die Karte bleibt geneigt',
+  'Nothing moves any more, and it still leans as if it did': 'Nichts bewegt sich mehr, und trotzdem neigt sie sich, als wäre sie unterwegs',
+  'A slow drag tilts the card as much as a fast one': 'Langsames Ziehen neigt die Karte genauso stark wie schnelles',
+  'Released with momentum: it glides and takes on the tilt of each place': 'Mit Schwung losgelassen: Sie gleitet und nimmt die Neigung jedes Ortes an',
+  'Released: it keeps the tilt of its place': 'Losgelassen: Sie behält die Neigung ihres Ortes',
   'A fast drag makes the card lean into the movement': 'Bei schnellem Ziehen legt sich die Karte in die Bewegung',
   'Tilt grows with speed, in the direction of travel': 'Die Neigung wächst mit dem Tempo, in Bewegungsrichtung',
   'Hold still': 'Stillhalten',
@@ -33,6 +40,7 @@ export default {
   'Slow drag': 'Langsam ziehen',
   'A slow drag leans only slightly': 'Bei langsamem Ziehen neigt sich die Karte nur leicht',
   Fling: 'Schleudern',
+  'Released in motion: without inertia it stops where it is and straightens': 'In Bewegung losgelassen: Ohne Trägheit bleibt sie stehen, wo sie ist, und richtet sich auf',
   'Released with momentum: it glides, and the lean fades as it slows': 'Mit Schwung losgelassen: Die Karte gleitet weiter, und die Neigung lässt nach, während sie langsamer wird',
 } satisfies Dictionary
 

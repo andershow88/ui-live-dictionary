@@ -88,7 +88,9 @@ function bezierArgs(easing: string) {
 
 function css(config: BackToTopConfig): string {
   const { position } = config
-  return `.back-to-top {
+  return `.scroll-area { position: relative; }   /* the positioning context of the button */
+
+.back-to-top {
   position: absolute;          /* inside the scrolling area's wrapper, not position: fixed */
   bottom: 24px;
   ${position === 'center' ? 'left: 50%;\n  margin-left: -22px;' : 'right: 24px;'}
@@ -130,7 +132,7 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
 
 const scroller = document.querySelector<HTMLElement>('.scroller')!
 const button = document.querySelector<HTMLButtonElement>('.back-to-top')!
-const top = document.querySelector<HTMLElement>('#top-heading')!   // tabindex="-1"${showProgress ? `
+const heading = document.querySelector<HTMLElement>('#top-heading')!   // tabindex="-1"${showProgress ? `
 const ring = button.querySelector<SVGCircleElement>('.ring')!
 const C = 2 * Math.PI * Number(ring.getAttribute('r'))
 ring.style.strokeDasharray = String(C)` : ''}
@@ -153,7 +155,7 @@ for (const type of ['wheel', 'touchstart', 'keydown'] as const) scroller.addEven
 button.addEventListener('click', () => {
   cancel()
   const from = scroller.scrollTop
-  const finish = () => {${moveFocus ? ' top.focus({ preventScroll: true }) ' : ''}}
+  const finish = () => {${moveFocus ? ' heading.focus({ preventScroll: true }) ' : ' if (document.activeElement === button) scroller.focus({ preventScroll: true }) '} }${moveFocus ? '' : ' // the button is about to hide'}
   if (reduceMotion || DURATION <= 0) { scroller.scrollTop = 0; return finish() }
   const start = performance.now()
   const tick = (now: number) => {
@@ -178,7 +180,7 @@ button.addEventListener('click', () => {
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
   </button>
 </div>`
-  const react = `import { useRef, useState } from 'react'
+  const react = `import { useEffect, useRef, useState } from 'react'
 
 const THRESHOLD = ${threshold}
 const DURATION = ${duration}
@@ -186,23 +188,25 @@ const DURATION = ${duration}
 export function BackToTop({ children, ease }: { children: React.ReactNode; ease: (t: number) => number }) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const frame = useRef(0)
   const [visible, setVisible] = useState(false)${showProgress ? '\n  const [progress, setProgress] = useState(0)' : ''}
 
   const cancel = () => { cancelAnimationFrame(frame.current); frame.current = 0 }
+  useEffect(() => cancel, []) // a running return must not outlive the component
 
   function returnToTop() {
     const el = scrollerRef.current!
     cancel()
     const from = el.scrollTop
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduce || DURATION <= 0) { el.scrollTop = 0; ${moveFocus ? 'headingRef.current?.focus({ preventScroll: true })' : ''}; return }
+    if (reduce || DURATION <= 0) { el.scrollTop = 0; ${moveFocus ? 'headingRef.current?.focus({ preventScroll: true })' : 'if (document.activeElement === buttonRef.current) el.focus({ preventScroll: true })'}; return }
     const start = performance.now()
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / DURATION)
       el.scrollTop = from * (1 - ease(t))
       if (t < 1) frame.current = requestAnimationFrame(tick)
-      else { frame.current = 0; ${moveFocus ? 'headingRef.current?.focus({ preventScroll: true })' : ''} }
+      else { frame.current = 0; ${moveFocus ? 'headingRef.current?.focus({ preventScroll: true })' : 'if (document.activeElement === buttonRef.current) el.focus({ preventScroll: true })'} }
     }
     frame.current = requestAnimationFrame(tick)
   }
@@ -224,7 +228,7 @@ export function BackToTop({ children, ease }: { children: React.ReactNode; ease:
         <h2 ref={headingRef} tabIndex={-1}>Release notes</h2>
         {children}
       </div>
-      <button className="back-to-top" type="button" aria-label="Back to top" data-visible={visible} onClick={returnToTop}>
+      <button ref={buttonRef} className="back-to-top" type="button" aria-label="Back to top" data-visible={visible} onClick={returnToTop}>
         ${showProgress ? '{/* ring: strokeDashoffset = 2π·r × (1 − progress) */}' : ''}
       </button>
     </div>

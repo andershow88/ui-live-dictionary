@@ -28,7 +28,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTi
 import { copyText, downloadJson, readJsonFile } from '@/lib/clipboard'
 import { isRecord } from '@/lib/storage'
 import { cn } from '@/lib/utils'
-import { useT } from '@/i18n'
+import { formatNumber, useT } from '@/i18n'
 
 /** Which preset (built-in or saved) the current configuration equals, if any. */
 export function matchPreset(pattern: AnyPattern, config: PatternConfig, saved: SavedPreset[]): string {
@@ -215,15 +215,7 @@ export function ParameterControl({
           <ParameterLabel parameter={parameter} value={<span className="font-mono text-xs text-muted-foreground">{String(value)}</span>} isDefault={isDefault} onReset={reset} htmlFor={id} />
           <div className="flex items-center gap-2">
             <input id={id} type="color" value={String(value)} onChange={(event) => onChange(event.target.value)} className="h-7 w-10 cursor-pointer rounded-md border bg-transparent p-0.5" />
-            <Input
-              value={String(value)}
-              onChange={(event) => {
-                const next = validateValue(parameter, event.target.value)
-                if (next !== undefined) onChange(next)
-              }}
-              className="h-7 font-mono text-xs"
-              aria-label={t('{label} hex value', { label: parameter.label })}
-            />
+            <ColorInput value={String(value)} onChange={onChange} parameter={parameter} />
           </div>
         </div>
       )
@@ -244,6 +236,61 @@ export function ParameterControl({
       )
     }
   }
+}
+
+/** The colour as text. It takes effect as soon as it is one, with or without the #; what is typed until then stays. */
+function ColorInput({ value, onChange, parameter }: { value: string; onChange: (value: ConfigValue) => void; parameter: ParameterDefinition }) {
+  /** What is typed, and the colour that was set before. */
+  const [draft, setDraft] = useState<{ text: string; before: string } | null>(null)
+  const t = useT()
+  const read = (text: string) => validateValue(parameter, `#${text.trim().replace(/^#/, '')}`)
+  const valid = draft === null || read(draft.text) !== undefined
+  return (
+    <Input
+      value={draft?.text ?? value}
+      onChange={(event) => {
+        const text = event.target.value
+        setDraft({ text, before: draft?.before ?? value })
+        // Three digits can be the beginning of six: they count when the field is left.
+        const next = text.trim().replace(/^#/, '').length === 6 ? read(text) : undefined
+        if (next !== undefined) onChange(next)
+      }}
+      onBlur={() => {
+        const next = draft === null ? undefined : read(draft.text)
+        if (next !== undefined) onChange(next)
+        setDraft(null)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+        if (event.key === 'Escape' && draft !== null) {
+          event.stopPropagation()
+          // Six digits have been taken over while they were typed.
+          if (draft.before !== value) onChange(draft.before)
+          setDraft(null)
+        }
+      }}
+      aria-invalid={!valid}
+      className="h-7 font-mono text-xs"
+      aria-label={t('{label} hex value', { label: parameter.label })}
+      autoComplete="off"
+      spellCheck={false}
+      maxLength={9}
+    />
+  )
+}
+
+/** A number as it stands in its field: the decimal sign of the application language, no grouping. */
+const numberText = (value: number, precision: number) => formatNumber(value === 0 ? 0 : value, { minimumFractionDigits: precision, maximumFractionDigits: precision, useGrouping: false })
+
+/**
+ * What is typed into the field of a number. A comma is a decimal sign like the point, whichever language the
+ * application speaks: the keyboard decides what is typed. In front of exactly three digits either of them can group
+ * thousands instead ("1,000"), and it does when the parameter takes such a number.
+ */
+function readNumber(parameter: Extract<ParameterDefinition, { type: 'number' }>, text: string): number | undefined {
+  const grouped = /^\s*[1-9]\d{0,2}(?:[.,]\d{3})+\s*$/.test(text) ? Number(text.replace(/[.,]/g, '')) : Number.NaN
+  const next = validateValue(parameter, grouped >= parameter.min && grouped <= parameter.max ? grouped : text.replace(',', '.'))
+  return next === undefined ? undefined : Number(next)
 }
 
 function EasingInput({ value, onChange, parameter }: { value: string; onChange: (value: string) => void; parameter: ParameterDefinition }) {
@@ -285,18 +332,19 @@ function NumberControl({
 }) {
   const precision = precisionOf(parameter)
   const t = useT()
-  const [draft, setDraft] = useState(value.toFixed(precision))
+  const shown = numberText(value, precision)
+  const [draft, setDraft] = useState(shown)
   const editing = useRef(false)
   useEffect(() => {
-    if (!editing.current) setDraft(value.toFixed(precision))
-  }, [value, precision])
+    if (!editing.current) setDraft(shown)
+  }, [shown])
   const commit = () => {
     editing.current = false
-    const next = validateValue(parameter, draft)
-    if (next === undefined) setDraft(value.toFixed(precision))
+    const next = readNumber(parameter, draft)
+    if (next === undefined) setDraft(shown)
     else {
-      onChange(Number(next))
-      setDraft(Number(next).toFixed(precision))
+      onChange(next)
+      setDraft(numberText(next, precision))
     }
   }
   const unit = parameter.unit && parameter.unit !== 'items' ? (parameter.unit === 'deg' ? '°' : parameter.unit) : ''
@@ -320,13 +368,16 @@ function NumberControl({
                 if (event.key === 'Enter') (event.target as HTMLInputElement).blur()
                 if (event.key === 'Escape') {
                   editing.current = false
-                  setDraft(value.toFixed(precision))
+                  setDraft(shown)
                 }
                 if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                   event.preventDefault()
                   const delta = (event.key === 'ArrowUp' ? 1 : -1) * parameter.step * (event.shiftKey ? 10 : 1)
-                  const next = validateValue(parameter, value + delta)
-                  if (next !== undefined) onChange(Number(next))
+                  // From the number in the field, which may have been typed just now; the field shows the new one.
+                  const next = validateValue(parameter, (readNumber(parameter, draft) ?? value) + delta)
+                  if (next === undefined) return
+                  onChange(Number(next))
+                  setDraft(numberText(Number(next), precision))
                 }
               }}
               className="h-6 w-[58px] rounded-md border border-transparent bg-muted/60 px-1.5 text-right text-xs tabular-nums outline-none hover:border-border focus:border-focus focus:bg-background focus:shadow-[0_0_0_3px_color-mix(in_oklch,var(--focus)_22%,transparent)]"

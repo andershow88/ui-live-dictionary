@@ -42,12 +42,23 @@ export default {
   'Open the menu with the pointer': 'Öffne das Menü mit dem Zeiger',
   'aria-expanded flips to true and the menu opens inside the window — flipping upward if it would not fit':
     'aria-expanded wechselt auf true, und das Menü öffnet sich innerhalb des Fensters – nach oben umgeklappt, wenn es sonst nicht passen würde',
+  'Choosing an option applies it; the menu stays open for the next choice': 'Eine Auswahl wird sofort angewandt; das Menü bleibt für die nächste offen',
   'Choosing an option applies it, closes the menu and returns focus to the button': 'Eine Auswahl wird sofort angewandt, schließt das Menü und gibt den Fokus an den Button zurück',
   Keyboard: 'Tastatur',
   'The same menu works from the keyboard': 'Dasselbe Menü funktioniert auch per Tastatur',
   'Typeahead: pressing “S” jumped to “Size”': 'Typeahead: Die Taste „G“ springt zu „Größe“',
+  'The arrow keys move through the options and Enter chooses one': 'Die Pfeiltasten bewegen sich durch die Optionen, Enter wählt eine aus',
   'Escape closes the menu and keeps focus on the button': 'Esc schließt das Menü und lässt den Fokus auf dem Button',
   Dismiss: 'Schließen',
+  'Only a box: no menu role and no aria-expanded': 'Nur ein Kasten: keine Menürolle und kein aria-expanded',
+  'It opens below the button, where there is no room for it': 'Es öffnet sich unter dem Button, wo kein Platz dafür ist',
+  'Only a box: no menu role, no aria-expanded, and the edge cuts it off': 'Nur ein Kasten: keine Menürolle, kein aria-expanded, und der Rand schneidet ihn ab',
+  'The options cannot be reached: all that is left is to close it again': 'Die Optionen sind nicht erreichbar: Es bleibt nur, es wieder zu schließen',
+  'Choosing an option applies it; the focus is lost with the menu': 'Eine Auswahl wird angewandt; mit dem Menü geht der Fokus verloren',
+  'From the keyboard, nothing happens': 'Per Tastatur passiert nichts',
+  'Arrow keys, letters, Enter: the menu does not listen': 'Pfeiltasten, Buchstaben, Enter: Das Menü hört nicht zu',
+  'Escape does nothing either': 'Auch Esc bewirkt nichts',
+  'Clicking outside leaves it open': 'Ein Klick daneben lässt es offen',
   'Clicking outside also dismisses it': 'Auch ein Klick außerhalb schließt es',
 } satisfies Dictionary
 

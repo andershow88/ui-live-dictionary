@@ -76,7 +76,9 @@ export function useDemoTimers(): DemoTimers {
       cancels.current.add(cancel)
       return cancel
     }
-    const every = (ms: number, fn: () => void) => {
+    const every = (interval: number, fn: () => void) => {
+      // Without a length of time between two calls the loop below would never end.
+      const ms = Math.max(1, interval)
       let next = clock.time + ms
       let unsubscribe = () => {}
       const cancel = () => {

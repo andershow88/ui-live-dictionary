@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { seedSettings, unfold } from './helpers.ts'
+import { seedSettings, unfold, walkWithTab } from './helpers.ts'
 
 /**
  * Assistant → Statistics, end to end, against the scripted server (`ASSISTANT_MOCK=1`, set for the preview
@@ -61,7 +61,7 @@ const RECORDS: Seed[] = [
   record('r0', '2026-10-06T10:00:00+02:00', { conversation: 'c-old', cost: 1, input: 10_000, output: 1000 }),
   record('r1', '2026-10-30T10:00:00+01:00', { conversation: 'c-old', cost: 2.3, input: 10_000, output: 1000 }),
   record('r2', '2026-11-25T09:00:00+01:00', { conversation: 'c-a', effort: 'xhigh', cost: 2, input: 20_000, cacheRead: 30_000, output: 4000, thinking: 1000, searches: 2, ms: 10_000 }),
-  record('r3', '2026-12-03T11:00:00+01:00', { conversation: 'c-a', model: 'claude-opus-5-5', effort: 'medium', cost: 0.5, input: 1000, output: 500, ms: 3000 }),
+  record('r3', '2026-12-03T11:00:00+01:00', { conversation: 'c-a', model: 'claude-opus-5-6', effort: 'medium', cost: 0.5, input: 1000, output: 500, ms: 3000 }),
   record('r4', '2026-12-18T14:00:00+01:00', { conversation: 'c-b', cost: 3, input: 40_000, cacheRead: 10_000, output: 6000, ms: 20_000 }),
   record('r5', '2026-12-19T09:10:00+01:00', { conversation: 'c-b', model: 'claude-haiku-5-5', effort: 'low', cost: null, input: 2000, output: 300, ms: 1000 }),
   record('r6', '2026-12-19T10:00:00+01:00', { conversation: 'c-c', cost: 0.25, input: 3000, output: 0, ms: 5000, outcome: 'stopped', stop: 'client', partial: true }),
@@ -338,7 +338,7 @@ test.describe('statistics: what it shows', () => {
     await expect(tokens.locator('[data-chart-peak]')).toHaveText('56K')
     const requests = card(page, 'Requests over time')
     await expect(requests.locator('[data-chart-series]')).toHaveCount(3)
-    await expect(requests.getByRole('listitem')).toHaveText(['Claude Fable 5.2', 'Claude Opus 5.5', 'Claude Haiku 5.5'])
+    await expect(requests.getByRole('listitem')).toHaveText(['Claude Fable 5.2', 'Claude Opus 5.6', 'Claude Haiku 5.5'])
 
     // Every chart fills its card and stays inside it.
     for (const chart of [cost, tokens, requests]) {
@@ -420,6 +420,15 @@ test.describe('statistics: what it shows', () => {
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('End')
     expect(await page.evaluate(() => document.querySelector('main')?.scrollTop ?? window.scrollY)).toBe(before)
+  })
+
+  test('shows the keyboard focus on every control and every chart', async ({ page, browserName }, info) => {
+    test.skip(browserName !== 'chromium', 'WebKit walks with Alt+Tab')
+    test.setTimeout(120_000)
+    await openSeeded(page, info)
+    const { faults, stops } = await walkWithTab(page, '[data-statistics-page]', { limit: 90, pause: 150 })
+    expect(faults).toEqual([])
+    expect(stops).toBeGreaterThan(12)
   })
 
   test('gives every chart as a table with the same numbers', async ({ page }, info) => {
@@ -649,7 +658,7 @@ test.describe('statistics: control', () => {
     const json = await save('Requests of this period as JSON')
     expect(json.name).toBe('ai-usage_2026-11-20_2026-12-19.json')
     const body = JSON.parse(json.text) as { from: string; to: string; pricesAsOf: string; records: Seed[] }
-    expect(body).toMatchObject({ from: '2026-11-20', to: '2026-12-19', pricesAsOf: '2026-11' })
+    expect(body).toMatchObject({ from: '2026-11-20', to: '2026-12-19', pricesAsOf: '2026-12' })
     expect(body.records.map((entry) => entry.id)).toEqual(['r2', 'r3', 'r4', 'r5', 'r6'])
 
     // Another period, another file.

@@ -44,7 +44,9 @@ export default function OtpInputDemo({ config, variant, size }: DemoProps<OtpInp
   const cancelClear = useRef<(() => void) | null>(null)
 
   const length = config.length
-  const [value, setValue] = useState('')
+  const [typed, setValue] = useState('')
+  // A shorter code chosen while more digits are typed: the field keeps what fits, not digits nobody can see.
+  const value = baseline ? typed : typed.slice(0, length)
   const [cursor, setCursor] = useState(0)
   const [status, setStatus] = useState<Status>('idle')
   const [message, setMessage] = useState('')
@@ -318,18 +320,24 @@ export const script: ScriptFactory<OtpInputConfig> = (b, { config, variant, size
   const settled = b.waitFor((root) => !!root.querySelector('[data-demo="error"]'), { timeout: 2600 })
 
   if (variant === 'baseline') {
+    // The card preview has no room for sentences.
+    const stage = size === 'stage'
     return [
+      stage && b.caption('One plain field: nothing shows how long the code is'),
       b.pointer('mouse', { at: [0.75, 0.8] }),
       ...b.click(FIELD, { moveDuration: 700 }),
       b.type(FIELD, wrong, { perChar: size === 'card' ? 90 : 130 }),
+      stage && b.caption('Every code has to be sent by hand'),
       ...b.click(VERIFY, { moveDuration: 600 }),
       settled,
-      b.wait(1100),
+      stage && b.notice('The wrong code stays in the field until somebody deletes it', { target: FIELD, placement: 'bottom', hold: 1800 }),
+      b.wait(stage ? 1800 : 1100),
       b.clear(FIELD),
       b.type(FIELD, right, { perChar: size === 'card' ? 90 : 130 }),
       ...b.click(VERIFY, { moveDuration: 500 }),
       b.waitFor((root) => !!root.querySelector('[data-state="success"]'), { timeout: 2500 }),
       b.wait(1200),
+      b.caption(null),
       b.hidePointer(),
     ]
   }

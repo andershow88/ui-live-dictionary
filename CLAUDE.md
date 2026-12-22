@@ -47,6 +47,13 @@ an external service, and the rest of the application must keep working without i
 - A stage layout holds at every size from 480 × 400 to 1132 × 560 px, not only at the two ends: nothing cut off
   or covered, no area that scrolls sideways (`tests/e2e/layout.spec.ts`, 20 sizes, both languages). A note that a
   result is simulated or illustrative is the last thing a small stage drops.
+- A demo works in the hands of a person, not only for its script: a drag captures the pointer once it has passed its
+  threshold (a captured press takes the click away from every button inside), it listens to the left button only, and
+  it ends when the pointer comes back with no button held (`docs/PATTERN_AUTHORING.md`, Interaction rules;
+  `tests/e2e/hands.spec.ts`). The simulated pointer gives the click of a captured press to the capturing element, as a
+  browser does: never change that back to make a script pass.
+- What a script says is true for every setting and for the side it stands on: captions and notices branch on `config`
+  and on `variant`. One notice stands at a time, long enough to be read (`src/tests/pattern-contract.tsx`).
 - Global keyboard shortcuts ignore untrusted (synthetic) events and events from inputs/controls/demo roots.
 - What a script does in a demo is never the person's input for the shell (`docs/ARCHITECTURE.md`, Pointer
   simulation): every scripted event is dispatched with `dispatchScripted` (it ends at the document's root element);
@@ -67,6 +74,8 @@ an external service, and the rest of the application must keep working without i
   `text-error-text`, `text-accent-blue-text`), and a filled accent surface under white text is
   `bg-accent-blue-solid`: the base tokens are for marks, fills and icons and do not reach 4.5 : 1 as text
   (`DESIGN_SYSTEM.md`, Accessibility adjustments).
+- A focus outline has its style beside its width (`focus-visible:outline-2 focus-visible:outline-solid`): after
+  `outline-none` a width alone draws nothing (`src/styles/focus-outline.test.ts`).
 - A colour class names a colour of the theme (`@theme inline` in `src/index.css`). For any other name Tailwind writes
   no rule and says nothing (`src/styles/colour-classes.test.ts`).
 - Text on a picture or a gradient gets a dark part to stand on, and an element that holds text is never dimmed with
@@ -134,13 +143,24 @@ The Mac application is the ordinary build (`dist/`) in one window (`docs/ARCHITE
 - The local endpoints answer only this application on this computer (`server/assistant/guard.ts`) and forward
   only what the application is built to send (`server/assistant/handler.ts`). Keep both strict when extending them.
 - Automated tests never call the API: they run against the scripted server (`ASSISTANT_MOCK=1`, `server/assistant/mock.ts`).
-- A test never reaches the user's configuration folder (key file, usage ledger). Every folder the endpoints read or
-  write is passed to them in the context (`configDirectory`, `ledger`, `requestsDirectory`): a test names temporary
-  folders, and only the application itself names `CONFIG_DIRECTORY` (`server/assistant/plugin.ts`, `desktop/main.ts`).
+- A test never reaches the user's configuration folder (key file, usage ledger, list of models). Every folder the
+  endpoints read or write is passed to them in the context (`configDirectory`, `ledger`, `models`,
+  `requestsDirectory`): a test names temporary folders, and only the application itself names `CONFIG_DIRECTORY`
+  (`server/assistant/plugin.ts`, `desktop/main.ts`).
   Never let code derive such a folder from the home folder on its own: a test cannot change the home folder of its
   process in every way of running (`--pool=threads` once wrote a test key into the real folder that way).
+- The models are data. `MODELS` (`src/features/assistant/protocol.ts`) is the built-in list; a list the user keeps
+  instead is `models.json` in the configuration folder (Settings → AI assistant → Models). The endpoints ask no model
+  that is not on the list in use, and the page takes names, prices and colours from it. Code never asks for a certain
+  model id (the one line about each built-in model in `modelNote` is the exception, for the built-in list only). A new
+  model gets its prices and features from Anthropic's documentation, never from memory.
+- Two windows of the application, and its two forms (browser and desktop), work on the same data at the same time. What
+  is stored whole is stored only by the window that holds it (`src/features/assistant/windows.ts`), a list in a file is
+  changed as it is at that moment and not as it was shown, and a field never writes back what another window has changed
+  (`docs/ARCHITECTURE.md`, Several windows).
 - A conversation's history is append-only (`src/features/assistant/history.ts`); do not edit earlier turns, the
-  system prompt or the tool list of a running conversation.
+  system prompt or the tool list of a running conversation. The scripted server refuses a changed history as the API
+  does, and after every browser test of the assistant what it refused has to be nothing.
 - Whether a proposed pattern already exists is decided by code (`src/features/assistant/duplicates.ts`), never
   by the model alone. The application notes a request (`pattern-requests/<slug>.md`); it does not generate pattern code.
 - The usage ledger behind Assistant → Statistics (`server/assistant/usage.ts`) holds numbers and settings only:

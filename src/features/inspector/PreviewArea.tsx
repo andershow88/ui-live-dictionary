@@ -31,7 +31,7 @@ import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { Tip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/menu'
-import { PlaybackBar } from './PlaybackBar'
+import { PlaybackBar, primaryLabel } from './PlaybackBar'
 import { previewTransitionName } from '@/lib/view-transition'
 import { cn } from '@/lib/utils'
 import { formatNumber, formatPercent, msg, useT } from '@/i18n'
@@ -399,8 +399,8 @@ function StepPanel({ pattern, controller }: { pattern: AnyPattern; controller: D
               <ChevronRightIcon />
             </Button>
           </Tip>
-          <Button variant="ghost" size="sm" onClick={() => (snapshot.stepPlaying ? controller.pause() : controller.play())}>
-            {snapshot.stepPlaying ? t('Pause') : t('Play All')}
+          <Button variant="ghost" size="sm" onClick={() => controller.togglePlay()}>
+            {snapshot.stepPlaying ? primaryLabel(snapshot) : t('Play All')}
           </Button>
           <Tip label={t('Restart from step 1')}>
             <Button variant="ghost" size="icon-sm" aria-label={t('Restart steps')} onClick={() => controller.restartSteps()}>

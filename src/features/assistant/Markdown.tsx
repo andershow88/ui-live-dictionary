@@ -7,6 +7,7 @@ import { CopyButton } from '@/components/ui/misc'
 import { ownValue } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import { useT } from '@/i18n'
+import { WORD_JOINER } from './runner'
 
 /**
  * The model's text. Markdown only: raw HTML is shown as text, and pictures become links, so an answer can
@@ -38,14 +39,33 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
+interface MarkdownNode {
+  type: string
+  value?: string
+  children?: MarkdownNode[]
+  data?: { hProperties?: Record<string, unknown> }
+}
+
 /**
- * A link whose text is only a number is a citation (`citationMark` in runner.ts writes it behind a cited passage):
- * a small raised number that opens the source and matches its number in the list under the text.
+ * Tells the citations of the application from the links of the model: `citationMark` (runner.ts) writes a word joiner
+ * in front of its link, and the text of the model holds none. Without it a model, or a web page it has read, could
+ * write a link that looks like a source.
  */
-function Anchor({ href, children }: { href?: string; children?: ReactNode }) {
+function citations() {
+  const mark = (node: MarkdownNode) =>
+    node.children?.forEach((child, index, siblings) => {
+      const before = siblings[index - 1]
+      if (child.type === 'link' && before?.type === 'text' && before.value?.endsWith(WORD_JOINER)) child.data = { ...child.data, hProperties: { ...child.data?.hProperties, dataCitation: 'true' } }
+      mark(child)
+    })
+  return mark
+}
+
+/** A citation is a small raised number that opens the source and matches its number in the list under the text. */
+function Anchor({ href, children, ...props }: { href?: string; children?: ReactNode; 'data-citation'?: string }) {
   const t = useT()
   const label = textOf(children)
-  if (/^\d{1,3}$/.test(label)) {
+  if (props['data-citation'] && /^\d{1,3}$/.test(label)) {
     return (
       <sup className="md-cite">
         <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t('Source {number}', { number: label })}>
@@ -99,7 +119,7 @@ const components: Components = {
   },
 }
 
-const plugins = [remarkGfm]
+const plugins = [remarkGfm, citations]
 
 export const Markdown = memo(function Markdown({ text, className }: { text: string; className?: string }) {
   // While an answer streams in, the text changes many times a second: let typing and scrolling go first.

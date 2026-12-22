@@ -82,6 +82,7 @@ export function SetupProgress({ steps }: { steps: Step[] }) {
     <section aria-label="Profile setup">
       <div
         role="progressbar"
+        aria-label="Profile setup progress"
         aria-valuemin={0}
         aria-valuemax={steps.length}
         aria-valuenow={done}

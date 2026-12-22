@@ -61,6 +61,7 @@ export default {
   Filter: 'Filtern',
   'Keep typing to filter; arrow keys move the highlight': 'Weitertippen filtert; Pfeiltasten verschieben die Markierung',
   'Enter converts the block — the “/hea” text is consumed': 'Enter wandelt den Block um – der Text „/übe“ verschwindet',
+  'The block turns into Heading 2 at once': 'Der Block wird sofort zu „Überschrift 2“',
   'The block turns into Heading 2 with a short transition': 'Der Block wird mit einem kurzen Übergang zu „Überschrift 2“',
   Escape: 'Esc',
   'Escape closes the menu and keeps what you typed': 'Esc schließt das Menü und behält, was du getippt hast',

@@ -60,6 +60,8 @@ export default {
   'aria-expanded flips to true; the input keeps focus while the list is open': 'aria-expanded wechselt auf true; das Feld behält den Fokus, solange die Liste offen ist',
   Filter: 'Filtern',
   'Typing filters the list and highlights the matching characters': 'Tippen filtert die Liste und hebt die passenden Zeichen hervor',
+  'Typing filters the list': 'Tippen filtert die Liste',
+  'Groups with no matches disappear': 'Gruppen ohne Treffer verschwinden',
   'Groups with no matches disappear; the match is highlighted': 'Gruppen ohne Treffer verschwinden; der Treffer wird hervorgehoben',
   Keyboard: 'Tastatur',
   'ArrowDown moves the active option, Enter selects it': 'Die Pfeiltaste nach unten bewegt die aktive Option, Enter wählt sie aus',

@@ -93,7 +93,7 @@ type Option = { id: string; label: string }
 const MAX_VISIBLE = ${maxVisible}      // rows before the list scrolls
 const WRAP = ${wrap}             // ArrowDown on the last option goes to the first
 const OPEN_ON_FOCUS = ${openOnFocus}
-const MATCH = '${matchMode}'  // 'contains' | 'starts-with'
+const MATCH = '${matchMode}' as 'contains' | 'starts-with'
 
 export function Combobox({ options, label }: { options: Option[]; label: string }) {
   const uid = useId()

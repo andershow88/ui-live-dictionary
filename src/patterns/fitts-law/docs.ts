@@ -113,7 +113,7 @@ export function runTappingTask(arena: HTMLElement, barA: HTMLElement, barB: HTML
   let last = 0
   let started = false
 
-  arena.addEventListener('pointerdown', (event) => {
+  function onPointerDown(event: PointerEvent) {
     if (event.button !== 0) return
     const r = target.getBoundingClientRect()
     const hit = event.clientX >= r.left && event.clientX <= r.right
@@ -132,8 +132,12 @@ export function runTappingTask(arena: HTMLElement, barA: HTMLElement, barB: HTML
       const mean = times.reduce((s, t) => s + t, 0) / TRIALS
       const id = indexOfDifficulty(DISTANCE, WIDTH)
       console.log({ id, meanMs: mean, errorRate: misses / TRIALS, throughput: id / (mean / 1000) })
+      arena.removeEventListener('pointerdown', onPointerDown) // the run is over: record nothing more
     }
-  })
+  }
+
+  arena.addEventListener('pointerdown', onPointerDown)
+  return () => arena.removeEventListener('pointerdown', onPointerDown)
 }`,
       notes: ['Use pointerdown instead of click so the button-release delay is not part of the movement time.', 'For two-dimensional targets, use the extent of the target along the approach direction (or the smaller dimension as a conservative choice) for W.'],
     },

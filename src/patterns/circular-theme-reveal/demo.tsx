@@ -296,7 +296,8 @@ export default function CircularThemeRevealDemo({ config, variant, size }: DemoP
   )
 }
 
-export const script: ScriptFactory<CircularThemeRevealConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<CircularThemeRevealConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const wait = config.duration + 250
   if (size === 'card') {
     return [
@@ -324,12 +325,12 @@ export const script: ScriptFactory<CircularThemeRevealConfig> = (b, { config, si
     ...b.click(),
     b.mark('Reveal'),
     b.wait(Math.round(config.duration * 0.35)),
-    b.notice(originNote, { target: { selector: '[data-demo="toggle"]' }, placement: 'bottom', hold: Math.max(1200, Math.round(config.duration * 0.7)) }),
-    b.wait(Math.round(config.duration * 0.65) + 250),
-    b.notice('Both themes are rendered at once; a clipping circle decides which one is visible', { target: { at: [0.5, 0.55] }, placement: 'top', hold: 2200 }),
+    b.notice(plain ? 'Every colour changes in a single frame' : originNote, { target: { selector: '[data-demo="toggle"]' }, placement: 'bottom', hold: Math.max(1200, Math.round(config.duration * 0.7)) }),
+    b.wait(Math.round(config.duration * 0.65) + 700),
+    b.notice(plain ? 'Nothing shows what caused the change, or where it began' : 'Both themes are rendered at once; a clipping circle decides which one is visible', { target: { at: [0.5, 0.55] }, placement: 'top', hold: 2200 }),
     b.wait(900),
     b.mark('Reverse'),
-    b.caption('A second trigger toggles back, with the origin at the new click'),
+    b.caption(plain ? 'A second trigger toggles back, just as abruptly' : config.origin === 'button' || config.origin === 'pointer' ? 'A second trigger toggles back, with the origin at the new click' : 'A second trigger toggles back, with the same origin'),
     b.moveTo({ selector: '[data-demo="appearance"]', anchor: [0.7, 0.5] }, { duration: 1100 }),
     ...b.click(),
     b.wait(wait),

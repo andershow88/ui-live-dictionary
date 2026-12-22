@@ -2,7 +2,7 @@ import { definePatternTranslation } from '@/registry/localize'
 
 export default definePatternTranslation({
   aliases: ['Wochenleiste', 'Wochenstreifen', 'Kalenderleiste', 'Horizontaler Wochenkalender', 'Wischbare Wochenansicht'],
-  shortDescription: 'Sieben Tage in einer Reihe mit Termin-Punkten, gleitender Auswahl und Wischen zur vorherigen oder nächsten Woche.',
+  shortDescription: 'Sieben Tage in einer Reihe mit Punkten für Einträge, gleitender Auswahl und Wischen zur vorherigen oder nächsten Woche.',
   description:
     'Eine waagerechte Leiste zeigt die sieben Tage einer Woche, jeweils mit dem Buchstaben des Wochentags, der Tageszahl und einem Punkt, wenn es Einträge gibt. Der ausgewählte Tag ist mit einer Markierung hervorgehoben, die zum neuen Tag gleitet, und darunter erscheinen die Einträge dieses Tages. Ziehen der Leiste über eine Schwelle, die Pfeil-Buttons oder die Tastatur wechseln mit einer Gleitbewegung zur benachbarten Woche; kurzes Ziehen federt zurück.',
   tags: ['Wochenleiste', 'Kalender', 'Datumsauswahl', 'Agenda', 'Wischen', 'Zieh-Schwelle', 'gleitende Markierung', 'Roving Tabindex', 'Kalenderwoche', 'Mobil'],
@@ -11,7 +11,7 @@ export default definePatternTranslation({
     'zwischen Wochen wischen',
     'Tag in der Woche auswählen',
     'Tagesauswahl im mobilen Kalender',
-    'Wochenansicht mit Termin-Punkten',
+    'Wochenansicht mit Eintrags-Punkten',
     'Leiste mit Wochentagen',
     'Agenda mit Wochenauswahl',
     'Kalenderwoche wischen',
@@ -30,7 +30,7 @@ export default definePatternTranslation({
       description: 'Welcher Tag nach dem Ziehen oder einem Wochen-Button ausgewählt ist: derselbe Wochentag oder der erste Tag der neuen Woche.',
       options: { 'same-weekday': 'Gleicher Wochentag', 'first-day': 'Erster Tag' },
     },
-    showDots: { label: 'Termin-Punkte', description: 'Zeigt unter jedem Tag mit Einträgen einen Punkt.' },
+    showDots: { label: 'Einträge als Punkte', description: 'Zeigt unter jedem Tag mit Einträgen einen Punkt.' },
     showWeekNumber: { label: 'Kalenderwoche', description: 'Zeigt die Kalenderwoche nach ISO 8601 neben dem Monatsnamen.' },
   },
   presets: {
@@ -38,7 +38,7 @@ export default definePatternTranslation({
     sunday: { name: 'Start am Sonntag', description: 'Wochen beginnen am Sonntag, ohne Kalenderwoche.' },
     snappy: { name: 'Zackig', description: 'Kurzes Ziehen genügt, und die Woche gleitet schnell.' },
     deliberate: { name: 'Bedacht', description: 'Längeres Ziehen nötig; der erste Tag der neuen Woche wird ausgewählt.' },
-    minimal: { name: 'Minimal', description: 'Keine Termin-Punkte und keine Kalenderwoche.' },
+    minimal: { name: 'Minimal', description: 'Keine Punkte für Einträge und keine Kalenderwoche.' },
   },
   comparison: {
     baselineLabel: 'Monatsraster',

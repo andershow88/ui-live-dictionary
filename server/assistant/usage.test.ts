@@ -3,7 +3,7 @@ import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { ChatRequest, UsageRecord } from '../../src/features/assistant/protocol.ts'
+import { MODELS, type ChatRequest, type UsageRecord } from '../../src/features/assistant/protocol.ts'
 import { fileLedger, memoryLedgers, parseLedger, parseSeed, usageTap } from './usage.ts'
 
 const chat = (extra: Partial<ChatRequest> = {}): ChatRequest => ({ model: 'claude-fable-5-2', effort: 'high', showThinking: true, fallback: true, system: 'Instructions.', tools: [], messages: [], ...extra })
@@ -12,7 +12,7 @@ const delta = (usage: Record<string, unknown>, stop = 'end_turn', details?: Reco
 
 describe('usageTap', () => {
   it('takes the input from the start of the answer and the totals from its end', () => {
-    const tap = usageTap(chat({ conversation: 'chat-1' }), 1000)
+    const tap = usageTap(chat({ conversation: 'chat-1' }), 1000, MODELS)
     tap.observe(start({ input_tokens: 900, output_tokens: 1, cache_creation_input_tokens: 200, cache_read_input_tokens: 5000 }))
     tap.observe({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'This text is never kept.' } })
     tap.observe(delta({ output_tokens: 320, output_tokens_details: { thinking_tokens: 120 } }))
@@ -22,19 +22,19 @@ describe('usageTap', () => {
   })
 
   it('lets a later total replace an earlier one: a web search makes the model read more than it was sent', () => {
-    const tap = usageTap(chat(), 0)
+    const tap = usageTap(chat(), 0, MODELS)
     tap.observe(start({ input_tokens: 400, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }))
     tap.observe(delta({ input_tokens: 10_682, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 510, server_tool_use: { web_search_requests: 2, web_fetch_requests: 0 } }))
     expect(tap.record({}, 10)).toMatchObject({ input: 10_682, output: 510, searches: 2, cost: (10_682 * 8 + 510 * 40) / 1_000_000 + 0.02 })
   })
 
   it('gives each request an id of its own', () => {
-    const ids = new Set(Array.from({ length: 200 }, () => usageTap(chat(), 0).record({}, 1).id))
+    const ids = new Set(Array.from({ length: 200 }, () => usageTap(chat(), 0, MODELS).record({}, 1).id))
     expect(ids.size).toBe(200)
   })
 
   it('names the model that took the answer over and estimates no cost for it', () => {
-    const tap = usageTap(chat(), 0)
+    const tap = usageTap(chat(), 0, MODELS)
     tap.observe(start({ input_tokens: 500, output_tokens: 0 }))
     tap.observe({ type: 'content_block_start', index: 0, content_block: { type: 'fallback', from: { model: 'claude-fable-5-2' }, to: { model: 'claude-opus-4-8' } } })
     tap.observe(delta({ output_tokens: 90, iterations: [{ type: 'message' }, { type: 'fallback_message' }] }))
@@ -42,7 +42,7 @@ describe('usageTap', () => {
   })
 
   it('estimates no cost for a model without a list price', () => {
-    const tap = usageTap(chat({ model: 'claude-haiku-5-5' }), 0)
+    const tap = usageTap(chat({ model: 'claude-haiku-5-5' }), 0, MODELS)
     tap.observe(start({ input_tokens: 500, output_tokens: 0 }, 'claude-haiku-5-5'))
     tap.observe(delta({ output_tokens: 90 }))
     const record = tap.record({}, 1)
@@ -52,7 +52,7 @@ describe('usageTap', () => {
 
   describe('a declined request', () => {
     const declined = (category: string | null, output = 0) => {
-      const tap = usageTap(chat(), 0)
+      const tap = usageTap(chat(), 0, MODELS)
       tap.observe(start({ input_tokens: 1000, output_tokens: 0 }))
       tap.observe(delta({ output_tokens: output }, 'refusal', { type: 'refusal', category }))
       return tap.record({}, 1)
@@ -70,7 +70,7 @@ describe('usageTap', () => {
 
   describe('a request that did not end on its own', () => {
     it('stopped by the user: the input is known, the output is not', () => {
-      const tap = usageTap(chat(), 0)
+      const tap = usageTap(chat(), 0, MODELS)
       tap.observe(start({ input_tokens: 1000, output_tokens: 3, cache_read_input_tokens: 2000 }))
       const record = tap.record({ stopped: true }, 700)
       expect(record).toMatchObject({ outcome: 'stopped', partial: true, input: 1000, cacheRead: 2000, output: 0, cost: (1000 * 8 + 2000 * 0.2) / 1_000_000, ms: 700 })
@@ -79,11 +79,11 @@ describe('usageTap', () => {
     })
 
     it('stopped before the answer started: nothing is known', () => {
-      expect(usageTap(chat(), 0).record({ stopped: true }, 5)).toMatchObject({ outcome: 'stopped', partial: true, input: 0, output: 0, cost: 0 })
+      expect(usageTap(chat(), 0, MODELS).record({ stopped: true }, 5)).toMatchObject({ outcome: 'stopped', partial: true, input: 0, output: 0, cost: 0 })
     })
 
     it('stopped after the totals had arrived: the request is complete', () => {
-      const tap = usageTap(chat(), 0)
+      const tap = usageTap(chat(), 0, MODELS)
       tap.observe(start({ input_tokens: 100, output_tokens: 1 }))
       tap.observe(delta({ output_tokens: 20 }))
       const record = tap.record({ stopped: true }, 5)
@@ -92,26 +92,26 @@ describe('usageTap', () => {
     })
 
     it('failed before the answer: nothing was used', () => {
-      const record = usageTap(chat(), 0).record({ error: 'overloaded' }, 5)
+      const record = usageTap(chat(), 0, MODELS).record({ error: 'overloaded' }, 5)
       expect(record).toMatchObject({ outcome: 'failed', error: 'overloaded', input: 0, output: 0, cost: 0 })
       expect(record).not.toHaveProperty('partial')
     })
 
     it('failed in the middle of the answer: the input is known, the output is not', () => {
-      const tap = usageTap(chat(), 0)
+      const tap = usageTap(chat(), 0, MODELS)
       tap.observe(start({ input_tokens: 1000, output_tokens: 1 }))
       expect(tap.record({ error: 'network' }, 5)).toMatchObject({ outcome: 'failed', error: 'network', partial: true, input: 1000, output: 0, cost: 0.008 })
     })
 
     it('ended without its totals and without a reason: counted as broken off', () => {
-      const tap = usageTap(chat(), 0)
+      const tap = usageTap(chat(), 0, MODELS)
       tap.observe(start({ input_tokens: 1000, output_tokens: 1 }))
       expect(tap.record({}, 5)).toMatchObject({ outcome: 'failed', error: 'interrupted', partial: true })
     })
   })
 
   it('ignores events that are not what it expects', () => {
-    const tap = usageTap(chat(), 0)
+    const tap = usageTap(chat(), 0, MODELS)
     for (const event of [null, 'text', 42, [], {}, { type: 'message_start' }, { type: 'message_start', message: 'x' }, { type: 'content_block_start', content_block: { type: 'fallback' } }, { type: 'ping' }]) tap.observe(event)
     tap.observe(start({ input_tokens: 'many', output_tokens: -5, cache_read_input_tokens: Number.NaN }))
     tap.observe({ type: 'message_delta' })

@@ -1,9 +1,9 @@
 import { AssistantError } from './api'
 import { openChat, type OpenChat } from './chat'
 import { addUsage, EMPTY_USAGE, type ApiUsage } from './cost'
-import { clientToolCalls, echo, dropUnfinishedExchange, expand, hasThinking, withoutThinking } from './history'
+import { awaitsServerTool, clientToolCalls, echo, dropUnfinishedExchange, expand, hasThinking, pausedAnswers, withoutThinking } from './history'
 import { isWebAddress } from '@/lib/storage'
-import { WEB_SEARCH_TOOL, type ChatRequest, type Effort, type ModelId } from './protocol'
+import { WEB_SEARCH_TOOL, isSameModel, type ChatRequest, type Effort, type ModelPrice } from './protocol'
 import { runTool, type ToolContext, type ToolOutcome } from './tools'
 import type { Activity, ApiBlock, AssistantItem, AssistantState, Conversation, Part, Source, TurnError } from './types'
 
@@ -13,7 +13,7 @@ import type { Activity, ApiBlock, AssistantItem, AssistantState, Conversation, P
  * starts, so nothing is lost if a later one fails.
  */
 export interface TurnOptions {
-  model: ModelId
+  model: string
   effort: Effort
   showThinking: boolean
   fallback: boolean
@@ -23,6 +23,8 @@ export interface TurnHost extends ToolContext {
   get: () => Conversation
   /** Applies a change to the conversation; `save` writes it to the device. */
   update: (change: (conversation: Conversation) => Conversation, save?: boolean) => void
+  /** The prices of a model, for the cost under the answer; null when there are none. */
+  priceOf: (model: string) => ModelPrice | null
   /** Sends one request. The server of the application by default; tests pass a scripted one. */
   open?: (request: ChatRequest, signal: AbortSignal) => Promise<OpenChat>
 }
@@ -54,15 +56,6 @@ function inputOf(block: ApiBlock): Record<string, unknown> {
   }
 }
 
-/**
- * A web search without its result in the same answer: called together with a tool of the application, it is run by
- * the API with the next request, and its result is the first block of the next answer.
- */
-function awaitsServerTool(content: readonly ApiBlock[]): boolean {
-  const answered = new Set(content.filter((block) => typeof block.tool_use_id === 'string').map((block) => block.tool_use_id))
-  return content.some((block) => block.type === 'server_tool_use' && !answered.has(block.id))
-}
-
 function webSearch(block: ApiBlock, content: readonly ApiBlock[]): Part {
   const result = content.find((entry) => entry.type === 'web_search_tool_result' && entry.tool_use_id === block.id)
   const query = typeof inputOf(block).query === 'string' ? (inputOf(block).query as string) : ''
@@ -75,9 +68,11 @@ function webSearch(block: ApiBlock, content: readonly ApiBlock[]): Part {
 /**
  * A citation in the text, as Markdown: a link whose text is the number of the source in the list under the text
  * (Markdown.tsx shows such a link as a small raised number). The word joiner in front keeps the number on the
- * line of the passage it belongs to, and keeps a passage that ends with "!" from turning the link into an image.
+ * line of the passage it belongs to, and keeps a passage that ends with "!" from turning the link into an image. It
+ * is also what tells the mark from a link the model wrote: `partsOf` leaves no word joiner in the model's own text.
  */
-export const citationMark = (number: number, url: string) => `\u2060[${number}](<${url.replace(/[<>\s]/g, (character) => encodeURIComponent(character))}>)`
+export const WORD_JOINER = '\u2060'
+export const citationMark = (number: number, url: string) => `${WORD_JOINER}[${number}](<${url.replace(/[<>\s]/g, (character) => encodeURIComponent(character))}>)`
 
 /**
  * What the thread shows for the blocks of one answer. `outcomes` holds the results of the tools the
@@ -100,14 +95,15 @@ export function partsOf(content: readonly ApiBlock[], outcomes: ReadonlyMap<stri
   for (const block of content) {
     if (block.type === 'text' && typeof block.text === 'string') {
       const cited = sourcesOf(block)
-      const passage = block.text.trimEnd()
+      const written = block.text.replaceAll(WORD_JOINER, '')
+      const passage = written.trimEnd()
       const marks = cited.map((source) => {
         let index = sources.findIndex((known) => known.url === source.url)
         if (index === -1) index = sources.push(source) - 1
         return citationMark(index + 1, source.url)
       })
       // The numbers follow the passage itself, before the line break or space it may end with.
-      text += passage && marks.length ? passage + marks.join('') + block.text.slice(passage.length) : block.text
+      text += passage && marks.length ? passage + marks.join('') + written.slice(passage.length) : written
     } else if (block.type === 'thinking' && typeof block.thinking === 'string' && block.thinking.trim()) add({ type: 'thinking', text: block.thinking })
     else if (block.type === 'server_tool_use' && block.name === WEB_SEARCH_TOOL) add(webSearch(block, content))
     else if (block.type === 'fallback') {
@@ -142,6 +138,18 @@ function withDecisions(parts: Part[], current: readonly Part[]): Part[] {
   })
 }
 
+/**
+ * The model is reasoning and nothing of it can be shown: some models give the summary of their reasoning only once
+ * it is over, and without summaries there is none at all. Meanwhile the thread has to say that something happens.
+ */
+const thinksSilently = (content: readonly ApiBlock[]): boolean => {
+  const last = content.at(-1)
+  return last?.type === 'thinking' && !(typeof last.thinking === 'string' && last.thinking.trim())
+}
+
+/** What was still running when a turn ended without an answer is not running any more. */
+export const cutOff = (parts: readonly Part[]): Part[] => parts.map((part) => (part.type === 'activity' && part.state === 'running' ? { ...part, state: 'failed' as const } : part))
+
 function toError(error: unknown): TurnError {
   if (error instanceof AssistantError) return { code: error.code, message: error.message, requestId: error.requestId }
   return { code: 'interrupted', message: 'The answer broke off before it was complete.' }
@@ -173,12 +181,23 @@ export async function runTurn(host: TurnHost, options: TurnOptions, itemId: stri
   let carried: ApiBlock[] = []
   let carriedOutcomes = new Map<string, ToolOutcome>()
   let settled = committed
+  // A turn that broke off while the API had paused it goes on where it was: what it had shown is shown anew.
+  const paused = pausedAnswers(host.get().messages).flatMap((message) => message.content)
+  if (paused.length) {
+    const again = partsOf(paused)
+    carried = paused
+    settled = committed.slice(0, Math.max(0, committed.length - again.length))
+    committed = [...settled, ...again]
+  }
   let usage = start.usage ?? EMPTY_USAGE
   let recovered = false
-  patch({ state: 'streaming', parts: committed, error: undefined, category: undefined })
+  /** The model an answer names, by the id it was asked under. */
+  const named = (answered: string) => (isSameModel(options.model, answered) ? options.model : answered)
+  patch({ state: 'streaming', parts: committed, error: undefined, category: undefined, silent: undefined })
 
   const shown = (content: readonly ApiBlock[], outcomes?: ReadonlyMap<string, ToolOutcome>) => [...settled, ...partsOf([...carried, ...content], outcomes ? new Map([...carriedOutcomes, ...outcomes]) : carriedOutcomes)]
-  const finish = (state: AssistantState, extra: Partial<AssistantItem> = {}, parts: Part[] = committed) => patch({ state, parts, kept: committed.length, usage, ...extra }, true)
+  const finish = (state: AssistantState, extra: Partial<AssistantItem> = {}, parts: Part[] = committed) =>
+    patch({ state, parts: state === 'done' || state === 'truncated' ? parts : cutOff(parts), kept: committed.length, usage, silent: undefined, ...extra }, true)
   /** Stores a finished request: the answer, and the results of its tool calls if it made any. */
   const commit = (content: ApiBlock[], results: ApiBlock[] | null, outcomes?: ReadonlyMap<string, ToolOutcome>, waiting = false) => {
     committed = shown(content, outcomes)
@@ -202,6 +221,8 @@ export async function runTurn(host: TurnHost, options: TurnOptions, itemId: stri
   }
 
   for (let round = 0; ; round++) {
+    // Stopped between two requests. The conversation may be gone with it, when it was deleted.
+    if (signal.aborted) return finish('stopped')
     if (round >= MAX_ROUNDS) return finish('exhausted')
     const conversation = host.get()
     if (!conversation.system || !conversation.tools) return finish('failed', { error: { code: 'bad_request', message: 'The conversation has no instructions.' } })
@@ -226,15 +247,15 @@ export async function runTurn(host: TurnHost, options: TurnOptions, itemId: stri
 
     // The answer so far. The thread is refreshed from it at most every REFRESH_MS, however fast it arrives.
     let arriving: ApiBlock[] = []
-    let model = options.model as string
+    let model = options.model
     let timer: ReturnType<typeof setTimeout> | null = null
     const refresh = () => {
       timer = null
-      patch({ parts: shown(arriving), model })
+      patch({ parts: shown(arriving), model, silent: thinksSilently(arriving) })
     }
     chat.stream.on('streamEvent', (_event, snapshot) => {
       arriving = snapshot.content as unknown as ApiBlock[]
-      model = snapshot.model
+      model = named(snapshot.model)
       timer ??= setTimeout(refresh, REFRESH_MS)
     })
     const abort = () => chat.stream.abort()
@@ -246,7 +267,7 @@ export async function runTurn(host: TurnHost, options: TurnOptions, itemId: stri
     } catch (error) {
       if (timer) clearTimeout(timer)
       // What arrived stays on screen, but it is not part of the conversation the model sees (see `kept`).
-      const partial = shown(arriving).map((part, index) => (index >= committed.length && part.type === 'activity' && part.state === 'running' ? { ...part, state: 'failed' as const } : part))
+      const partial = shown(arriving)
       if (signal.aborted) return finish('stopped', { model }, partial)
       const reported = chat.failed()
       return finish('failed', { model, error: reported ?? toError(error) }, partial)
@@ -255,10 +276,10 @@ export async function runTurn(host: TurnHost, options: TurnOptions, itemId: stri
     }
     if (timer) clearTimeout(timer)
 
-    model = message.model
+    model = named(message.model)
     const reason = message.stop_reason as string | null
     const details = message.stop_details as { category?: string | null } | null | undefined
-    usage = addUsage(usage, message.usage as ApiUsage, model, reason === 'refusal' ? { category: details?.category ?? null } : undefined)
+    usage = addUsage(usage, message.usage as ApiUsage, host.priceOf(model), reason === 'refusal' ? { category: details?.category ?? null } : undefined)
     const content = echo(message.content as unknown as ApiBlock[])
     const calls = clientToolCalls(content)
     patch({ model })

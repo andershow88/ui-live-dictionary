@@ -21,13 +21,13 @@ export default definePatternTranslation({
   techniques: ['Art aus den Daten abgeleitet', 'Text je Art', 'Wiederholter Suchbegriff', 'Illustration aus Icons', 'Fokus-Management, wenn die Aktion verschwindet'],
   parameters: {
     illustration: { label: 'Illustration', description: 'Zeigt die dekorative Illustration aus Icons über der Meldung.' },
-    secondaryAction: { label: 'Nebenaktion', description: 'Zeigt den zweiten Button („Importieren“ oder „Alle wiederherstellen“).' },
-    echoQuery: { label: 'Suchbegriff wiederholen', description: 'Wiederholt den Suchbegriff in der Meldung ohne Ergebnisse.' },
+    secondaryAction: { label: 'Nebenaktion', description: 'Zeigt die Nebenaktion („Importieren“ oder „Alle wiederherstellen“).' },
+    echoQuery: { label: 'Suchbegriff wiederholen', description: 'Wiederholt den Suchbegriff in der Meldung „Keine Ergebnisse“.' },
   },
   presets: {
     guided: { name: 'Geführt' },
     minimal: { name: 'Minimal', description: 'Keine Illustration und keine Nebenaktion.' },
-    generic: { name: 'Allgemein', description: 'Allgemeiner Text ohne Ergebnisse, ohne den Suchbegriff zu wiederholen.' },
+    generic: { name: 'Allgemein', description: 'Allgemeiner Text für „Keine Ergebnisse“, ohne den Suchbegriff zu wiederholen.' },
   },
   comparison: {
     baselineLabel: '„Keine Daten“',

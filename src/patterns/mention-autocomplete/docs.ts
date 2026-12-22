@@ -142,6 +142,7 @@ export function useMentions(people: Person[]) {
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return   // an input method that is composing owns Enter, Tab and Backspace
     const caret = e.currentTarget.selectionStart
     const token = mentions.find((m) => caret > m.start && caret <= m.end)
     if (e.key === 'Backspace' && token && caret === e.currentTarget.selectionEnd) {
@@ -153,7 +154,7 @@ export function useMentions(people: Person[]) {
   }
   return { text, setText, mentions, setMentions, insert, onKeyDown }
 }`,
-      notes: ['Use a role="listbox" popup with aria-activedescendant on the field, and a polite live region for “2 people found”.', 'Send the mention ids to the server with the text; never parse names back out of the string.'],
+      notes: ['If you trim the text before saving it, move the ranges by the number of characters cut off at the start: they are offsets into the untrimmed text.', 'Use a role="listbox" popup with aria-activedescendant on the field, and a polite live region for “2 people found”.', 'Send the mention ids to the server with the text; never parse names back out of the string.'],
     },
   ]
 }

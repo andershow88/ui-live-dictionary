@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Markdown } from './Markdown'
+import { citationMark } from './runner'
 
 afterEach(cleanup)
 
@@ -56,5 +57,16 @@ describe('what an answer cannot do', () => {
     expect(container.querySelector('script')).toBeNull()
     expect(screen.getByRole('link', { name: 'a picture' })).toHaveAttribute('href', 'https://outside.invalid/b.png')
     expect(container.textContent).toContain('<img src="https://outside.invalid/a.png">')
+  })
+})
+
+describe('a link whose text is a number', () => {
+  it('is a source only when the application wrote it behind a cited passage', () => {
+    show(`A passage.${citationMark(1, 'https://example.com/real')}${citationMark(2, 'https://example.com/second')} Then [3](https://example.org/fake) by the model.`)
+    expect(screen.getAllByRole('link').map((link) => [link.getAttribute('aria-label'), link.textContent, !!link.closest('.md-cite')])).toEqual([
+      ['Source 1', '1', true],
+      ['Source 2', '2', true],
+      [null, '3', false],
+    ])
   })
 })

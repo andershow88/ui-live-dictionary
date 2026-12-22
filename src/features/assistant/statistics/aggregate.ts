@@ -153,12 +153,18 @@ export function stepsOf(range: DayRange, granularity: Granularity, weekStart: We
   return steps
 }
 
-/** The same steps `days` days earlier: the previous period, step for step. */
+/**
+ * The same steps `days` days earlier: the previous period, step for step. An hour that the clock skips on a day of the
+ * range is an ordinary hour on the earlier day: it belongs to the step before it there, so that nothing is left out.
+ */
 export function shiftSteps(steps: readonly Step[], days: number): Step[] {
-  return steps.map((step) => {
+  return steps.map((step, index) => {
     const from = step.from - days
     const to = step.to - days
-    return step.hour === undefined ? { from, to, start: momentOf(from), end: momentOf(to + 1) } : { from, to, hour: step.hour, start: momentOf(from, step.hour), end: momentOf(from, step.hour + 1) }
+    if (step.hour === undefined) return { from, to, start: momentOf(from), end: momentOf(to + 1) }
+    const next = steps[index + 1]
+    const until = next?.from === step.from && next.hour !== undefined ? next.hour : 24
+    return { from, to, hour: step.hour, start: momentOf(from, step.hour), end: momentOf(from, until) }
   })
 }
 
@@ -295,6 +301,8 @@ export interface Summary {
   totals: Totals
   /** Conversations with at least one request (requests of a version that did not name its conversation count as none). */
   conversations: number
+  /** The requests that name their conversation: the ones an average per conversation is made of. */
+  inConversations: number
   /** Days with at least one request. */
   activeDays: number
 }
@@ -302,11 +310,15 @@ export interface Summary {
 export function summaryOf(records: readonly UsageRecord[]): Summary {
   const conversations = new Set<string>()
   const days = new Set<number>()
+  let inConversations = 0
   for (const record of records) {
-    if (record.conversation) conversations.add(record.conversation)
+    if (record.conversation) {
+      conversations.add(record.conversation)
+      inConversations += 1
+    }
     days.add(localDay(record.at))
   }
-  return { totals: totalsOf(records), conversations: conversations.size, activeDays: days.size }
+  return { totals: totalsOf(records), conversations: conversations.size, inConversations, activeDays: days.size }
 }
 
 /* ——— Budget ——— */

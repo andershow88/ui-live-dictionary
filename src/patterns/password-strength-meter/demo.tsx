@@ -162,7 +162,7 @@ export default function PasswordStrengthDemo({ config, variant, size }: DemoProp
   )
 }
 
-export const script: ScriptFactory<PasswordStrengthConfig> = (b, { size, variant }) => {
+export const script: ScriptFactory<PasswordStrengthConfig> = (b, { config, size, variant }) => {
   const baseline = variant === 'baseline'
   const per = size === 'card' ? 70 : 100
   if (size === 'card') {
@@ -199,14 +199,14 @@ export const script: ScriptFactory<PasswordStrengthConfig> = (b, { size, variant
   }
   return [
     b.mark('Weak'),
-    b.caption('A predictable password is flagged straight away'),
+    b.caption(config.checkCommon ? 'A predictable password is flagged straight away' : 'Without the list of known passwords, only the length counts'),
     b.pointer('mouse', { at: [0.8, 0.85] }),
     ...b.click(INPUT, { moveDuration: 800 }),
     b.type(INPUT, 'summer2024', { perChar: per }),
-    b.notice('The meter always has a text label, and the hint says what to do', { target: '[data-demo="label"]', placement: 'right', hold: 2300 }),
+    b.notice(config.showHints ? 'The meter always has a text label, and the hint says what to do' : 'The meter always has a text label, not only a colour', { target: '[data-demo="label"]', placement: 'right', hold: 2300 }),
     b.wait(1400),
-    b.mark('Reveal'),
-    b.caption('The toggle reveals what you typed'),
+    b.mark(config.revealed ? 'Hide' : 'Reveal'),
+    b.caption(config.revealed ? 'The toggle hides what you typed' : 'The toggle reveals what you typed'),
     ...b.click(TOGGLE, { moveDuration: 600 }),
     b.wait(900),
     b.mark('Improve'),
@@ -215,7 +215,7 @@ export const script: ScriptFactory<PasswordStrengthConfig> = (b, { size, variant
     b.type(INPUT, 'river-stone', { perChar: per }),
     b.wait(1000),
     b.type(INPUT, '-lantern-orchard', { perChar: 70 }),
-    b.notice('Each added word moves the meter and the hint follows', { target: '[data-demo="meter"]', placement: 'bottom', hold: 2300 }),
+    b.notice(config.showHints ? 'Each added word moves the meter and the hint follows' : 'Each added word moves the meter', { target: '[data-demo="meter"]', placement: 'bottom', hold: 2300 }),
     b.wait(1800),
     b.hidePointer(),
     b.caption(null),

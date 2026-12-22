@@ -36,6 +36,7 @@ export default {
   'Initial view': 'Ausgangsansicht',
   'All content is simply present, whether or not it is in view': 'Alle Inhalte sind einfach da, ob sie im sichtbaren Bereich liegen oder nicht',
   'Content inside the viewport is revealed; the rest stays hidden': 'Inhalte im sichtbaren Bereich werden eingeblendet; der Rest bleibt verborgen',
+  'Elements that appear together are revealed at the same time': 'Elemente, die gemeinsam in Sicht kommen, erscheinen gleichzeitig',
   'Elements that appear together are staggered in reading order': 'Elemente, die gleichzeitig erscheinen, werden in Lesereihenfolge gestaffelt',
   'Scroll down': 'Nach unten scrollen',
   'New content arrives with no sense of progression': 'Neue Inhalte erscheinen ohne jedes Gefühl von Fortschritt',

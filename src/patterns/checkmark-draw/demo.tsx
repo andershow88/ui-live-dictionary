@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CreditCardIcon, Loader2Icon } from 'lucide-react'
-import { parseCssEasing, useDemoTimeline, useLatest, useReducedMotionAlternative, useTween } from '@/engine'
+import { focusWithin, parseCssEasing, useDemoTimeline, useLatest, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -61,6 +61,18 @@ export default function CheckmarkDrawDemo({ config, variant, size }: DemoProps<C
     const fade = skip ? 1 : clamp01(ts / 160)
     if (orderRef.current) orderRef.current.style.opacity = String(success ? 1 - fade : 1)
     if (successRef.current) successRef.current.style.opacity = String(success ? fade : 0)
+    // The layer that is not shown is out of reach too: no focus, nothing for a screen reader. A focus that was on the
+    // layer that leaves moves to the one that arrives; a focus elsewhere (or an emulated one) stays where it is.
+    const order = orderRef.current
+    const done = successRef.current
+    if (order && done && (order.inert !== success || done.inert === success)) {
+      const leaving = success ? order : done
+      const arriving = success ? done : order
+      const holdsFocus = focusWithin(leaving) !== null
+      leaving.inert = true
+      arriving.inert = false
+      if (holdsFocus) arriving.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+    }
 
     const circle = success ? (skip ? 1 : clamp01(fn(clamp01(ts / c.drawDuration)))) : 0
     const check = success ? (skip ? 1 : clamp01(fn(clamp01((ts - T.checkStart) / T.checkLen)))) : 0
@@ -181,7 +193,8 @@ export default function CheckmarkDrawDemo({ config, variant, size }: DemoProps<C
   )
 }
 
-export const script: ScriptFactory<CheckmarkDrawConfig> = (b, { config, size }) => {
+export const script: ScriptFactory<CheckmarkDrawConfig> = (b, { config, variant, size }) => {
+  const plain = variant === 'baseline'
   const PAY = '[data-demo="pay"]'
   const t = timings(config.drawDuration)
   if (size === 'card') {
@@ -194,14 +207,14 @@ export const script: ScriptFactory<CheckmarkDrawConfig> = (b, { config, size }) 
     b.pointer('mouse', { at: [0.86, 0.88] }),
     ...b.click(PAY, { moveDuration: 950 }),
     b.mark('Draw'),
-    b.caption('The circle is drawn first'),
+    b.caption(plain ? 'Icon and message appear together, finished' : 'The circle is drawn first'),
     b.wait(t.proc + dd * 0.35),
-    b.notice('The path is drawn by animating stroke-dashoffset from full length to zero', { target: '[data-demo="mark"]', placement: 'right', hold: Math.max(1400, dd) }),
+    b.notice(plain ? 'No stroke, no order: everything is there at once' : 'The path is drawn by animating stroke-dashoffset from full length to zero', { target: '[data-demo="mark"]', placement: 'right', hold: Math.max(1400, dd) }),
     b.wait(dd * 0.55),
-    b.caption('Then the check follows in a second stroke'),
-    b.wait(t.checkLen + 200),
+    b.caption(plain ? 'Nothing leads the eye from the mark to the message' : 'Then the check follows in a second stroke'),
+    b.wait(t.checkLen + 500),
     b.mark('Reveal'),
-    b.caption('The details appear once the mark is complete'),
+    b.caption(plain ? 'The details were there from the start' : 'The details appear once the mark is complete'),
     b.notice('The result is stated in words too — motion alone is not enough', { target: '[data-demo="details"]', placement: 'right', hold: 1800 }),
     b.wait(900 + 300),
     b.wait(900),

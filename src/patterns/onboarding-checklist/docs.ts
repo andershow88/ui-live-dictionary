@@ -91,16 +91,27 @@ const card = document.querySelector<HTMLElement>('#checklist')!
 const ring = card.querySelector<SVGCircleElement>('.ring')!
 const count = card.querySelector<HTMLElement>('.count')!
 const status = card.querySelector<HTMLElement>('[role="status"]')!
+const listWrap = card.querySelector<HTMLElement>('.list-wrap')!
+const success = card.querySelector<HTMLElement>('.success')!
 const C = 2 * Math.PI * Number(ring.getAttribute('r'))
 ring.style.strokeDasharray = String(C)
 
 let collapseTimer = 0
+let rendered = false
+
+// The region that is collapsed must leave the tab order and the accessibility tree: inert follows the state.
+function setState(state: 'open' | 'done') {
+  card.dataset.state = state
+  listWrap.inert = state === 'done'
+  success.inert = state === 'open'
+}
 
 export function render() {
   const done = tasks.filter((task) => task.done).length
   ring.style.strokeDashoffset = String(C * (1 - done / tasks.length))
   count.textContent = \`\${done} of \${tasks.length} done\`
-  status.textContent = \`\${done} of \${tasks.length} steps done\`
+  if (rendered) status.textContent = \`\${done} of \${tasks.length} steps done\` // the first render announces nothing
+  rendered = true
 
   const next = tasks.findIndex((task) => !task.done)
   card.querySelectorAll<HTMLElement>('[role="checkbox"]').forEach((row, index) => {
@@ -110,8 +121,8 @@ export function render() {
 
   clearTimeout(collapseTimer)
   const finished = done === tasks.length
-  if (finished) collapseTimer = window.setTimeout(() => (card.dataset.state = 'done'), ${successDelay})
-  else card.dataset.state = 'open'
+  if (finished) collapseTimer = window.setTimeout(() => setState('done'), ${successDelay})
+  else setState('open')
 }
 
 card.addEventListener('click', (event) => {
@@ -150,7 +161,7 @@ render()`
   <h3 id="cl-title">Get started</h3>
   <p><span class="count">2 of 5 done</span></p>
 
-  <div class="list-wrap" inert>
+  <div class="list-wrap">
     <ul>
       <li><button type="button" role="checkbox" aria-checked="false" data-index="2">
         <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.5" pathLength="1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -164,7 +175,7 @@ render()`
   <span role="status" class="sr-only"></span>
 </section>`
   return [
-    { id: 'typescript', label: 'TypeScript', language: 'ts', code: ts, explanation: 'Task state, progress ring, the next suggested task and the delayed collapse into the success state.', notes: ['Remove `inert` from the visible region with the same state change that collapses the other one.'] },
+    { id: 'typescript', label: 'TypeScript', language: 'ts', code: ts, explanation: 'Task state, progress ring, the next suggested task and the delayed collapse into the success state.', notes: ['`inert` is set by setState() together with data-state: never ship the open list with `inert`.'] },
     { id: 'css', label: 'CSS', language: 'css', code: css, explanation: `Check drawing (${checkMs} ms), the ring transition (${ringMs} ms) and the collapse using grid-template-rows, with a reduced-motion variant.` },
     { id: 'html', label: 'HTML', language: 'html', code: html, explanation: 'A labelled section, checkbox rows with a decorative check, the success region and a status region.' },
   ]

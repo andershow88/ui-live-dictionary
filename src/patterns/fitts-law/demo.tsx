@@ -119,7 +119,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
   const raw = override ?? plan[planStep]
   const cond: Cond = variant === 'baseline' && !override ? { ...raw, ...degrade(raw) } : raw
   const dEff = arenaW > 0 ? Math.max(cond.w + 12, Math.min(cond.d, arenaW - cond.w - 28)) : cond.d
-  const clamped = dEff < cond.d - 0.5
+  const clamped = Math.abs(dEff - cond.d) > 0.5
   const idBits = indexOfDifficulty(dEff, cond.w)
   const condKey = `${cond.w}|${cond.d}|${cond.n}|${planStep}`
 
@@ -213,7 +213,7 @@ export default function FittsDemo({ config, mode, variant, size }: DemoProps<Fit
   const ax = center - dEff / 2
   const bx = center + dEff / 2
   const fit = fitLine(shownRuns.map((r) => ({ x: r.id, y: r.meanMt })))
-  
+
   const bar = (side: 'a' | 'b', x: number) => {
     const active = side === current.side && current.phase === 'running'
     const start = side === 'a' && current.phase !== 'running'
@@ -422,7 +422,7 @@ export const script: ScriptFactory<FittsConfig> = (b, { config, variant, size })
           sceneIndex === 0 ? 'The index of difficulty combines target distance and width into one number' : 'Smaller, farther targets: higher index of difficulty — and in this simulation, longer movement times',
           { target: '[data-demo="id"]', placement: 'top', hold: 2200 },
         ),
-        b.wait(500),
+        b.wait(sceneIndex === 0 ? 500 : 1400),
       )
     }
   })
@@ -430,7 +430,7 @@ export const script: ScriptFactory<FittsConfig> = (b, { config, variant, size })
     items.push(
       b.caption('Compare mean time (MT), errors and throughput (TP) per run'),
       b.notice('Each row is one simulated run. Do it yourself to see your own numbers.', { target: '[data-demo="results"]', placement: 'left', hold: 2200 }),
-      b.wait(800),
+      b.wait(1700),
       b.caption(null),
     )
   } else {

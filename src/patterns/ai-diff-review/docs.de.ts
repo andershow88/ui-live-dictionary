@@ -6,7 +6,7 @@ const documentation: DocsTranslation<AiDiffReviewConfig>['documentation'] = {
     whatItIs:
       'Bei der Prüfung von KI-Änderungen werden generierte Änderungen an bestehendem Text als Inline-Diff gezeigt, die sich einzeln annehmen oder ablehnen lassen, statt den Text stillschweigend zu ersetzen. Entfernte und eingefügte Wörter sind im Text selbst markiert, und sobald über jede Änderung entschieden ist, wird das Dokument wieder zu sauberem Fließtext.',
     howItWorks:
-      'Der Assistent liefert Änderungen als Liste (Position, entfernter Text, eingefügter Text). Der Editor zeigt den ursprünglichen Text, jede Änderung als Löschung gefolgt von einer Einfügung. Es ist immer eine Änderung aktiv; wird sie angenommen, bleibt der eingefügte Text, wird sie abgelehnt, bleibt der ursprüngliche. Buttons und Tastenkürzel wechseln zwischen den Änderungen und entscheiden über sie einzeln oder alle auf einmal. Ist keine Änderung mehr offen, verblassen die Markierungen, und ein Bedienelement zum Rückgängigmachen stellt den ursprünglichen Text wieder her.',
+      'Der Assistent liefert Änderungen als Liste (Position, entfernter Text, eingefügter Text). Der Editor zeigt den ursprünglichen Text, jede Änderung als Löschung gefolgt von einer Einfügung. Es ist jeweils eine Änderung aktiv; wird sie angenommen, bleibt der eingefügte Text, wird sie abgelehnt, bleibt der ursprüngliche. Buttons und Tastenkürzel wechseln zwischen den Änderungen und entscheiden über sie einzeln oder alle auf einmal. Ist keine Änderung mehr offen, verblassen die Markierungen, und ein Bedienelement zum Rückgängigmachen stellt den ursprünglichen Text wieder her.',
     trigger: 'Die Person bittet den Assistenten, eine Auswahl zu verbessern oder umzuschreiben; das Ergebnis kommt als vorgeschlagene Änderungen an.',
     whyUseful:
       'Menschen behalten die Kontrolle über ihren eigenen Text. Ein kleiner, präziser Diff ist schneller geprüft, als einen umgeschriebenen Absatz noch einmal zu lesen; ein falscher Vorschlag wird abgelehnt, ohne die guten zu verlieren, und nichts ändert sich ohne Entscheidung.',
@@ -36,7 +36,7 @@ const documentation: DocsTranslation<AiDiffReviewConfig>['documentation'] = {
     ],
     accessibility: [
       'Änderungen nie nur durch Farbe kennzeichnen: Durchstreichen für Entferntes, Unterstreichen für Eingefügtes und den sr-only-Text „gelöscht“/„eingefügt“ verwenden.',
-      'Fortschritt höflich (polite) und knapp ansagen („Angenommen. Noch 4.“) und das Endergebnis einmal, über eine role="status"-Region.',
+      'Fortschritt knapp und mit aria-live="polite" ansagen („Angenommen. Noch 4.“) und das Endergebnis einmal, über eine role="status"-Region.',
       'Dem Prüfbereich einen zugänglichen Namen und ein Tastaturmodell geben, das auch in sichtbarem Text beschrieben ist; auf ihm und auf der aktiven Änderung einen sichtbaren Fokusindikator zeigen.',
       'Jedes Bedienelement hat eine Textbeschriftung oder ein aria-label („Vorherige Änderung“, „Nächste Änderung“); Zielflächen mindestens 24 × 24 px groß halten.',
       'Aktionen für alle Änderungen sollten umkehrbar sein; Rückgängig anbieten und nach der Prüfung fokussierbar halten.',
@@ -102,9 +102,9 @@ Ablauf
 - Ein Button „Text verbessern“ sendet den Absatz an den Assistenten (etwa ${thinkTime} ms Latenz mit einem Zustand „Wird verbessert…“ simulieren).
 - Die Antwort ist eine Liste von Änderungen. Den ursprünglichen Text rendern, jede Änderung inline als <del> (entfernt) gefolgt von <ins> (eingefügt). Reine Einfügungen und reine Löschungen sind gültige Änderungen.
 - Den Absatz nie stillschweigend ersetzen. Nichts wird angewendet, bevor die Person entschieden hat.
-- Es ist immer eine Änderung aktiv (umrandet). Buttons für vorherige/nächste Änderung, einen Fortschritt „n von m“, Annehmen und Ablehnen für die aktive Änderung sowie „Alle annehmen“ / „Alle ablehnen“ anbieten.
+- Es ist jeweils eine Änderung aktiv (umrandet). Buttons für vorherige/nächste Änderung, einen Fortschritt „n von m“, Annehmen und Ablehnen für die aktive Änderung sowie „Alle annehmen“ / „Alle ablehnen“ anbieten.
 - Tastatur auf dem fokussierbaren Prüfbereich: Pfeil nach oben/unten wechselt zwischen Änderungen, Enter nimmt an, Entf oder Rücktaste lehnt ab. Diese Tasten in sichtbarem Text beschreiben und per aria-describedby darauf verweisen.
-- Eine entschiedene Änderung verliert ihre Markierungen mit einer Hintergrundblende von 300 ms (sofort bei prefers-reduced-motion). Ist keine Änderung mehr offen, ist der Text sauberer Fließtext, eine Statuszeile fasst das Ergebnis zusammen, und ein Button „Rückgängig“ stellt den ursprünglichen Absatz wieder her.
+- Eine entschiedene Änderung verliert ihre Markierungen mit einer Hintergrund-Ausblendung von 300 ms (sofort bei prefers-reduced-motion). Ist keine Änderung mehr offen, ist der Text sauberer Fließtext, eine Statuszeile fasst das Ergebnis zusammen, und ein Button „Rückgängig“ stellt den ursprünglichen Absatz wieder her.
 
 Barrierefreiheit
 - Entferntes wird durchgestrichen, Eingefügtes unterstrichen, dazu visuell verborgener Text „gelöscht:“ und „eingefügt:“; nie nur Farbe.

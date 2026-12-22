@@ -29,8 +29,8 @@ export default {
   'Activating the same header reverses the order': 'Dieselbe Überschrift erneut aktivieren kehrt die Reihenfolge um',
   'Another column': 'Andere Spalte',
   'Sorting by text works the same way: no feedback': 'Nach Text sortieren funktioniert genauso: keine Rückmeldung',
-  'Another column becomes the sort key; the status line announces it': 'Eine andere Spalte wird zum Sortierschlüssel; die Statuszeile sagt es an',
-  'The status text is also a polite announcement for screen readers': 'Der Statustext ist zugleich eine zurückhaltende (polite) Ansage für Screenreader',
+  'Another column becomes the sort key; the status line shows it': 'Eine andere Spalte wird zum Sortierschlüssel; die Statuszeile zeigt es an',
+  'The status text is repeated as a polite announcement for screen readers': 'Der Statustext wird zusätzlich als zurückhaltende (polite) Ansage für Screenreader wiederholt',
   'The header stays in place while the body scrolls': 'Die Kopfzeile bleibt stehen, während der Tabellenkörper scrollt',
 } satisfies Dictionary
 

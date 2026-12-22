@@ -4,7 +4,7 @@ import type { Keep } from '@/i18n/demo'
 export default {
   // Validation
   '{type} files aren’t supported': '{type}-Dateien nicht unterstützt',
-  'This files aren’t supported': 'Dateityp nicht unterstützt',
+  'This file type isn’t supported': 'Dateityp nicht unterstützt',
   '{size} is over the {limit} MB limit': '{size} liegt über dem Limit von {limit} MB',
   'Only PDF, PNG and JPG files are accepted': 'Nur PDF-, PNG- und JPG-Dateien werden angenommen',
 

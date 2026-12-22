@@ -106,7 +106,10 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
   const [selection, setSelection] = useState<Selection>(EMPTY)
   const [applied, setApplied] = useState<Selection>(EMPTY)
   const [announcement, setAnnouncement] = useState('')
+  const rootRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
+  // Where the focus goes when the chip that has it disappears (set by the press, used after the commit).
+  const refocus = useRef<string | null>(null)
   const ghostLayerRef = useRef<HTMLDivElement>(null)
   const snapshot = useRef<ReturnType<typeof captureLayout> | null>(null)
   const exits = useRef<Exit[]>([])
@@ -190,7 +193,24 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
     setSelection(next)
   }
 
+  useLayoutEffect(() => {
+    const target = refocus.current
+    if (!target) return
+    refocus.current = null
+    rootRef.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+  }, [selection])
+
+  /** Removing a chip hands the focus to the next chip, else the previous one, else the option it stood for. */
+  const removeChip = (group: GroupKey, value: string) => {
+    const index = chips.findIndex((chip) => chip.group === group && chip.value === value)
+    const rest = chips.filter((_, i) => i !== index)
+    const neighbour = rest[Math.min(index, rest.length - 1)]
+    refocus.current = neighbour ? `[data-demo="chip-${neighbour.group}-${slug(neighbour.value)}"]` : `[data-demo="opt-${group}-${slug(value)}"]`
+    toggle(group, value)
+  }
+
   const clearAll = () => {
+    refocus.current = '[data-demo^="opt-"]:not(:disabled)'
     prepare(EMPTY)
     setSelection(EMPTY)
     setAnnouncement(t('Filters cleared. {count} products match', { count: PRODUCTS.length }))
@@ -248,7 +268,7 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
                 key={`${chip.group}-${chip.value}`}
                 type="button"
                 data-demo={`chip-${chip.group}-${slug(chip.value)}`}
-                onClick={() => toggle(chip.group, chip.value)}
+                onClick={() => removeChip(chip.group, chip.value)}
                 className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--chip-on-border)] bg-[var(--chip-on)] pr-1.5 pl-2.5 text-[12px] font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 {t.rich('<sr>Remove filter: </sr>{value}', { sr: (children) => <span className="sr-only">{children}</span> }, { value: t(chip.value) })}
@@ -303,7 +323,7 @@ export default function FacetedFiltersDemo({ config, variant, size }: DemoProps<
   )
 
   return (
-    <div className={cn('relative flex size-full items-center justify-center overflow-hidden', compact ? 'p-2.5' : 'p-5 @max-[559px]/demo:p-2 [@container_demo_(max-height:440px)]:p-2')}>
+    <div ref={rootRef} className={cn('relative flex size-full items-center justify-center overflow-hidden', compact ? 'p-2.5' : 'p-5 @max-[559px]/demo:p-2 [@container_demo_(max-height:440px)]:p-2')}>
       {/* Every filter and the Apply button of the baseline are in view without scrolling, from a stage of 400 px up. */}
       <div className={cn('flex h-full w-[min(780px,100%)] gap-3 @max-[559px]/demo:gap-2', compact ? '' : 'max-h-[480px]')}>
         {sidebar}
@@ -363,7 +383,9 @@ export const script: ScriptFactory<FacetedFiltersConfig> = (b, { config, variant
     ...b.click(OPT('type', 'Over-ear'), { moveDuration: 700 }),
     b.wait(settle),
     ...b.click(OPT('price', '$200 and up'), { moveDuration: 600 }),
-    b.notice('Options that would return nothing are disabled, with their count shown', { target: '[data-demo="opt-price-under-100"]', placement: 'right', hold: 2400 }),
+    config.emptyOptions === 'hide'
+      ? b.notice('Options that would return nothing are hidden', { target: '[data-demo="count"]', placement: 'bottom', hold: 2400 })
+      : b.notice('Options that would return nothing are disabled, with their count shown', { target: '[data-demo="opt-price-under-100"]', placement: 'right', hold: 2400 }),
     b.wait(settle + 300),
     b.mark('Remove'),
     b.caption('Applied filters appear as chips that can be removed'),

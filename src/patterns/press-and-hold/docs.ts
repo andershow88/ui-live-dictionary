@@ -71,6 +71,7 @@ function implementation(config: PressAndHoldConfig) {
 const REWIND_MS = ${rewindDuration}
 
 type Phase = 'idle' | 'holding' | 'rewinding' | 'done'
+declare function deleteProject(): void // the real action: yours
 const button = document.querySelector<HTMLButtonElement>('[data-hold]')!
 const indicator = button.querySelector<${ring ? 'SVGCircleElement' : 'HTMLElement'}>('[data-indicator]')!
 ${ring ? 'const CIRCUMFERENCE = 2 * Math.PI * 9\n' : ''}
@@ -107,7 +108,7 @@ function start() {
 function cancel() {
   ${pressScale ? "button.classList.remove('is-pressed')\n  " : ''}if (phase !== 'holding') return
   phase = 'rewinding'
-  status.textContent = 'Released early — nothing was deleted'
+  hint.textContent = 'Released early — nothing was deleted'
   if (!frame) frame = requestAnimationFrame(tick)
 }
 
@@ -117,16 +118,17 @@ function complete() {
   paint()
   cancelAnimationFrame(frame); frame = 0; last = 0
   button.dataset.phase = 'done'
-  status.textContent = 'Project deleted'
-  deleteProject() // the real action
+  hint.textContent = 'Project deleted'
+  deleteProject()
   setTimeout(() => { progress = 0; paint(); phase = 'idle'; delete button.dataset.phase }, 2000)
 }
 
-const status = document.querySelector('#hold-hint')!   // aria-live="polite"
+const hint = document.querySelector('#hold-hint')!   // aria-live="polite"
 button.addEventListener('pointerdown', (e) => { if (e.button === 0) start() })
 button.addEventListener('pointerup', cancel)
 button.addEventListener('pointerleave', cancel)
 button.addEventListener('pointercancel', cancel)
+button.addEventListener('blur', cancel) // Tab away while a key is held: no keyup will arrive
 button.addEventListener('contextmenu', (e) => e.preventDefault())
 button.addEventListener('keydown', (e) => {
   if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start() }
@@ -165,8 +167,8 @@ export function useHoldToConfirm(onConfirm: () => void, holdMs = ${holdDuration}
     frame.current = requestAnimationFrame(loop)
   }, [holdMs, rewindMs, onConfirm])
 
-  const start = () => { if (phase === 'done') return; last.current = 0; setPhase('holding'); frame.current = requestAnimationFrame(loop) }
-  const cancel = () => { if (phaseRef.current === 'holding') { setPhase('rewinding'); last.current = 0; frame.current = requestAnimationFrame(loop) } }
+  const start = () => { if (phase === 'done') return; cancelAnimationFrame(frame.current); last.current = 0; setPhase('holding'); frame.current = requestAnimationFrame(loop) }
+  const cancel = () => { if (phaseRef.current === 'holding') { setPhase('rewinding'); cancelAnimationFrame(frame.current); last.current = 0; frame.current = requestAnimationFrame(loop) } }
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
   useEffect(() => {
     if (phase !== 'done') return
@@ -178,7 +180,7 @@ export function useHoldToConfirm(onConfirm: () => void, holdMs = ${holdDuration}
     progress, phase,
     handlers: {
       onPointerDown: (e: React.PointerEvent) => e.button === 0 && start(),
-      onPointerUp: cancel, onPointerLeave: cancel, onPointerCancel: cancel,
+      onPointerUp: cancel, onPointerLeave: cancel, onPointerCancel: cancel, onBlur: cancel,
       onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       onKeyDown: (e: React.KeyboardEvent) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start() } },
       onKeyUp: (e: React.KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); cancel() } },

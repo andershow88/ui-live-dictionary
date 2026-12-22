@@ -91,12 +91,16 @@ export function GhostTextArea({ complete }: { complete: (text: string, signal: A
   const [value, setValue] = useState('')
   const [suggestion, setSuggestion] = useState<string | null>(null)
   const dismissedAt = useRef<string | null>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const mirror = useRef<HTMLDivElement>(null)
 
   // Ask for a completion after a pause in typing.
   useEffect(() => {
     if (suggestion || !value || dismissedAt.current === value) return
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
+      // A suggestion belongs to the end of the text: with the caret elsewhere, ask for nothing.
+      if (field.current?.selectionStart !== value.length) return
       const next = await complete(value, controller.signal).catch(() => null)
       if (next && !controller.signal.aborted) setSuggestion(next)
     }, PAUSE_MS)
@@ -110,13 +114,16 @@ export function GhostTextArea({ complete }: { complete: (text: string, signal: A
 
   return (
     <div className="relative">
-      <div aria-hidden className="field pointer-events-none absolute inset-0">
+      <div ref={mirror} aria-hidden className="field pointer-events-none absolute inset-0 overflow-hidden">
         <span className="invisible">{value}</span>
         {suggestion && <span className="ghost">{suggestion}</span>}
       </div>
       <textarea
+        ref={field}
         className="field relative bg-transparent"
         value={value}
+        onScroll={(e) => { mirror.current!.scrollTop = e.currentTarget.scrollTop }}   // the textarea scrolls inside itself; the mirror follows
+        onClick={(e) => { if (e.currentTarget.selectionStart !== value.length) setSuggestion(null) }}
         aria-autocomplete="inline"
         aria-describedby={hintId}
         onChange={(e) => {
@@ -134,6 +141,7 @@ export function GhostTextArea({ complete }: { complete: (text: string, signal: A
               : ''
           }
           else if (e.key === 'Escape' && suggestion) { e.preventDefault(); dismissedAt.current = value; setSuggestion(null) }
+          else if (['ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) setSuggestion(null) // moving the caret ends it
         }}
       />
       <p id={hintId} className="${showHint ? 'hint' : 'sr-only'}">Tab to accept${wordAccept ? ' · Ctrl/⌘ + → next word' : ''} · Esc to dismiss</p>

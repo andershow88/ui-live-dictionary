@@ -155,7 +155,7 @@ document.querySelectorAll('.reveal').forEach((el) => observer.observe(el))`
   .reveal > * {
     animation: reveal-in linear both;
     animation-timeline: view();
-    animation-range: entry 0% entry ${Math.round(Math.max(threshold, 0.1) * 100 + 40)}%;
+    animation-range: entry 0% entry ${Math.min(100, Math.round(Math.max(threshold, 0.1) * 100 + 40))}%;
   }
   @keyframes reveal-in {
     from { ${hiddenCss(config).replace(/\n\s*/g, ' ')} }

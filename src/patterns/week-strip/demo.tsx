@@ -254,7 +254,7 @@ function WeekStrip({ config, compact }: { config: WeekStripConfig; compact: bool
     const now = translateXOf(track)
     for (const animation of track.getAnimations?.() ?? []) animation.cancel()
     track.style.transform = now ? `translate3d(${now}px, 0, 0)` : ''
-    capturePointer(event)
+    // No capture yet: a press that stays a press must reach the day button's own click.
     suppressClick.current = false
     drag.current = { x0: event.clientX, start: now, dx: now, scale: screenScale(viewportRef.current), width: stripWidth(), moved: false, samples: [{ at: timeOf(event), x: now }] }
   }
@@ -263,10 +263,13 @@ function WeekStrip({ config, compact }: { config: WeekStripConfig; compact: bool
     const d = drag.current
     const track = trackRef.current
     if (!d || !track) return
+    // Released outside the strip before it became a drag: nothing had captured the pointer, so nobody heard of it.
+    if (!d.moved && event.buttons === 0) return onPointerEnd(event, true)
     const delta = (event.clientX - d.x0) / d.scale
     if (!d.moved) {
       if (Math.abs(delta) < 4) return
       d.moved = true
+      capturePointer(event)
       setDragging(true)
     }
     d.dx = Math.max(-d.width, Math.min(d.width, d.start + delta))

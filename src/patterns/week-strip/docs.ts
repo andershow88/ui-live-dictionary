@@ -23,7 +23,7 @@ const documentation: PatternDocumentation = {
     ],
     implementationTechniques: [
       'Three weeks rendered side by side (previous, current, next); only the current one is in the accessibility tree, the neighbours are aria-hidden and inert',
-      'Pointer Events with pointer capture and touch-action: pan-y, so horizontal drags reach the strip while vertical scrolling keeps working',
+      'Pointer Events with pointer capture once the pointer has moved, and touch-action: pan-y, so horizontal drags reach the strip while vertical scrolling keeps working',
       'On release, a distance threshold and a flick speed decide whether the week changes; a 4 px dead zone keeps taps from turning into drags',
       'The new week is rendered at once and animated from the offset where the drag ended (a FLIP-style slide with Element.animate()), so letting go never jumps',
       'The indicator is a clipped window onto an inverted copy of the row: window and copy move in opposite directions, so the white text inside stays aligned while the window glides',
@@ -110,7 +110,7 @@ function implementation(config: WeekStripConfig): ImplementationExample[] {
       code: `import { useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 
-const WEEK_START: 'monday' | 'sunday' = '${weekStart}'
+const WEEK_START = '${weekStart}' as 'monday' | 'sunday'
 const DRAG_THRESHOLD = ${dragThreshold} // px the strip must travel before releasing changes the week
 const FLICK_SPEED = 0.45 // px per ms: a quick flick changes the week below the threshold
 const SLIDE_MS = ${slideDuration}
@@ -206,7 +206,7 @@ export function WeekStrip({ selected, onSelect, countEntries }: Props) {
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
-    event.currentTarget.setPointerCapture(event.pointerId)
+    // No capture yet: a press that stays a press must reach the day button's own click.
     suppressClick.current = false
     drag.current = { x0: event.clientX, dx: 0, moved: false, samples: [{ t: event.timeStamp, x: 0 }] }
   }
@@ -214,9 +214,11 @@ export function WeekStrip({ selected, onSelect, countEntries }: Props) {
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const d = drag.current
     if (!d) return
+    if (!d.moved && event.buttons === 0) return onPointerEnd(true) // released outside, before it was a drag
     const width = viewport.current!.offsetWidth
     d.dx = Math.max(-width, Math.min(width, event.clientX - d.x0))
     if (!d.moved && Math.abs(d.dx) < 4) return // a tap, not a drag
+    if (!d.moved) event.currentTarget.setPointerCapture(event.pointerId) // only a drag takes the pointer
     d.moved = true
     d.samples.push({ t: event.timeStamp, x: d.dx })
     while (d.samples.length > 2 && event.timeStamp - d.samples[0].t > 100) d.samples.shift()
@@ -430,7 +432,7 @@ Layout: a header with the month label, ${config.showWeekNumber ? 'the ISO 8601 w
 
 Selection: the selected day is marked by a capsule indicator that slides to the new day over ${config.slideDuration} ms with cubic-bezier(0.22, 1, 0.36, 1). Build it as a clipped window (one column wide, clip-path: inset(2px 12% round 16px), pointer-events: none) onto an inverted copy of the row that moves the opposite way, so the light text inside stays aligned while the window glides. The agenda below shows the entries of the selected day, or a calm empty state.
 
-Weeks: render the previous, current and next week side by side; only the current one is in the accessibility tree (the others are aria-hidden and inert). Dragging the strip (Pointer Events, pointer capture, touch-action: pan-y, a 4 px dead zone) moves the track with the pointer by writing transform directly. On release, a drag of at least ${config.dragThreshold} px or a quick flick (about 0.45 px/ms in the drag direction) changes the week; a shorter drag springs back with a slight overshoot. A week change renders the new week at once and slides it in from where the drag ended with Element.animate(), over ${config.slideDuration} ms. After a drag or a week button, select ${config.swipeSelects === 'first-day' ? 'the first day of the new week' : 'the same weekday in the new week'}. "Today" returns to the current week and day; while today is selected it stays focusable with aria-disabled. Suppress the click that can follow a drag.
+Weeks: render the previous, current and next week side by side; only the current one is in the accessibility tree (the others are aria-hidden and inert). Dragging the strip (Pointer Events, pointer capture, touch-action: pan-y, a 4 px dead zone; capture the pointer only once it has passed, so a tap still reaches the day button) moves the track with the pointer by writing transform directly. On release, a drag of at least ${config.dragThreshold} px or a quick flick (about 0.45 px/ms in the drag direction) changes the week; a shorter drag springs back with a slight overshoot. A week change renders the new week at once and slides it in from where the drag ended with Element.animate(), over ${config.slideDuration} ms. After a drag or a week button, select ${config.swipeSelects === 'first-day' ? 'the first day of the new week' : 'the same weekday in the new week'}. "Today" returns to the current week and day; while today is selected it stays focusable with aria-disabled. Suppress the click that can follow a drag.
 
 Keyboard and semantics: role="grid" with one role="row", aria-selected on the role="gridcell" elements and a button per day with a roving tabindex (only the selected day is tabbable). ArrowRight / ArrowLeft move by one day and continue into the next or previous week, Page Down / Page Up move by a week, Home / End go to the first and last day of the week; the selection follows the focus. Every day has a full accessible name ("Friday, 18 December 2026, today, 3 events") and today has aria-current="date". The visible text of a day's button is its number, which that name contains; draw the weekday letters in an aria-hidden layer over the days, outside the buttons. Announce week changes in a polite live region ("Week of 21 – 27 December 2026"). Show a visible focus ring.
 

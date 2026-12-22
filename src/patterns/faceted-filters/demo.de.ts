@@ -42,6 +42,7 @@ export default {
   Combine: 'Kombinieren',
   'Facets combine: choices across groups narrow the list': 'Facetten wirken zusammen: Eine Auswahl in mehreren Gruppen grenzt die Liste ein',
   'Options that would return nothing are disabled, with their count shown': 'Optionen ohne Ergebnisse sind deaktiviert, ihre Anzahl bleibt sichtbar',
+  'Options that would return nothing are hidden': 'Optionen ohne Ergebnisse werden ausgeblendet',
   Remove: 'Entfernen',
   'Applied filters appear as chips that can be removed': 'Aktive Filter erscheinen als Chips, die sich entfernen lassen',
 } satisfies Dictionary

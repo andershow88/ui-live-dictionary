@@ -107,6 +107,15 @@ export function Feed({ onRefresh }: { onRefresh: () => Promise<void> }) {
     setOffset(0)
   }
 
+  const release = (allowRefresh: boolean) => {
+    const s = state.current
+    s.armed = false
+    if (!s.pulling) return
+    s.pulling = false
+    if (allowRefresh && s.offset >= THRESHOLD) void refresh()
+    else setOffset(0) // add a CSS transition on transform for the spring-back
+  }
+
   return (
     <>
       <button type="button" aria-label="Refresh feed" onClick={refresh}>↻</button>
@@ -114,12 +123,13 @@ export function Feed({ onRefresh }: { onRefresh: () => Promise<void> }) {
         ref={scroller}
         style={{ overflowY: 'auto', overscrollBehaviorY: 'contain', touchAction: 'pan-y' }}
         onPointerDown={(e) => {
-          if (loading || scroller.current!.scrollTop > 0) return
+          if (e.button !== 0 || loading || scroller.current!.scrollTop > 0) return
           Object.assign(state.current, { armed: true, pulling: false, startY: e.clientY })
         }}
         onPointerMove={(e) => {
           const s = state.current
           if (!s.armed) return
+          if (!s.pulling && e.buttons === 0) { s.armed = false; return } // released outside, before it was a pull
           const dy = e.clientY - s.startY
           if (!s.pulling && dy < 2) return
           s.pulling = true
@@ -127,14 +137,8 @@ export function Feed({ onRefresh }: { onRefresh: () => Promise<void> }) {
           s.offset = damp(dy)
           setOffset(s.offset)
         }}
-        onPointerUp={() => {
-          const s = state.current
-          s.armed = false
-          if (!s.pulling) return
-          s.pulling = false
-          if (s.offset >= THRESHOLD) void refresh()
-          else setOffset(0) // add a CSS transition on transform for the spring-back
-        }}
+        onPointerUp={() => release(true)}
+        onPointerCancel={() => release(false)}   // a cancelled touch springs back and never refreshes
       >
         <div style={{ transform: \`translateY(\${offset}px)\` }}>{/* indicator + items */}</div>
       </div>

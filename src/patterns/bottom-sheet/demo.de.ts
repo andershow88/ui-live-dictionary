@@ -19,14 +19,14 @@ export default {
   '1.4 mi · Open until 3 PM': '1,4 mi · Geöffnet bis 15 Uhr',
 
   'Search places': 'Orte suchen',
-  'Places sheet peeking': 'Orte-Panel eingeklappt',
-  'Places sheet half open': 'Orte-Panel halb geöffnet',
-  'Places sheet fully open': 'Orte-Panel ganz geöffnet',
+  'Places sheet peeking': 'Orte-Sheet eingeklappt',
+  'Places sheet half open': 'Orte-Sheet halb geöffnet',
+  'Places sheet fully open': 'Orte-Sheet ganz geöffnet',
   'Nearby places': 'Orte in der Nähe',
-  'Resize places sheet': 'Größe des Orte-Panels ändern',
+  'Resize places sheet': 'Größe des Orte-Sheets ändern',
   'Currently {detent}. Arrow Up and Arrow Down change the height; Enter cycles through the heights.':
     'Aktuell: {detent}. Pfeiltaste nach oben und nach unten ändern die Höhe; Enter wechselt reihum durch die Höhen.',
-  'Coffee nearby': 'Cafés nahebei',
+  'Coffee nearby': 'Cafés in der Nähe',
   '{count} place': '{count} Ort',
   '{count} places': '{count} Orte',
   'Places list': 'Ortsliste',
@@ -43,6 +43,7 @@ export default {
   'The scrim darkens as the sheet rises': 'Die Abdunkelung nimmt zu, während das Sheet steigt',
   'On release it settles into the nearest detent': 'Beim Loslassen rastet es in der nächstgelegenen Raststufe ein',
   Flick: 'Schwung',
+  'Without flick projection, only the position decides, however quick the flick': 'Ohne Wischprojektion entscheidet nur die Position, so schnell du auch wischst',
   'A quick flick carries past the next detent': 'Schnelles Wischen trägt es über die nächste Raststufe hinaus',
   Scroll: 'Scrollen',
   'Only the full sheet scrolls its content': 'Nur das ganz geöffnete Sheet scrollt seinen Inhalt',
@@ -54,7 +55,7 @@ export default {
   'The sheet shows just enough to hint at its content. The map stays fully usable and the scrim is off.':
     'Das Sheet zeigt gerade genug, um seinen Inhalt anzudeuten. Die Karte bleibt voll bedienbar, und die Abdunkelung ist aus.',
   'Dragging up or flicking lands on the middle detent: a list preview with the map still visible above.':
-    'Nach oben Ziehen oder schnelles Wischen landet auf der mittleren Raststufe: eine Vorschau der Liste, darüber bleibt die Karte sichtbar.',
+    'Ziehen nach oben oder schnelles Wischen landet auf der mittleren Raststufe: eine Vorschau der Liste, darüber bleibt die Karte sichtbar.',
   'At the full detent the scrim is darkest and the inner content scrolls on its own.':
     'Auf der obersten Raststufe ist die Abdunkelung am stärksten, und der innere Inhalt scrollt eigenständig.',
 } satisfies Dictionary

@@ -157,7 +157,7 @@ export default function ScrollShadowsDemo({ config, variant, mode, step, size }:
             aria-label={t('Invoices')}
             tabIndex={0}
             onScroll={measure}
-            className="size-full overflow-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+            className="size-full overflow-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus"
             style={shadows && css ? { background: localShadowBackground(strength, horizontal) } : undefined}
           >
             <table className={cn('w-full border-collapse text-left', horizontal ? (compact ? 'min-w-[520px]' : 'min-w-[760px]') : '')}>

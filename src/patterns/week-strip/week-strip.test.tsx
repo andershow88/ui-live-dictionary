@@ -29,11 +29,11 @@ async function strip(config: Record<string, string | number | boolean> = {}, opt
       Object.defineProperty(event, 'timeStamp', { value: at })
       fireEvent(target, event)
     }
-    const at = (x: number) => ({ clientX: x, clientY: 20, pointerId: 7, pointerType: 'touch' })
+    const at = (x: number) => ({ clientX: x, clientY: 20, pointerId: 7, pointerType: 'touch', buttons: 1 })
     send(createEvent.pointerDown(target, at(300)), start)
     send(createEvent.pointerMove(target, at(300 + dx / 2)), start + ms / 2)
     send(createEvent.pointerMove(target, at(300 + dx)), start + ms)
-    send(createEvent.pointerUp(target, at(300 + dx)), start + ms)
+    send(createEvent.pointerUp(target, { ...at(300 + dx), buttons: 0 }), start + ms)
   }
   const key = (name: string) => fireEvent.keyDown(document.activeElement!, { key: name })
   return { ...demo, grid, selected, label, button, dayButton, live, drag, key }

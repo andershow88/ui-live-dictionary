@@ -22,14 +22,14 @@ threshold, chunking) as interactive experiments.
 - **Inspector**: automatic demo with play/pause/seek/speed/loop, manual interaction, Step Through,
   side-by-side comparison, live configuration with presets, documentation, implementation examples
   and an AI prompt that follow the current configuration.
-- **Learning tools**: Motion Lab (duration, easing, spring, transform, stagger), a Contrast Checker (WCAG 2.2
+- **Learning tools**: Motion Lab (easing, spring, duration, stagger, transform, curve comparison), a Contrast Checker (WCAG 2.2
   ratios, AA/AAA, the closest passing colour in the same hue), a glossary of 90+ terms with small visual
   demos, and curated learning paths.
 - **Assistant**: ask about patterns in your own words or with a screenshot. It names what you saw, checks
   whether the library already has it, shows matching patterns as live cards, advises on interface questions,
   notes a new pattern for adding once you confirm it (with a check against duplicates), and writes prompts
   for Claude Code. It starts empty and answers only what you ask. It uses the Anthropic API with your own key
-  and is the only part of the application that needs a network connection (see [Assistant](#assistant)).
+  and the models you choose, and is the only part of the application that needs a network connection (see [Assistant](#assistant)).
 - **Two languages**: English and German for the whole application, including every pattern, its
   documentation and the glossary. The switch is in the sidebar above Settings.
 - **Shell**: a sidebar with collapsible main categories, breadcrumbs, and one theme toggle (Light → Dark →
@@ -127,8 +127,7 @@ src/
 ├── components/
 │   ├── ui/              design-system components (Button, Dialog, Select, Slider, …)
 │   ├── preview/         DemoStage (live demo canvas) and DemoOverlay (simulated pointer, captions, notices)
-│   ├── glossary/        glossary term links and the small term demonstrations
-│   └── motion-lab/      shared pieces of the Motion Lab
+│   └── glossary/        glossary term links and the small term demonstrations
 ├── content/glossary/    glossary entries, one file per glossary category
 ├── engine/              the demonstration engine (clock, script, pointer simulation, playback, animation, config schema)
 ├── features/            one folder per screen or capability (library, inspector, compare, collections,
@@ -206,6 +205,15 @@ language, web search and its limit. Model, thinking mode and web search can also
 field for each message.
 
 Answers are billed to the account behind the key; the line under each answer estimates what it cost.
+
+**Models.** The assistant comes with Claude Fable 5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5. When Anthropic
+releases another one, no update of the application is needed: Settings → AI assistant → Models → **Edit
+models…** adds, changes, replaces and removes models. *Look up at Anthropic* lists what your key can use and
+fills in the ID and the name; the prices come from Anthropic's price list (the API does not give them), and a
+model without prices shows token counts instead of an estimated cost. An entry can take the place of an older
+model, so that a choice made earlier moves on to it. Your list is a file on your computer outside the project
+folder (`~/.config/ui-live-dictionary/models.json`) and holds for the browser version and the desktop
+application alike; *Restore the built-in list…* deletes it. Only models on the list are ever asked.
 
 **Statistics.** Assistant → Statistics shows what the assistant used: requests, tokens and estimated cost
 over time as line and bar charts, key figures with their change against the period before, breakdowns by
@@ -301,7 +309,8 @@ npm run app:check                          # checks the packaged application (af
   untranslated text, and every other name of every pattern finds it in both languages.
 - **Assistant (Vitest):** the conversation history rules, one turn with tools, stops and failures, the
   duplicate check against every pattern name in both languages, tool input validation, the cost estimate
-  and the saved request; on the server side the request guard, the request files and the endpoints on a
+  and the saved request; the list of models (what is accepted as one, how an older choice moves on, the
+  editor); on the server side the request guard, the request files, the list of models and the endpoints on a
   real local server, with temporary folders and without a key or an API call.
 - **Statistics (Vitest):** what the server records for every way a request can end, and that a record
   holds numbers only; days, periods, steps, sums, the comparison with the period before and the budget;
@@ -309,7 +318,9 @@ npm run app:check                          # checks the packaged application (af
   invented zeros, the readout under the pointer and the arrow keys, the table view) and the page with its
   states.
 - **End-to-end (Playwright):** every pattern's automatic demo (play, pause, resume, finish, reset, every
-  scripted press reaching its target) and manual mode; every demonstration in the widest stage (1132 px); both
+  scripted press reaching its target) and manual mode; every demonstration in the hands of a person: a real
+  press on each of its controls arrives there, everything that can be dragged follows a real mouse and ignores
+  the other button, and Tab shows where it is at every stop; every demonstration in the widest stage (1132 px); both
   sides of every comparison at the narrowest side-by-side size; the layout of every demonstration at 20 stage
   sizes from 482 × 400 to 1132 × 560 px in both languages (nothing cut off or covered, no area that scrolls
   sideways); card previews on hover; library search, filters, shortcuts, palette and Quick Look; the
@@ -317,12 +328,14 @@ npm run app:check                          # checks the packaged application (af
   persistence across reloads and recovery from corrupt storage; the full user journey from the
   specification; axe accessibility audits of every page over its whole height, every documentation tab, every
   Motion Lab tool and every demo in light and dark themes, and of what is shown only for a while (a notice of a
-  playing demonstration, the step mode, menus and dialogs); the contrast of every text inside the demos, measured
+  playing demonstration, the step mode, menus and dialogs); the visible keyboard focus on every page, compared
+  as pictures with and without it; the contrast of every text inside the demos, measured
   from pixels (text on pictures and gradients, placeholders);
   layouts from 320 px to 2560 px wide; performance (idle pages run no frame loop, finished or abandoned
   demonstrations leave nothing running, playback speed and pause reach CSS and Web Animations); the
   assistant against a scripted server (conversations, tools, proposals and duplicates, prompts, images,
-  settings, failures), which never calls the API; the statistics page with a ledger of its own per test
+  models, settings, failures, two windows at once), which never calls the API and refuses a changed history as
+  the API does; the statistics page with a ledger of its own per test
   (periods, steps, charts by pointer and keyboard, budget, export, delete, phone and desktop widths, axe);
   the complete backup (settings, preferences and conversations with their pictures through an export, a
   delete and an import, and files that are refused before anything changes); the clipboard while a

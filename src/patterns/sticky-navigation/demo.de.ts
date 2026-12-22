@@ -47,6 +47,17 @@ export default {
   'header visible': 'Header sichtbar',
 
   // Script
+  'The links are in the same place at every scroll position': 'Die Links stehen an jeder Scrollposition an derselben Stelle',
+  'The pinned bar costs its height on every screen': 'Die fixierte Leiste kostet auf jedem Bildschirm ihre Höhe',
+  'The header slides out of view once the direction is clear': 'Der Header gleitet aus dem Bild, sobald die Richtung feststeht',
+  'Still hidden: the way back leads all the way to the top': 'Weiterhin ausgeblendet: Der Weg zurück führt bis ganz nach oben',
+  'A short movement upward is enough, anywhere in the page': 'Eine kurze Bewegung nach oben genügt, an jeder Stelle der Seite',
+  'A lower bar with the same links: the content gains the difference': 'Eine flachere Leiste mit denselben Links: Der Unterschied kommt dem Inhalt zugute',
+  'The compact form stays in both directions': 'Die kompakte Form bleibt in beide Richtungen',
+  'The content shows through, softened by the blur': 'Der Inhalt scheint durch, vom Weichzeichner gedämpft',
+  'The bar looks the same in both directions': 'Die Leiste sieht in beide Richtungen gleich aus',
+  'The links are gone with the header': 'Die Links sind mit dem Header verschwunden',
+  'The way back to them is as long as the way down': 'Der Rückweg zu ihnen ist so lang wie der Hinweg',
   'The header stays pinned while the content scrolls': 'Der Header bleibt angeheftet, während der Inhalt scrollt',
   'It is still there when scrolling back up': 'Beim Zurückscrollen nach oben ist er immer noch da',
   'Always available, always taking space': 'Immer verfügbar, aber immer auf Kosten von Platz',

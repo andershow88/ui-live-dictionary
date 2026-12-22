@@ -41,7 +41,7 @@ const documentation: DocsTranslation<CircularThemeRevealConfig>['documentation']
       'Sicherstellen, dass beide Erscheinungsbilder die Kontrastanforderungen erfüllen, da während des Übergangs beide gleichzeitig zu sehen sind.',
     ],
     compatibility: [
-      'Die View Transitions API für Übergänge innerhalb desselben Dokuments wird in Chromium-basierten Browsern und in Safari ab Version 18 unterstützt. document.startViewTransition immer per Feature-Detection prüfen und auf einen sofortigen Wechsel des Erscheinungsbilds zurückfallen.',
+      'Die View Transitions API für Übergänge innerhalb desselben Dokuments wird in Chromium-basierten Browsern, in Safari ab Version 18 und in Firefox ab Version 144 unterstützt. document.startViewTransition immer per Feature-Detection prüfen und auf einen sofortigen Wechsel des Erscheinungsbilds zurückfallen.',
       'clip-path mit circle() wird breit unterstützt, daher funktioniert die Technik mit gestapelten Ebenen auch ohne die View Transitions API.',
     ],
   },
