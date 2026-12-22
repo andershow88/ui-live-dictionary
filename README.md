@@ -54,7 +54,8 @@ threshold, chunking) as interactive experiments.
 
 ## Requirements
 
-- Node.js **22.13 or newer** (see `engines` in `package.json`)
+- Node.js **22** (from 22.22.2), **24** (from 24.15) or **26 and newer**: the versions every package of the
+  project accepts (`engines` in `package.json`)
 - npm (the repository uses `package-lock.json`)
 - For end-to-end tests only: Playwright's browsers — `npx playwright install chromium webkit`
 - For the desktop application only: a Mac with Apple Silicon
@@ -69,6 +70,32 @@ npm run dev
 The development server runs on **http://localhost:5317** (the next free port if 5317 is taken).
 
 Everything except the assistant works right away. For the assistant see [Assistant](#assistant).
+
+### On Windows
+
+The browser version needs Node.js and a browser, nothing else (no .NET, and no Mac). It has **not been run on
+Windows yet**. What was checked on a Mac: a fresh download from GitHub installs and starts, npm finds the Windows
+builds of all native tools in the lock file, and no file has a name that Windows refuses.
+
+1. Install Node.js in one of the versions above.
+2. On GitHub choose **Code → Download ZIP** and extract the file (or clone the repository with git).
+3. Open the **Command Prompt** in the folder that contains `package.json`, and run:
+
+   ```bat
+   npm ci
+   npm run dev
+   ```
+
+   PowerShell refuses to start npm where the settings of the computer forbid scripts; the Command Prompt does not.
+4. Open **http://localhost:5317**. From the second time on, `npm run dev` is enough.
+
+- **Assistant:** enter the API key on that computer under Settings → AI assistant. It is stored as plain text in
+  `%USERPROFILE%\.config\ui-live-dictionary\assistant.json`. On macOS the file is readable for your account only;
+  on Windows that setting has no effect, and the permissions of your user folder apply.
+- **Your data:** settings, favorites and conversations stay in the browser they were made in. "Export complete
+  backup" and "Import complete backup" in the settings carry them over; the statistics of the assistant stay on
+  each computer.
+- The desktop application and the commands that start with `app:` are for macOS only.
 
 ## Commands
 

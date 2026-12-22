@@ -1,6 +1,6 @@
 # Progress — UI Live Dictionary
 
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-22_
 
 ## Current phase
 Phase 12 of `IMPLEMENTATION_PLAN.md`, the desktop application for macOS, is built, verified ("Phase 12" and
@@ -781,6 +781,11 @@ default settings (0 frames).
 ## Known limitations
 - Browsers: automated tests run in Chromium and WebKit (Playwright's builds). Firefox and real mobile devices
   were not tested; mobile layouts were verified by viewport emulation only.
+- Windows: the browser version was not run there. Checked on a Mac on 2026-12-22: a fresh download from GitHub
+  installs and starts, both with `npm run dev` and as a build (114 patterns, one demonstration played to its end,
+  no error), npm resolves the lock file for 64-bit Windows with the Windows builds of all native tools, and no file
+  name is one Windows refuses. `engines` named Node 22.13, which `react-router` and `jsdom` do not accept; it now
+  names the versions every package accepts. Steps: `README.md` § On Windows.
 - Four patterns have no separate reduced-motion rendering because they have essentially no motion
   (`virtualized-list`, `von-restorff-effect`, `goal-gradient-effect`, `chunking`); `swipe-actions` has no Compare
   mode. Reasons in `PATTERN_CHECKLIST.md`.
