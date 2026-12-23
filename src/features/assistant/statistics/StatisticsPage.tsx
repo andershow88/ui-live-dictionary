@@ -6,6 +6,7 @@ import { Page, PageHeader } from '@/app/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/controls'
 import { ConfirmDialog } from '@/components/ui/dialog'
+import { HoldButton } from '@/components/ui/hold'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/menu'
 import { Badge, EmptyState } from '@/components/ui/misc'
 import { SegmentedControl } from '@/components/ui/segmented'
@@ -296,11 +297,9 @@ export function StatisticsPage() {
                       <DropdownMenuItem onSelect={exportJson}>{t('Requests of this period as JSON')}</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <Tip label={t('Delete the statistics…')}>
-                    <Button variant="ghost" size="icon-sm" aria-label={t('Delete the statistics…')} onClick={() => setConfirming(true)}>
-                      <Trash2Icon />
-                    </Button>
-                  </Tip>
+                  <HoldButton variant="ghost" size="icon-sm" tip={t('Delete the statistics…')} aria-label={t('Delete the statistics…')} onAsk={() => setConfirming(true)} onConfirm={() => void reset()}>
+                    <Trash2Icon />
+                  </HoldButton>
                 </>
               ) : null}
             </>

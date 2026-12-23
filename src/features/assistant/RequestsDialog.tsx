@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { ChevronRightIcon, FileTextIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { HoldButton } from '@/components/ui/hold'
 import { Badge, CopyButton } from '@/components/ui/misc'
 import { LANGUAGES, formatDate, useT } from '@/i18n'
 import { desktopApp } from '@/lib/desktop-app'
@@ -22,6 +22,8 @@ export function RequestsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const remove = useAssistant((state) => state.removeRequest)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [removing, setRemoving] = useState<PatternRequest | null>(null)
+  // Held on the button of a request, or confirmed in the dialog a click opens.
+  const deleteRequest = (slug: string) => void remove(slug).catch(() => toast.error(t('The request could not be deleted')))
   const languageName = (id: string) => LANGUAGES.find((language) => language.id === id)?.label ?? id
   const code = (children: React.ReactNode) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{children}</code>
 
@@ -59,9 +61,17 @@ export function RequestsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                         {languageName(request.language)}
                       </Badge>
                       <CopyButton text={promptOf(request.markdown)} label={t('Copy prompt')} size="sm" />
-                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('Delete the request “{name}”', { name: request.name })} onClick={() => setRemoving(request)}>
+                      <HoldButton
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-muted-foreground"
+                        tip={t('Delete the request “{name}”', { name: request.name })}
+                        aria-label={t('Delete the request “{name}”', { name: request.name })}
+                        onAsk={() => setRemoving(request)}
+                        onConfirm={() => deleteRequest(request.slug)}
+                      >
                         <Trash2Icon />
-                      </Button>
+                      </HoldButton>
                     </div>
                     {isOpen ? (
                       <div className="border-t bg-muted/30 px-4 py-3">
@@ -86,10 +96,7 @@ export function RequestsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         onOpenChange={(next) => !next && setRemoving(null)}
         title={t('Delete this request?')}
         description={t('The file for “{name}” is removed from pattern-requests/. This cannot be undone.', { name: removing?.name ?? '' })}
-        onConfirm={() => {
-          if (!removing) return
-          remove(removing.slug).catch(() => toast.error(t('The request could not be deleted')))
-        }}
+        onConfirm={() => removing && deleteRequest(removing.slug)}
       />
     </Dialog>
   )

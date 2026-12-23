@@ -20,6 +20,11 @@ const originalCss = Object.getOwnPropertyDescriptor(globalThis, 'CSS')
 const scroll = vi.hoisted(() => ({ center: vi.fn<(range: Range, smooth: boolean) => void>() }))
 vi.mock('./scroll', () => ({ centerRange: scroll.center }))
 const shown = () => scroll.center.mock.calls.map(([range]) => range)
+/**
+ * The position the bar shows. Once it has stayed the same for a while, the same words stand in the bar's live region
+ * as well, to be announced: that copy is not the one looked for here, whenever it comes.
+ */
+const position = (text: string) => screen.getByText(text, { ignore: 'script, style, output' })
 const settled = () => act(() => new Promise<void>((resolve) => void setTimeout(resolve, 350)))
 
 beforeEach(() => {
@@ -84,7 +89,7 @@ describe('FindBar', () => {
     mount()
     act(() => openFind())
     await userEvent.type(field(), 'tooltip')
-    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    expect(position('1 of 3')).toBeInTheDocument()
     expect(registry.get('uld-find')?.ranges).toHaveLength(3)
     expect(registry.get('uld-find-current')?.ranges).toHaveLength(1)
     expect(registry.get('uld-find-current')?.ranges[0].toString()).toBe('tooltip')
@@ -97,23 +102,23 @@ describe('FindBar', () => {
     const user = userEvent.setup()
     await user.type(field(), 'tooltip')
     await user.keyboard('{Enter}')
-    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+    expect(position('2 of 3')).toBeInTheDocument()
     await user.keyboard('{Shift>}{Enter}{/Shift}')
-    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    expect(position('1 of 3')).toBeInTheDocument()
     await user.keyboard('{Shift>}{Enter}{/Shift}')
-    expect(screen.getByText('3 of 3')).toBeInTheDocument()
+    expect(position('3 of 3')).toBeInTheDocument()
     expect(registry.get('uld-find-current')?.ranges[0].toString()).toBe('Tooltip')
     await user.click(screen.getByRole('button', { name: 'Next match' }))
-    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    expect(position('1 of 3')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Previous match' }))
-    expect(screen.getByText('3 of 3')).toBeInTheDocument()
+    expect(position('3 of 3')).toBeInTheDocument()
   })
 
   it('says "No results" and leaves no highlight', async () => {
     mount()
     act(() => openFind())
     await userEvent.type(field(), 'zzz')
-    expect(screen.getByText('No results')).toBeInTheDocument()
+    expect(position('No results')).toBeInTheDocument()
     expect(registry.size).toBe(0)
   })
 
@@ -121,7 +126,7 @@ describe('FindBar', () => {
     mount()
     act(() => openFind())
     await userEvent.type(field(), 'match')
-    expect(screen.getByText('No results')).toBeInTheDocument()
+    expect(position('No results')).toBeInTheDocument()
   })
 
   it('does not count the tooltip of one of its own buttons', async () => {
@@ -129,14 +134,14 @@ describe('FindBar', () => {
     act(() => openFind())
     const user = userEvent.setup()
     await user.type(field(), 'match')
-    expect(screen.getByText('No results')).toBeInTheDocument()
+    expect(position('No results')).toBeInTheDocument()
     // The focus on a button shows its tooltip. It is not rendered inside the bar.
     await user.tab()
     const tooltip = await screen.findByRole('tooltip')
     expect(tooltip).toHaveTextContent('Previous match')
     expect(tooltip.closest('[role="search"]')).toBeNull()
     await settled()
-    expect(screen.getByText('No results')).toBeInTheDocument()
+    expect(position('No results')).toBeInTheDocument()
     expect(registry.size).toBe(0)
   })
 
@@ -145,7 +150,7 @@ describe('FindBar', () => {
       mount('<p>needle one</p><p>needle two</p>')
       act(() => openFind())
       await userEvent.type(field(), 'needle')
-      expect(screen.getByText('1 of 2')).toBeInTheDocument()
+      expect(position('1 of 2')).toBeInTheDocument()
       expect(shown().at(-1)).toBe(registry.get('uld-find-current')!.ranges[0])
       expect(shown().at(-1)!.toString()).toBe('needle')
     })
@@ -157,17 +162,17 @@ describe('FindBar', () => {
       await user.type(field(), 'needle')
       scroll.center.mockClear()
       await user.keyboard('{Enter}')
-      expect(screen.getByText('2 of 2')).toBeInTheDocument()
+      expect(position('2 of 2')).toBeInTheDocument()
       expect(shown()).toEqual([registry.get('uld-find-current')!.ranges[0]])
       expect(shown()[0].startContainer.parentElement).toBe(page.querySelectorAll('p')[1])
 
       // One match is left. Enter changes nothing in the bar, and still shows it: it may have been scrolled away.
       page.querySelectorAll('p')[0].remove()
       await settled()
-      expect(screen.getByText('1 of 1')).toBeInTheDocument()
+      expect(position('1 of 1')).toBeInTheDocument()
       scroll.center.mockClear()
       await user.keyboard('{Enter}')
-      expect(screen.getByText('1 of 1')).toBeInTheDocument()
+      expect(position('1 of 1')).toBeInTheDocument()
       expect(shown()).toEqual([registry.get('uld-find-current')!.ranges[0]])
       act(() => findPrevious())
       expect(shown()).toHaveLength(2)
@@ -177,27 +182,27 @@ describe('FindBar', () => {
       const page = mount('<p>nothing here</p>')
       act(() => openFind())
       await userEvent.type(field(), 'needle')
-      expect(screen.getByText('No results')).toBeInTheDocument()
+      expect(position('No results')).toBeInTheDocument()
       scroll.center.mockClear()
 
       // A match turns up without the person doing anything (an answer that is being written, a list that loads).
       page.append(Object.assign(document.createElement('p'), { textContent: 'a needle' }))
       await settled()
-      expect(screen.getByText('1 of 1')).toBeInTheDocument()
+      expect(position('1 of 1')).toBeInTheDocument()
       expect(scroll.center).not.toHaveBeenCalled()
 
       // Another one before it: the current match stays the current one, and the page stays where it is.
       const current = registry.get('uld-find-current')!.ranges[0]
       page.prepend(Object.assign(document.createElement('p'), { textContent: 'needle first' }))
       await settled()
-      expect(screen.getByText('2 of 2')).toBeInTheDocument()
+      expect(position('2 of 2')).toBeInTheDocument()
       expect(registry.get('uld-find-current')!.ranges[0].startContainer).toBe(current.startContainer)
       expect(scroll.center).not.toHaveBeenCalled()
 
       // The current match goes away: the next one takes its place, without a scroll.
       page.lastElementChild!.remove()
       await settled()
-      expect(screen.getByText('1 of 1')).toBeInTheDocument()
+      expect(position('1 of 1')).toBeInTheDocument()
       expect(scroll.center).not.toHaveBeenCalled()
 
       // What the person does moves it.
@@ -267,39 +272,50 @@ describe('FindBar', () => {
     act(() => closeFind())
     act(() => findNext())
     expect(field().value).toBe('tooltip')
-    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    expect(position('1 of 3')).toBeInTheDocument()
     act(() => findNext())
-    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+    expect(position('2 of 3')).toBeInTheDocument()
     act(() => findPrevious())
     act(() => findPrevious())
-    expect(screen.getByText('3 of 3')).toBeInTheDocument()
+    expect(position('3 of 3')).toBeInTheDocument()
   })
 
   it('follows the page: a change outside a demonstration refreshes the results, one inside does not', async () => {
     const page = mount('<p>needle</p><div data-demo-root><p>needle</p></div>')
     act(() => openFind())
     await userEvent.type(field(), 'needle')
-    expect(screen.getByText('1 of 2')).toBeInTheDocument()
+    expect(position('1 of 2')).toBeInTheDocument()
     await act(async () => {
       page.querySelector('[data-demo-root]')!.append(Object.assign(document.createElement('p'), { textContent: 'needle' }))
       await new Promise((resolve) => setTimeout(resolve, 350))
     })
-    expect(screen.getByText('1 of 2')).toBeInTheDocument()
+    expect(position('1 of 2')).toBeInTheDocument()
     await act(async () => {
       page.append(Object.assign(document.createElement('p'), { textContent: 'another needle' }))
       await new Promise((resolve) => setTimeout(resolve, 350))
     })
-    expect(screen.getByText('1 of 4')).toBeInTheDocument()
+    expect(position('1 of 4')).toBeInTheDocument()
   })
 
-  it('announces the settled position politely', async () => {
-    mount()
-    act(() => openFind())
-    await userEvent.type(field(), 'tooltip')
-    const status = screen.getByRole('status')
-    expect(status).toHaveAttribute('aria-live', 'polite')
-    expect(status).toHaveTextContent('')
-    await vi.waitFor(() => expect(status).toHaveTextContent('1 of 3'), { timeout: 2000 })
+  it('announces the settled position politely', () => {
+    // On the test's clock: typing that a busy machine slows down must not let a position settle on the way.
+    vi.useFakeTimers()
+    try {
+      mount()
+      act(() => openFind())
+      // Letter by letter, a twentieth of a second apart: quicker than a position is announced.
+      for (let end = 1; end <= 'tooltip'.length; end++) {
+        fireEvent.change(field(), { target: { value: 'tooltip'.slice(0, end) } })
+        act(() => void vi.advanceTimersByTime(50))
+      }
+      const status = screen.getByRole('status')
+      expect(status).toHaveAttribute('aria-live', 'polite')
+      expect(status).toHaveTextContent('')
+      act(() => void vi.advanceTimersByTime(2000))
+      expect(status).toHaveTextContent('1 of 3')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('tab order: field, previous, next, close', async () => {

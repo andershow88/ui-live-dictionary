@@ -69,6 +69,18 @@ an external service, and the rest of the application must keep working without i
   reacts to a change compares with the value it saw last instead of skipping its first run with a flag (React
   runs the effects of a mount twice on the development server). The pattern contract mounts every demo in strict
   mode and checks the focus and the text.
+- A delete that asks before it deletes is a `HoldButton` or a `HoldMenuItem` (`src/components/ui/hold.tsx`): held, it
+  runs; clicked, it opens its confirmation dialog. Keep the dialog: it is the way that needs no holding (keyboard,
+  assistive technology), and a key that is let go asks, whenever it is let go. A delete that acts at once and offers
+  Undo stays an ordinary button; a delete that can neither be taken back nor asks does not exist. A reset to built-in
+  values is not a delete button and keeps its dialog. A hold is one press without a break: keep everything that ends
+  it (`docs/ARCHITECTURE.md`, Deletes are held).
+- A scroll area of the shell that should have the soft edge uses `EdgeBounceScroller` (`src/components/ui/edge-bounce.tsx`)
+  and never handles the wheel itself: scrolling stays the browser's, listeners are passive, and how it feels is
+  changed in `EDGE_BOUNCE` and the values beside it (`src/lib/edge-bounce.ts`) only. The area listens to the person's
+  wheel alone (`isTrusted`): a unit test sends its wheel with `fromPerson` (`src/tests/person-events.ts`), and a
+  browser test sends every gesture through `gesture` (`tests/e2e/edge-bounce.spec.ts`), which checks what the page
+  heard of it (`docs/ARCHITECTURE.md`, A scroll area with a soft edge).
 - Use design tokens only (`src/styles/tokens.css`); no ad-hoc colours in the shell.
 - A status colour or the accent as text uses its text tone (`text-success-text`, `text-warning-text`,
   `text-error-text`, `text-accent-blue-text`), and a filled accent surface under white text is

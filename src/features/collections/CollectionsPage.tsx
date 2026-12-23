@@ -9,6 +9,7 @@ import { Page, PageHeader } from '@/app/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/controls'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { HOLD, HoldButton } from '@/components/ui/hold'
 import { EmptyState } from '@/components/ui/misc'
 import { EditPatternsDialog } from './EditPatternsDialog'
 import { formatDate, msg, useT, type Translator } from '@/i18n'
@@ -36,6 +37,12 @@ export function CollectionsPage() {
   const [renaming, setRenaming] = useState<Collection | null>(null)
   const [deleting, setDeleting] = useState<Collection | null>(null)
   const t = useT()
+  // Held on the button of a card, or confirmed in the dialog a click opens. It can be taken back right after.
+  const deleteCollection = (snapshot: Collection) => {
+    const index = useLibrary.getState().collections.findIndex((c) => c.id === snapshot.id)
+    useLibrary.getState().deleteCollection(snapshot.id)
+    toast(t('Deleted “{name}”', { name: snapshot.name }), { action: { label: t('Undo'), onClick: () => useLibrary.getState().restoreCollection(snapshot, index) } })
+  }
   const unusedSuggestions = SUGGESTED_NAMES.map((suggestion) => t(suggestion)).filter((n) => !collections.some((c) => c.name === n))
 
   return (
@@ -62,7 +69,7 @@ export function CollectionsPage() {
       ) : (
         <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4">
           {collections.map((collection) => (
-            <CollectionCard key={collection.id} collection={collection} onRename={() => (setName(collection.name), setRenaming(collection))} onDelete={() => setDeleting(collection)} />
+            <CollectionCard key={collection.id} collection={collection} onRename={() => (setName(collection.name), setRenaming(collection))} onAskDelete={() => setDeleting(collection)} onDelete={() => deleteCollection(collection)} />
           ))}
         </div>
       )}
@@ -116,19 +123,13 @@ export function CollectionsPage() {
         title={t('Delete “{name}”?', { name: deleting?.name ?? '' })}
         description={t('The collection is removed. The patterns themselves are not affected. You can undo this right after.')}
         confirmLabel={t('Delete collection')}
-        onConfirm={() => {
-          if (!deleting) return
-          const snapshot = deleting
-          const index = useLibrary.getState().collections.findIndex((c) => c.id === snapshot.id)
-          useLibrary.getState().deleteCollection(snapshot.id)
-          toast(t('Deleted “{name}”', { name: snapshot.name }), { action: { label: t('Undo'), onClick: () => useLibrary.getState().restoreCollection(snapshot, index) } })
-        }}
+        onConfirm={() => deleting && deleteCollection(deleting)}
       />
     </Page>
   )
 }
 
-function CollectionCard({ collection, onRename, onDelete }: { collection: Collection; onRename: () => void; onDelete: () => void }) {
+function CollectionCard({ collection, onRename, onAskDelete, onDelete }: { collection: Collection; onRename: () => void; onAskDelete: () => void; onDelete: () => void }) {
   const t = useT()
   const find = usePatternLookup()
   const patterns = collection.slugs.map((slug) => find(slug)).filter((p): p is NonNullable<typeof p> => !!p)
@@ -164,9 +165,9 @@ function CollectionCard({ collection, onRename, onDelete }: { collection: Collec
         <Button variant="ghost" size="icon-xs" aria-label={t('Rename {name}', { name: collection.name })} onClick={onRename}>
           <PencilIcon />
         </Button>
-        <Button variant="ghost" size="icon-xs" aria-label={t('Delete {name}', { name: collection.name })} onClick={onDelete}>
+        <HoldButton variant="ghost" size="icon-xs" duration={HOLD.undoable} tip={t('Delete {name}', { name: collection.name })} aria-label={t('Delete {name}', { name: collection.name })} onAsk={onAskDelete} onConfirm={onDelete}>
           <Trash2Icon />
-        </Button>
+        </HoldButton>
       </div>
     </article>
   )

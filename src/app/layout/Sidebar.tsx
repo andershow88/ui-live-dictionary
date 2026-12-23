@@ -25,6 +25,7 @@ import { CATEGORY_GROUPS, groupOfCategory, type Category, type CategoryGroup } f
 import { useLibrary } from '@/stores/library'
 import { useSettings } from '@/stores/settings'
 import { useUi } from '@/stores/ui'
+import { EdgeBounceScroller } from '@/components/ui/edge-bounce'
 import { Tip, Shortcut } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/menu'
 import { desktopApp } from '@/lib/desktop-app'
@@ -137,7 +138,14 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
         </Tip>
       </div>
 
-      <nav aria-label={t('Main navigation')} className="no-scrollbar flex-1 overflow-y-auto px-2.5 pb-3 [&>section+section]:mt-4" data-collapsed={collapsed || undefined}>
+      <EdgeBounceScroller
+        as="nav"
+        aria-label={t('Main navigation')}
+        className="flex-1"
+        scrollerClassName="no-scrollbar px-2.5 pb-3"
+        contentClassName="[&>section+section]:mt-4"
+        data-collapsed={collapsed || undefined}
+      >
         <NavSection id="library" title={t('Library')} collapsed={collapsed} open={isOpen('library')} onToggle={setOpen}>
           <NavItem to="/patterns" icon={LayoutGridIcon} label={t('All Patterns')} count={PATTERNS.length} collapsed={collapsed} onNavigate={onNavigate} end />
           <NavItem to="/favorites" icon={StarIcon} label={t('Favorites')} count={favorites} collapsed={collapsed} onNavigate={onNavigate} />
@@ -181,7 +189,7 @@ export function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavig
           <NavItem to="/glossary" icon={BookAIcon} label={t('Glossary')} collapsed={collapsed} onNavigate={onNavigate} />
           <NavItem to="/contrast" icon={ContrastIcon} label={t('Contrast Checker')} collapsed={collapsed} onNavigate={onNavigate} />
         </NavSection>
-      </nav>
+      </EdgeBounceScroller>
 
       <div className={cn('shrink-0 border-t px-3 py-2', collapsed && 'px-2')}>
         <LanguageSwitch collapsed={collapsed} />

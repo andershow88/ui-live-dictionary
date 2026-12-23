@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { ConfirmDialog } from '@/components/ui/dialog'
+import { HoldButton } from '@/components/ui/hold'
 import { Group, Row, ToggleRow } from '@/features/settings/rows'
 import { LANGUAGES, formatNumber, useT, type Translator } from '@/i18n'
 import { desktopApp } from '@/lib/desktop-app'
@@ -56,8 +57,19 @@ export function AiSettings() {
   const [busy, setBusy] = useState<'save' | 'remove' | 'test' | null>(null)
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
   const [clearing, setClearing] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [desktop, setDesktop] = useDesktopSettings(desktopApp)
   const section = useRef<HTMLDivElement>(null)
+  // Held on the button, or confirmed in the dialog a click opens.
+  const deleteConversations = () => {
+    // The conversation store is part of the assistant itself and is only loaded when it is needed.
+    void import('./store')
+      .then((module) => module.useAssistant.getState().removeAll())
+      .then(
+        () => toast.success(t('All conversations deleted')),
+        () => toast.error(t('The conversations could not be deleted')),
+      )
+  }
 
   useEffect(() => void refresh(), [refresh])
   // Linked from the assistant when the key is missing: /settings#ai.
@@ -80,6 +92,13 @@ export function AiSettings() {
       setBusy(null)
     }
   }
+
+  // Held on the button, or confirmed in the dialog a click opens. The key cannot be taken back: it never reaches the page.
+  const removeOwnKey = () =>
+    void run('remove', async () => {
+      setStatus(await removeKey())
+      toast.success(t('Own API key removed'))
+    })
 
   return (
     <div ref={section} className="scroll-mt-6">
@@ -159,20 +178,9 @@ export function AiSettings() {
               {t('Save')}
             </Button>
             {status?.key.source === 'settings' ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={busy !== null}
-                onClick={() =>
-                  void run('remove', async () => {
-                    setStatus(await removeKey())
-                    toast.success(t('Own API key removed'))
-                  })
-                }
-              >
+              <HoldButton type="button" variant="ghost" size="sm" disabled={busy !== null} hint={t('Hold to remove at once. A click asks first.')} onAsk={() => setRemoving(true)} onConfirm={removeOwnKey}>
                 {t('Remove')}
-              </Button>
+              </HoldButton>
             ) : null}
           </form>
         </Row>
@@ -259,9 +267,9 @@ export function AiSettings() {
             <Button variant="outline" size="sm" onClick={() => preferences.reset()}>
               {t('Reset AI settings')}
             </Button>
-            <Button variant="destructive" size="sm" onClick={() => setClearing(true)}>
+            <HoldButton variant="destructive" size="sm" onAsk={() => setClearing(true)} onConfirm={deleteConversations}>
               {t('Delete all conversations')}
-            </Button>
+            </HoldButton>
           </div>
         </Row>
       </Group>
@@ -271,15 +279,16 @@ export function AiSettings() {
         onOpenChange={setClearing}
         title={t('Delete all conversations?')}
         description={t('Every conversation with the assistant and its images are removed from this device. Saved pattern requests are kept. This cannot be undone.')}
-        onConfirm={() => {
-          // The conversation store is part of the assistant itself and is only loaded when it is needed.
-          void import('./store')
-            .then((module) => module.useAssistant.getState().removeAll())
-            .then(
-              () => toast.success(t('All conversations deleted')),
-              () => toast.error(t('The conversations could not be deleted')),
-            )
-        }}
+        onConfirm={deleteConversations}
+      />
+
+      <ConfirmDialog
+        open={removing}
+        onOpenChange={setRemoving}
+        title={t('Remove your own API key?')}
+        description={t('The key saved on this computer is deleted. It is never shown again, so you would have to enter it again. Requests then use the key from the environment variable or the shared key from a file, if there is one. Otherwise the assistant has no key.')}
+        confirmLabel={t('Remove')}
+        onConfirm={removeOwnKey}
       />
     </div>
   )

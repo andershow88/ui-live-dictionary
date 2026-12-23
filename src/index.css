@@ -313,6 +313,11 @@
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
 }
+/* The mark of a reached end is what a scroll area shows instead of moving (src/components/ui/edge-bounce.tsx): it
+   fades, and a fade moves nothing. */
+:root[data-reduced-motion='true'] [data-edge-signal]:not([data-demo-root] *):not([data-demo-root]) {
+  transition-duration: 150ms !important;
+}
 :root[data-reduced-motion='true'] ::view-transition-group(*),
 :root[data-reduced-motion='true'] ::view-transition-old(*),
 :root[data-reduced-motion='true'] ::view-transition-new(*) {

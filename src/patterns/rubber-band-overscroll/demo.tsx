@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { MusicIcon, PauseIcon } from 'lucide-react'
-import { capturePointer, releasePointer, screenScale, stepSpring, useDemoClock, useDemoFrame, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
+import { capturePointer, releasePointer, rubberBand, rubberBandInverse, screenScale, stepSpring, useDemoClock, useDemoFrame, useDemoTimers, useReducedMotionAlternative, useTween } from '@/engine'
 import type { ScriptFactory } from '@/engine'
 import type { DemoProps } from '@/registry/types'
 import { cn } from '@/lib/utils'
@@ -11,16 +11,8 @@ import de from './demo.de'
 
 export const t = demoText({ de })
 
-/** iOS-style resistance: offset = (1 - 1 / (x * c / d + 1)) * d. The result approaches d asymptotically. */
-export function rubberBand(x: number, c: number, d: number) {
-  return (1 - 1 / ((x * c) / d + 1)) * d
-}
-
-/** Inverse of rubberBand: the finger distance that produces a given content offset. */
-export function rubberBandInverse(offset: number, c: number, d: number) {
-  const o = Math.min(offset, d * 0.999)
-  return (o * d) / ((d - o) * c)
-}
+// The resistance function lives in the engine: the application's own scroll areas use the same one.
+export { rubberBand, rubberBandInverse }
 
 const TRACKS = [
   ['Midnight Drive', 'Luna Park', '3:42'],

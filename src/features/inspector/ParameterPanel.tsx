@@ -23,6 +23,7 @@ import { Input, Select, Slider, Switch } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { SectionLabel } from '@/components/ui/misc'
 import { Tip } from '@/components/ui/tooltip'
+import { HOLD, HoldMenuItem } from '@/components/ui/hold'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/menu'
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, ConfirmDialog } from '@/components/ui/dialog'
 import { copyText, downloadJson, readJsonFile } from '@/lib/clipboard'
@@ -428,6 +429,11 @@ function PresetActions({
   const importPresets = useLibrary((s) => s.importPresets)
   const [dialog, setDialog] = useState<{ kind: 'save' } | { kind: 'rename'; preset: SavedPreset } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<SavedPreset | null>(null)
+  // Held on the entry of the menu, or confirmed in the dialog a click opens. It can be taken back right after.
+  const removePreset = (preset: SavedPreset) => {
+    deletePreset(pattern.slug, preset.id)
+    toast(t('Deleted “{name}”', { name: preset.name }), { action: { label: t('Undo'), onClick: () => importPresets(pattern.slug, [preset]) } })
+  }
   const [name, setName] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const active = current.startsWith('saved:') ? saved.find((p) => `saved:${p.id}` === current) : undefined
@@ -470,9 +476,9 @@ function PresetActions({
                 >
                   <CopyPlusIcon /> {t('Duplicate')}
                 </DropdownMenuItem>
-                <DropdownMenuItem destructive onSelect={() => setConfirmDelete(active)}>
+                <HoldMenuItem duration={HOLD.undoable} onAsk={() => setConfirmDelete(active)} onConfirm={() => removePreset(active)}>
                   <Trash2Icon /> {t('Delete…')}
-                </DropdownMenuItem>
+                </HoldMenuItem>
                 <DropdownMenuSeparator />
               </>
             ) : null}
@@ -587,12 +593,7 @@ function PresetActions({
         title={t('Delete “{name}”?', { name: confirmDelete?.name ?? '' })}
         description={t('The saved preset is removed from this device. You can undo this right after.')}
         confirmLabel={t('Delete preset')}
-        onConfirm={() => {
-          if (!confirmDelete) return
-          const preset = confirmDelete
-          deletePreset(pattern.slug, preset.id)
-          toast(t('Deleted “{name}”', { name: preset.name }), { action: { label: t('Undo'), onClick: () => importPresets(pattern.slug, [preset]) } })
-        }}
+        onConfirm={() => confirmDelete && removePreset(confirmDelete)}
       />
     </div>
   )

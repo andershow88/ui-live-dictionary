@@ -130,4 +130,11 @@ export default {
   '{language} code': '{language}-Code',
   'The file is larger than 5 MB.': 'Die Datei ist größer als 5 MB.',
   'The file is not valid JSON.': 'Die Datei enthält kein gültiges JSON.',
+
+  /* ——— Hold to confirm (src/components/ui/hold.tsx) ——— */
+  'Hold to delete at once. A click asks first.': 'Gedrückt halten löscht sofort. Ein Klick fragt vorher nach.',
+  'Hold to clear at once. A click asks first.': 'Gedrückt halten leert sofort. Ein Klick fragt vorher nach.',
+  'Keep holding…': 'Weiter halten…',
+  'Released early: nothing has changed': 'Zu früh losgelassen: Es hat sich nichts geändert',
+  'Hold until the bar is full, or click briefly to be asked first.': 'Halte, bis der Balken voll ist, oder klicke kurz, um vorher gefragt zu werden.',
 } satisfies Dictionary

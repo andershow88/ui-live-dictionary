@@ -37,6 +37,7 @@ import { EmptyState, SectionLabel } from '@/components/ui/misc'
 import { Tip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/menu'
 import { ConfirmDialog, Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from '@/components/ui/dialog'
+import { HOLD, HoldButton } from '@/components/ui/hold'
 import { Input } from '@/components/ui/controls'
 import { EditPatternsDialog } from '@/features/collections/EditPatternsDialog'
 import { askAssistant } from '@/features/assistant/links'
@@ -480,6 +481,14 @@ function CollectionActions({ id }: { id: string }) {
   const [name, setName] = useState(collection?.name ?? '')
   const t = useT()
   if (!collection) return null
+  // Held on the button, or confirmed in the dialog a click opens. It can be taken back right after.
+  const remove = () => {
+    const index = useLibrary.getState().collections.findIndex((c) => c.id === collection.id)
+    const snapshot = collection
+    deleteCollection(collection.id)
+    navigate('/collections')
+    toast(t('Deleted “{name}”', { name: snapshot.name }), { action: { label: t('Undo'), onClick: () => restoreCollection(snapshot, index) } })
+  }
   return (
     <>
       <EditPatternsDialog
@@ -493,9 +502,9 @@ function CollectionActions({ id }: { id: string }) {
       <Button variant="ghost" size="sm" onClick={() => (setName(collection.name), setRenaming(true))}>
         <PencilIcon /> {t('Rename')}
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+      <HoldButton variant="ghost" size="sm" duration={HOLD.undoable} onAsk={() => setConfirming(true)} onConfirm={remove}>
         <Trash2Icon /> {t('Delete')}
-      </Button>
+      </HoldButton>
       <Dialog open={renaming} onOpenChange={setRenaming}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -529,13 +538,7 @@ function CollectionActions({ id }: { id: string }) {
         title={t('Delete “{name}”?', { name: collection.name })}
         description={t('The collection is removed. The patterns themselves are not affected. You can undo this right after.')}
         confirmLabel={t('Delete collection')}
-        onConfirm={() => {
-          const index = useLibrary.getState().collections.findIndex((c) => c.id === collection.id)
-          const snapshot = collection
-          deleteCollection(collection.id)
-          navigate('/collections')
-          toast(t('Deleted “{name}”', { name: snapshot.name }), { action: { label: t('Undo'), onClick: () => restoreCollection(snapshot, index) } })
-        }}
+        onConfirm={remove}
       />
     </>
   )

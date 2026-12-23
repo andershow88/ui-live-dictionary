@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/controls'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { HoldButton } from '@/components/ui/hold'
 import { downloadJson } from '@/lib/clipboard'
 import { desktopApp } from '@/lib/desktop-app'
 import { changeTheme } from '@/lib/theme-transition'
@@ -267,6 +268,16 @@ function DataSection() {
   const [pending, setPending] = useState<PendingImport | null>(null)
   const [confirm, setConfirm] = useState<'preferences' | 'recent' | 'everything' | null>(null)
   const t = useT()
+  // Both deletes run from two places: held on their button, or confirmed in the dialog a click opens.
+  const clearRecent = () => {
+    library.clearRecent()
+    toast.success(t('Recently viewed cleared'))
+  }
+  const deleteEverything = () => {
+    library.resetAll()
+    removeCorruptCopies()
+    toast.success(t('Personal data deleted'))
+  }
 
   const exportData = async (kind: ExportKind) => {
     const base = { kind: `${KIND_PREFIX}${kind}`, version: 1, exportedAt: new Date().toISOString() }
@@ -336,9 +347,9 @@ function DataSection() {
         onImport={() => startImport('backup')}
       />
       <Row label={t('Recently viewed')} description={t.n(library.recent.length, '{count} entry', '{count} entries')}>
-        <Button variant="outline" size="sm" disabled={!library.recent.length} onClick={() => setConfirm('recent')}>
+        <HoldButton variant="outline" size="sm" disabled={!library.recent.length} hint={t('Hold to clear at once. A click asks first.')} onAsk={() => setConfirm('recent')} onConfirm={clearRecent}>
           <HistoryIcon /> {t('Clear')}
-        </Button>
+        </HoldButton>
       </Row>
       <Row label={t('Reset application preferences')} description={t('Restores every setting on this page except those of the AI assistant. Favorites, collections and notes are kept.')}>
         <Button variant="outline" size="sm" onClick={() => setConfirm('preferences')}>
@@ -346,9 +357,9 @@ function DataSection() {
         </Button>
       </Row>
       <Row label={t('Delete all personal data')} description={t('Removes favorites, collections, notes, presets and history from this device. Conversations with the assistant have their own button under AI assistant.')}>
-        <Button variant="destructive" size="sm" onClick={() => setConfirm('everything')}>
+        <HoldButton variant="destructive" size="sm" onAsk={() => setConfirm('everything')} onConfirm={deleteEverything}>
           <Trash2Icon /> {t('Delete…')}
-        </Button>
+        </HoldButton>
       </Row>
 
       <input
@@ -447,14 +458,8 @@ function DataSection() {
             resetSettings()
             // In the language that is active after the reset.
             toast.success(translate('Preferences reset'))
-          } else if (confirm === 'recent') {
-            library.clearRecent()
-            toast.success(t('Recently viewed cleared'))
-          } else {
-            library.resetAll()
-            removeCorruptCopies()
-            toast.success(t('Personal data deleted'))
-          }
+          } else if (confirm === 'recent') clearRecent()
+          else deleteEverything()
         }}
       />
     </Group>

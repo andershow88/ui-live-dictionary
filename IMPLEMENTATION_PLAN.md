@@ -127,3 +127,8 @@ server/assistant/        the Assistant's local server part (a Vite plugin on the
     several windows of the assistant share its conversations without undoing each other; every code example is compiled
     for every setting (`src/registry/examples.test.ts`); what a script says holds for every setting; the packaging tool
     brings no known vulnerability along (`PROGRESS.md` § Phase 13, `docs/ARCHITECTURE.md`).
+14. ✅ Two patterns of the library in the application itself (sixth session, 2026-12-22) — the sidebar scrolls with a
+    soft edge (`rubber-band-overscroll`: a reusable scroll area, native scrolling untouched, every tuning value in one
+    place), and every delete that asks can be held instead (`press-and-hold`: the dialog stays as the way without
+    holding; the own API key, which went at once, asks now as well). `PROGRESS.md` § Phase 14,
+    `docs/ARCHITECTURE.md` § Application shell.

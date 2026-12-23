@@ -339,7 +339,7 @@ test.describe('assistant: conversation', () => {
     await expect(two.locator('[data-message="user"]')).toHaveCount(3)
   })
 
-  test('two windows that ask in the same conversation at the same moment are answered one after the other', async ({ context }) => {
+  test('two windows that ask in the same conversation at the same moment are both answered, one after the other', async ({ context }) => {
     const [one, two] = [await context.newPage(), await context.newPage()]
     await open(one)
     await ask(one, 'First question mock:markdown')
@@ -348,6 +348,19 @@ test.describe('assistant: conversation', () => {
     await field(one).fill('From the first window mock:markdown')
     await field(two).fill('From the second window mock:markdown')
     await Promise.all([one, two].map((page) => page.locator('[data-send]').click()))
+    // Truly at once, both are taken and answered in turn. A click that lands a moment after the other window has taken
+    // the conversation is not taken (the field says why): the question stays where it was typed, and is sent once the
+    // other answer is there.
+    for (const page of [one, two]) {
+      if (!(await field(page).inputValue())) continue
+      test.info().annotations.push({ type: 'a click came a moment late', description: 'its question stayed in the field and was sent after the other answer' })
+      // What the other window asked arrives here with its answer. Until it is here, this window does not know yet
+      // what it is waiting for: an answer that is "not being written" would be the one before.
+      await expect(answers(page)).toHaveCount(2, { timeout: 30_000 })
+      await expect(answers(page).nth(1)).toHaveAttribute('data-state', 'done', { timeout: 30_000 })
+      await expect(page.locator('[data-send]')).not.toHaveAttribute('aria-disabled', 'true')
+      await page.locator('[data-send]').click()
+    }
     const questions = (page: Page) => page.locator('[data-message="user"]').allInnerTexts().then((texts) => texts.map((text) => /From the (first|second)/.exec(text)?.[1] ?? 'first question').sort())
     for (const page of [one, two]) {
       await expect(answers(page)).toHaveCount(3)

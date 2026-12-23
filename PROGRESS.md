@@ -1,12 +1,16 @@
 # Progress — UI Live Dictionary
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-23_
 
 ## Current phase
-Phase 13 of `IMPLEMENTATION_PLAN.md`: the models of the assistant as a list the owner changes in the settings, with
-Claude Opus 5.6 and Sonnet 5.6, and a review of the whole code with its corrections ("Phase 13" and "Verification
-(2026-12-22)" below). It is the commit on top of `757d624` on `main`. Both new models have answered a real question
-(Phase 13, Real requests).
+Phase 14 of `IMPLEMENTATION_PLAN.md`: hold to delete, and a soft edge for the sidebar's scrolling ("Phase 14"
+below). It is the commit on top of `d1814c8` on `main`; both features were reviewed six times and checked once more,
+and its section begins with what was checked on the final state. The application in the Applications folder is
+still the build of `d1814c8`: a build of this commit replaces it when the owner says so.
+
+Before it, Phase 13: the models of the assistant as a list the owner changes in the settings, with Claude Opus 5.6
+and Sonnet 5.6, and a review of the whole code with its corrections ("Phase 13" and "Verification (2026-12-22)"
+below), the commit on top of `757d624`. Both new models have answered a real question (Phase 13, Real requests).
 
 ## Phase 7 — expansion (2026-12-18, second session)
 - **Patterns 39–105** (67 new; inventory in `PATTERN_CHECKLIST.md`): forms (one-time code, inline validation,
@@ -747,6 +751,387 @@ been corrected, by two more. It was worth it: most of what they found had come i
 - Sentences that were still not true for one setting or one side: in the toast stack, the menu that grows from its
   trigger, the live region (a text that is announced again unchanged is not announced), the delayed spinner and others.
 
+## Phase 14 — hold to delete, and a soft edge for the sidebar's scrolling (2026-12-22 and 23, sixth session)
+The owner asked for two things: the delete buttons as hold-to-confirm buttons, and a soft edge for the sidebar's
+scrolling, the second with a specification of its own (structure, behaviour, numbers, twelve checks).
+
+**Committed** on top of `d1814c8` on the branch `hold-to-delete-and-edge-bounce`, and merged into `main`. The
+application in the Applications folder is still the build of `d1814c8`.
+
+**Finished (23 December).** Checked on the final state, one after the other, before it was committed:
+- both type checks pass; lint 0 errors (512 warnings, as before this phase); the unit tests 3,165 pass, 1 skipped
+  (160 files); the server and desktop modules in Electron's Node 377 pass (28 files); the check for secrets finds
+  nothing in 1,153 files (52 samples as expected); `npm audit` 0. The owner's configuration folder did not change
+  (names, sizes, times) from before the first of these runs to after the last. Earlier that day `usage.jsonl` grew
+  once (at 12:41, from 8,713 to 9,535 bytes), while the owner's own application was running (since 12:38); the
+  tests that ran at that time were browser tests with the scripted assistant, whose ledgers are kept in memory. The
+  file was not opened.
+- A unit run of the same state while other work kept the machine at a load of 100 to 165 (about 60 browser
+  processes of another session) had 17 tests in 9 files that ran out of time (11 at 5 s, 2 at 60 s, 1 at 120 s) and
+  no other failure. Two of them are this phase's runs of 12,000 flicks, which take 0.32 to 0.35 s on a quieter
+  machine: their limit of 5 s is as wide as any test's that takes that long, and was left alone.
+- The complete browser run in the project folder: 3,032 tests in Chromium and WebKit: 2,198 pass, 0 fail, 834
+  skipped by design (23.4 min; 77 passes and 5 skips more than in Phase 13, which are the two suites of this phase),
+  while other work kept the machine at a load of 21 when it began and 42 when it ended (75 gestures sent again, all
+  in WebKit, 74 of them because the wheel had paused; 18 at most for one test).
+- The tests of the desktop application, in a separate copy with the repository: 85 pass, 1 skipped; against the
+  packaged application: 86 pass; the package check after a build of the package: everything holds (41 checks).
+  The copy needs a `node_modules` of its own: in one whose `node_modules` was a link to the project's, the
+  bundler named the files of the SDK in its comments by their path through the home folder, and the check failed
+  on it, as it should.
+- The two browser suites of this phase on their own, in a separate copy: one worker 77 pass, 5 skipped; the usual
+  workers three times 231 pass, 15 skipped; twelve workers six times, while other work ran on the machine, 462 pass,
+  30 skipped, nothing failed (22 gestures sent again, two at most for one test). The assistant's hold tests after
+  their helper changed, three times in both browsers: 24 pass.
+- Deliberate breakages: 225 of 233 by the unit tests, 17 of 18 in a browser (below, with what the rest change).
+- Six reviews and a last check, every finding checked by a second reviewer (below). From the third on, none found a
+  defect of the product (two turned up while the third review's findings were corrected: above, under "Deletes are
+  held"); what they found was in tests and notes, and is corrected.
+
+**The sidebar scrolls with a soft edge** (`docs/ARCHITECTURE.md` § Application shell)
+- A reusable scroll area (`EdgeBounceScroller`, hook `useEdgeBounce`, `src/components/ui/edge-bounce.tsx`), used by
+  the main navigation. Scrolling stays the browser's: listeners are passive, nothing is prevented or replayed. The
+  model (`src/lib/edge-bounce.ts`) is told about scroll and wheel events and answers with one number, the offset of
+  the content. No dependency was added.
+- The resistance function was in the demonstration of `rubber-band-overscroll`; it is in the engine now
+  (`src/engine/animation/rubber-band.ts`), and the pattern and the sidebar use the same one, as they use the same
+  spring (`stepSpring`).
+- Every value of the specification is a named constant in one place (`EDGE_BOUNCE`): 80 px, c = 0.55, the spring
+  220 / 26 / 1, 600 px/s, half of the velocity, 80 ms, 110 ms. A test holds them as they ship.
+- Decided where the specification left it open, or beyond its letter:
+  - Nothing bounces when nothing can scroll (the owner's preference, check 7 of the specification).
+  - Only a scroll the wheel drives bounces, and only a person's wheel. The keyboard, the Tab key, a script, the
+    pointer of a demonstration and a finger never do.
+  - The content follows a stretch with a time constant of 40 ms: the steps of a mouse wheel glide instead of jumping.
+  - After a scroll back the other way the offset is gone within about a tenth of a second instead of in one frame,
+    counted from frame to frame.
+  - A stretch is let go when the content no longer stands at the end it is stretched at (a group was opened under
+    it): the browser scrolls again.
+  - A flick against an edge the content already stands at is let go as soon as its wheel has a tail: it was faster
+    than 250 px/s, is down to three quarters of its fastest and has only got slower for 100 ms (a speed less than a
+    twentieth above the slowest so far is no rise). Followed to its end, the tail would hold the content stretched
+    for a second. A wheel that is turned notch by notch is
+    slower at one notch and faster at the next: it is followed for as long as it is turned.
+  - After a bounce the wheel is ignored in that direction until it was quiet or clearly grows again, and only what
+    follows a tail can be a second gesture: a sweep of the fingers that arrives early, while it still gets
+    faster, is one gesture. A mouse wheel never looks like a new gesture, however unevenly it is turned: its steps
+    never grow. A wheel that only runs out (a free-spinning wheel, the last pixels of a tail) has not been quiet.
+  - A scroll position outside its range means that the platform bounces by itself: the effect is off in every
+    scroll area until the application is loaded again. No browser is asked for its name.
+  - With reduced motion nothing moves: a thin bar in the accent colour marks the reached end and fades in and out.
+- What the first version got wrong, and a real browser showed:
+  - A transformed wrapper alone changes the height that can be scrolled. The content now moves inside a frame that
+    cuts off along the scroll axis.
+  - Giving an element its first transform, and taking the last one away, makes the browser lay it out. The content
+    has a transform that moves nothing from the start: a bounce causes no layout from its first frame to its last
+    (counted by the browser itself, for a stretch and for the bounce of an arrival).
+  - The speed of the wheel was taken per event. Events that arrive far apart or several at once (a busy page) then
+    look like a wheel that speeds up, and the tail of a flick held the content stretched. It is taken by time now.
+  - The arrival speed was taken from the positions inside the last 80 ms only. With a wheel that jumps far and
+    seldom, that is the last step alone, cut short at the edge. It is taken from the position at the start of that time.
+  - With events that arrive unevenly or in bunches, a sweep that was still getting faster when it arrived looked
+    like a second gesture, and the content went out twice (1,584 of 10,021 random flicks with uneven events). The
+    two rules above ended that; the check is a unit test now (twice 12,000 flicks, brisk and gentle ones, with
+    events once a frame, twice a frame, unevenly and in bunches).
+
+**Deletes are held** (`docs/ARCHITECTURE.md` § Application shell)
+- `HoldButton` and `HoldMenuItem` (`src/components/ui/hold.tsx`), on nine deletes (ten controls): all personal
+  data, the history (Settings), all conversations, one conversation (menu), the statistics, a request for a pattern,
+  a collection (its card and its page), a saved preset (menu), and the own API key. Eight of them asked in a dialog
+  before; the API key went at once although nothing can bring it back, and asks now when it is clicked.
+- Held to the end (1.5 s; 0.9 s where an Undo follows: the collection and the preset) the delete runs without a
+  dialog. A click, a tap, a key or an activation by assistive technology opens the dialog as before: the library's
+  own documentation of the pattern asks for a way without holding. Let go in between with the pointer, nothing
+  happens, and a note at the control says so. A key that is let go asks, whenever it is let go: no keyboard user is
+  asked for a timing.
+- A hold is one press without a break. It ends, and nothing is deleted, when the pointer leaves the control or
+  slides off it, when the focus or the window is lost, when the page is hidden, when the control is switched off
+  and on Escape. Every press starts from nothing.
+- Not held, and why: clearing the history on its page, deleting a saved filter and removing a model act at once and
+  offer Undo (the documentation of the pattern: "actions that can be undone: prefer an Undo toast"). Resets are no
+  delete buttons: "Reset application preferences" and "Restore the built-in list" ask in their dialog as before,
+  "Reset AI settings" and "Remove budget" act at once as before. "Restore the built-in list" does remove the
+  owner's own list of models: it is the one that could be held as well, and it is the owner's call. The two
+  "Remove" buttons in the settings of the desktop application (the project folder, the shared key file) forget a
+  path the application had remembered and delete nothing: the folder and the file stay where they are. They are
+  not held either, and that is the owner's call as well.
+- What a real browser showed: the note about an early release was a toast at first, and it lay over the very button
+  that was to be pressed again; it is a bubble at the control now. A menu did not close after its entry was held to
+  the end, when the entry itself went with what it deleted; it is chosen like any entry now, which closes the menu.
+- Two defects that turned up while the third review's findings were corrected, and one blemish:
+  - *The note lay over the button for a frame.* With the hint open (the pointer came and pressed at once, so the
+    hint appeared 0.45 s later, while the button was held), an early release put the note into the bubble of the
+    hint. The longer text lay where the shorter one had stood until the next frame moved the bubble: over the
+    button (measured in Chromium: the bubble at 1193, 756 with 320 × 62 px, the button at 1271, 790 with 87 × 28 px;
+    one frame later the bubble stood at 1112, 722). A press 4 ms after the release landed on the note and took the
+    focus from the button, and the hold did not start. The note is a bubble of its own now. A new bubble is kept out
+    of the way until its own place beside the button is worked out, and is never shown at a place that was worked
+    out for other words: asked in the same `pointerup`, once the application has dealt with it, what lies under the
+    pointer is the button, and it is in each of the next 14 frames, in both browsers.
+  - *A hold could end before its time.* It was counted from the first frame after the press, and that frame can have
+    begun before the press: on a page at rest Chromium timed it before the press in 36 of 40 presses, by up to
+    15.9 ms (with frames already running in 2 of 40, by up to 0.7 ms; WebKit never, 0 of 80). No frame counts time
+    from before the press now. In a browser the two countings cannot be told apart on this machine (80 real holds
+    each, from the time of the press to the write that deletes: 1.0 to 23.0 ms more than the hold's time with the
+    new counting, 1.0 to 21.0 ms more with the old one). The rule is held by a unit test, which hands out the frames
+    itself.
+  - *The note turned into the hint while it faded.* A bubble that closes stays in the page until its movement has
+    ended, and for that time the bubble of the note showed the words of the hint. A bubble that goes keeps its
+    words now.
+
+**The first review** (five reviewers of their own: the specification, the scroll area in a browser, the hold
+controls, the places, the tests; every finding checked by a second one). 15 findings, all dealt with:
+- Corrected: an entry of a menu deleted although the finger had slid off it (the one grave finding); a key held for
+  between 0.35 and 1.5 s only showed the note, so the keyboard's way depended on timing; a press during the bar's
+  way back went on from where the bar was; a hold survived Escape, and a window that was left with the button down;
+  the mark of a reached end under reduced motion did not fade (the application's own rule for reduced motion cut its
+  transition to nothing) and stayed when reduced motion was switched off and on again within 0.7 s; the tests of
+  the model missed 16 deliberate breakages; the menu entry had no unit test; the browser check "the page behind
+  never scrolls" could not fail as it was written (it runs on a page that can scroll now); the tests of the scroll
+  area lacked four cases; the browser check of the fading mark sampled a window of time (it measures now).
+- By design: a click on a converted delete is a press shorter than 0.35 s, decided by the times of the events
+  themselves, not by when they were handled.
+- Found to hold, among others: the layout of the sidebar equal to the committed one, rail, drawer, order of the Tab
+  key, 72 combinations of pixel ratio and height without a false "platform bounces by itself", the dialogs of the
+  places unchanged, the German texts, the contrast of the mark in both themes.
+
+**The second review** (five reviewers and two that checked their findings: the model, the scroll area, the hold
+controls, the project's rules, the browser tests). The reviewers of the scroll area and of the hold controls found
+nothing. The others:
+- The model, corrected: a wheel that went on turning back with an event just before every frame kept the content
+  stretched (each event started the count of the way back anew: still out after a second with an event half a
+  millisecond before the frame); a stretch was held for as long as the wheel was turned although there was more to
+  scroll under it. Both have cases in the model's tests. Not held by any test until then, now held: the resistance
+  and the limit as numbers, the rubber band itself (`src/engine/animation/rubber-band.test.ts`), the last step
+  before rest (below half a pixel), the one-pixel line of "at the end".
+- The rules, corrected: the second line of the hold's tooltip was dimmed with `opacity` (the lines differ by weight
+  now); `CLAUDE.md` said a delete with Undo stays an ordinary button, which three held deletes contradict (it says
+  "acts at once and offers Undo" now); two comments said "at once" for the way back that takes a tenth of a second.
+- The browser tests, corrected: the contrast check "(dark)" never ran in the dark theme (stored settings are not
+  written a second time; the theme follows the system's colour scheme there now, and the check passes in the dark
+  theme too); "the bar does not run back" could not fail (it compares the states the control goes through, with
+  motion and without); checks of a hold held to the end waited 150 to 200 ms longer than the hold and hoped (the
+  page says when the hold has run, and how long it took); the wait of the two windows could be met before the
+  other answer was there; a look at a stretched item that came after the stretch was let go counted (it is sent
+  again); the height that can be scrolled was measured after a fixed wait; an assertion about the page behind
+  could not fail (removed: the test of the page behind is the one that proves it); a scroll back in the middle of a
+  bounce had no test in a browser (it has one, at both ends). The words about a busy machine in `gesture` say what
+  a thrown-away try cannot tell apart, and the count of layouts covers the bounce of an arrival as well.
+- Left as it is, and named: a tooltip of the assistant's thread (`src/features/assistant/Thread.tsx`) dims a line
+  the same way; it is older than this phase.
+
+**The third review** (four reviewers: the model, the browser tests, the notes, the request as a whole; every finding
+checked by a second one). It found no defect of the product. Its 18 findings were about tests and notes (15
+confirmed, 3 uncertain), and all are dealt with:
+- Tests of the model, five corrected with 16 new cases: a stretch that jumped to nothing instead of being let go
+  when there was more to scroll under it (the first event after the range grew leaves the content where it is, and
+  it is above nine tenths of that 24 ms later); the end of a way back (the last place before rest is above 0 and
+  below 1 px; the check the review proposed for it could not be used as written); an end that is exactly one pixel
+  away; every value of `EDGE_BOUNCE` read where it is used (a case changes each one, and what happens changes by a
+  number worked out by hand); the first frame after an arrival, and the longest time a frame counts for. The 38
+  deliberate breakages the review proposed are all noticed now.
+- One finding was wrong, and is held by a case now: the line of the model it called redundant (the gesture that had
+  its bounce is over with the turn) is what lets the wheel that turned be judged by itself at the other end.
+- Browser tests, corrected: "starts from nothing" sends its second press in one message with the release, and
+  sends the try again when the press still came more than 0.2 s after it; whether a try of "a scroll back in the
+  middle of a bounce" counts is decided by its events alone, and the wheel is not turned when the content never
+  went out; `atTheTurn` answers the furthest out the content had been; the test of layouts waits for the navigation
+  before it opens the groups; the comments say what the code does. The lower bound of a hold led to a defect of the
+  product (the count from before the press, above) and is `PERMANENT - 3` now, 3 ms for the clocks.
+- Kept at the time: the bound after a turn (less than 15 % left after 0.12 s) left room for a way back about twice
+  as slow. The fourth review made it 8 % after a tenth of a second of frames (below); the time itself is held by
+  the model's tests.
+- Notes, corrected: a gesture has six tries at least, and more for as long as its test is younger than 75 s (the
+  notes said "five times in a row"); where the values of the rubber band's test come from; the words for the tail
+  of a flick; the label "Reset application preferences". Decided and written down: the two "Remove" buttons of the
+  desktop settings (above).
+- Two rules of the corrected browser tests were wrong themselves, and a quiet run showed it. A browser hands a wheel
+  event to the page some time after the time the event carries: 1 to 13 ms in WebKit and 16 to 58 ms in Chromium,
+  for the events of a test on a quiet machine. (1) The first form of the rule for a turn during a bounce measured
+  from the time the step that arrived carries. In Chromium that was 140 to 142 ms against a limit of 130 ms: every
+  try was thrown away, 33 in a row, and the test gave up. It measures between the moments the page was handed the
+  two events now (82 to 84 ms in Chromium, 57 to 67 ms in WebKit). (2) The scroll area lets a stretch go 110 ms after the
+  time the last event carries. An event of the same push that is handed over later than that finds the content let
+  go for a frame or two and stretches it again; with a test's events in Chromium there were 20 to 30 ms to spare. A
+  push in the browser tests has to be one stretch now (`letGo`), and the limit is named below.
+
+**The fourth review** (four reviewers: the hold control, its browser tests, the browser tests of the scroll area,
+the notes with the model's tests; every finding checked by a second one). It found no defect of the product. The
+reviewer of the notes and the model's tests found nothing. The other three found nine things about tests and
+comments (seven confirmed, two uncertain), and all are dealt with:
+- Unit tests of the hold control, three gaps closed with five new cases (91 in all then). Nothing noticed a hint that
+  would fade with the words of the note after a note had been shown. That no time counts twice was held while the
+  bar fills only: it is held while the bar runs back as well, and so is the moment a press counts from (the moment
+  the page hears of it, not the time its event carries). A bubble on its way out had one case: there are four now
+  (a note that goes, a hint that goes, a note that opens again while its bubble still goes, a hint that takes the
+  place of a note that still goes).
+- Browser tests of the hold control. Whether a try of "starts from nothing" counts was decided by the time between
+  the release and the second press alone: on a machine that gave the first press few frames the bar could be back
+  by then, and a right product would have failed. The test notes the page's frames now and works out the least the
+  bar was filled and the most it can have run back when the page was handed the second press. Where the note
+  stands is measured once its bubble stands in the page. Two comments said something else than what happens: a
+  new bubble is not "placed before anything else can happen" (the library keeps it out of the way until its place
+  is worked out, so it never stands where another one stood), and this tooltip has no hidden copy of its words.
+  The lower bound of a hold says what it notices: a hold that is clearly short (from the press to the write a
+  page takes 1 to 23 ms longer than the hold; a few milliseconds are the unit test's).
+- Browser tests of the scroll area. The rule for a turn during a bounce measured from the moment the page was
+  handed the step that arrived, and its margin against an ignored turn was 18 ms of that moment. Measured in both
+  browsers (24 tries each): a bounce begins at the time of the scroll event that tells of the arrival, 0.2 to
+  0.5 ms before that moment in Chromium and 6 to 20 ms after it in WebKit. The rule counts from that event now.
+  Three things were made exact with it. The content is looked at once it has had a tenth of a second of frames
+  since the turn, counted as the scroll area counts them, and not 0.12 s later by the clock (one frame that hung
+  for a tenth of a second at that moment would have failed a right product). The furthest point at the turn is
+  taken by rows, not by 20 ms of tolerance. And the bound is 8 % instead of 15 %: a content that was given up has
+  less than 3 % left by then whatever the clock did, a bounce that ran on or a stretch that was merely let go 19 %
+  or more in every try that counts. A turn twice as slow fails the bound now (in 60 runs of 60 in the two browsers,
+  measured after the sixth review, which found that nothing binds it to), one a third slower passes it. The other
+  finding: a second gesture that began late in its test still had six tries, and could run into the test's two
+  minutes instead of saying that the machine is too busy. From 95 s into a test on, a try that says nothing fails
+  it, however few tries its gesture has had.
+- Measured for what the reviewers could not check without a browser: the time a frame carries is never later than
+  the moment it runs (earlier by 0.1 to 12.5 ms in Chromium and by 0 to 1 ms in WebKit, 1,980 frames each), which
+  is what the rule for one stretch (`letGo`) rests on. With reduced motion a bubble's way out lasts 0.01 ms and
+  still ends with its event: the bubble goes as it does with motion.
+
+**The fifth review** (two reviewers of what was corrected after the fourth: the unit and browser tests of the hold
+control, the rules of the two tests of a turn; every finding checked by a second one). It found no defect of the
+product. Seven findings about tests and comments (six confirmed; one was wrong, and its sentence could be read two
+ways), and all are dealt with:
+- Unit tests of the hold control, two more cases (93 in all). A frame that comes late while the bar runs back counts
+  for a tenth of a second at most: no case had handed a bar on its way back a gap that long. And a hold runs at the
+  end of its time and not before: the cases before it let a hold through that ended 11 ms early (one that ended
+  12 ms early they noticed). The browser test's lower bound says what it notices and names the unit tests for the
+  rest. The sentence about a new bubble says the same thing in the three places it stands.
+- The rules of the tests of a turn. That the content is in its place after a turn, and stays there, was looked for
+  a quarter of a second after the turn by the clock. A row shows what the frame before it made: one frame that came
+  more than a tenth of a second late at that moment showed half a pixel still to go, and a right product failed (in
+  a simulation with the model: 1 of 126,608 tries that count in the reviewer's sweep, 25 of 111,467 in one aimed at
+  that moment; none with the new rule). It is looked for by the frames now, like the look at the content before it.
+  Three comments were early or said too much. A bounce left alone is back below the bound about 0.31 s after it
+  began, and a stretch that was let go after about 0.24 s (they said 0.3 and 0.23). "No try begins later than 95 s"
+  was not what the code does (the sixth review found the words that are); with the two limits lowered to 5 and 7 s
+  and every try thrown away, a test said that the machine is too busy 9 s into it, after three tries. And a turn
+  twice as slow can fail the bound only where the content is looked at within 0.14 s of frames (that this is not
+  all, the sixth review found).
+- Done for what the reviewers could not check without a browser. A try of "starts from nothing" that is made to
+  come late is thrown away and sent again, and the test passes on the next one (both browsers). A new bubble
+  stands 123 px above the page until the next frame places it (both browsers). A step of a test's wheel makes one
+  scroll event in both browsers, and the last one reports the greatest scroll position the test measured.
+- One test timed out once, in WebKit: the assistant's field stayed empty after a script had filled it in, and the
+  test waited a minute for a Send button that never became ready. The trace shows the field after the fill as it was
+  before, empty, and the list of conversations arriving during the fill (within the same 8 ms); when the test gave
+  up, the field was focused. It could not be made to happen again: in more than 2,400 fills in WebKit since (the
+  list arriving during the fill and after it, also with the server's status held back; the fill's first step at the
+  moment the field appears; a stylesheet still loading; fourteen workers at once), and with typed keys, the text
+  always arrived. The page focuses the field once when it opens (with a fine pointer) and does nothing to its
+  selection; nothing else takes the focus there. The helper of those tests says at once now that a message cannot
+  be sent, instead of waiting a minute.
+
+**The sixth review** (two reviewers of what was corrected after the fifth: the rules of the tests of a turn with
+their notes, and the corrections of the hold control's tests with theirs; every finding checked by a second one).
+It found no defect of the product. Eight findings about tests and notes (seven confirmed, one uncertain; one of the
+confirmed ones was right about the test and wrong about the product), and all are dealt with:
+- The case for the end of a hold did not notice a hold that ends exactly a millisecond early: its frames add up to
+  a hair less than 1499 of the 1500 ms, so the frame "a millisecond short" was a hair more than that. It looks half
+  a millisecond before the end and half a millisecond after it now, and a hold that ends a millisecond early fails
+  it in each of three forms of the code. What the cases before it let through was 11 ms, not "up to 7 ms" (12 ms
+  they noticed; the end moved a millisecond at a time).
+- Right about the test, wrong about the product: nothing notices if `run` no longer starts the count of the way
+  back afresh, and the case the reviewer proposed does not tell the two apart either. A release while the bar fills
+  finds the frames running, and `run` returns before it sets anything: the way back counts from the last frame in
+  both forms (tried: 37.78 % left in both). The line matters only where frames start again, by the few
+  milliseconds a frame's callback runs after its time. It is among the breakages that are not noticed, with that
+  reason.
+- The helper of the assistant's tests waited for the field to show the text, and a field can show a text the page
+  does not hold: a controlled field whose input event was lost shows it until the next render. It waits for the
+  Send button to be ready now (15 s at most), which the page decides by what it holds and by whether anything keeps
+  it from sending. The notes said that nothing takes the focus there: the page focuses the field once when it
+  opens (with a fine pointer). And that the trace showed no input event: a trace records no events of the page; it
+  shows the field empty after the fill.
+- The words about the last try still said too much: a gesture can be sent again a second or so after 95 s (a try
+  that says nothing just before is followed by a pause of a second and the scrolling back). What the code does is
+  that a try that says nothing from 95 s on fails its test, however few tries its gesture has had, and the comments
+  and notes say that now. The latest a test of that file can say that the machine is too busy is about 100 s into
+  it.
+- A turn twice as slow: the notes said that it fails the bound in every try on a machine that gives the page its
+  frames. Being looked at within 0.14 s of frames is one of two conditions: such a turn passes where the content
+  had come back a good way from its furthest point when the wheel turned, which simulations with assumed timings
+  found in two to twelve tries in a hundred. Measured in the two browsers, 15 runs of each of the two tests in
+  each: a turn twice as slow failed all 60 runs, at 1.15 to 2.1 times the bound, and the right product passed all
+  60 (runs made by mistake, when the breakage had not been applied). A turn a third slower passed every run in
+  which the machine let a try count (55 runs of 60; the other five said, 77 to 78 s into them, that the machine was
+  too busy, while other work ran on it).
+- Held by the reviewers, with the real model: the new look at the rest after a turn never failed a right product
+  (about 250,000 tries that count, among them a sweep with a late frame at every place); it has two rows at least to
+  look at (38 ms of them at least); a turn that is not told, a turn that only springs back from where it is, and a
+  content that goes out again after the turn are noticed in every try that counts (about 16,000 each). The times in
+  the comments hold (0.31 s, 0.24 s, 0.15 s, 0.14 s). The two new cases of the hold control passed on the right
+  product and noticed the breakages tried, but for the one above (a hold a millisecond early), and fourteen
+  breakages of its counting of time that the reviewer made up were noticed.
+
+**The last check** (one reviewer of what was corrected after the sixth review, its findings checked by a second).
+Three things about words, all dealt with: the comment of the new case for the end of a hold said that no hold that
+ends a millisecond early runs at a frame at 1499 ms (one that is a millisecond shorter does; the case notices it at
+1499.5 ms all the same); "the two new cases hold what they say" stood next to the finding that one of them did not;
+and "tries" stood for whole runs of a test, a word these notes keep for one sending of a gesture. Everything else
+held, counted again from the raw reports: the 60 runs of a turn twice as slow (1.15 to 2.1 times the bound), the 55
+runs of 60 of a turn a third slower, the right product's 60, the 225 of 233 breakages and the 17 of 18 with the
+reason for each that is not noticed, and a Send button that is ready for a right product once the server's status
+is there.
+
+**Tests of an earlier phase under load** (`src/features/find/FindBar.test.tsx`). The complete unit run at the end
+had two failures while other work kept the machine at a load of 45 to 50. The find bar shows its position and
+announces it in a live region once it has stayed the same for 0.6 s. A test that looked for the shown position by
+its words found it twice when the typing before it took longer than that (made to happen with a pause of 0.7 s: the
+same failure), and the test of the announcement had the same race the other way round. The position is looked for
+where it is shown now, and the announcement is tested on the test's clock, 50 ms a letter. Tried: with the pause the
+tests pass, and an announcement at once, after 40 ms or never, and a bar that counts its own tooltip each fail the
+test that should notice it. The other failure was a pattern contract (`virtualized-list`) that needed more than its
+5 s under that load; it passed when run again and is unchanged.
+
+**Deliberate breakages** (the product is changed in a private copy, one change at a time, and the tests have to
+notice), each list run as a whole at the end: 225 of 233 by the unit tests (on the final state), 17 of 18 in a
+browser (on the final product; the browser tests changed after that only by an assertion more and comments).
+- The model 93 of 94. The one left changes the last quarter pixel before rest, which nothing could see (measured:
+  0.29 and 0.38 px instead of 0.17 and 0.08 px). The breakages the third review proposed 38 of 38, the rubber band
+  9 of 9, the scroll area 26 of 26.
+- The hold control 59 of 66. Five of the seven left change nothing: the bar is emptied when the control is shown
+  again and at a mount as well (it is empty then); a pointer that comes up after its press is over is heard (nothing
+  holds, so it ends nothing); a choice that asks ends the press without forgetting it (the menu closes); a closed
+  bubble starts with the words of the note (nothing of it is in the page until it opens); and a bubble is keyed by
+  the words it said last instead of the words it says (React shows no render in which the two differ). One changes
+  the way back by the few milliseconds a frame's callback runs after its time, where frames start again: `run` no
+  longer starts the count afresh (a release while the bar fills finds the frames running, and starts nothing in
+  either form). And one changes whether a mouse that asks for the system's menu a second time while the bar runs
+  back, after its press was given up, gets it: the product keeps the menu away while the bar moves, the breakage
+  lets it through. No test pins that on purpose: for a mouse either is defensible.
+- In a browser: a turn of the wheel that is ignored (altogether, for a bounce only, for a stretch only), a turn
+  that only springs back from where it is, a turn two and three times as slow, a content that goes out again after
+  a turn, a bar that runs back under reduced motion, a hold that is 0.3 s shorter, a press that goes on from where
+  the bar was, an undoable hold that is as long as a permanent one or much shorter, a full bar that is not kept, a
+  note in the hint's bubble, a note that turns into the hint or goes at once, a note over the button. The one left
+  is a bar that runs back twice as fast: what a browser test sees of the way back is the order of what happens, and
+  its pace is held by the unit tests.
+
+**Where the events cannot tell** (limits of what a wheel event says; `docs/ARCHITECTURE.md`): a flick slower than
+about 300 px/s is followed like a slow push; a push faster than 250 px/s that eases off by a quarter for a tenth of
+a second is let go while the fingers still move; the ticks of a free-spinning wheel more than half a second apart
+push one by one; a pause of 110 ms or more inside a tail that does not fit the pace it was running out at starts a
+second movement; a wheel whose last step before an end is short and whose events are far apart arrives slowly and
+does not bounce; the quiet time counts from the time an event carries, so an event that a browser hands over more
+than 110 ms after the time of the one before finds the content on its way back and stretches it again from there.
+
+**A test of the last round was wrong** (`tests/e2e/assistant.spec.ts`, two windows that ask at the same moment). It
+failed three times in ten in WebKit. The application was right: a click that lands a moment after the other window
+has taken the conversation is not taken, the question stays in its field and the field says why. The test expected
+both clicks to count always; it sends the question that was left once the other answer is there.
+
+**Not tried, and nothing here says otherwise:** a real trackpad, a real mouse wheel and a free-spinning wheel in a
+person's hand (every gesture is a sequence of events made by a test), a platform whose browser bounces by itself
+(the detection is tested with made-up scroll positions only), a real touch device (the browser tests use touch
+events of a desktop browser), Firefox, a screen reader, the find bar of a browser (a scripted search stands in for
+it: in Chromium that search does not scroll an area inside the page, in WebKit it does).
+
 ## Verification (2026-12-22, the state committed on top of `757d624`)
 | Check | Command | Result |
 |---|---|---|
@@ -995,9 +1380,13 @@ Added with phase 12 (desktop application):
   A text that lies under the caption of a playing stage is hidden while the caption shows.
 
 ## Next steps
-1. With the owner: the icon (`release/icon-variants.png`), if another one is wanted; a pass with the real mouse on the
-   screen.
-2. Optional: split inspector-only pattern metadata out of the initial bundle (see Known limitations).
-3. Optional: Firefox in the Playwright matrix.
-4. New content via `npm run pattern:create`, `src/content/glossary/*`, `src/registry/categories.ts`
+1. With the owner: the application in the Applications folder replaced by a build of Phase 14 (in a copy with a
+   `node_modules` of its own, `npm run app:check` there, and only while the application is not running).
+2. With the owner: the icon (`release/icon-variants.png`), if another one is wanted; a pass with the real mouse on the
+   screen, and with a real trackpad and mouse wheel over the sidebar's soft edge (scripts have tried it, no hand).
+3. Optional: the second line of the tooltip in the assistant's thread (`src/features/assistant/Thread.tsx`) is dimmed
+   with `opacity`, which the rules of contrast forbid; it is older than Phase 14.
+4. Optional: split inspector-only pattern metadata out of the initial bundle (see Known limitations).
+5. Optional: Firefox in the Playwright matrix.
+6. New content via `npm run pattern:create`, `src/content/glossary/*`, `src/registry/categories.ts`
    (see `docs/ARCHITECTURE.md`).

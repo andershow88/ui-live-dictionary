@@ -523,6 +523,196 @@ in 10 seconds). The inspector's configuration and the contrast checker use the s
   `src/registry/categories.ts`), each a disclosure button with its pattern count. Open state persists in
   settings (`sidebarOpen`, sanitised on load); a category route opens its main category. In the 64 px
   rail, a main category is an icon button with a menu of its categories.
+- **A scroll area with a soft edge** (`src/components/ui/edge-bounce.tsx`, model in `src/lib/edge-bounce.ts`): the
+  sidebar's navigation is the first to use it (`EdgeBounceScroller`, or the hook `useEdgeBounce` for an area with
+  markup of its own). Scrolling stays the browser's: nothing is prevented, replayed or smoothed, so find in page, the
+  keyboard, a focus that scrolls into view and assistive technology work as in any scroll area. What is added happens
+  beyond the two ends only.
+  - *What it does.* A scroll of the wheel that arrives at an end faster than 600 px/s overshoots (a spring with half of
+    that velocity, never further than 80 px) and comes back; a wheel that keeps pushing against an end stretches the
+    content through the rubber-band function of the engine (`src/engine/animation/rubber-band.ts`, shared with the
+    pattern `rubber-band-overscroll`) and lets go 110 ms after its last event. A scroll back the other way gives the
+    stretch or the bounce up there and then: the browser scrolls, and what is left of the offset is gone within
+    about a tenth of a second (in one frame it would jump). That tenth of a second is counted from frame to frame,
+    not from the wheel's events: a wheel that goes on turning back sends one before every frame, and counted from
+    each of them the offset would stay. A stretch is also let go when the content no longer stands at the end it is
+    stretched at (there is more to scroll under it, because a group was opened or the window made smaller): the
+    browser scrolls again, and the content is not held out for as long as the wheel is turned. Only a scroll the
+    wheel drives bounces: the keyboard, the
+    Tab key, a script and a finger never do, and nothing bounces when nothing can scroll. The wheel is the person's: a
+    wheel event that a script dispatches (the pointer of a demonstration inside such an area) scrolls nothing, and
+    the area does not listen to it (`isTrusted`).
+  - *One gesture, one bounce.* A wheel event is a distance and a time and nothing else: no browser says whether the
+    fingers still move or a trackpad only sends what is left of a flick, for up to a second. The model tells it from
+    the events. The speed of the wheel is taken by time: each step counts for the time since the one before, so
+    events that arrive evenly, far apart or close together measure the same.
+    - After an arrival bounce the wheel is ignored in that direction until it was quiet or clearly grows again, and
+      only what follows a tail can be a second gesture: a sweep of the fingers that arrives early, while it still
+      gets faster, has one bounce. A turn ends that gesture at once, also while the content still moves: the wheel
+      that turned is judged by itself from its first step on.
+    - A push whose wheel was faster than 250 px/s, is down to three quarters of its fastest and has only got slower
+      for 100 ms (a speed up to a twentieth above the slowest so far is no rise) is the tail of a flick. It is let
+      go there and then, and springs back as after any push, instead of holding the content out until the tail
+      ends. A slower push is followed to its end, however
+      it eases off: its steps are a few whole pixels, too coarse to tell a tail by.
+    - A mouse wheel that is turned notch by notch is slower at one notch and faster at the next: it is followed for
+      as long as it is turned, and after its bounce it is ignored until it was quiet.
+    - A wheel that only runs out has not been quiet. While its gesture is spent, a step that comes later than the
+      quiet time still belongs to it when the wheel just goes on, or more slowly: 0.8 to 1.5 times as long after the
+      last step as that one came after the one before, by no larger a step, less than half a second later. A wheel
+      that spins freely ticks like that until it stands still, and so do the last pixels of a tail.
+
+    Each of these is a case in `src/lib/edge-bounce.test.ts`, with two checks over 12,000 flicks each (brisk ones and
+    gentle ones, with events that arrive once a frame, twice a frame, unevenly and in bunches): out once and back,
+    never a second time, never held out by the tail.
+  - *Where the events cannot tell.* The rules above are drawn where a line had to be: a flick slower than about
+    300 px/s is followed like a slow push, and holds the content out for as long as its tail lasts (more than a
+    second and a half for one that fades slowly); a push faster than 250 px/s that eases off by a quarter for a
+    tenth of a second is let go while the fingers still move;
+    the ticks of a free-spinning wheel that come more than half a second apart push one by one; and a pause of
+    110 ms or more inside a tail that does not fit the pace it was running out at starts a second movement. The
+    quiet time counts from the time an event carries, not from the moment the page was handed it: an event that a
+    browser hands over later than the quiet time finds the content on its way back and stretches it again from
+    where it is, as a wheel does that is turned more slowly than that, notch by notch. They are
+    limits of what a wheel event says, and `GROWTH`, `FLICK`, `TAIL_DECAY`, `TAIL_WINDOW` and `RUN_OUT` beside
+    `EDGE_BOUNCE` are where they are moved.
+  - *Structure.* The element that scrolls (`overscroll-behavior: contain`) holds a frame that cuts off along the
+    scroll axis, and the frame holds the one element that moves. Without the frame, moving the content would change
+    the height that can be scrolled. The content has a transform that moves nothing from the start, so a bounce
+    changes a value and causes no layout at any point; `will-change` is set while it moves, and frames run only then.
+  - *Where it stays out of the way.* With reduced motion (the application's setting or the system's, followed while
+    the page is open) nothing moves, and a thin bar marks the reached end for a moment. The bar fades in and out: the
+    rule that cuts every transition short while motion is reduced leaves this one alone (`src/index.css`), because a
+    fade moves nothing. A scroll position outside its range means that the platform bounces by itself: the effect
+    switches itself off until the application is loaded again (no browser is asked for its name), in every scroll
+    area: one that was open when another saw it gives way with the next event it hears, and takes away what it was
+    showing. An area that is hidden with its effects and shown again (`Activity`) starts at rest, with the setting
+    as it is then.
+  - *The feel* is a set of named values at the top of `src/lib/edge-bounce.ts` (`EDGE_BOUNCE`): the limit, the
+    resistance, the spring, the threshold, the share of the velocity and the times.
+  - *Tests.* The model with exact times in `src/lib/edge-bounce.test.ts`, which also holds the numbers of the
+    specification as they ship, the rubber band worked out by hand for three distances (the function itself has
+    its own cases in `src/engine/animation/rubber-band.test.ts`) and, for every value of `EDGE_BOUNCE`, a case that
+    changes it and finds what happens changed by a number worked out by hand: a value that the model did not read
+    where it is used could be tuned without effect; the scroll area in
+    `src/components/ui/edge-bounce.test.tsx` and, for the platform's own bounce, `edge-bounce.platform.test.tsx`
+    (a test's wheel is sent as a person's with `fromPerson`, `src/tests/person-events.ts`: nothing a test dispatches
+    is trusted); a real wheel in two browsers in `tests/e2e/edge-bounce.spec.ts`. A test's wheel comes from outside
+    the browser, 30 to 100 ms an event and later on a busy machine, so every gesture there checks what the page
+    heard of it (`gesture`: no pause as long as the quiet time, no frames lost) and is sent again otherwise. A
+    push has to be one stretch as well (`letGo`): a browser hands an event to the page some time after the time the
+    event carries (for a test's events on a quiet machine 1 to 13 ms in WebKit and 16 to 58 ms in Chromium, measured),
+    the scroll area lets a stretch go at the first frame that comes 110 ms after the time of the last event, and an
+    event that was handed over later than that may have found the content let go (no frame before it can have seen
+    a quiet wheel otherwise: the time a frame carries is never later than the moment it runs, measured in both
+    browsers). A
+    gesture has six tries at least, and more for as long as its test is younger than 75 s (`PATIENCE`; a test of
+    that file may take two minutes): after that the next try that says nothing fails the test with the words that
+    the machine is too busy, which is what happens when something else keeps the machine busy for that long. From
+    95 s into its test on (`LAST_TRY`), a try that says nothing fails the test however few tries its gesture has
+    had: a test sends two gestures, a try takes a few seconds, and the words are said before the test's two minutes
+    are over.
+    Whether a try counts is decided by what went in (the events, the frames the page was given, the scrolling it
+    was told of), never by what the content did. An
+    arrival is fast by construction (a whole step of 120 px, or a last jump of 100 px or more); a push is slower
+    than a flick by construction (`slowPush`). A turn of the wheel is timed by when the page was handed it
+    (`atTheTurn`, which also answers the furthest out the content had been by then), and the content is looked at
+    once it has had a tenth of a second of frames since then (`afterTheTurn`): what is given up runs back with the
+    frames, and a frame counts for 64 ms at most, so that time is counted frame by frame and not read off the
+    clock. Less than 3 % is left by then; a content that was not given up has 19 % left or more in every try
+    that counts, and the bound stands between the two (`LEFT`, 8 %). That the content is in its place afterwards
+    and stays there is looked for by the frames as well, from the row that shows a quarter of a second of them
+    since the turn: a row shows what the frame before it made, and after a page was held up for a moment the
+    first row a quarter of a second after the turn by the clock can show a content with half a pixel still to
+    go. A browser scrolls a frame or
+    three after it has handed out the event, so the test of a bounce turns back once the page shows the content on
+    its way out (when to turn is taken from what the page shows; whether the try counts is not: a bounce begins at
+    the time of the scroll event that tells of the arrival, which is the moment the page is handed the step that
+    arrived in Chromium and 6 to 20 ms later in WebKit, measured, and a try that looks at the content more than a
+    quarter of a second after that says nothing: left alone, a bounce is back to a fifth of its furthest by then),
+    and the test of a stretch
+    turns back in one step and in three (a stretch that was merely let go is still out by a fifth after 0.18 s of
+    frames, and a try that looks later than that says nothing). A flick against an edge is sent to Chromium only: WebKit gets each
+    event of a test after the page's next frame, a frame early or late for its distance, which is as far as the
+    events of a flick are apart. What the browser tests cannot see is the wheel that turns back with an event before
+    every frame (a test's events are 30 ms and more apart): that is a case of the model's tests. Nor do they say
+    exactly how fast a turn clears the content: their bound (less than 8 % left after a tenth of a second of
+    frames) is passed by a turn a third slower. A turn twice as slow failed both tests in all 60 runs in the two
+    browsers (15 runs of each test in each, measured), but nothing binds it to: it can fail only where the content
+    is looked at within 0.14 s of frames (0.11 to 0.14 s on a machine that gives the page its frames, measured),
+    and it passes where the content had come back a good way from its furthest point when the wheel turned
+    (simulations with assumed timings found that in two to twelve tries in a hundred). That time is the model's
+    test, frame by frame to the thousandth. What nothing here can drive is a real trackpad, a platform that bounces by itself and the find
+    bar of a browser.
+- **Deletes are held** (`src/components/ui/hold.tsx`; the pattern is `/patterns/press-and-hold`). A delete that
+  asks for confirmation is a `HoldButton`, or a `HoldMenuItem` in a menu: held to the end (`HOLD.permanent`, or
+  `HOLD.undoable` where an Undo follows) the action runs without a dialog; a click, a tap, a key or an activation by
+  assistive technology calls `onAsk`, which opens the confirmation dialog. The dialog is what makes the delete
+  usable without holding, so it stays: both paths call the same function. A delete that acts at once and offers
+  Undo is left as it is.
+  - *Where.* All personal data, the history (Settings), all conversations, one conversation (menu), the statistics,
+    a request for a pattern, a collection (its card and its page), a saved preset (menu), and the own API key, which
+    used to go at once although nothing can bring it back.
+  - *What is not held.* A delete that acts at once and offers Undo: the history on its own page, a saved filter, a
+    model on the list. And what puts built-in values back, which is no delete button: "Reset application
+    preferences" and "Restore the built-in list" ask in their dialog as before (the second does remove the person's
+    own list of models: it is the one of these that could be held as well), "Reset AI settings" and "Remove budget"
+    act at once as before. Nor is what only forgets a place: "Remove" beside the shared key file and beside the
+    project folder (the desktop application) takes a remembered path out of the settings and deletes nothing. The
+    file and the folder stay where they are, and choosing them again brings back what was there.
+  - *A click or a hold.* A press that ends within `HOLD.click` is a click, by the times of the events themselves and
+    not of their handling: a click on a page that was busy for a moment is still a click. A pointer that lets go
+    later, before the end, has given up: nothing happens, and a note at the control says so. The note is a bubble
+    of its own: a new bubble is kept out of the way until its own place beside the control is worked out, and is
+    never shown at a place that was worked out for other words. Put into the bubble of the hint, which
+    is open when the pointer came and pressed at once, its longer text lay where the shorter one stood until the
+    next frame moved it: over the control, and a press that came then was the bubble's. A bubble that goes keeps its
+    words until it is gone: the note does not turn into the hint while it fades. A key that is let go
+    before the end asks, whenever it is let go: nobody is asked to time a key. An entry of a menu is held with the
+    pointer; chosen with the keyboard it asks. A press is over when the pointer comes up, not at the click that may
+    follow: the events of a finger come in the order down, up, leave, click, so a tap on an entry asks (the leave
+    after the up is no slide off the entry), and a release that no click follows lets nothing run on.
+  - *One press, without a break.* Every press starts from nothing: what an earlier press had filled is no head
+    start. A hold ends without doing anything when the pointer leaves the control or slides off it (a finger keeps
+    what it touched first as the target of its events, so its distance from the control decides), when the pointer
+    is cancelled, when the focus or the window is lost, when the page is hidden, when the control is switched off,
+    and on Escape. That Escape is the hold's own: it is taken on the window before any layer of the shell hears it,
+    so the dialog or the menu around the control stays open (`endsHold`; a key that the script of a demonstration
+    presses is not the person's). The release of a press that was given up, or that has run its action already,
+    chooses nothing: an entry is still there while its menu fades out. The other mouse button never starts a hold,
+    and a press of the mouse that brings up the menu of the system (Control and a click on a Mac) was never one: it
+    is given up, and the menu is the person's. A finger or a pen brings that menu up by resting on the control:
+    there it is kept away.
+  - *What can go wrong under a hold.* The timer that empties the bar is set before the action runs: an action that
+    throws leaves no full bar, and no control out of reach, behind. A control that is hidden with its effects in the
+    middle of a hold, or while its bar is full (`Activity`), is at rest when it is shown again.
+  - *The bar* is a second copy of the label in the colours of a filled error surface, revealed with `clip-path`, so
+    the label is readable under the bar and beside it. It fills evenly (how much is left can be seen) and runs back
+    when a hold is given up; with reduced motion it fills and does not run back. One late frame counts for a tenth
+    of a second at most: a page that hung does not finish a hold. And no frame counts time from before the press:
+    the frame a press is handed out in can have begun before it, and the hold is counted from the press.
+  - *Tests.* The component with exact times in `src/components/ui/hold.test.tsx`; each place in the tests of its
+    feature; a real mouse, keyboard and finger in two browsers in `tests/e2e/hold.spec.ts`. A hold never takes less
+    than its time and can take longer on a busy machine, so no check there waits for a number of milliseconds and
+    hopes: `holdToTheEnd` keeps the control pressed until the page says that the hold has run, and answers how long
+    that took by the page's clock; `stopwatch` notes when each press went down and came up and the moment the data
+    went, and asks for no frames of its own (a page that draws all the time hands a hold its first frame at once; a
+    page at rest, as a person finds it, can hand it one that began before the press); `states` notes every state
+    the control went through (`data-hold`: `idle`, `holding`, `rewinding`, `done`) with its time. The test of a
+    second press while the bar still runs back counts a try by what went in: from the frames the page had it works
+    out the least the bar was filled and the most it can have run back when the page was handed the second press,
+    and a try that left less than a tenth of a second of the way back is given up with Escape and sent again. The
+    lower bound of a hold (its time less 3 ms for the clocks) notices a hold that is clearly short: from the press
+    to the write a page takes 1 to 23 ms longer than the hold on the machine these were written on, so one that
+    ends a few milliseconds early passes there (that a hold does not end a millisecond before its time is a unit
+    test's to show, with frames it hands out itself). Where the note lies is asked at the moment
+    of the release itself, once the application has dealt with it: what a press would meet then is the button. What
+    the bubble says is written down change by change, from the release until it is gone.
+    That no time from before a press counts is the unit test's to show, with frames it hands out itself: in the
+    two browsers of the tests a hold did not end early with the old counting either (measured, `PROGRESS.md`).
+    That a bar does not run back with reduced motion is the difference of two such lists, one with
+    motion and one without. The label's contrast under and beside the bar is measured from pixels, in the light and
+    in the dark theme (the theme follows the system's colour scheme there: stored settings are not written twice).
 - **Top bar** (`src/app/layout/TopBar.tsx`, desktop): breadcrumbs derived from the route (section ›
   main category › category › page, `aria-current="page"` on the last item) and the theme toggle. On
   narrow screens the mobile header carries the toggle.

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/controls'
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { HoldMenuItem } from '@/components/ui/hold'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/menu'
 import { useT } from '@/i18n'
 import { desktopApp } from '@/lib/desktop-app'
@@ -23,6 +24,13 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
   const [renaming, setRenaming] = useState<ConversationSummary | null>(null)
   const [name, setName] = useState('')
   const [removing, setRemoving] = useState<ConversationSummary | null>(null)
+
+  // Held on the entry of the menu, or confirmed in the dialog a click opens.
+  const deleteConversation = (id: string) =>
+    void remove(id).then(
+      () => onRemoved(id),
+      () => toast.error(t('The conversation could not be deleted')),
+    )
 
   const titleOf = (summary: ConversationSummary) => summary.title || (summary.imageOnly ? t('Question about an image') : t('New conversation'))
 
@@ -75,10 +83,10 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
                       <PencilIcon />
                       {t('Rename')}
                     </DropdownMenuItem>
-                    <DropdownMenuItem destructive onSelect={() => setRemoving(summary)}>
+                    <HoldMenuItem onAsk={() => setRemoving(summary)} onConfirm={() => deleteConversation(summary.id)}>
                       <Trash2Icon />
                       {t('Delete')}
-                    </DropdownMenuItem>
+                    </HoldMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </li>
@@ -126,14 +134,7 @@ export function ConversationList({ activeId, onNavigate, onRemoved, className }:
         onOpenChange={(open) => !open && setRemoving(null)}
         title={t('Delete this conversation?')}
         description={t('“{title}” and its images are removed from this device. This cannot be undone.', { title: removing ? titleOf(removing) : '' })}
-        onConfirm={() => {
-          if (!removing) return
-          const id = removing.id
-          void remove(id).then(
-            () => onRemoved(id),
-            () => toast.error(t('The conversation could not be deleted')),
-          )
-        }}
+        onConfirm={() => removing && deleteConversation(removing.id)}
       />
     </div>
   )

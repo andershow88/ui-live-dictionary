@@ -261,6 +261,10 @@ export default {
   'API key saved': 'API-Schlüssel gespeichert',
   'Own API key removed': 'Eigener API-Schlüssel entfernt',
   Remove: 'Entfernen',
+  'Hold to remove at once. A click asks first.': 'Gedrückt halten entfernt sofort. Ein Klick fragt vorher nach.',
+  'Remove your own API key?': 'Deinen eigenen API-Schlüssel entfernen?',
+  'The key saved on this computer is deleted. It is never shown again, so you would have to enter it again. Requests then use the key from the environment variable or the shared key from a file, if there is one. Otherwise the assistant has no key.':
+    'Der auf diesem Computer gespeicherte Schlüssel wird gelöscht. Er wird nie wieder angezeigt, du müsstest ihn also erneut eingeben. Anfragen verwenden dann den Schlüssel aus der Umgebungsvariable oder den gemeinsamen Schlüssel aus einer Datei, falls es einen gibt. Sonst hat der Assistent keinen Schlüssel.',
   'How deeply the model thinks before and while it answers. More depth takes longer and costs more tokens.': 'Wie gründlich das Modell nachdenkt, bevor und während es antwortet. Mehr Tiefe dauert länger und kostet mehr Tokens.',
   'Allow web search': 'Websuche erlauben',
   'Answer language': 'Antwortsprache',

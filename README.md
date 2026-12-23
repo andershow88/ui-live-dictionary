@@ -34,7 +34,10 @@ threshold, chunking) as interactive experiments.
   documentation and the glossary. The switch is in the sidebar above Settings.
 - **Shell**: a sidebar with collapsible main categories, breadcrumbs, and one theme toggle (Light → Dark →
   System) that reveals the new theme as a circle growing from the button. Command palette (⌘K / Ctrl+K),
-  keyboard shortcuts (press `?`), reduced-motion support, data export/import. No account, no tracking.
+  keyboard shortcuts (press `?`), reduced-motion support, data export/import. No account, no tracking. Two
+  patterns of the library are at work in the shell itself: the sidebar scrolls with a soft edge
+  (`rubber-band-overscroll`), and a delete is held to run at once or clicked to be asked first
+  (`press-and-hold`).
 - **Desktop application**: the same application as a Mac app with its own window, menu bar and built-in
   assistant (see [Desktop application](#desktop-application-macos)).
 
